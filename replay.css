@@ -1,0 +1,7 @@
+.arena-replay{width:min(94vw,470px);max-height:94dvh;padding:0;overflow:auto;color:#ecf4f7;background:#101f2a;border:1px solid #3b515e;border-radius:20px;box-shadow:0 20px 70px #0009;font:500 14px/1.4 system-ui}
+.arena-replay::backdrop{background:#031019d9;backdrop-filter:blur(7px)}
+.arena-replay section{padding:18px}.arena-replay header{position:static;display:flex;width:auto;justify-content:space-between;align-items:center;height:auto;background:transparent;padding:0;border:none}
+.arena-replay small{color:#b3ef78;font-weight:800;letter-spacing:1.5px}.arena-replay h2{margin:2px 0 8px;font-size:25px;color:#fff}.arena-replay p{margin:8px 0;color:#c7d4dc}
+.arena-replay canvas{display:block;width:100%;max-height:48dvh;object-fit:contain;background:#081a24;border-radius:10px}.arena-replay .rp-infos,.arena-replay .rp-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0}
+.arena-replay button,.arena-replay select{border:1px solid #43606e;border-radius:9px;color:#fff;background:#17313f;padding:10px;font-weight:700;min-height:42px}
+.arena-replay [data-rp-play]{background:#baf478;color:#102113;border-color:#baf478;flex:1}.arena-replay input{width:100%;accent-color:#baf478;touch-action:pan-x}.arena-replay .rp-note{font-size:12px;color:#adc1cb}.arena-replay label{display:flex;gap:6px;align-items:center}
