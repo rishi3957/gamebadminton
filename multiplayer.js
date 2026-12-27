@@ -68,7 +68,7 @@ class ArenaNetwork {
       this.inputChannel=await this.subscribe(topic+':input:'+this.member.slot,null);
     }
     this.readyTransport=true;
-    this.status('lobby','Live connection established');this.onRoom(this.room,this.member,this.role);
+    this.status(this.active?'playing':'lobby',this.active?'Live match reconnected':'Live connection established');this.onRoom(this.room,this.member,this.role);
     if(this.room.status==='playing') this.activate();
   }
   poll(){
@@ -86,12 +86,27 @@ class ArenaNetwork {
       if(this.room&&gen===this.generation)this.pollTimer=setTimeout(tick,this.pollMs);
     };this.pollTimer=setTimeout(tick,this.pollMs);
   }
+  async ensureTransport(){
+    if(this.readyTransport)return;
+    if(this.repairPromise)return this.repairPromise;
+    this.repairPromise=(async()=>{
+      if(!this.room)throw Error('Join a room first');
+      this.status('reconnecting','Rebuilding live connection…');
+      this.closing=true;
+      try{await Promise.all(this.channels.map(c=>this.client.removeChannel(c)));}finally{this.closing=false;}
+      this.channels=[];this.subscribed.clear();
+      if(this.client.realtime?.disconnect)this.client.realtime.disconnect();
+      await this.auth();await this.setup();
+      if(!this.readyTransport)throw Error('Realtime connection not ready. Try reconnect again.');
+    })();
+    try{await this.repairPromise;}finally{this.repairPromise=null;}
+  }
   async ready(value=true){
-    if(!this.readyTransport)throw Error('Realtime is reconnecting. Try Ready again once connected.');
+    await this.ensureTransport();
     this.room=await this.rpc('arena_set_ready',{p_code:this.room.code,p_ready:value});this.member=this.room.members.find(m=>m.id===this.user.id);this.onRoom(this.room,this.member,this.role);return this.room;
   }
   async start(){
-    if(this.role!=='host'||!this.readyTransport)throw Error('Host connection not ready');
+    if(this.role!=='host')throw Error('Only the host can start');await this.ensureTransport();
     this.room=await this.rpc('arena_start_room',{p_code:this.room.code});this.activate();return this.room;
   }
   activate(){

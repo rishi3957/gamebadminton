@@ -10,7 +10,7 @@
   <small>Share a private room code with your opponent. Online mode requires a live Supabase connection and anonymous sign-in.</small></div>
   <div class="arena-online-lobby" hidden><div class="arena-online-code">ROOM <strong></strong></div><ul></ul>
   <div class="arena-online-row"><button data-action="ready" class="primary">Ready</button><button data-action="start" hidden disabled>Start match</button></div>
-  <button data-action="leave">Leave room</button></div>
+  <button data-action="reconnect">Reconnect</button><button data-action="leave">Leave room</button></div>
   </div>`;
   document.body.append(overlay);
   const q=s=>overlay.querySelector(s);
@@ -38,6 +38,7 @@
       if(!network)network=await window.ArenaNetwork.createArenaNetwork({onStatus:setStatus,onRoom:renderRoom,onError:e=>console.error('Arena online:',e.message)});
       if(action==='ready')await network.ready(!network.member.ready);
       else if(action==='start')await network.start();
+      else if(action==='reconnect')await network.ensureTransport();
       else if(action==='leave'){const playing=network.active;await network.leave();renderRoom(null);if(playing)window.Arena?.openMenu();}
       else {
         const code=q('[name=code]').value.trim();
