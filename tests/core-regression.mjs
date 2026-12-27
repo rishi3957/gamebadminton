@@ -57,3 +57,35 @@ assert(m.players[0].x===-snap.actors[1].x&&m.players[0].z===-snap.actors[1].z,'g
 assert(API.applySnapshot(snap)===false,'stale snapshots ignored');
 API.disconnectNetwork();
 console.log('NETWORK CORE PASS: remote serve, slot restriction, snapshot, guest mapping');
+
+// Regression for user-reported doubles issue: the AI partner must not steal a
+// reachable incoming shot, and the human must be able to return at the ring.
+API.startMatch({mode:'doubles',target:7,difficulty:0});
+m.players[0].x=.30;m.players[0].z=3.3;m.players[2].x=-2.3;m.players[2].z=4.8;
+m.shuttle.position.set(0,2.6,-3.8);
+m.launch(1,'clear',false,m.players[1],1,.58,{x:.35,z:3.9,duration:1.84});
+assert(m.state().receiver==='YOU','reachable doubles shuttle belongs to human');
+m.hit('clear',.58);
+let frame=0;for(;frame<150&&m.state().flightFrom===1;frame++)m.update(.02);
+assert(m.state().flightFrom===0&&m.state().totalHits===1&&m.state().partnerHits===0,'human returns reachable doubles shuttle without partner stealing it');
+console.log('DOUBLES REACH PASS',{frame,human:m.state().totalHits,partner:m.state().partnerHits});
+
+// Sprint consumes stamina; split-step is a short bounded movement action.
+API.startMatch({mode:'singles',target:7,difficulty:0});
+const beforeSprint=m.state().stamina;
+get('sprint').emit('pointerdown',{pointerType:'mouse',cancelable:true,preventDefault(){}});
+assert(m.state().stamina<beforeSprint,'sprint has stamina cost');
+const afterSprint=m.state().stamina;
+get('sprint').emit('pointerdown',{pointerType:'mouse',cancelable:true,preventDefault(){}});
+assert(m.state().stamina===afterSprint,'sprint cooldown prevents repeated drain');
+get('split').emit('pointerdown',{pointerType:'mouse',cancelable:true,preventDefault(){}});
+assert(m.state().stamina<afterSprint,'split-step uses stamina');
+API.connectNetwork({role:'host',localSlot:0,remoteSlots:[1]});
+API.startMatch({mode:'singles',target:7,difficulty:0});
+m.hit('clear');API.setNetworkConnected(false);
+let stopped=API.getSnapshot();m.update(.10);let still=API.getSnapshot();
+assert(JSON.stringify(stopped.shuttle.position)===JSON.stringify(still.shuttle.position),'local transport failure pauses host flight');
+API.setNetworkConnected(true);m.update(.10);let continued=API.getSnapshot();
+assert(JSON.stringify(still.shuttle.position)!==JSON.stringify(continued.shuttle.position),'reconnection resumes host flight');
+API.disconnectNetwork();
+console.log('FOOTWORK AND NETWORK PAUSE PASS');
