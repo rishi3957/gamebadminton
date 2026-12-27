@@ -2,7 +2,7 @@
 class ArenaNetwork {
   constructor({client,arena=globalThis.Arena,onStatus=()=>{},onRoom=()=>{},onError=()=>{},pollMs=1200}={}) {
     this.client=client; this.arena=arena; this.onStatus=onStatus; this.onRoom=onRoom; this.onError=onError; this.pollMs=pollMs;
-    this.inputSeq=0; this.channels=[]; this.subscribed=new Set(); this.expectedChannels=0; this.room=null; this.user=null; this.active=false; this.readyTransport=false; this.pollTimer=null; this.state=null; this.generation=0;
+    this.inputSeq=0; this.sendFailures=0; this.channels=[]; this.subscribed=new Set(); this.expectedChannels=0; this.room=null; this.user=null; this.active=false; this.readyTransport=false; this.pollTimer=null; this.state=null; this.generation=0;
   }
   status(state,message){this.state=state; this.onStatus(state,message);}
   async auth(){
@@ -86,12 +86,12 @@ class ArenaNetwork {
       if(this.room&&gen===this.generation)this.pollTimer=setTimeout(tick,this.pollMs);
     };this.pollTimer=setTimeout(tick,this.pollMs);
   }
-  async ensureTransport(){
-    if(this.readyTransport)return;
+  async ensureTransport(force=false){
+    if(this.readyTransport&&!force)return;
     if(this.repairPromise)return this.repairPromise;
     this.repairPromise=(async()=>{
       if(!this.room)throw Error('Join a room first');
-      this.status('reconnecting','Rebuilding live connection…');
+      this.readyTransport=false;this.sendFailures=0;this.status('reconnecting','Rebuilding live connection…');
       this.closing=true;
       try{await Promise.all(this.channels.map(c=>this.client.removeChannel(c)));}finally{this.closing=false;}
       this.channels=[];this.subscribed.clear();
@@ -125,9 +125,9 @@ class ArenaNetwork {
     }catch(e){this.active=false;this.status('error',e.message);throw e;}
   }
   async send(channel,event,payload){
-    if(!channel||!this.readyTransport)return;
-    try{const result=await channel.send({type:'broadcast',event,payload});if(result!=='ok')throw Error('Send failed: '+result);}
-    catch(e){this.status('error','Realtime send failed. '+e.message);this.onError(e);}
+    if(!channel||!this.readyTransport||!this.subscribed.has(channel))return;
+    try{const result=await channel.send({type:'broadcast',event,payload});if(result!=='ok')throw Error('Send failed: '+result);this.sendFailures=0;}
+    catch(e){this.onError(e);if(++this.sendFailures>=3&&this.readyTransport){this.readyTransport=false;this.status('reconnecting','Connection interrupted. Reconnect to continue.');}}
   }
   async leave(notify=true){
     this.closing=true;this.generation++;clearTimeout(this.pollTimer);

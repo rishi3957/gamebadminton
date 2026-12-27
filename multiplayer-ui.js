@@ -20,7 +20,7 @@
   const renderRoom=(room,member,role)=>{
     setup.hidden=!!room;lobby.hidden=!room;
     if(!room)return;
-    q('.arena-online-code strong').textContent=room.code;
+    q('.arena-online-code strong').textContent=room.code;try{sessionStorage.setItem('arena-last-room',room.code);}catch{}
     const ul=q('ul');ul.replaceChildren();
     for(let slot=0;slot<(room.mode==='singles'?2:4);slot++){
       const item=room.members.find(m=>m.slot===slot);const li=document.createElement('li');
@@ -38,8 +38,8 @@
       if(!network)network=await window.ArenaNetwork.createArenaNetwork({onStatus:setStatus,onRoom:renderRoom,onError:e=>console.error('Arena online:',e.message)});
       if(action==='ready')await network.ready(!network.member.ready);
       else if(action==='start')await network.start();
-      else if(action==='reconnect')await network.ensureTransport();
-      else if(action==='leave'){const playing=network.active;await network.leave();renderRoom(null);if(playing)window.Arena?.openMenu();}
+      else if(action==='reconnect')await network.ensureTransport(true);
+      else if(action==='leave'){const playing=network.active;await network.leave();try{sessionStorage.removeItem('arena-last-room');}catch{}renderRoom(null);if(playing)window.Arena?.openMenu();}
       else {
         const code=q('[name=code]').value.trim();
         if(action==='join'&&!/^\d{6}$/.test(code))throw Error('Enter the six-digit room code.');
@@ -52,7 +52,7 @@
   q('.arena-online-close').onclick=()=>overlay.close();
   window.ArenaMultiplayer={
     open(options={}){
-      matchOptions=options; if(options.mode==='singles'||options.mode==='doubles')q('[name=mode]').value=options.mode;
+      matchOptions=options;try{if(!q('[name=code]').value)q('[name=code]').value=sessionStorage.getItem('arena-last-room')||'';}catch{} if(options.mode==='singles'||options.mode==='doubles')q('[name=mode]').value=options.mode;
       if(!overlay.open)overlay.showModal();
       if(network?.room)renderRoom(network.room,network.member,network.role);
     },
