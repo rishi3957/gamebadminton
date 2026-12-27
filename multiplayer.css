@@ -1,0 +1,12 @@
+.arena-online {color:#eef9ff;border:1px solid #34505d;background:#0c1a24;border-radius:24px;padding:0;width:min(calc(100vw - 24px),490px);max-height:92dvh;overflow:auto;font:500 14px/1.5 system-ui;box-shadow:0 30px 80px #0009}
+.arena-online::backdrop{background:#040c14cc;backdrop-filter:blur(8px)}
+.arena-online-shell{padding:24px}.arena-online header{display:flex;justify-content:space-between;align-items:flex-start}.arena-online-kicker{color:#7bdfc9;letter-spacing:2px;font-size:10px;font-weight:800}.arena-online h2{font-size:28px;margin:2px 0 12px;letter-spacing:-1px}
+.arena-online-status{color:#b0c8d7;background:#152b38;border:1px solid #294b58;border-radius:12px;padding:10px 12px;min-height:38px;box-sizing:border-box;margin:0 0 16px}
+.arena-online-status[data-state=error]{color:#ffc5ba;background:#392325;border-color:#663d40}
+.arena-online label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#adc7d3;margin:10px 0}
+.arena-online button,.arena-online input,.arena-online select{border:1px solid #365061;background:#132a36;color:#fff;font:inherit;border-radius:12px;padding:11px 13px;box-sizing:border-box;min-height:44px}
+.arena-online button{font-weight:700;cursor:pointer;touch-action:manipulation}.arena-online button.primary{background:#70ebcb;color:#092b23;border-color:#70ebcb}.arena-online button:disabled,.arena-online button[aria-busy=true]{opacity:.4;pointer-events:none}
+.arena-online .arena-online-close{width:44px;padding:0}.arena-online-row{display:flex;gap:8px}.arena-online-row button{flex:1}.arena-online small{display:block;color:#8aa7ba;margin-top:16px}.arena-online-setup>button,.arena-online-lobby>button{width:100%;margin-top:8px}
+.arena-online-code{letter-spacing:2px;color:#94b5c4;font-size:12px}.arena-online-code strong{font-size:28px;color:#70ebcb;margin-left:10px;font-variant-numeric:tabular-nums}
+.arena-online ul{padding:0;list-style:none;margin:12px 0;display:grid;gap:7px}.arena-online li{display:flex;align-items:center;justify-content:space-between;gap:9px;border-radius:10px;background:#132a36;padding:12px}.arena-online li b{color:#8aa7ba;font-size:11px;white-space:nowrap}.arena-online li b[data-ready=true]{color:#70ebcb}
+.arena-online [hidden]{display:none!important}

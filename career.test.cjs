@@ -1,0 +1,36 @@
+const assert=require('node:assert/strict');
+const e=require('./career.js');
+const d=e.fresh();
+assert.equal(e.claim(d,new Date(2026,11,28)),true);
+assert.equal(e.claim(d,new Date(2026,11,28)),false);
+assert.equal(e.claim(d,new Date(2026,11,29)),true);
+assert.equal(d.streak,2);
+assert.equal(e.claim(d,new Date(2027,0,2)),true);
+assert.equal(d.streak,1);
+assert.equal(e.buy(d,'shirt-white'),'coins');
+assert.equal(e.buy(d,'shoe-lime'),'equipped');
+assert.equal(d.coins,0);assert.equal(d.cosmetics.shoeColor,'#befa68');
+assert.equal(e.buy(d,'shoe-lime'),'equipped');assert.equal(d.coins,0);
+d.cup=e.newCup(1,()=>.5);
+for(let i=0;i<3;i++){
+ assert.equal(d.cup.round,i);
+ const r=e.reward(d,{winner:0,points:[7,2]},{mode:'singles',difficulty:i,source:'cup'},()=>.4);
+ assert.equal(r.won,true);
+}
+assert.equal(d.cup.status,'won');
+assert.equal(d.titles,1);
+assert.equal(d.history.length,3);
+assert.equal(d.wins,3);
+assert.equal(d.cup.rounds[2][0].winner,'You');
+d.cup=e.newCup();
+e.reward(d,{winner:'cpu',points:[5,7]},{source:'cup',mode:'singles'});
+assert.equal(d.cup.status,'out');
+assert.equal(d.losses,1);
+const before=d.xp;
+e.reward(d,{practiceReturns:12},{mode:'practice'});
+assert.equal(d.practice,1);assert.ok(d.xp>before);
+const storage={setItem(k,v){this[k]=v},getItem(k){return this[k]}};
+assert.equal(e.save(d,storage),true);
+assert.deepEqual(e.restore(storage),d);
+storage[e.KEY]='bad JSON';assert.deepEqual(e.restore(storage),e.fresh());
+console.log('career state: daily streak, shop, full tournament win/loss, practice, persistence PASS');
