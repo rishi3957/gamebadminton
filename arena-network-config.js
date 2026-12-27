@@ -1,3 +1,2 @@
-// Copy as arena-network-config.js after provisioning a dedicated Supabase project.
-// The publishable/anon browser key is designed for client use. Never put a secret/service-role key here.
-window.ARENA_SUPABASE_CONFIG={url:"",anonKey:""};
+// Public client config. Row-level security is enforced on the dedicated Arena project.
+window.ARENA_SUPABASE_CONFIG={url:"https://yskpavnautoyufrkfvql.supabase.co",anonKey:"sb_publishable_A-uvVGEv5y8r364me98RyA_ypeG-h1O"};

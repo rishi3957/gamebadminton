@@ -82,7 +82,7 @@ begin
  select * into r from public.arena_rooms where code=p_code and host_id=auth.uid() and status='lobby' for update;
  if not found then raise exception 'Only host can start lobby'; end if;
  select count(*) into n from public.arena_members where code=p_code and ready;
- if n <> case when r.mode='singles' then 2 else 4 end then raise exception 'Every player must be ready'; end if;
+ if n <> (case when r.mode='singles' then 2 else 4 end) then raise exception 'Every player must be ready'; end if;
  update public.arena_rooms set status='playing' where code=p_code;
  return public.arena_room_json(p_code);
 end $$;
