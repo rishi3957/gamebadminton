@@ -57,3 +57,8 @@ node tests/live-full-match.mjs doubles
 # optional installed Playwright and Chromium
 node tests/browser-3d-smoke.cjs
 ```
+
+## V22 reference-led controls and camera
+- Alternate Chromium loaded BGL guest Quick Play and entered the actual 3D singles arena. Observable reference features: player-close rear camera, dark spectator stands, LMB short/RMB long serve, diagonal green target, 21-point setup. Tested Space and directional keys; match-wide reference movement/shot timing parity remains unproven.
+- Original V22 adds closer default rear and action perspectives (high/broadcast/free remain selectable), translucent legal diagonal service zone, click short/long serve and mouse forehand/backhand separate from drag-to-look. Mobile controls unchanged.
+- Local software WebGL verified the closer court, short serve via real mouse click launched flight. Core and full engine regressions pass. HUD repositioned to avoid player obstruction and crowd lighting toned down; final full physical-device and reference comparison still outstanding.

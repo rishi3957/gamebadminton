@@ -190,3 +190,10 @@ html,body{width:100%;height:100%;max-width:100%;overflow:hidden;overscroll-behav
 .flight-metrics{margin-top:3px;color:#a4e8d1!important;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:.2px}
 
 .mobile-ui .mob-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.mobile-ui .mob-actions .action-touch{min-width:0;width:100%;font-size:9px;height:28px;padding:3px}.mobile-ui .mob-actions .action-touch.active{background:#b4f476;color:#10201a;border-color:#b4f476}
+
+/* Player-centred view: keep prompts and meters outside the athlete silhouette. */
+@media (min-width:701px) and (pointer:fine){
+ body:not(.mobile-ui) .shot-meter{left:16px;bottom:38px;transform:none;width:215px}
+ body:not(.mobile-ui) .callout{bottom:auto;top:132px;left:50%;font-size:12px;padding:7px 13px;pointer-events:none;max-width:70%}
+ body:not(.mobile-ui) .formation-hud{top:18px;left:16px}
+}
