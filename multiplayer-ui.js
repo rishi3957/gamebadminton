@@ -1,13 +1,13 @@
 (() => {
   const overlay=document.createElement('dialog');overlay.className='arena-online';
   overlay.innerHTML=`<div class="arena-online-shell">
-  <header><div><span class="arena-online-kicker">REAL-TIME MULTIPLAYER</span><h2>Play online</h2></div><button class="arena-online-close" aria-label="Close">✕</button></header>
-  <p class="arena-online-status" role="status">Play with another real person. No bots in online rooms.</p>
+  <header><div><span class="arena-online-kicker">CASUAL REAL-TIME MULTIPLAYER</span><h2>Play online</h2></div><button class="arena-online-close" aria-label="Close">✕</button></header>
+  <p class="arena-online-status" role="status">Unranked matches with real players. No bots in online rooms.</p>
   <div class="arena-online-setup"><label>Player name<input name="displayName" maxlength="30" value="Guest"></label>
   <label>Match type<select name="mode"><option value="singles">Singles (2 players)</option><option value="doubles">Doubles (4 players)</option></select></label>
   <div class="arena-online-row"><button data-action="create" class="primary">Create private room</button><button data-action="matchmake">Find public match</button></div>
   <label>Room code<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000"></label><button data-action="join">Join room</button>
-  <small>Share a private room code with your opponent. Online mode requires a live Supabase connection and anonymous sign-in.</small></div>
+  <small>Share the room code with trusted friends. Rooms expire after prolonged disconnection. Match results are casual and unranked.</small></div>
   <div class="arena-online-lobby" hidden><div class="arena-online-code">ROOM <strong></strong></div><ul></ul>
   <div class="arena-online-row"><button data-action="ready" class="primary">Ready</button><button data-action="start" hidden disabled>Start match</button></div>
   <button data-action="reconnect">Reconnect</button><button data-action="leave">Leave room</button></div>
@@ -25,11 +25,11 @@
     for(let slot=0;slot<(room.mode==='singles'?2:4);slot++){
       const item=room.members.find(m=>m.slot===slot);const li=document.createElement('li');
       const player=document.createElement('span');player.textContent=(slot%2?'Far ':'Near ')+(slot<2?'1':'2')+' · '+(item?.name||'Waiting for player')+(item?.id===member?.id?' (You)':'');
-      const ready=document.createElement('b'); ready.textContent=item?(item.ready?'Ready':'Not ready'):'Open';ready.dataset.ready=String(!!item?.ready);li.append(player,ready);ul.append(li);
+      const ready=document.createElement('b'); ready.textContent=item?(item.connected===false?'Away':item.ready?'Ready':'Not ready'):'Open';ready.dataset.ready=String(!!item?.ready);li.append(player,ready);ul.append(li);
     }
     q('[data-action=ready]').textContent=member?.ready?'Not ready':'Ready';
     q('[data-action=ready]').disabled=room.status!=='lobby';
-    const start=q('[data-action=start]');start.hidden=role!=='host';start.disabled=room.status!=='lobby'||room.members.length!==(room.mode==='singles'?2:4)||!room.members.every(m=>m.ready);
+    const start=q('[data-action=start]');start.hidden=role!=='host';start.disabled=room.status!=='lobby'||room.members.length!==(room.mode==='singles'?2:4)||!room.members.every(m=>m.ready&&m.connected!==false);
   };
   const run=async action=>{
     if(busy)return;

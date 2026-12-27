@@ -1,0 +1,30 @@
+.ac-cloud{width:min(530px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:#101e18;color:#f0f6ee;border:1px solid #49634d;border-radius:20px;padding:0;box-shadow:0 22px 80px #0009;font-family:Inter,system-ui,sans-serif;touch-action:pan-y;z-index:1100}
+.ac-cloud::backdrop{background:#070e0ccf;backdrop-filter:blur(5px)}
+.ac-cloud .ac-cloud-body{padding:22px;display:flex;flex-direction:column;gap:12px}
+.ac-cloud header{height:auto;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 13px;background:none;border-bottom:1px solid #32483b}
+.ac-cloud h2,.ac-cloud p{margin:0}
+.ac-cloud h2{font-size:1.6rem;letter-spacing:-.045em}
+.ac-cloud p{font-size:.85rem;line-height:1.5;color:#b1c0b6}
+.ac-cloud header small{font-size:.65rem;letter-spacing:.11em;color:#a1bd9d;font-weight:800}
+.ac-cloud .ac-cloud-status{padding:12px;border:1px solid #365441;border-radius:12px;background:#1c3022;color:#d7eece}
+.ac-cloud .ac-cloud-main,.ac-cloud .ac-cloud-form{display:flex;flex-direction:column;gap:12px}
+.ac-cloud label{display:flex;flex-direction:column;gap:6px;font-size:.8rem;color:#b1c0b6}
+.ac-cloud input{background:#0c1610;border:1px solid #3e5846;color:#f0f6ee;padding:12px;border-radius:10px;font-size:16px;min-height:44px;user-select:text;touch-action:manipulation}
+.ac-cloud button{border:1px solid #a2c77e;background:#befa68;color:#142619;text-align:center;border-radius:11px;padding:10px 14px;min-height:44px;font-size:.84rem;font-weight:850;touch-action:manipulation}
+.ac-cloud button:focus-visible,.ac-cloud input:focus-visible{outline:3px solid #befa68;outline-offset:2px}
+.ac-cloud .ac-cloud-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ac-cloud .ac-cloud-actions button{flex:1}
+.ac-cloud .ac-cloud-actions button+button,.ac-cloud .ac-cloud-text,.ac-cloud [data-do=close]{background:#1b2c23;color:#d3ebcd;border-color:#416248}
+.ac-cloud [data-do=close]{font-size:1.3rem;width:44px;padding:0;flex:none}
+.ac-cloud .ac-cloud-text{font-size:.8rem}
+.ac-cloud .ac-cloud-note{display:block;font-size:.7rem;color:#9db5a4;border-top:1px solid #32483b;padding-top:12px}
+.ac-cloud .ac-cloud-user{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ac-cloud .ac-cloud-user strong{overflow-wrap:anywhere;font-size:.85rem}
+.ac-cloud .ac-cloud-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ac-cloud .ac-cloud-card{display:flex;flex-direction:column;gap:6px;border:1px solid #32483b;border-radius:13px;padding:13px;background:#182b20}
+.ac-cloud .ac-cloud-card small{font-size:.65rem;letter-spacing:.07em;color:#b1c0b6;font-weight:800}
+.ac-cloud .ac-cloud-card strong{font-size:1.4rem;letter-spacing:-.05em;color:#d4fbae}
+.ac-cloud .ac-cloud-card span{font-size:.73rem;color:#b1c0b6}
+.ac-cloud .ac-cloud-confirm{display:flex;flex-direction:column;gap:10px;border:1px solid #ad9b68;padding:13px;border-radius:12px;background:#342f1c}
+.ac-cloud[aria-busy=true] button{pointer-events:none;opacity:.55}
+@media(max-width:420px){.ac-cloud .ac-cloud-body{padding:16px}.ac-cloud .ac-cloud-card strong{font-size:1.15rem}}

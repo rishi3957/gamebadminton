@@ -64,6 +64,21 @@ const glyphs={home:'▷',practice:'◎',cup:'◇',locker:'◈',profile:'◉'};
 const isCurrentDay=()=>data.lastClaim===day();
 function notify(s){toast=s;render();}
 function persist(){return save(data);}
+function previousBackup(){
+ try{const x=JSON.parse(localStorage.getItem(KEY+'.before-cloud-restore'));return window.ArenaCloudEngine?.validState(x)?x:null;}catch{return null;}
+}
+function replaceState(state){
+ if(pending||!state||typeof state!=='object')return false;
+ try{
+  const before=JSON.stringify(data),raw=JSON.stringify(state);
+  const next=restore({getItem:()=>raw});
+  if(window.ArenaCloudEngine&&!window.ArenaCloudEngine.validState(state))return false;
+  localStorage.setItem(KEY+'.before-cloud-restore',before);
+  if(!save(next))return false;
+  data=next;last=null;setCosmetics();render();return true;
+ }catch{return false;}
+}
+
 function setCosmetics(){try{arena.setCosmetics(data.cosmetics);}catch{}}
 function statusCard(){let l=level(data.xp), pct=data.xp%200/2,tier=tiers[Math.min(3,Math.floor((l-1)/4))];return '<div class="ac-status"><span class="ac-tier" style="color:'+tier.color+'">LEVEL '+l+' · '+tier.name.toUpperCase()+'</span><div class="ac-progress" aria-label="'+(data.xp%200)+' of 200 XP"><i style="width:'+pct+'%"></i></div><small>'+data.xp+' XP TOTAL</small></div>';}
 function cards(){return '<div class="ac-kpis"><div><strong>'+data.wins+'</strong><span>WINS</span></div><div><strong>'+data.titles+'</strong><span>CUPS</span></div><div><strong>'+data.practice+'</strong><span>DRILLS</span></div></div>';}
@@ -73,7 +88,7 @@ function practice(){return '<div class="ac-heading"><span class="ac-eyebrow">TRA
 function bracket(cup){return '<div class="ac-bracket">'+cup.rounds.map((r,i)=>'<div class="ac-round"><span class="ac-eyebrow">'+roundNames[i]+'</span>'+r.map(m=>'<div class="ac-match '+((m.a==='You'||m.b==='You')?'ac-your-match':'')+'"><span class="'+(m.winner===m.a&&m.a?'ac-winner':'')+'">'+E(m.a||'TBD')+'</span><span class="'+(m.winner===m.b&&m.b?'ac-winner':'')+'">'+E(m.b||'TBD')+'</span>'+(m.score?'<small>'+E(m.score)+'</small>':'')+'</div>').join('')+'</div>').join('')+'</div>';}
 function cup(){const c=data.cup;let active=c?.status==='active';let player=active?c.rounds[c.round]?.find(m=>m.a==='You'||m.b==='You'):null;let opponent=player?(player.a==='You'?player.b:player.a):null;return '<div class="ac-heading"><span class="ac-eyebrow">LOCAL AI TOURNAMENT</span><h1>Road to the crown.</h1><p>Win three singles matches. Other bracket results are simulated locally.</p></div><div class="ac-card"><div class="ac-row"><div><h2>Centre Court Cup</h2><p>8 players · 7 points · One game</p></div><span class="ac-tag">'+(active?'LIVE':c?.status==='won'?'CHAMPION':c?.status==='out'?'ELIMINATED':'OPEN')+'</span></div>'+(c?bracket(c):'')+(active?'<div class="ac-row ac-next"><div><span class="ac-eyebrow">'+roundNames[c.round]+'</span><h2>You vs '+E(opponent)+'</h2><p>'+names[Math.min(3,c.base+c.round)]+' CPU</p></div><button class="ac-primary" data-action="cup-match">PLAY ↗</button></div><button class="ac-quiet" data-action="cup-reset">Abandon cup</button>':'<div class="ac-grid">'+field('Starting difficulty','difficulty',names.map((n,i)=>[i,n]))+'</div><button class="ac-primary" data-action="cup-new">ENTER A NEW CUP ↗</button>')+'</div><div class="ac-card ac-row"><div><b>Champion bonus</b><p>200 XP · 150 coins</p></div><strong class="ac-money">✦</strong></div>';}
 function locker(){return '<div class="ac-heading"><span class="ac-eyebrow">ATHLETE CUSTOMIZATION</span><h1>Make your mark.</h1><p>Earn coins by playing. Equip gear for your next match.</p></div><div class="ac-locker-preview"><i style="--shirt:'+data.cosmetics.shirtColor+';--shoe:'+data.cosmetics.shoeColor+';--racket:'+data.cosmetics.racketColor+'"><b></b><em></em><span></span></i><div><span class="ac-eyebrow">CURRENT KIT</span><h2>Arena player</h2><p>Cosmetics only · No gameplay boost</p></div></div>'+[['shirtColor','Court shirts'],['shoeColor','Shoes'],['racketColor','Rackets']].map(([t,label])=>'<h2 class="ac-subtitle">'+label+'</h2><div class="ac-item-grid">'+items.filter(i=>i.type===t).map(i=>{const owned=data.owned.includes(i.id), equipped=data.cosmetics[t]===i.color;return '<button class="ac-item '+(equipped?'ac-equipped':'')+'" data-item="'+i.id+'" '+(equipped?'aria-pressed="true"':'aria-pressed="false"')+'><span class="ac-swatch" style="background:'+i.color+'"></span><strong>'+i.name+'</strong><small>'+(equipped?'✓ EQUIPPED':owned?'EQUIP':'✦ '+i.price)+'</small></button>';}).join('')+'</div>').join('');}
-function profile(){let h=data.history;return '<div class="ac-heading"><span class="ac-eyebrow">LOCAL PLAYER RECORD</span><h1>Your rise.</h1><p>Your progress is saved on this browser only.</p></div><div class="ac-card">'+statusCard()+cards()+'<div class="ac-row"><span>Win rate</span><b>'+((data.wins+data.losses)?Math.round(100*data.wins/(data.wins+data.losses)):0)+'%</b></div></div><h2 class="ac-subtitle">Recent sessions</h2><div class="ac-history">'+(h.length?h.map(r=>'<div class="ac-history-row"><span class="ac-history-icon '+(r.won?'won':'')+'">'+(r.mode==='practice'?'◎':r.won?'W':'L')+'</span><div><strong>'+E(r.mode==='practice'?'Training':(r.source==='cup'?'Cup':'Quick')+' · '+r.mode)+'</strong><small>'+E(r.opponent)+' · '+E(r.score||names[r.difficulty]||'Practice')+'</small></div><div class="ac-earned">+'+safeInt(r.xp)+' XP<br><small>+'+safeInt(r.coins)+' ✦</small></div></div>').join(''):'<div class="ac-card"><p>No sessions yet. Take the court to build your record.</p></div>')+'</div>';}
+function profile(){let h=data.history;return '<div class="ac-heading"><span class="ac-eyebrow">LOCAL PLAYER RECORD</span><h1>Your rise.</h1><p>Your progress is saved on this browser only.</p></div><div class="ac-card">'+statusCard()+cards()+'<div class="ac-row"><span>Win rate</span><b>'+((data.wins+data.losses)?Math.round(100*data.wins/(data.wins+data.losses)):0)+'%</b></div></div><div class="ac-card"><span class="ac-eyebrow">CLOUD LOCKER</span><h2>Save your progress</h2><p>Optional account · Keep playing as guest or transfer your local progress between devices.</p><button class="ac-secondary" data-action="cloud">MANAGE CLOUD BACKUP ↗</button></div><h2 class="ac-subtitle">Recent sessions</h2><div class="ac-history">'+(h.length?h.map(r=>'<div class="ac-history-row"><span class="ac-history-icon '+(r.won?'won':'')+'">'+(r.mode==='practice'?'◎':r.won?'W':'L')+'</span><div><strong>'+E(r.mode==='practice'?'Training':(r.source==='cup'?'Cup':'Quick')+' · '+r.mode)+'</strong><small>'+E(r.opponent)+' · '+E(r.score||names[r.difficulty]||'Practice')+'</small></div><div class="ac-earned">+'+safeInt(r.xp)+' XP<br><small>+'+safeInt(r.coins)+' ✦</small></div></div>').join(''):'<div class="ac-card"><p>No sessions yet. Take the court to build your record.</p></div>')+'</div>';}
 function render(){
  if(!root)return;
  const focus=document.activeElement?.dataset;const scroll=root.querySelector('.ac-content')?.scrollTop||0;
@@ -89,6 +104,7 @@ function click(e){const b=e.target.closest('button');if(!b||b.disabled)return;to
  if(b.dataset.drill){start({...prefs,mode:'practice',drill:b.dataset.drill,source:'training'});return;}
  if(b.dataset.item){const r=buy(data,b.dataset.item);if(r==='coins'){notify('Not enough coins. Play a match or claim your daily reward.');return;}persist();setCosmetics();notify('Gear equipped for your next match.');return;}
  switch(b.dataset.action){
+ case 'cloud':window.ArenaCloud?.open();break;
  case 'start':start({...prefs,source:'quick'});break;
  case 'online':window.ArenaMultiplayer?.open({...prefs});break;
  case 'claim':if(claim(data)){persist();notify('Daily reward: +30 coins and +10 XP!');}break;
@@ -105,7 +121,7 @@ function attach(){
  arena.on('matchStart',()=>hide());
  arena.on('matchEnd',finish);
  arena.on('drillUpdate',r=>{if(pending?.mode!=='practice')return;drillProgress=Math.max(drillProgress,typeof r==='number'?safeInt(r):normalize(r||{},pending).returns);});
- arena.on('menu',()=>{if(pending?.mode==='practice'&&drillProgress>0)finish({returns:drillProgress});pending=null;show();});window.ArenaCareer={show,hide,getState:()=>JSON.parse(JSON.stringify(data)),version:1};show();return true;
+ arena.on('menu',()=>{if(pending?.mode==='practice'&&drillProgress>0)finish({returns:drillProgress});pending=null;show();});window.ArenaCareer={show,hide,getState:()=>JSON.parse(JSON.stringify(data)),replaceState,previousBackup,version:1};show();return true;
 }
 function init(){if(attach())return;const wait=setInterval(()=>{if(attach())clearInterval(wait);},100);setTimeout(()=>clearInterval(wait),30000);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();

@@ -1,10 +1,106 @@
-/* Independent Supabase multiplayer transport. No simulated online opponents. */
+/* Independent Supabase multiplayer transport. Casual/unranked; no simulated opponents. */
+const actionSet=new Set(['shot','jump','lunge','dive','sprint','split']);
+const shotSet=new Set(['clear','forehand','backhand','drive','drop','net','smash']);
+// Core validates technique against named strokes; only a bounded identifier reaches it.
+function sanitizeArenaInput(payload,requireSeq=false) {
+  if(!payload||typeof payload!=='object'||Array.isArray(payload))return null;
+  if(requireSeq&&(!Number.isSafeInteger(payload.seq)||payload.seq<1))return null;
+  const out={};if(requireSeq)out.seq=payload.seq;
+  if(Number.isFinite(payload.moveX)&&Number.isFinite(payload.moveZ)){
+    const clamp=n=>Math.max(-1,Math.min(1,n));out.moveX=clamp(payload.moveX);out.moveZ=clamp(payload.moveZ);
+  }
+  if(actionSet.has(payload.action)){
+    if(payload.action!=='shot')out.action=payload.action;
+    else if(shotSet.has(payload.shot)&&Number.isFinite(payload.power)){
+      out.action='shot';out.shot=payload.shot;out.power=Math.max(.05,Math.min(1,payload.power));
+      if(typeof payload.technique==='string'&&/^[a-zA-Z][a-zA-Z0-9]{0,31}$/.test(payload.technique))out.technique=payload.technique;
+    }
+  }
+  return out.action||Object.hasOwn(out,'moveX')?out:null;
+}
+class LatestQueue {
+  constructor(send,{maxActions=0,maxAge=400,now=()=>Date.now()}={}) {
+    this.send=send;this.maxActions=maxActions;this.maxAge=maxAge;this.now=now;
+    this.latest=null;this.actions=[];this.inFlight=false;
+  }
+  enqueue(payload,discrete=false){
+    if(discrete&&this.maxActions){if(this.actions.length===this.maxActions)this.actions.shift().resolve(false);}
+    return new Promise(resolve=>{
+      const job={payload,resolve,at:this.now()};
+      if(discrete&&this.maxActions)this.actions.push(job);
+      else{this.latest?.resolve(false);this.latest=job;}
+      this.drain();
+    });
+  }
+  clear(){
+    for(const j of this.actions)j.resolve(false);this.actions=[];this.latest?.resolve(false);this.latest=null;
+    // Maintain inFlight across reset: no unbounded sends while underlying promise is stalled.
+  }
+  async drain(){
+    if(this.inFlight)return;
+    this.inFlight=true;
+    try{
+      while(this.actions.length||this.latest){
+        const job=this.actions.shift()||this.latest;if(job===this.latest)this.latest=null;
+        if(this.now()-job.at>this.maxAge){job.resolve(false);continue;}
+        try{job.resolve(await this.send(job.payload));}catch{job.resolve(false);}
+      }
+    }finally{this.inFlight=false;}
+  }
+}
+
 class ArenaNetwork {
-  constructor({client,arena=globalThis.Arena,onStatus=()=>{},onRoom=()=>{},onError=()=>{},pollMs=1200}={}) {
+  constructor({client,arena=globalThis.Arena,onStatus=()=>{},onRoom=()=>{},onError=()=>{},pollMs=1200,heartbeatMs=10000,autoReconnect=true}={}) {
     this.client=client; this.arena=arena; this.onStatus=onStatus; this.onRoom=onRoom; this.onError=onError; this.pollMs=pollMs;
-    this.inputSeq=0; this.sendFailures=0; this.channels=[]; this.subscribed=new Set(); this.expectedChannels=0; this.room=null; this.user=null; this.active=false; this.readyTransport=false; this.pollTimer=null; this.state=null; this.generation=0;
+    this.inputSeq=0; this.sendFailures=0;this.heartbeatMs=heartbeatMs;this.autoReconnect=autoReconnect;
+    this.lastHeartbeat=0;this.lastSnapshotAt=0;this.lastInputAt=new Map();this.clockBySlot=new Map();this.rateBySlot=new Map();this.repairDelay=1000;this.repairTimer=null;
+    this.snapshotQueue=new LatestQueue(payload=>this.send(this.stateChannel,'snapshot',payload),{maxAge:500});
+    this.inputQueue=new LatestQueue(payload=>this.send(this.inputChannel,'input',{...payload,seq:(this.inputSeq=Math.max(this.inputSeq+1,Date.now()*1000)),sentAt:Date.now()}),{maxActions:4,maxAge:450}); this.channels=[]; this.subscribed=new Set(); this.expectedChannels=0; this.room=null; this.user=null; this.active=false; this.readyTransport=false; this.pollTimer=null; this.state=null; this.generation=0;
   }
   status(state,message){this.state=state; this.onStatus(state,message);}
+  // Supabase can recover its socket itself; explicitly rebuild if it has not.
+  interrupted(message){
+    if(!this.room||this.closing||this.leaving)return;
+    this.readyTransport=false;this.lastHeartbeat=0;
+    this.snapshotQueue.clear();this.inputQueue.clear();
+    this.arena?.setNetworkConnected?.(false);
+    if(this.state!=='reconnecting')this.status('reconnecting',message);
+    this.scheduleRepair();
+  }
+  restored(){
+    if(!this.room||this.closing||this.leaving)return;
+    clearTimeout(this.repairTimer);this.repairTimer=null;this.readyTransport=true;this.sendFailures=0;this.repairDelay=1000;
+    this.lastSnapshotAt=Date.now();this.lastHeartbeat=0;this.arena?.setNetworkConnected?.(true);
+    this.status(this.active?'playing':'lobby',this.active?'Live match reconnected':'Live connection established');
+    this.onRoom(this.room,this.member,this.role);
+  }
+  scheduleRepair(){
+    if(!this.autoReconnect||this.repairTimer||this.repairPromise||this.leaving||!this.room)return;
+    this.repairTimer=setTimeout(async()=>{
+      this.repairTimer=null;
+      if(!this.room||this.readyTransport||this.leaving)return;
+      try{await this.ensureTransport(true);}catch(e){
+        this.onError(e);this.scheduleRepair();
+      }
+    },this.repairDelay);
+  }
+  acceptInput(slot,payload){
+    if(!this.active||!this.readyTransport||this.role!=='host'||![1,2,3].includes(slot)||!this.room.members.some(m=>m.slot===slot))return false;
+    const clean=sanitizeArenaInput(payload,true);if(!clean)return false;
+    const now=Date.now();
+    // Use relative clock lag to discard old traffic without requiring exact clock synchronization.
+    // This is a casual stale-input filter, not anti-cheat: sender timestamps can be falsified.
+    if(Number.isFinite(payload.sentAt)){
+      const offset=now-payload.sentAt,baseline=this.clockBySlot.get(slot);
+      if(baseline!==undefined&&offset-baseline>1800)return false;
+      this.clockBySlot.set(slot,Math.min(offset,baseline??offset));
+    }
+    let r=this.rateBySlot.get(slot);
+    if(!r||now-r.start>=1000){r={start:now,count:0,actions:0};this.rateBySlot.set(slot,r);}
+    if(++r.count>45||(clean.action&&++r.actions>12))return false;
+    if(clean.seq<=(this.lastInputAt.get(slot)??0))return false;
+    this.lastInputAt.set(slot,clean.seq);return this.arena.receiveInput(slot,clean);
+  }
   async auth(){
     let {data,error}=await this.client.auth.getSession(); if(error) throw error;
     if(!data.session){({data,error}=await this.client.auth.signInAnonymously()); if(error) throw error;}
@@ -22,33 +118,40 @@ class ArenaNetwork {
   }
   async enter(action,{name='Guest',mode='singles',options={},code='',isPublic=false}={}){
     if(this.room) throw Error('Leave your current room first');
+    if(this.leaving||this.setupInFlight||this.repairPromise)throw Error('Previous connection is still closing. Try again shortly.');
     this.status('connecting','Signing in as guest…');
     try {
       await this.auth();
       const args=action==='join'?{p_code:code.trim(),p_display_name:name}:{p_mode:mode,p_options:options,p_display_name:name,...(action==='create'?{p_public:isPublic}:{})};
       this.room=await this.rpc({join:'arena_join_room',create:'arena_create_room',matchmake:'arena_matchmake'}[action],args);
-      await this.setup();this.poll();return this.room;
+      if(this.room.status==='playing'&&this.room.members.some(m=>m.id===this.user.id&&m.slot===0)){
+        // A refreshed host has lost authoritative game state; never silently reset a live score.
+        await this.leave();throw Error('Host session restarted; the former match was closed. Create a fresh room.');
+      }
+      try{await this.setup();}catch(err){this.poll();this.interrupted('Live connection interrupted; retrying…');throw err;}this.poll();return this.room;
     }catch(err){this.status('error',err.message);throw err;}
   }
   async subscribe(topic,event,handler){
     const channel=this.client.channel(topic,{config:{private:true,broadcast:{self:false,ack:true}}});
     this.channels.push(channel);
-    if(event)channel.on('broadcast',{event},({payload})=>handler(payload));
+    if(event)channel.on('broadcast',{event},({payload})=>{if(this.channels.includes(channel)&&!this.closing&&!this.leaving)handler(payload);});
     await new Promise((resolve,reject)=>{
       let done=false;
       const timer=setTimeout(()=>{done=true;reject(Error('Realtime subscription timed out'));},12000);
       channel.subscribe(status=>{
+        if(!this.channels.includes(channel)||this.leaving)return;
         if(status==='SUBSCRIBED'){
-          clearTimeout(timer);this.subscribed.add(channel);if(!done){done=true;resolve();}if(this.room&&!this.closing&&this.expectedChannels&&this.subscribed.size===this.expectedChannels){this.readyTransport=true;this.status(this.active?'playing':'lobby',this.active?'Live match reconnected':'Live connection established');this.onRoom(this.room,this.member,this.role);}
+          clearTimeout(timer);this.subscribed.add(channel);if(!done){done=true;resolve();}if(this.room&&!this.closing&&this.expectedChannels&&this.subscribed.size===this.expectedChannels&&!this.repairPromise&&!this.setupInFlight)this.restored();
         } else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){
           clearTimeout(timer);this.subscribed.delete(channel);if(!done){done=true;reject(Error('Realtime unavailable: '+status));}
-          else if(this.room && !this.closing){this.readyTransport=false;this.status('reconnecting','Realtime reconnecting…');}
+          else if(this.room && !this.closing){this.interrupted('Realtime reconnecting…');}
         }
       });
     });return channel;
   }
   async setup(){
-    if(!this.room) throw Error('Missing room');
+    if(!this.room||this.leaving) throw Error('Missing room');
+    this.setupInFlight=true;try{
     this.member=this.room.members.find(m=>m.id===this.user.id);
     if(!this.member) throw Error('Not in room');
     this.role=this.member.slot===0?'host':'guest';
@@ -56,20 +159,24 @@ class ArenaNetwork {
     this.status('connecting','Connecting live game channel…');
     const topic='arena:'+this.room.code;
     this.stateChannel=await this.subscribe(topic+':state',this.role==='guest'?'snapshot':null,payload=>{
-      if(!this.active){this.pendingSnapshot=payload;return;}
-      this.arena.applySnapshot(payload);
+      if(!payload||typeof payload!=='object'||!Number.isSafeInteger(payload.seq))return;
+      this.lastSnapshotAt=Date.now();
+      if(!this.active){if(!this.pendingSnapshot||payload.seq>this.pendingSnapshot.seq)this.pendingSnapshot=payload;return;}
+      try{this.arena.applySnapshot(payload);}catch(e){this.onError(e);}
+
     });
+    if(this.leaving||!this.room)throw Error('Room left');
     if(this.role==='host'){
       let slots=this.room.mode==='doubles'?[1,2,3]:[1];
       await Promise.all(slots.map(slot=>this.subscribe(topic+':input:'+slot,'input',payload=>{
-        if(this.active) this.arena.receiveInput(slot,payload);
+        this.acceptInput(slot,payload);
       })));
     } else {
       this.inputChannel=await this.subscribe(topic+':input:'+this.member.slot,null);
     }
-    this.readyTransport=true;
-    this.status(this.active?'playing':'lobby',this.active?'Live match reconnected':'Live connection established');this.onRoom(this.room,this.member,this.role);
+    if(this.leaving||!this.room)throw Error('Room left');if(this.subscribed.size!==this.expectedChannels)throw Error('Not all live channels connected');this.restored();
     if(this.room.status==='playing') this.activate();
+    }finally{this.setupInFlight=false;}
   }
   poll(){
     clearTimeout(this.pollTimer);
@@ -77,29 +184,39 @@ class ArenaNetwork {
     const tick=async()=>{
       if(!this.room||gen!==this.generation)return;
       try {
-        const data=await this.rpc('arena_room_json',{p_code:this.room.code});
+        let data;
+        const now=Date.now();
+        if(now-this.lastHeartbeat>=this.heartbeatMs&&!this.heartbeatUnavailable){
+          try{data=await this.rpc('arena_heartbeat',{p_code:this.room.code,p_connected:this.readyTransport});this.lastHeartbeat=now;}
+          catch(e){if(/Could not find the function|PGRST202|function.*does not exist/i.test(e.message)){this.heartbeatUnavailable=true;this.onError(Error('Heartbeat migration not installed; room expiry disabled.'));}else throw e;}
+        }
+        if(data===undefined)data=await this.rpc('arena_room_json',{p_code:this.room.code});
         if(gen!==this.generation)return;
-        if(!data||data.status==='closed'){await this.leave(false);this.status('closed','Room closed by a player.');return;}
+        if(!data||data.status==='closed'){await this.leave(false);this.status('closed','Room closed or expired after a player disconnected.');return;}
         this.room=data;this.member=data.members.find(m=>m.id===this.user.id);this.onRoom(this.room,this.member,this.role);
+        if(!this.member){await this.leave(false);this.status('closed','You are no longer a member of this room.');return;}
         if(data.status==='playing'&&!this.active && this.readyTransport) this.activate();
-      } catch(e){this.status('error','Lobby connection failed: '+e.message);}
+        if(this.active&&this.role==='guest'&&this.readyTransport&&this.lastSnapshotAt&&now-this.lastSnapshotAt>10000)this.interrupted('No live game update received; retrying…');
+      } catch(e){this.onError(e);if(this.room)this.interrupted('Lobby connection interrupted; retrying…');}
       if(this.room&&gen===this.generation)this.pollTimer=setTimeout(tick,this.pollMs);
     };this.pollTimer=setTimeout(tick,this.pollMs);
   }
   async ensureTransport(force=false){
     if(this.readyTransport&&!force)return;
+    clearTimeout(this.repairTimer);this.repairTimer=null;
     if(this.repairPromise)return this.repairPromise;
     this.repairPromise=(async()=>{
       if(!this.room)throw Error('Join a room first');
-      this.readyTransport=false;this.sendFailures=0;this.status('reconnecting','Rebuilding live connection…');
+      this.readyTransport=false;this.lastHeartbeat=0;this.sendFailures=0;this.arena?.setNetworkConnected?.(false);this.snapshotQueue.clear();this.inputQueue.clear();this.status('reconnecting','Rebuilding live connection…');
       this.closing=true;
-      try{await Promise.all(this.channels.map(c=>this.client.removeChannel(c)));}finally{this.closing=false;}
-      this.channels=[];this.subscribed.clear();
+      const old=this.channels.splice(0);this.subscribed.clear();
+      try{await Promise.allSettled(old.map(c=>this.client.removeChannel(c)));}finally{this.closing=false;}
+      if(this.leaving||!this.room)throw Error('Room left');
       if(this.client.realtime?.disconnect)this.client.realtime.disconnect();
-      await this.auth();await this.setup();
+      await this.auth();if(this.leaving||!this.room)throw Error('Room left');await this.setup();
       if(!this.readyTransport)throw Error('Realtime connection not ready. Try reconnect again.');
     })();
-    try{await this.repairPromise;}finally{this.repairPromise=null;}
+    try{await this.repairPromise;}catch(e){this.repairDelay=Math.min(this.repairDelay*2,15000);throw e;}finally{this.repairPromise=null;if(!this.readyTransport)this.scheduleRepair();}
   }
   async ready(value=true){
     await this.ensureTransport();
@@ -116,26 +233,27 @@ class ArenaNetwork {
     try{
       this.arena.connectNetwork({
         role:this.role,localSlot:this.member.slot,remoteSlots:this.room.members.filter(m=>m.slot!==this.member.slot).map(m=>m.slot),
-        sendInput:payload=>{if(this.active&&this.role==='guest')return this.send(this.inputChannel,'input',{...payload,seq:++this.inputSeq});},
-        sendSnapshot:snapshot=>{if(this.active&&this.role==='host')return this.send(this.stateChannel,'snapshot',snapshot);}
+        sendInput:payload=>{if(this.active&&this.readyTransport&&this.role==='guest'){const clean=sanitizeArenaInput(payload);if(clean)return this.inputQueue.enqueue(clean,!!clean.action);}},
+        sendSnapshot:snapshot=>{if(this.active&&this.readyTransport&&this.role==='host')return this.snapshotQueue.enqueue(snapshot);}
+
       });
       this.arena.startMatch({...this.room.options,mode:this.room.mode,multiplayer:true});
-      if(this.role==='guest'&&this.pendingSnapshot){this.arena.applySnapshot(this.pendingSnapshot);this.pendingSnapshot=null;}
+      if(this.role==='guest'&&this.pendingSnapshot){try{this.arena.applySnapshot(this.pendingSnapshot);}catch(e){this.onError(e);}this.pendingSnapshot=null;}
       this.status('playing','Live match connected');this.onRoom(this.room,this.member,this.role);
     }catch(e){this.active=false;this.status('error',e.message);throw e;}
   }
   async send(channel,event,payload){
-    if(!channel||!this.readyTransport||!this.subscribed.has(channel))return;
-    try{const result=await channel.send({type:'broadcast',event,payload});if(result!=='ok')throw Error('Send failed: '+result);this.sendFailures=0;}
-    catch(e){this.onError(e);if(++this.sendFailures>=3&&this.readyTransport){this.readyTransport=false;this.status('reconnecting','Connection interrupted. Reconnect to continue.');}}
+    if(!channel||!this.readyTransport||!this.subscribed.has(channel))return false;
+    try{const result=await channel.send({type:'broadcast',event,payload});if(result!=='ok')throw Error('Send failed: '+result);if(!this.channels.includes(channel)||this.leaving)return false;this.sendFailures=0;return true;}
+    catch(e){if(!this.channels.includes(channel)||this.leaving)return false;this.onError(e);if(++this.sendFailures>=3&&this.readyTransport)this.interrupted('Connection interrupted; retrying…');return false;}
   }
   async leave(notify=true){
-    this.closing=true;this.generation++;clearTimeout(this.pollTimer);
+    this.leaving=true;this.closing=true;this.generation++;clearTimeout(this.pollTimer);clearTimeout(this.repairTimer);this.repairTimer=null;this.snapshotQueue.clear();this.inputQueue.clear();this.readyTransport=false;
     if(notify&&this.room){try{await this.rpc('arena_leave_room',{p_code:this.room.code});}catch(e){this.onError(e);}}
     this.active=false;this.readyTransport=false;
     if(this.arena?.disconnectNetwork)this.arena.disconnectNetwork();
-    await Promise.all(this.channels.map(c=>this.client.removeChannel(c)));
-    this.channels=[];this.subscribed.clear();this.expectedChannels=0;this.room=null;this.member=null;this.pendingSnapshot=null;this.role=null;this.closing=false;this.status('idle','Not in a room');this.onRoom(null,null,null);
+    await Promise.allSettled(this.channels.splice(0).map(c=>this.client.removeChannel(c)));
+    this.channels=[];this.subscribed.clear();this.expectedChannels=0;this.room=null;this.member=null;this.pendingSnapshot=null;this.role=null;this.inputSeq=0;this.rateBySlot.clear();this.lastInputAt.clear();this.clockBySlot.clear();this.lastHeartbeat=0;this.lastSnapshotAt=0;this.closing=false;this.leaving=false;this.status('idle','Not in a room');this.onRoom(null,null,null);
   }
 }
 async function createArenaNetwork(options={}){
@@ -148,5 +266,5 @@ async function createArenaNetwork(options={}){
   }
   return new ArenaNetwork({...options,client});
 }
-if(typeof module!=='undefined')module.exports={ArenaNetwork,createArenaNetwork};
+if(typeof module!=='undefined')module.exports={ArenaNetwork,createArenaNetwork,LatestQueue,sanitizeArenaInput};
 if(typeof window!=='undefined')window.ArenaNetwork={ArenaNetwork,createArenaNetwork};

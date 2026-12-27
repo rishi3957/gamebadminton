@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {ArenaNetwork}=require('./multiplayer.js');
+const {ArenaNetwork,LatestQueue,sanitizeArenaInput}=require('./multiplayer.js');
 function makeServer(){
  let room=null, chans=[];
  const clone=x=>JSON.parse(JSON.stringify(x));
@@ -15,7 +15,7 @@ function makeServer(){
      case 'arena_set_ready':m().ready=args.p_ready;break;
      case 'arena_start_room':if(m().slot!==0||room.members.length!==(room.mode==='singles'?2:4)||!room.members.every(m=>m.ready))return {error:{message:'Not ready'}};room.status='playing';break;
      case 'arena_leave_room':room.status='closed';break;
-     case 'arena_room_json':break;
+     case 'arena_room_json':case 'arena_heartbeat':break;
     }return {data:clone(room)};
    },
    channel(topic,config){
@@ -30,9 +30,9 @@ function makeServer(){
    },
    async removeChannel(c){chans=chans.filter(ch=>ch!==c);}
   };
- }return {client};
+ }return {client,channels:()=>chans};
 }
-function game(){let g={connects:[],starts:[],inputs:[],snapshots:[],disconnects:0};return Object.assign(g,{connectNetwork(c){g.connects.push(c);},startMatch(o){g.starts.push(o);},receiveInput(slot,payload){g.inputs.push([slot,payload]);},applySnapshot(snapshot){g.snapshots.push(snapshot);},disconnectNetwork(){g.disconnects++;}});}
+function game(){let g={connects:[],starts:[],inputs:[],snapshots:[],disconnects:0,connection:[]};return Object.assign(g,{connectNetwork(c){g.connects.push(c);},startMatch(o){g.starts.push(o);},receiveInput(slot,payload){g.inputs.push([slot,payload]);},applySnapshot(snapshot){g.snapshots.push(snapshot);},disconnectNetwork(){g.disconnects++;},setNetworkConnected(c){g.connection.push(c);}});}
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function waitFor(fn){for(let i=0;i<50;i++){if(fn())return;await delay(10);}throw Error('Timed out');}
 for(const mode of ['singles','doubles']) test(mode+' two-way live transport and authoritative slot routing',async()=>{
@@ -48,10 +48,15 @@ for(const mode of ['singles','doubles']) test(mode+' two-way live transport and 
   await waitFor(()=>players.every(p=>p.arena.starts.length===1));
   assert.equal(host.arena.starts[0].target,15);
   assert.deepEqual(host.arena.connects[0].remoteSlots,players.slice(1).map((_,i)=>i+1));
-  for(let i=1;i<players.length;i++)await players[i].arena.connects[0].sendInput({slot:99,seq:i});
-  assert.deepEqual(host.arena.inputs,players.slice(1).map((_,i)=>[i+1,{slot:99,seq:1}]));
-  await host.arena.connects[0].sendSnapshot({tick:1,score:[0,0]});
-  for(const p of players.slice(1))assert.deepEqual(p.arena.snapshots,[{tick:1,score:[0,0]}]);
+  for(let i=1;i<players.length;i++)await players[i].arena.connects[0].sendInput({slot:99,seq:i,moveX:.5,moveZ:0});
+  assert.deepEqual(host.arena.inputs.map(([slot,p])=>[slot,p.moveX,p.moveZ,Object.hasOwn(p,'slot')]),players.slice(1).map((_,i)=>[i+1,.5,0,false]));
+  const first=host.arena.inputs[0][1];
+  assert.equal(host.net.acceptInput(1,{...first,moveX:1}),false,'duplicate sequence rejected');
+  assert.equal(host.net.acceptInput(1,{seq:first.seq+1,moveX:1,moveZ:0,sentAt:Date.now()-5000}),false,'stale timed input rejected');
+  assert.equal(host.net.acceptInput(0,{seq:first.seq+2,moveX:1,moveZ:0}),false);
+  assert.equal(host.net.acceptInput(42,{seq:first.seq+2,moveX:1,moveZ:0}),false,'unoccupied slot rejected');
+  await host.arena.connects[0].sendSnapshot({seq:1,score:[0,0]});
+  for(const p of players.slice(1))assert.deepEqual(p.arena.snapshots,[{seq:1,score:[0,0]}]);
   await players[1].net.leave();
   await waitFor(()=>!host.net.room);
   assert.equal(host.arena.disconnects,1);
@@ -60,4 +65,47 @@ for(const mode of ['singles','doubles']) test(mode+' two-way live transport and 
 test('unconfigured deployment cannot fake a live match',async()=>{
  const {createArenaNetwork}=require('./multiplayer.js');
  await assert.rejects(()=>createArenaNetwork(),/not been configured/);
+});
+
+test('snapshot backlog coalesces to newest; clearing resolves every pending job',async()=>{
+ let release;const sent=[];const q=new LatestQueue(async p=>{sent.push(p);if(p===1)await new Promise(r=>release=r);return true;});
+ const first=q.enqueue(1), jobs=[];for(let n=2;n<=100;n++)jobs.push(q.enqueue(n));
+ assert.deepEqual(sent,[1]);assert.equal(q.latest.payload,100);assert.equal(q.actions.length,0);
+ release();assert.equal(await first,true);const result=await Promise.all(jobs);assert.equal(result.filter(Boolean).length,1);assert.deepEqual(sent,[1,100]);
+});
+test('action queue bounded, expired action dropped, no queue leak',async()=>{
+ let release, now=0;const sent=[];const q=new LatestQueue(async p=>{sent.push(p);if(p===1)await new Promise(r=>release=r);return true;},{maxActions:4,maxAge:100,now:()=>now});
+ const first=q.enqueue(1), jobs=[];for(let n=2;n<=15;n++)jobs.push(q.enqueue(n,true));jobs.push(q.enqueue(100));
+ assert.equal(q.actions.length,4);assert.equal(q.latest.payload,100);
+ now=500;release();assert.equal(await first,true);assert.equal((await Promise.all(jobs)).filter(Boolean).length,0);
+ assert.deepEqual(sent,[1]);assert.equal(q.latest,null);assert.equal(q.actions.length,0);q.clear();
+});
+test('sanitizes malformed, forged slot and out-of-range controls',()=>{
+ assert.equal(sanitizeArenaInput({action:'steal',moveX:Infinity,moveZ:0}),null);
+ assert.equal(sanitizeArenaInput({action:'shot',shot:'clear',power:1,seq:-1},true),null);
+ assert.deepEqual(sanitizeArenaInput({action:'shot',shot:'smash',power:100,technique:'<script>',moveX:3,moveZ:-4,slot:2}),{action:'shot',shot:'smash',power:1,moveX:1,moveZ:-1});
+ assert.deepEqual(sanitizeArenaInput({action:'split'}),{action:'split'});
+ assert.deepEqual(sanitizeArenaInput({action:'sprint'}),{action:'sprint'});
+});
+test('automatic reconnect rebuilds subscriptions without restarting active engine',async()=>{
+ const server=makeServer(), hgame=game(),ggame=game();
+ const h=new ArenaNetwork({client:server.client('h'),arena:hgame,pollMs:10});const g=new ArenaNetwork({client:server.client('g'),arena:ggame,pollMs:10});
+ try{
+  await h.enter('create');await g.enter('join',{code:h.room.code});
+  await h.ready();await g.ready();await h.start();await waitFor(()=>g.active);
+  g.repairDelay=10;
+  const prior=server.channels().filter(c=>c.id==='g');
+  prior[0].cb('CHANNEL_ERROR');assert.equal(g.readyTransport,false);assert.equal(ggame.connection.at(-1),false);
+  await waitFor(()=>g.readyTransport&&server.channels().filter(c=>c.id==='g').every(c=>!prior.includes(c)));
+  assert.equal(ggame.starts.length,1);assert.equal(ggame.connection.at(-1),true);
+  await hgame.connects[0].sendSnapshot({seq:3,score:[1,1]});assert.equal(ggame.snapshots.at(-1).seq,3);
+  await ggame.connects[0].sendInput({action:'sprint'});assert.equal(hgame.inputs.at(-1)[1].action,'sprint');
+ }finally{if(g.room)await g.leave(false);if(h.room)await h.leave(false);}
+});
+
+test('disconnect clears queued controls instead of replaying stale taps',async()=>{
+ let release;const sent=[];const q=new LatestQueue(async p=>{sent.push(p);if(p===1)await new Promise(r=>release=r);return true;},{maxActions:4});
+ const a=q.enqueue(1), b=q.enqueue(2,true),c=q.enqueue(3);
+ q.clear();assert.equal(await b,false);assert.equal(await c,false);assert.equal(q.inFlight,true);release();
+ await a;assert.deepEqual(sent,[1]);assert.equal(q.actions.length,0);assert.equal(q.latest,null);
 });
