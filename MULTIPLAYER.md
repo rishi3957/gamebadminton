@@ -1,0 +1,31 @@
+# OnlyBadminton Arena multiplayer integration
+
+This module uses actual Supabase Auth, PostgreSQL RPC and Realtime Broadcast. It does not replace unavailable opponents with bots or claim an offline match is online.
+
+## Deploy
+1. Create a **dedicated free-tier Supabase project** (not the existing OnlyBadminton production database). Enable anonymous sign-in in Authentication > Sign In / Providers. A CAPTCHA requirement may necessitate extending guest sign-in with a CAPTCHA token.
+2. In its SQL editor, apply `schema.sql` once. Use a fresh project, not another project's existing Realtime authorization policies (broader policies can override channel isolation). Set Realtime to private-only if available.
+3. Copy `arena-network-config.example.js` to `arena-network-config.js`; fill in project HTTPS URL and **publishable or anon** API key. Never use the service-role, secret, password, or personal access token. Include this script before transport.
+4. Add to the existing game:
+   ```html
+   <link rel="stylesheet" href="multiplayer.css">
+   <!-- end of body, after game core / before opening multiplayer -->
+   <script src="arena-network-config.js"></script>
+   <script src="multiplayer.js"></script>
+   <script src="multiplayer-ui.js"></script>
+   <button data-arena-online>Play online</button>
+   ```
+   Or call `window.ArenaMultiplayer.open({mode:'singles',target:15,games:1})` with the supported game's options. Call `ArenaMultiplayer.leave()` on game exit. Keep a button available during matches to open the room panel/disconnect.
+5. Game must expose `window.Arena.connectNetwork({role,localSlot,remoteSlots,sendInput,sendSnapshot})`, `startMatch(options)`, `receiveInput(slot,payload)`, `applySnapshot(snapshot)`, `disconnectNetwork()`. Host simulates physics, score and game rules; guest receives authoritative snapshots and sends local controls. Slots 0,2 are near side, 1,3 far side. Guest input routing is derived from its authenticated topic, not payload slot claims. Host must validate schemas, rates, movement limits, sequence numbers and match state; never trust payload contents.
+6. Test on two browsers with different anonymous sessions (private windows/profiles or separate devices). Create private singles room, join code, both ready, host start. Verify inputs and scores on both. For doubles repeat with four separate sessions. Public match searches for compatible lobby or creates one; players must still ready/start.
+
+## Test status
+`node --test multiplayer.test.cjs` passed 3 tests against an in-process mocked Supabase interface: 2-player, 4-player routing and snapshot delivery, readiness gate, closed-room cleanup and missing-config failure. SQL has not been executed against a database here; live Supabase network, RLS, device latency, quotas and auth need verification with a real project. The module is not ready to advertise verified live multiplayer until those checks pass.
+
+## Notes and limitations
+- Private (code-based) rooms are not strong invitations; a six-digit code can be guessed. Do not expose private information; rate-limit join traffic and restrict abuse through authenticated Edge Functions/CAPTCHA before public launch.
+- Host is trusted and can cheat. A ranked competitive game needs an authoritative server that independently validates inputs, physics, score and disconnects. This is suitable for casual guest matches, not trusted competitive ladders.
+- Guest snapshots are sent via realtime; core should send around 10–20 Hz, inputs on changes + periodic heartbeat, use buffering/interpolation and acknowledgements with timeout. Free-tier message and connection limits, latency and mobile performance must be measured. Snapshot delivery is not durable; no replay.
+- Lobby status is polled every 1.2s. A host or any player leaving a live game closes it. A network lapse shows an explicit error; rejoin manually rather than fake reconnection. Hard browser close may leave stale rooms or ready slots. Add heartbeat/expiry cleanup and authenticated abuse controls to production; do not treat the lobby as a ranked service.
+- Anonymous sessions persist in local storage. Multiple tabs sharing a browser profile represent the same identity; use separate browser profiles/private sessions.
+- The CDN is pinned to an SDK version; self-host bundled dependencies for predictable offline caching, review updates and CSP. Off-line vs AI does not need the network module.

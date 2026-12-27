@@ -1,0 +1,26 @@
+# Arena core integration (v1)
+
+The game is an ES module with a browser global `window.Arena`. Wait for the `arena-ready` window event, or use `window.Arena` if already initialized.
+
+## Career / training
+
+- `Arena.startMatch({mode, difficulty, target, games, camera, drill})` opens an actual game. Mode = singles, doubles, practice. Difficulty 0–3; target 7/15/21; games 1 or 3. Camera behind/action/tv/high/free. Drill tutorial/smash/net/defense.
+- `Arena.on(event, callback)` -> unsubscribe function. Events matchStart, point, matchEnd, drillUpdate, menu. Details are `Arena.getStats()`: matchId, mode, difficulty, target, games, gameNumber, points (two scores), gamesWon, won, totalHits, partnerHits, longestRally, topSmash, practiceFeeds, practiceReturns, drill, drillStreak, drillBest, drillFaults, durationMs, phase.
+- `Arena.setCosmetics({shirtColor,shoeColor,racketColor})` changes human player's visible kit; supply #RRGGBB only.
+- `Arena.openMenu()` returns to game setup. Do not leave a second overlay open while starting matches.
+
+## Multiplayer (transport-agnostic host-authority beta)
+
+Slots: 0 near player 1 (host), 1 far player 1, 2 near partner, 3 far partner. Host assigns authenticated, connected peers to slots. A slot not listed in remoteSlots remains AI-controlled (except host slot 0).
+
+- `Arena.connectNetwork({role:'host'|'guest',localSlot,remoteSlots,sendInput,sendSnapshot})` then `Arena.startMatch(options)` in both views.
+- Transport calls host's `Arena.receiveInput(slot,payload)`. Guest payload contains moveX/moveZ (normalized, local guest view) or action shot/jump/lunge/dive; shot in clear/forehand/backhand/drive/drop/net/smash, power [0.05,1], optional technique and monotonic seq.
+- Host sends authoritative snapshots about 20Hz. Transport calls guest `Arena.applySnapshot(snapshot)`; scores and coordinates are mirrored from the guest's own slot. Never accept snapshots from non-host or forward untrusted guest slot assignments.
+- `Arena.disconnectNetwork()` on room leave. Transport must ensure auth, room membership, host proof, sequencing, reconnect, rate limits, and handle backend availability.
+- This is an integration interface with tested simulated input/snapshots, not evidence of remote Supabase play. Real device/client tests required. Client host can cheat; ranked results need authoritative server validation for production.
+
+## Checks
+```sh
+node --check game.js
+node tests/core-regression.mjs
+```
