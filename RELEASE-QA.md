@@ -29,3 +29,9 @@ node tests/live-doubles-transport.cjs
 - Recorded last-rally tactical view (timeline, half/quarter speed) and stamina-limited sprint/split-step.
 - Existing automated regression suite passed after integration. Actual phone/3D visual comparison, long multiplayer match, and replay browser UI need verification.
 - V18 browser compatibility-renderer playtest: completed a real local 7-point singles match (1–7), hit 4 shots and longest rally 5 shots. Pause, tactical replay and timeline playback advanced; main menu Profile recorded the score and awarded +25 XP/+5 coins exactly once. This is actual UI play, not proof of WebGL or BGL parity.
+
+## V19–20 verification and remaining work
+- V19 Pages deployment built; dedicated live project migrations for cloud career and room liveness applied successfully, exact Pages auth redirect configured.
+- Cloud career RLS SQL rollback test passed: synthetic registered claims for two existing anonymous QA identities tested owner isolation, stale revision conflict and direct writes denied; anonymous writes denied. Email signup/delivery and account-device sync remain unverified (no real email sent).
+- Post-migration live two-engine match smoke produced 0–1 / 1–0 mirrored score, 95 synchronized sampled flight frames, zero errors. Actual four independent authenticated clients started doubles; three guests received the host score and host got all three input slots. These are automated clients, not a full 4-device match.
+- V20 refined tapered model meshes, directional movement, instanced net and dynamic scoreboard; existing core tests pass. Actual WebGL visual QA remains blocked in Arrow's cloud. A physical WebGL-enabled reference/playtest is required before exact reference parity can be claimed.

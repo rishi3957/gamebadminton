@@ -18,8 +18,8 @@ Open http://localhost:8080. WebGL renders the 3D arena; a Canvas compatibility r
 - Dual-thumb controls, portrait/landscape, five camera modes, no selection/zoom during gameplay.
 - Quadratic-drag shuttle trajectories, racket-contact zone and inverse kinematics, faults, physical flight telemetry.
 - Original procedural stadium, players and racket/shuttle geometry.
-- Four drills, local knockout tournament, virtual cosmetic shop, daily rewards, XP/history, recorded last-rally tactical replay.
-- Supabase guest multiplayer: private room codes, public casual matchmaking, singles and doubles. Browser-host authority is not suitable for competitive ranked results.
+- Four drills, local knockout tournament, virtual cosmetic shop, daily rewards, XP/history, recorded last-rally tactical replay, and optional account-backed cloud save/restore.
+- Supabase guest multiplayer (heartbeat, bounded message queues, reconnect): private room codes, public casual matchmaking, singles and doubles. Browser-host authority is not suitable for competitive ranked results.
 
 ## Verification and limits
 See [RELEASE-QA.md](RELEASE-QA.md), [INTEGRATION.md](INTEGRATION.md) and [MULTIPLAYER.md](MULTIPLAYER.md).
