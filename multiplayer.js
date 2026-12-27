@@ -2,7 +2,7 @@
 class ArenaNetwork {
   constructor({client,arena=globalThis.Arena,onStatus=()=>{},onRoom=()=>{},onError=()=>{},pollMs=1200}={}) {
     this.client=client; this.arena=arena; this.onStatus=onStatus; this.onRoom=onRoom; this.onError=onError; this.pollMs=pollMs;
-    this.inputSeq=0; this.channels=[]; this.room=null; this.user=null; this.active=false; this.readyTransport=false; this.pollTimer=null; this.state=null; this.generation=0;
+    this.inputSeq=0; this.channels=[]; this.subscribed=new Set(); this.expectedChannels=0; this.room=null; this.user=null; this.active=false; this.readyTransport=false; this.pollTimer=null; this.state=null; this.generation=0;
   }
   status(state,message){this.state=state; this.onStatus(state,message);}
   async auth(){
@@ -39,10 +39,10 @@ class ArenaNetwork {
       const timer=setTimeout(()=>{done=true;reject(Error('Realtime subscription timed out'));},12000);
       channel.subscribe(status=>{
         if(status==='SUBSCRIBED'){
-          clearTimeout(timer);if(!done){done=true;resolve();}
+          clearTimeout(timer);this.subscribed.add(channel);if(!done){done=true;resolve();}if(this.room&&!this.closing&&this.expectedChannels&&this.subscribed.size===this.expectedChannels){this.readyTransport=true;this.status(this.active?'playing':'lobby',this.active?'Live match reconnected':'Live connection established');this.onRoom(this.room,this.member,this.role);}
         } else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){
-          clearTimeout(timer);if(!done){done=true;reject(Error('Realtime unavailable: '+status));}
-          else if(this.room && !this.closing){this.readyTransport=false;this.status('error','Realtime disconnected. Leave the room and start a new match.');}
+          clearTimeout(timer);this.subscribed.delete(channel);if(!done){done=true;reject(Error('Realtime unavailable: '+status));}
+          else if(this.room && !this.closing){this.readyTransport=false;this.status('reconnecting','Realtime reconnecting…');}
         }
       });
     });return channel;
@@ -52,6 +52,7 @@ class ArenaNetwork {
     this.member=this.room.members.find(m=>m.id===this.user.id);
     if(!this.member) throw Error('Not in room');
     this.role=this.member.slot===0?'host':'guest';
+    this.expectedChannels=this.role==='host'?(this.room.mode==='doubles'?4:2):2;
     this.status('connecting','Connecting live game channel…');
     const topic='arena:'+this.room.code;
     this.stateChannel=await this.subscribe(topic+':state',this.role==='guest'?'snapshot':null,payload=>{
@@ -86,7 +87,7 @@ class ArenaNetwork {
     };this.pollTimer=setTimeout(tick,this.pollMs);
   }
   async ready(value=true){
-    if(!this.readyTransport)throw Error('Realtime is not connected');
+    if(!this.readyTransport)throw Error('Realtime is reconnecting. Try Ready again once connected.');
     this.room=await this.rpc('arena_set_ready',{p_code:this.room.code,p_ready:value});this.member=this.room.members.find(m=>m.id===this.user.id);this.onRoom(this.room,this.member,this.role);return this.room;
   }
   async start(){
@@ -119,7 +120,7 @@ class ArenaNetwork {
     this.active=false;this.readyTransport=false;
     if(this.arena?.disconnectNetwork)this.arena.disconnectNetwork();
     await Promise.all(this.channels.map(c=>this.client.removeChannel(c)));
-    this.channels=[];this.room=null;this.member=null;this.pendingSnapshot=null;this.role=null;this.closing=false;this.status('idle','Not in a room');this.onRoom(null,null,null);
+    this.channels=[];this.subscribed.clear();this.expectedChannels=0;this.room=null;this.member=null;this.pendingSnapshot=null;this.role=null;this.closing=false;this.status('idle','Not in a room');this.onRoom(null,null,null);
   }
 }
 async function createArenaNetwork(options={}){
@@ -128,7 +129,7 @@ async function createArenaNetwork(options={}){
     const config=globalThis.ARENA_SUPABASE_CONFIG;
     if(!config?.url||!config?.anonKey)throw Error('Online multiplayer has not been configured on this deployment.');
     const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
-    client=createClient(config.url,config.anonKey,{auth:{persistSession:true,storage:window.sessionStorage,storageKey:'arena-guest-auth'},realtime:{params:{eventsPerSecond:30}}});
+    client=createClient(config.url,config.anonKey,{auth:{persistSession:true,storage:window.sessionStorage,storageKey:'arena-guest-auth'},realtime:{worker:true,params:{eventsPerSecond:30}}});
   }
   return new ArenaNetwork({...options,client});
 }

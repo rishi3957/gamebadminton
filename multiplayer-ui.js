@@ -16,7 +16,7 @@
   const q=s=>overlay.querySelector(s);
   const status=q('.arena-online-status'),setup=q('.arena-online-setup'),lobby=q('.arena-online-lobby');
   let network=null,busy=false,matchOptions={};
-  const setStatus=(state,message)=>{status.textContent=message;status.dataset.state=state;if(state==='playing'&&overlay.open){window.ArenaCareer?.hide();overlay.close();}if(state==='closed'){window.Arena?.openMenu();if(!overlay.open)overlay.showModal();}if(state==='error'&&network?.active&&!overlay.open)overlay.showModal();};
+  const setStatus=(state,message)=>{status.textContent=message;status.dataset.state=state;if(state==='playing'&&overlay.open){window.ArenaCareer?.hide();overlay.close();}if(state==='closed'){window.Arena?.openMenu();if(!overlay.open)overlay.showModal();}if((state==='error'||state==='reconnecting')&&network?.active&&!overlay.open)overlay.showModal();};
   const renderRoom=(room,member,role)=>{
     setup.hidden=!!room;lobby.hidden=!room;
     if(!room)return;
