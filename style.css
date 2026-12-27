@@ -197,3 +197,31 @@ html,body{width:100%;height:100%;max-width:100%;overflow:hidden;overscroll-behav
  body:not(.mobile-ui) .callout{bottom:auto;top:132px;left:50%;font-size:12px;padding:7px 13px;pointer-events:none;max-width:70%}
  body:not(.mobile-ui) .formation-hud{top:18px;left:16px}
 }
+
+/* Desktop immersive play: the game remains operable with the mouse/keyboard.
+   Full clickable controls stay one button or B away. */
+.desktop-key-legend{display:none}
+.desk-keys{font-size:11px;font-weight:800;padding:0 10px}
+.mobile-ui .desk-keys,.mobile-ui .live-move,.mobile-ui .live-time{display:none}
+@media(min-width:701px) and (pointer:fine){
+ .desktop-immersive .scoreboard{top:14px;left:16px;transform:none;min-width:244px;border-radius:9px}
+ .desktop-immersive .scoreboard .side{min-width:76px;padding:7px 12px}
+ .desktop-immersive .scoreboard .side span{font-size:30px}
+ .desktop-immersive .scoreboard .scoremiddle{min-width:77px;padding:5px 8px}
+ .desktop-immersive .callout{top:15px;max-width:48%;left:57%;font-size:12px}
+ .desktop-immersive .telemetry{top:auto;bottom:16px;left:16px;right:auto;gap:5px;display:grid;grid-template-columns:repeat(3,max-content)}
+ .desktop-immersive .telemetry .energy{grid-column:span 2}
+ .desktop-immersive .telemetry div{padding:7px 10px;min-width:69px;background:#101a24de}
+ .desktop-immersive .shot-meter{left:auto;right:16px;bottom:16px;transform:none}
+ .desktop-immersive .formation-hud{top:125px}
+ .desktop-immersive .landingHint{display:none}
+ .desktop-immersive .controls,.desktop-immersive .bottom{display:none}
+ .desktop-immersive footer{padding:6px 16px}
+ .desktop-immersive .control-head{margin:0 0 5px}
+ .desktop-immersive .desktop-key-legend{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:10px;color:#a7b9c5;flex-wrap:wrap}
+ .desktop-key-legend b{font-size:10px;color:#eff5f8;border:1px solid #3d5160;border-radius:4px;padding:3px 5px;margin-right:3px}
+}
+@media(min-width:701px) and (pointer:fine){
+ body.desktop-immersive:not(.mobile-ui) .shot-meter{left:auto;right:16px;bottom:16px;transform:none}
+ body.desktop-immersive:not(.mobile-ui) .callout{top:15px;bottom:auto;left:57%;max-width:48%}
+}

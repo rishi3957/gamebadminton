@@ -20,6 +20,7 @@ async function core(i){const s='const {document,window,location,ResizeObserver,r
 // Exercise actual game engines + host snapshot and input APIs; no remote infra.
 // Deterministic shots and service placement for reproducible regressions.
 let seed=20261228;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+const target=process.env.ARENA_TARGET==='21'?21:7;
 for(const mode of ['singles','doubles']){
  const count=mode==='singles'?2:4;
  // Import with distinct module identities (each mode creates fresh core).
@@ -27,10 +28,10 @@ for(const mode of ['singles','doubles']){
  const [h,...guests]=engines,seq=Array(count).fill(0);
  h.api.connectNetwork({role:'host',localSlot:0,remoteSlots:guests.map((_,i)=>i+1)});
  for(let i=1;i<count;i++)engines[i].api.connectNetwork({role:'guest',localSlot:i,sendInput:input=>h.api.receiveInput(i,{...input,seq:++seq[i]})});
- for(const e of engines)e.api.startMatch({mode,target:7,difficulty:0,games:1});
+ for(const e of engines)e.api.startMatch({mode,target,difficulty:0,games:1});
  let results=Array(count).fill(0),served=new Set(),seenScores=new Set(),lastPoint=-1,frames=0;
  const disposers=engines.map((e,i)=>e.api.on('matchEnd',()=>results[i]++));
- for(;frames<20000;frames++){
+ for(;frames<40000;frames++){
    const before=h.api.getSnapshot();
    if(before.phase==='result')break;
    const snap=before;
@@ -56,7 +57,7 @@ for(const mode of ['singles','doubles']){
    assert.equal(own.totalHits,end.actors[i].hits,'own hits, not host stats');
    assert.equal(own.topSmash,end.actors[i].topSmash);
  }
- assert.ok(frames<20000,'match completed');assert.ok(seenScores.size>=8);assert.equal(served.size,count,'all player slots served');assert.ok(end.actors.slice(0,count).every(a=>a.hits>0),'all player slots returned shots');
+ assert.ok(frames<40000,'match completed');assert.ok(seenScores.size>=target+1);assert.ok(Math.max(...end.points)>=target);assert.equal(served.size,count,'all player slots served');assert.ok(end.actors.slice(0,count).every(a=>a.hits>0),'all player slots returned shots');
  console.log(mode,'FULL ENGINE MATCH PASS',{score:end.points,frames,served:[...served],hits:end.actors.slice(0,count).map(a=>a.hits),longest:end.longest,results});
  disposers.forEach(f=>f());for(const e of engines)e.api.disconnectNetwork();
 }

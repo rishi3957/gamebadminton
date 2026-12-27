@@ -21,10 +21,12 @@ const root=path.resolve(__dirname,'..');
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.waitForFunction(()=>!!window.Arena);
   assert.equal(await page.locator('#lite').innerText(),'LITE MODE','actual WebGL renderer');
-  await page.locator('[data-pref="target"]').selectOption('7');
+  const target=process.env.ARENA_TARGET==='21'?'21':'7';
+  await page.locator('[data-pref="target"]').selectOption(target);
+  await page.locator('[data-pref="footwork"]').selectOption('assist');
   await page.locator('.ac-primary[data-action="start"]').click();
   let served=-1,shotToken='',start=Date.now(),prev='';
-  while(Date.now()-start<240000){
+  while(Date.now()-start<(target==='21'?600000:240000)){
    const v=await page.evaluate(()=>Arena.getSnapshot()),sum=v.points[0]+v.points[1];
    if(v.points.join(':')!==prev){prev=v.points.join(':');console.log('3D score',prev);}
    if(v.phase==='result')break;

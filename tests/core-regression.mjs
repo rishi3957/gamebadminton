@@ -10,7 +10,7 @@ const shots=['backhand','forehand','drop','smash'].map(x=>{let b=new E();b.datas
 globalThis.document={...new E(),body:new E(),getElementById:get,createElement:()=>new E(),querySelector:()=>new E(),querySelectorAll:s=>s==='[data-mode]'?modes:s.includes('mobile')?shots:[],addEventListener:E.prototype.addEventListener,emit:E.prototype.emit};
 globalThis.window={addEventListener(){},devicePixelRatio:1};globalThis.location={search:'?lite=1'};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>1;globalThis.setInterval=()=>1;
 let src=fs.readFileSync(new URL('../game.js',import.meta.url),'utf8').replace("'./three.module.min.js'",JSON.stringify(new URL('../three.module.min.js',import.meta.url).href));
-src += '\nexport {begin,update,hit,launch,setMode,finishPoint,menu,score,players,shuttle,trajectory,sample,netCollision,legalLanding,serverActor,skillFor,formation,interceptPlan,atMarker,inContactWindow,tryHumanHit,clearMovement,arenaSnapshot,arenaStats,launchDrillFeed,alignRacketAtContact,beginStroke};export function state(){return {joyX,joyZ,joystickTouch,joystickPointer,queued,mode,phase,points:[...points],gamesWon:[...gamesWon],server,gameNumber,partnerHits,practiceReturns,practiceFeeds,totalHits,serverActor:serverActor().label,formation,flightFrom:flight?.from,flight:flight?{...flight,receiver:flight.receiver?.label}:null,receiver:flight?.receiver?.label,stamina}}';
+src += '\nexport {begin,update,hit,launch,setMode,finishPoint,menu,score,players,shuttle,trajectory,sample,netCollision,legalLanding,serverActor,skillFor,formation,interceptPlan,atMarker,inContactWindow,tryHumanHit,clearMovement,arenaSnapshot,arenaStats,launchDrillFeed,alignRacketAtContact,beginStroke,guestTick};export function state(){return {joyX,joyZ,joystickTouch,joystickPointer,queued,mode,phase,points:[...points],gamesWon:[...gamesWon],server,gameNumber,partnerHits,practiceReturns,practiceFeeds,totalHits,serverActor:serverActor().label,formation,flightFrom:flight?.from,flight:flight?{...flight,receiver:flight.receiver?.label}:null,receiver:flight?.receiver?.label,stamina}}';
 const m=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
 function assert(c,msg){if(!c)throw Error(msg)}
 
@@ -89,3 +89,46 @@ API.setNetworkConnected(true);m.update(.10);let continued=API.getSnapshot();
 assert(JSON.stringify(still.shuttle.position)!==JSON.stringify(continued.shuttle.position),'reconnection resumes host flight');
 API.disconnectNetwork();
 console.log('FOOTWORK AND NETWORK PAUSE PASS');
+
+// Standard 21-point scoring. Synthetic points directly exercise score rules,
+// not claims of full gameplay or official tournament timing.
+API.startMatch({mode:'singles',target:21,games:3,difficulty:0});
+let intervalCount=0;
+function award(side){
+ const st=API.getStats();if(['interval','nextgame','point'].includes(st.phase)){for(let i=0;i<110;i++)m.update(.03);}
+ const ready=m.state();assert(!['result','ending'].includes(ready.phase),'match unfinished before awarded point');
+ m.shuttle.position.set(0,2.0,3.2);
+ m.launch(0,'clear',false,m.players[0]);
+ m.finishPoint(side,'scoring fixture');
+ if(API.getStats().phase==='interval')intervalCount++;
+}
+for(let i=0;i<20;i++){award(0);award(1);}
+assert(API.getStats().gamesWon[0]===0,'20-all continues');
+award(0);assert(API.getStats().gamesWon[0]===0&&API.getStats().points[0]===21,'21–20 continues');
+award(0);assert(API.getStats().gamesWon[0]===1,'22–20 takes game');
+for(let i=0;i<29;i++){award(0);award(1);}
+award(1);assert(API.getStats().gamesWon[1]===1,'30–29 cap wins game');
+for(let i=0;i<21;i++)award(0);
+const scoring=API.getStats();
+assert(scoring.gamesWon[0]===2&&scoring.gamesWon[1]===1,'best of three');
+assert(JSON.stringify(scoring.gameScores)===JSON.stringify([[22,20],[29,30],[21,0]]),'all completed game scores recorded');
+assert(intervalCount===3,'first 11-point interval once per game');
+for(let i=0;i<100;i++)m.update(.03);
+assert(API.getStats().phase==='result','deciding game finishes match');
+console.log('21-POINT SCORING PASS',API.getStats().gameScores, 'intervals',intervalCount);
+
+// Guest visuals interpolate between authoritative snapshots without changing
+// the actual local slot coordinate used for score/state verification.
+API.connectNetwork({role:'host',localSlot:0,remoteSlots:[1]});API.startMatch({mode:'singles',target:7});
+m.hit('clear');m.update(.1);
+const oldView=API.getSnapshot(),nextView=JSON.parse(JSON.stringify(oldView));
+nextView.seq++;nextView.actors[1].x+=.7;nextView.actors[1].swingAge=.25;nextView.actors[1].swingMode='dry';
+API.connectNetwork({role:'guest',localSlot:1,sendInput:()=>{}});API.startMatch({mode:'singles',target:7});
+assert(API.applySnapshot(oldView),'guest initial snap');
+const beforeX=m.players[0].root.position.x;
+assert(API.applySnapshot(nextView),'new guest target');const exactX=m.players[0].x;
+assert(Math.abs(exactX+nextView.actors[1].x)<1e-8,'authoritative actor coordinate immediately applied');
+assert(Math.abs(m.players[0].root.position.x-beforeX)<1e-8,'visual coordinate does not jump');
+m.guestTick(.03);assert(Math.abs(m.players[0].root.position.x-exactX)<Math.abs(beforeX-exactX),'guest visual interpolates toward target');
+API.disconnectNetwork();
+console.log('GUEST VISUAL SMOOTHING PASS');
