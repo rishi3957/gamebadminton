@@ -38,3 +38,22 @@ node tests/live-doubles-transport.cjs
 - V20 published HTTP 200 and browser observed version V20. Forced portrait/landscape mobile previews both showed working court-overlay control layout, including sprint/split and short/flick serve; short serve launched actual doubles flight. This is desktop cloud layout simulation, not a physical touchscreen.
 - V20 Cloud Locker UI opens from Profile and Continue as guest preserves local play. No real signup submitted.
 - Expanded core regression proves reachable doubles receiver is YOU; human return succeeds (65 frames), AI partner hit count 0; stamina costs/cooldowns and host-flight pause/restart on local transport reconnect pass.
+
+## V21 multiplayer full-match, browser WebGL, and performance QA
+- Equalized online guest footwork, charge/timing error, individual stamina/cooldowns, contact pose, and receiver/point HUD. Host snapshot carries per-slot hit/smash counts and match metadata, mirrored for each guest. Tested stale input rejection.
+- Independent engine regression ran complete 7-point singles **3–7**, return shots 19/20, longest rally 5, result event once for each client. Doubles **3–7**, all four players served; return shots 7/4/12/16, longest rally 5, one result per client.
+- Real dedicated Supabase, independent QA clients: complete actual engine singles match **3–7**, 19/20 returns, 5-shot rally, 75.8s; doubles **3–7**, 7/4/12/16 returns, 5-shot rally, 77.2s. Every peer's final score and personal shot totals matched, and each received one match-end event. Test rooms closed on completion. These were real network connections and complete game logic, driven by automated clients, not four physical humans/devices.
+- Found an alternative local headless Chromium with software WebGL. Actual 3D view rendered; a complete match played using original UI and keyboard controls before static batching: **7–5**, sixteen returns, five-shot longest rally, result displayed. Using software rendering, FPS varied (9 FPS at final); physical GPU/device performance not proven.
+- Static arena and racket strings batched by material and physics stepped at <=1/60 s within a frame; core/transport/full-engine tests pass, post-batch 3D view renders successfully. Repeat full UI match on next published build.
+- Original BGL home loaded through the alternative browser, using system trust store and media blocking. Interactive reference comparison remains in progress; no exact visual/feel parity claim. BGL's 3D model/sport UI, official 21-point rules, ranked and online competition remain distinct verification gates.
+
+Repeat:
+```sh
+node tests/full-match-regression.mjs
+# optional one full match per mode: test backend only, no loop/load testing
+npm install --no-save --no-package-lock @supabase/supabase-js@2.49.4
+node tests/live-full-match.mjs singles
+node tests/live-full-match.mjs doubles
+# optional installed Playwright and Chromium
+node tests/browser-3d-smoke.cjs
+```
