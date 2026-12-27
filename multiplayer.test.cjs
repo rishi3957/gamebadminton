@@ -109,3 +109,14 @@ test('disconnect clears queued controls instead of replaying stale taps',async()
  q.clear();assert.equal(await b,false);assert.equal(await c,false);assert.equal(q.inFlight,true);release();
  await a;assert.deepEqual(sent,[1]);assert.equal(q.actions.length,0);assert.equal(q.latest,null);
 });
+
+test('casual receipt converts guest score to canonical side and never awards rating',async()=>{
+ const calls=[],updates=[];
+ const net=new ArenaNetwork({client:{},arena:{},resultReceipts:true,onResult:r=>updates.push(r)});
+ net.room={code:'123456'};net.member={slot:1};net.active=true;
+ net.rpc=async(name,p)=>{calls.push([name,p]);if(name==='arena_submit_match_receipt')return {status:'pending',count:1,expected:2,ranked:false};return {status:'agreed',count:2,expected:2,submitted:true,ranked:false,gameScores:[[21,19],[18,21],[22,20]]};};
+ await net.submitResult({phase:'result',matchId:'fixture',gameScores:[[19,21],[21,18],[20,22]]});
+ assert.deepEqual(calls[0],['arena_submit_match_receipt',{p_code:'123456',p_match_id:'fixture',p_game_scores:[[21,19],[18,21],[22,20]]}]);
+ assert.equal(updates.at(-1).status,'pending');await net.checkResult();
+ assert.equal(updates.at(-1).status,'agreed');assert.equal(updates.at(-1).ranked,false);
+});

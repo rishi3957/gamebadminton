@@ -14,7 +14,7 @@ function env(){
  window:{addEventListener(){},devicePixelRatio:1}, location:{search:'?lite=1'},ResizeObserver:class{observe(){}},requestAnimationFrame:()=>1,setInterval:()=>1};
 }
 globalThis.__arenaTestEnv=Array.from({length:4},env);
-const source=fs.readFileSync(base+'/game.js','utf8').replace("'./three.module.min.js'",JSON.stringify(pathToFileURL(base+'/three.module.min.js').href));
+const source=fs.readFileSync(base+'/game.js','utf8').replace("'./three.module.min.js'",JSON.stringify(pathToFileURL(base+'/three.module.min.js').href)).replace("'./assets/athlete-head.js'",JSON.stringify(pathToFileURL(base+'/assets/athlete-head.js').href));
 async function core(i){const s='const {document,window,location,ResizeObserver,requestAnimationFrame,setInterval}=globalThis.__arenaTestEnv['+i+'];\n'+source+'\nexport {update,hit,finishPoint,players,guestTick,launch};export const api=window.Arena;';return import('data:text/javascript;base64,'+Buffer.from(s).toString('base64'));}
 
 // Exercise actual game engines + host snapshot and input APIs; no remote infra.

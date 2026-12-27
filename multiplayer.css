@@ -10,3 +10,4 @@
 .arena-online-code{letter-spacing:2px;color:#94b5c4;font-size:12px}.arena-online-code strong{font-size:28px;color:#70ebcb;margin-left:10px;font-variant-numeric:tabular-nums}
 .arena-online ul{padding:0;list-style:none;margin:12px 0;display:grid;gap:7px}.arena-online li{display:flex;align-items:center;justify-content:space-between;gap:9px;border-radius:10px;background:#132a36;padding:12px}.arena-online li b{color:#8aa7ba;font-size:11px;white-space:nowrap}.arena-online li b[data-ready=true]{color:#70ebcb}
 .arena-online [hidden]{display:none!important}
+.online-result-status{border:1px solid #48646a;background:#12272d;color:#cde8d4!important;border-radius:8px;padding:9px 12px;font-size:12px!important;line-height:1.45!important}

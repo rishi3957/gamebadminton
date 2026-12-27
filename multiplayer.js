@@ -50,8 +50,8 @@ class LatestQueue {
 }
 
 class ArenaNetwork {
-  constructor({client,arena=globalThis.Arena,onStatus=()=>{},onRoom=()=>{},onError=()=>{},pollMs=1200,heartbeatMs=10000,autoReconnect=true}={}) {
-    this.client=client; this.arena=arena; this.onStatus=onStatus; this.onRoom=onRoom; this.onError=onError; this.pollMs=pollMs;
+  constructor({client,arena=globalThis.Arena,onStatus=()=>{},onRoom=()=>{},onError=()=>{},onResult=()=>{},resultReceipts=false,pollMs=1200,heartbeatMs=10000,autoReconnect=true}={}) {
+    this.client=client; this.arena=arena; this.onStatus=onStatus; this.onRoom=onRoom; this.onError=onError; this.onResult=onResult;this.resultReceipts=!!resultReceipts;this.resultState=null;this.resultPayload=null;this.resultPromise=null;this.lastResultCheck=0;this.resultUnsubscribe=null;this.resultErrors=0;this.pollMs=pollMs;
     this.inputSeq=0; this.sendFailures=0;this.heartbeatMs=heartbeatMs;this.autoReconnect=autoReconnect;
     this.lastHeartbeat=0;this.lastSnapshotAt=0;this.lastInputAt=new Map();this.clockBySlot=new Map();this.rateBySlot=new Map();this.repairDelay=1000;this.repairTimer=null;
     this.snapshotQueue=new LatestQueue(payload=>this.send(this.stateChannel,'snapshot',payload),{maxAge:500});
@@ -192,14 +192,36 @@ class ArenaNetwork {
         }
         if(data===undefined)data=await this.rpc('arena_room_json',{p_code:this.room.code});
         if(gen!==this.generation)return;
-        if(!data||data.status==='closed'){await this.leave(false);this.status('closed','Room closed or expired after a player disconnected.');return;}
+        if(!data||data.status==='closed'){if(this.resultPayload)await this.checkResult();await this.leave(false);this.status('closed','Room closed or expired after a player disconnected.');return;}
         this.room=data;this.member=data.members.find(m=>m.id===this.user.id);this.onRoom(this.room,this.member,this.role);
         if(!this.member){await this.leave(false);this.status('closed','You are no longer a member of this room.');return;}
         if(data.status==='playing'&&!this.active && this.readyTransport) this.activate();
+        if(this.resultPayload&&now-this.lastResultCheck>3000)await this.checkResult();
         if(this.active&&this.role==='guest'&&this.readyTransport&&this.lastSnapshotAt&&now-this.lastSnapshotAt>10000)this.interrupted('No live game update received; retrying…');
       } catch(e){this.onError(e);if(this.room)this.interrupted('Lobby connection interrupted; retrying…');}
       if(this.room&&gen===this.generation)this.pollTimer=setTimeout(tick,this.pollMs);
     };this.pollTimer=setTimeout(tick,this.pollMs);
+  }
+  emitResult(record){this.resultState=record;this.onResult(record);}
+  async submitResult(stats){
+    if(!this.resultReceipts||!this.room||!this.member||!this.active||stats?.phase!=='result')return;
+    if(this.resultPromise)return this.resultPromise;
+    const code=this.room.code,slot=this.member.slot;
+    if(typeof stats.matchId!=='string'||!Array.isArray(stats.gameScores)||!stats.gameScores.length)return;
+    this.resultPayload={p_code:code,p_match_id:stats.matchId,p_game_scores:stats.gameScores.map(score=>slot%2?[...score].reverse():[...score])};
+    this.emitResult({status:'submitting'});
+    this.resultPromise=this.rpc('arena_submit_match_receipt',this.resultPayload).then(r=>{if(this.room?.code===code){this.resultErrors=0;this.emitResult(r||{status:'unavailable'});}return r;}).catch(e=>{if(this.room?.code===code){this.resultErrors++;this.emitResult({status:this.resultErrors>=5?'unavailable':'retry',message:e.message});}this.onError(e);return null;}).finally(()=>{this.resultPromise=null;});
+    return this.resultPromise;
+  }
+  async checkResult(){
+    if(!this.resultPayload||!this.room||this.resultPromise||['agreed','disputed','closed_unconfirmed','unavailable'].includes(this.resultState?.status))return;
+    const code=this.room.code;this.lastResultCheck=Date.now();
+    try{
+      const r=await this.rpc('arena_match_receipt',{p_code:code});
+      if(this.room?.code!==code)return;
+      if(r?.submitted){this.resultErrors=0;this.emitResult(r);}
+      else if(this.resultPayload){const again=await this.rpc('arena_submit_match_receipt',this.resultPayload);if(this.room?.code===code){this.resultErrors=0;this.emitResult(again||{status:'unavailable'});}}
+    }catch(e){if(this.room?.code===code){this.resultErrors++;this.emitResult({status:this.resultErrors>=5?'unavailable':'retry',message:e.message});}}
   }
   async ensureTransport(force=false){
     if(this.readyTransport&&!force)return;
@@ -231,6 +253,8 @@ class ArenaNetwork {
     if(!this.arena?.connectNetwork||!this.arena?.startMatch)throw Error('Game does not support multiplayer integration');
     this.active=true;
     try{
+      this.resultUnsubscribe?.();this.resultPayload=this.resultState=null;this.lastResultCheck=0;this.resultErrors=0;
+      if(this.resultReceipts&&this.arena.on)this.resultUnsubscribe=this.arena.on('matchEnd',stats=>{void this.submitResult(stats);});
       this.arena.connectNetwork({
         role:this.role,localSlot:this.member.slot,remoteSlots:this.room.members.filter(m=>m.slot!==this.member.slot).map(m=>m.slot),
         sendInput:payload=>{if(this.active&&this.readyTransport&&this.role==='guest'){const clean=sanitizeArenaInput(payload);if(clean)return this.inputQueue.enqueue(clean,!!clean.action);}},
@@ -249,8 +273,9 @@ class ArenaNetwork {
   }
   async leave(notify=true){
     this.leaving=true;this.closing=true;this.generation++;clearTimeout(this.pollTimer);clearTimeout(this.repairTimer);this.repairTimer=null;this.snapshotQueue.clear();this.inputQueue.clear();this.readyTransport=false;
+    if(this.resultPromise)await Promise.race([this.resultPromise,new Promise(resolve=>setTimeout(resolve,1500))]);
     if(notify&&this.room){try{await this.rpc('arena_leave_room',{p_code:this.room.code});}catch(e){this.onError(e);}}
-    this.active=false;this.readyTransport=false;
+    this.active=false;this.readyTransport=false;this.resultUnsubscribe?.();this.resultUnsubscribe=null;this.resultPayload=null;
     if(this.arena?.disconnectNetwork)this.arena.disconnectNetwork();
     await Promise.allSettled(this.channels.splice(0).map(c=>this.client.removeChannel(c)));
     this.channels=[];this.subscribed.clear();this.expectedChannels=0;this.room=null;this.member=null;this.pendingSnapshot=null;this.role=null;this.inputSeq=0;this.rateBySlot.clear();this.lastInputAt.clear();this.clockBySlot.clear();this.lastHeartbeat=0;this.lastSnapshotAt=0;this.closing=false;this.leaving=false;this.status('idle','Not in a room');this.onRoom(null,null,null);
@@ -264,7 +289,7 @@ async function createArenaNetwork(options={}){
     const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
     client=createClient(config.url,config.anonKey,{auth:{persistSession:true,storage:window.sessionStorage,storageKey:'arena-guest-auth'},realtime:{worker:true,params:{eventsPerSecond:30}}});
   }
-  return new ArenaNetwork({...options,client});
+  return new ArenaNetwork({resultReceipts:globalThis.ARENA_SUPABASE_CONFIG?.resultReceipts===true,...options,client});
 }
 if(typeof module!=='undefined')module.exports={ArenaNetwork,createArenaNetwork,LatestQueue,sanitizeArenaInput};
 if(typeof window!=='undefined')window.ArenaNetwork={ArenaNetwork,createArenaNetwork};

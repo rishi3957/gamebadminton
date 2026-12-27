@@ -18,13 +18,13 @@ function env(){
  window:{addEventListener(){},devicePixelRatio:1}, location:{search:'?lite=1'},ResizeObserver:class{observe(){}},requestAnimationFrame:()=>1,setInterval:()=>1};
 }
 globalThis.__arenaTestEnv=Array.from({length:4},env);
-const source=fs.readFileSync(base+'/game.js','utf8').replace("'./three.module.min.js'",JSON.stringify(pathToFileURL(base+'/three.module.min.js').href));
+const source=fs.readFileSync(base+'/game.js','utf8').replace("'./three.module.min.js'",JSON.stringify(pathToFileURL(base+'/three.module.min.js').href)).replace("'./assets/athlete-head.js'",JSON.stringify(pathToFileURL(base+'/assets/athlete-head.js').href));
 async function core(i){const s='const {document,window,location,ResizeObserver,requestAnimationFrame,setInterval}=globalThis.__arenaTestEnv['+i+'];\n'+source+'\nexport {update,hit,finishPoint,players,guestTick,launch};export const api=window.Arena;';return import('data:text/javascript;base64,'+Buffer.from(s).toString('base64'));}
 
 
 // One bounded full casual game against the dedicated test project. Creates
 // anonymous QA identities and closes the room. Do not loop or load-test.
-const mode=process.argv[2]==='doubles'?'doubles':'singles';
+const mode=process.argv[2]==='doubles'?'doubles':'singles',receipts=process.env.ARENA_RECEIPT==='1';
 const cfg=fs.readFileSync(base+'/arena-network-config.js','utf8');
 const url=process.env.ARENA_SUPABASE_URL||cfg.match(/url:"([^"]+)"/)[1],key=process.env.ARENA_SUPABASE_PUBLISHABLE_KEY||cfg.match(/anonKey:"([^"]+)"/)[1];
 let seed=20261228;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -34,7 +34,7 @@ try{
  const count=mode==='doubles'?4:2;
  for(let i=0;i<count;i++){
    const engine=await core(i),client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false},realtime:{params:{eventsPerSecond:20}}});
-   const net=new ArenaNetwork({client,arena:engine.api,heartbeatMs:10000,onError:e=>{console.log('transport error',i,e.message);}});
+   const net=new ArenaNetwork({client,arena:engine.api,resultReceipts:receipts,heartbeatMs:10000,onError:e=>{console.log('transport error',i,e.message);}});
    peers.push({engine,client,net,results:0});
    engine.api.on('matchEnd',()=>peers[i].results++);
  }
@@ -74,5 +74,10 @@ try{
    assert.deepEqual(a.points,points);assert.equal(a.phase,'result');assert.equal(peers[i].results,1);assert.equal(a.totalHits,end.actors[i].hits);
  }
  assert.ok(seen.size>=7);
+ if(receipts){
+   for(let i=0;i<30&&!peers.every(p=>p.net.resultState?.status==='agreed');i++)await sleep(300);
+   for(const p of peers){const rec=await p.net.rpc('arena_match_receipt',{p_code:h.net.room.code});assert.equal(rec.status,'agreed');assert.equal(rec.count,count);assert.equal(rec.ranked,false);assert.deepEqual(rec.gameScores,end.gameScores);}
+   console.log('LIVE CASUAL RECEIPT AGREED',JSON.stringify({count,gameScores:end.gameScores,ranked:false}));
+ }
  console.log('LIVE COMPLETE',JSON.stringify({mode,score:end.points,hits:end.actors.slice(0,count).map(a=>a.hits),longest:end.longest,ticks,results:peers.map(p=>p.results),durationMs:Date.now()-start}));
 }finally{for(const p of peers.reverse()){await p.net.leave().catch(()=>{});p.client.realtime.disconnect();}}

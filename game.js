@@ -1,4 +1,5 @@
 import * as THREE from './three.module.min.js';
+import {athleteHeadGeometry} from './assets/athlete-head.js';
 const $=id=>document.getElementById(id);
 let canvas=$('court'); const stage=$('stage');
 const mobileUI=document.body.classList.contains('mobile-ui');
@@ -23,7 +24,7 @@ const cyl=(x,y,z,r1,r2,h,m,p=scene,n=12)=>mesh(new THREE.CylinderGeometry(r1,r2,
 scene.add(new THREE.HemisphereLight(0xceecff,0x243b43,1.85));
 const key=new THREE.DirectionalLight(0xfff2d9,3.1);key.position.set(1,13,6);scene.add(key);
 const fill=new THREE.DirectionalLight(0x83ceff,1.4);fill.position.set(-7,6,-6);scene.add(fill);
-const rimLight=new THREE.DirectionalLight(0xc5ff8b,1.0);rimLight.position.set(7,8,-10);scene.add(rimLight);
+const rimLight=new THREE.DirectionalLight(0xb9d8f8,.83);rimLight.position.set(7,8,-10);scene.add(rimLight);
 const led=new THREE.MeshBasicMaterial({color:0xb8ff72}),blueLED=new THREE.MeshBasicMaterial({color:0x249bb3}),lightLED=new THREE.MeshBasicMaterial({color:0xe9fbff});
 const seatColors=[mat(0x172b39),mat(0x203e46),mat(0x142b3c),mat(0x242938)];
 const concrete=mat(0x192531,.89), railMat=mat(0x486271,.36), trimMat=mat(0x0f2029,.48);
@@ -158,8 +159,8 @@ function contourGeometry(profile,segments=28,weights=null){
 function limb(parent,upper,lower,rad1,rad2,material,skin){
  const g=new THREE.Bone();parent.add(g);const elbow=new THREE.Bone();elbow.position.y=-upper;g.add(elbow);
  const leg=upper>.35,profile=leg?[
-  [.025,.074,.083],[-.022,.112,.095],[-.10,.116,.101,-.005],[-.19,.104,.088,-.006],[-.26,.091,.077],[-.28,.084,.072],
-  [-.36,.071,.067,-.003],[-.42,.065,.061,-.008],[-.475,.079,.069,.012],[-.55,.087,.082,.013],[-.64,.070,.065,.01],[-.73,.050,.048,0],[-.83,.045,.044,0]
+  [.025,.074,.083],[-.022,.112,.095],[-.10,.108,.096,-.005],[-.19,.104,.088,-.006],[-.26,.091,.077],[-.28,.084,.072],
+  [-.36,.071,.067,-.003],[-.42,.065,.061,-.008],[-.475,.079,.069,.012],[-.55,.081,.076,.013],[-.64,.070,.065,.01],[-.73,.050,.048,0],[-.83,.045,.044,0]
  ]:[
   [.015,.049,.051],[-.025,.077,.075],[-.095,.082,.076,-.004],[-.15,.073,.064,-.005],[-.17,.064,.058],
   [-.22,.061,.057,-.005],[-.29,.050,.048],[-.34,.061,.054,.005],[-.40,.057,.049,.006],[-.48,.045,.040],[-.55,.035,.033]
@@ -179,32 +180,61 @@ function player(shirt,skin,side){
 
  const root=new THREE.Group();scene.add(root);const shoeMaterial=M.shoe.clone(),racketMaterial=M.metal.clone();
  const body=new THREE.Group();root.add(body);body.position.y=.94;
- const hips=mesh(new THREE.SphereGeometry(.20,16,10),M.short,0,.045,0,body);hips.scale.set(1.05,.72,.72);
+ mesh(contourGeometry([[-.108,.10,.091],[-.065,.169,.116],[.015,.196,.133],[.082,.190,.128],[.118,.158,.109]],32),M.short,0,0,0,body);
  const profile=[[.085,.145,.105],[.13,.185,.126],[.21,.175,.117],[.31,.182,.13],[.42,.219,.143,-.007,.012],[.50,.247,.138],[.55,.244,.125],[.60,.153,.088],[.63,.078,.067]];
- const torso=mesh(contourGeometry(profile,40),shirt,0,0,0,body);
- const collar=mesh(new THREE.TorusGeometry(.081,.012,8,24),M.short,0,.624,0,body);collar.rotation.x=Math.PI/2;
- cyl(0,.656,0,.066,.071,.11,skin,body);
- const faceProfile=[[.692,.035,.047,-.035],[.713,.069,.075,-.016,.011],[.745,.103,.098,-.003,.013],[.780,.122,.113,0,.013],[.822,.124,.119,.002,.007],[.866,.121,.121,.008],[.906,.095,.095,.014],[.929,.048,.046,.012],[.937,.001,.001,.01]];
- mesh(contourGeometry(faceProfile,40),skin,0,0,0,body);
- // Narrow tapered hairline and swept crown, modelled rather than a helmet.
- let hairGeometry=new THREE.SphereGeometry(.129,32,16,0,Math.PI*2,0,Math.PI*.57);
- const hp=hairGeometry.getAttribute('position');for(let i=0;i<hp.count;i++){const z=hp.getZ(i),x=hp.getX(i),y=hp.getY(i);hp.setXYZ(i,x*.99,y*.67+(z<0?Math.max(0,-z)*.11:0),z*1.01+.014);}hairGeometry.computeVertexNormals();
- mesh(hairGeometry,M.hair,0,.869,0,body);
- const sideHair=sphere(0,.833,.071,.113,M.hair,body);sideHair.scale.set(1.06,.72,.66);
- for(let q of [-1,1]){
-  let ear=sphere(q*.122,.786,.006,.025,skin,body);ear.scale.set(.46,1.34,.85);
-  let eye=sphere(q*.047,.815,-.116,.017,M.white,body);eye.scale.set(1,.38,.34);
-  let iris=sphere(q*.047,.815,-.122,.009,M.hair,body);iris.scale.set(.7,.74,.32);
-  let brow=box(q*.047,.833,-.119,.036,.007,.009,M.hair,body);brow.rotation.z=q*.09;
+ const torsoGeo=contourGeometry(profile,40),shirtPositions=torsoGeo.getAttribute('position'),shirtColors=[];
+ for(let i=0;i<shirtPositions.count;i++){
+  const x=Math.abs(shirtPositions.getX(i)),y=shirtPositions.getY(i),z=Math.abs(shirtPositions.getZ(i));
+  const panel=THREE.MathUtils.smoothstep(x,.16,.22)*(1-THREE.MathUtils.smoothstep(y,.48,.58))*(1-THREE.MathUtils.smoothstep(z,.05,.14));
+  const crease=.025*Math.sin(y*57+x*19);const shade=1-.23*panel+crease;shirtColors.push(shade,shade,shade);
  }
- const nose=sphere(0,.787,-.128,.020,skin,body);nose.scale.set(.76,1.3,1.21);
- const lips=box(0,.744,-.114,.041,.004,.008,mat(0x89594e),body);lips.rotation.x=-.07;
+ torsoGeo.setAttribute('color',new THREE.Float32BufferAttribute(shirtColors,3));shirt.vertexColors=true;
+ const torso=mesh(torsoGeo,shirt,0,0,0,body);
+ const collar=mesh(new THREE.TorusGeometry(.091,.012,8,24),M.short,0,.624,0,body);collar.rotation.x=Math.PI/2;
+ // Custom derivative head mesh (CC0 anatomical base, Arena proportions).
+ // Per-athlete materials, haircut and face details are built in this scene.
+ const headGeo=athleteHeadGeometry(THREE,'face'),pos=headGeo.getAttribute('position'),colors=[];
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+  const lip=Math.exp(-(((y-.755)/.011)**2)-((x/.036)**4))*Math.max(0,Math.min(1,(-z-.073)*34));
+  const beard=Math.exp(-(((y-.728)/.028)**2)-((x/.084)**2))*Math.max(0,Math.min(1,(-z-.047)*18))*(side===1?.025:.105);
+  const underEye=Math.exp(-(((y-.801)/.013)**2)-(((Math.abs(x)-.047)/.021)**2))*Math.max(0,Math.min(1,(-z-.068)*24))*.065;
+  const brow=Math.exp(-(((y-(.834+.04*(Math.abs(x)-.043)))/.0038)**2)-(((Math.abs(x)-.049)/.025)**4))*Math.max(0,Math.min(1,(-z-.067)*27))*.61;
+  colors.push(1-beard-underEye*.54-brow,1-lip*.27-beard-underEye-brow,1-lip*.13-beard-underEye*.7-brow);
+ }
+ headGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ const faceMat=skin.clone();faceMat.vertexColors=true;faceMat.roughness=.79;
+ // Analytic haircut evaluated per fragment: smooth boundary even over the
+ // relatively low-density scalp, without any copied photo/texture.
+ faceMat.onBeforeCompile=shader=>{
+  shader.uniforms.hairVariant={value:side===1?0:.07};
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 arenaHeadPosition;').replace('#include <begin_vertex>','#include <begin_vertex>\narenaHeadPosition=position;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 arenaHeadPosition;\nuniform float hairVariant;').replace('#include <color_fragment>',`#include <color_fragment>
+   vec3 q=arenaHeadPosition;
+   float yy=(q.y-.663)/.1066+5.86,zz=.65-q.z/.126;
+   float line=7.32+.51*clamp((zz+.16)/1.55,0.,1.)+.075*abs(q.x/.141)+hairVariant;
+   float hair=smoothstep(line-.04,line+.045,yy);
+   float grain=.94+.035*sin(q.x*840.+q.z*360.+q.y*100.)+.025*sin(q.x*240.-q.z*460.);
+   diffuseColor.rgb*=mix(1.,.085+.04*grain,hair);
+  `);
+ };
+ faceMat.customProgramCacheKey=()=> 'arena-close-crop-v1';
+ const head=mesh(headGeo,faceMat,0,0,0,body);head.scale.x=side===1?1.01:.96;
+ // Close-cropped painted scalp follows the continuous source surface rather
+ // than floating above the skull; compact original eye materials.
+ const eyeWhite=mat(0xcac7bc,.48),irisMat=mat(side===1?0x493723:0x32271d,.38);
+ for(const sign of [-1,1]){
+  const ex=sign*.0435,ey=.815,ez=-.0715;
+  const eyeball=sphere(ex,ey,ez,.019,eyeWhite,body);eyeball.scale.set(1,.78,.98);
+  const iris=sphere(ex,ey,-.0885,.008,irisMat,body);iris.scale.set(.84,.91,.30);
+  const pupil=sphere(ex,ey,-.091,.0044,M.black,body);pupil.scale.z=.31;
+ }
  // Panelled jersey, trim at shoulders, number on back.
  const panelMat=shirt.clone();panelMat.color.multiplyScalar(.62);
- for(let side of [-1,1]){const strip=box(side*.18,.36,0,.027,.41,.243,panelMat,body);strip.rotation.z=side*-.08;const trim=box(side*.13,.54,-.123,.12,.021,.013,M.white,body);trim.rotation.z=side*.19;}
+ for(let side of [-1,1]){const trim=box(side*.13,.54,-.123,.10,.012,.009,M.white,body);trim.rotation.z=side*.19;}
  const crest=mesh(new THREE.CircleGeometry(.032,10),M.white,-.09,.46,-.169,body);crest.rotation.y=Math.PI;
  if(renderer){const jersey=document.createElement('canvas');jersey.width=128;jersey.height=128;const jc=jersey.getContext('2d');jc.clearRect(0,0,128,128);jc.fillStyle='#16282e';jc.font='bold 70px Arial';jc.textAlign='center';jc.fillText(side===1?'07':'18',64,78);jc.font='bold 16px Arial';jc.fillText('ARENA',64,105);const jt=new THREE.CanvasTexture(jersey);const jmesh=mesh(new THREE.PlaneGeometry(.23,.23),new THREE.MeshBasicMaterial({map:jt,transparent:true,depthWrite:false}),0,.37,.163,body);}
- const arms=[-1,1].map(s=>{const a=limb(body,.29,.26,.073,.054,shirt,skin);a.g.position.set(s*.23,.526,0);a.g.rotation.z=s*.23;
+ const arms=[-1,1].map(s=>{const a=limb(body,.29,.26,.073,.054,shirt,skin);a.g.position.set(s*.218,.532,0);a.g.rotation.z=s*.23;const shoulder=sphere(0,-.025,0,.074,shirt,a.g);shoulder.scale.set(.94,.91,.93);
   const cuff=cyl(0,-.147,0,.070,.068,.023,panelMat,a.g);
   const hand=sphere(0,-.28,-.004,.041,skin,a.elbow);hand.scale.set(.83,1.30,.69);
   const thumb=sphere(s*.025,-.259,-.017,.019,skin,a.elbow);thumb.scale.set(.76,1.35,.64);
@@ -299,7 +329,7 @@ function resetPositions(){jumpLeft=lungeLeft=diveLeft=sprintLeft=splitLeft=0;str
  for(const p of players){p.swing=p.swingAge=p.vx=p.vz=0;p.relativeYaw=0;p.motion=null;p.netMotion=null;p.stroke='ready';p.lastTactic=null;p.tacticalRun=0;}}
 function positionBird(){let p=serverActor();shuttle.position.set(p.x+.15,1.25,p.z-p.side*.33);shuttle.quaternion.identity();birdShadow.position.set(shuttle.position.x,.055,shuttle.position.z);marker.visible=markerFill.visible=false;}
 function ready(){phase='ready';flight=null;$('flightMetrics').textContent='SHUTTLE —';activeCharge=null;meter('READY',.58,null,'Reach the ring • time your hit');queued=null;rally=0;if(mode==='practice')server=1;pointTimer=humanServing()?0:.95;resetPositions();if(bhMode)setBackhandMode(false);positionBird();score();message(humanServing()?(mobileUI?'Your serve • choose Short or Flick':'Your serve • left click short / right click long'):server===0&&mode==='doubles'?'Partner is serving…':mode==='practice'?'New feed • get ready':'Rival is serving…');hud(humanServing()?'YOUR SERVE':server===0?'PARTNER SERVE':'RECEIVE','Get ready');setFormation('SERVICE POSITION');}
-function begin(){elapsedGame=0;lastMotionPaint=-1;matchStartedAt=Date.now();matchId=String(matchStartedAt)+'-'+Math.random().toString(36).slice(2,8);drillStreak=drillBest=drillFaults=0;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;rightServer=[human,cpu];lastTeamReceiver=null;server=0;best=longest=rally=totalHits=partnerHits=practiceReturns=practiceFeeds=0;paused=false;clearMovement();target=+$('target').value;difficulty=+$('difficulty').value;gamesMax=+$('games').value;cameraMode=$('cameraMode').value;viewYaw=0;viewTilt=0;setMode(selectedMode);setStamina(100);for(const c of remoteControls.values()){c.energy=100;c.hits=0;c.topSmash=0;c.shot=null;c.x=c.z=0;c.boostUntil=c.boostCooldown=c.jumpUntil=c.lungeUntil=c.lungeCooldown=c.manualUntil=0;}resize();$('setup').classList.add('hidden');$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');ready();arenaEmit('matchStart',arenaStats());}
+function begin(){$('onlineResultStatus').hidden=true;elapsedGame=0;lastMotionPaint=-1;matchStartedAt=Date.now();matchId=String(matchStartedAt)+'-'+Math.random().toString(36).slice(2,8);drillStreak=drillBest=drillFaults=0;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;rightServer=[human,cpu];lastTeamReceiver=null;server=0;best=longest=rally=totalHits=partnerHits=practiceReturns=practiceFeeds=0;paused=false;clearMovement();target=+$('target').value;difficulty=+$('difficulty').value;gamesMax=+$('games').value;cameraMode=$('cameraMode').value;viewYaw=0;viewTilt=0;setMode(selectedMode);setStamina(100);for(const c of remoteControls.values()){c.energy=100;c.hits=0;c.topSmash=0;c.shot=null;c.x=c.z=0;c.boostUntil=c.boostCooldown=c.jumpUntil=c.lungeUntil=c.lungeCooldown=c.manualUntil=0;}resize();$('setup').classList.add('hidden');$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');ready();arenaEmit('matchStart',arenaStats());}
 function menu(){if(network){window.ArenaMultiplayer?.leave();disconnectNetwork();}clearMovement();paused=false;phase='menu';flight=null;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;rightServer=[human,cpu];lastTeamReceiver=null;server=0;best=rally=0;setStamina(100);setMode(selectedMode);resetPositions();positionBird();score();$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');$('setup').classList.remove('hidden');hud('WAITING TO START','Choose a mode to begin');message('Ready to play?');arenaEmit('menu',arenaStats());}
 function finishPoint(winner,reason){
  if(phase!=='flight')return;clearMovement();longest=Math.max(longest,rally);flight=null;queued=null;marker.visible=markerFill.visible=false;phase='point';pointTimer=1.25;
@@ -987,8 +1017,33 @@ function guestTick(dt){
  }
  if(performance.now()-lastNetSent>(mode==='doubles'?125:85)){lastNetSent=performance.now();const x=joyX+(moveKeys.has('right')?1:0)-(moveKeys.has('left')?1:0),z=joyZ+(moveKeys.has('down')?1:0)-(moveKeys.has('up')?1:0);network.sendInput?.({assist,moveX:clamp(x*Math.cos(actualYaw)+z*Math.sin(actualYaw),-1,1),moveZ:clamp(z*Math.cos(actualYaw)-x*Math.sin(actualYaw),-1,1)});}
 }
+let avatarScene=null;
+function drawAvatarPreview(target){
+ if(!renderer||phase!=='menu'||!target||typeof target.getContext!=='function')return false;
+ const ctx=target.getContext('2d');if(!ctx||!canvas.width||!canvas.height)return false;
+ if(!avatarScene){
+  avatarScene=new THREE.Scene();avatarScene.background=new THREE.Color(0x132b39);
+  avatarScene.add(new THREE.HemisphereLight(0xe3f0ff,0x263845,2.1));
+  const key=new THREE.DirectionalLight(0xfff1db,3.1);key.position.set(-2,4,-3);avatarScene.add(key);
+  const rim=new THREE.DirectionalLight(0x89d4ef,2);rim.position.set(2,3,2);avatarScene.add(rim);
+  const disc=mesh(new THREE.CylinderGeometry(.83,.87,.06,48),mat(0x193e49,.72),0,-.04,0,avatarScene);
+ }
+ const p=human,cam=new THREE.PerspectiveCamera(35,canvas.width/canvas.height,.1,65);
+ const wide=target.width>target.height;
+ cam.position.set(.55,wide?1.52:1.65,wide?-3.15:-3.72);cam.lookAt(0,wide?1.24:1.01,0);
+ const parent=p.root.parent,originalPosition=p.root.position.clone(),originalRotation=p.root.quaternion.clone(),tag=p.nameTag?.visible;
+ try{
+  avatarScene.add(p.root);p.root.position.set(0,0,0);p.root.rotation.set(0,.20,0);if(p.nameTag)p.nameTag.visible=false;
+  renderer.render(avatarScene,cam);
+  const desired=target.width/target.height,source=canvas.width/canvas.height;
+  const sw=source>desired?canvas.height*desired:canvas.width,sh=source>desired?canvas.height:canvas.width/desired;
+  ctx.clearRect(0,0,target.width,target.height);
+  ctx.drawImage(canvas,(canvas.width-sw)/2,(canvas.height-sh)/2,sw,sh,0,0,target.width,target.height);
+  return true;
+ }catch{return false;}finally{parent.add(p.root);p.root.position.copy(originalPosition);p.root.quaternion.copy(originalRotation);if(p.nameTag)p.nameTag.visible=tag;}
+}
 function setCosmetics(o={}){const color=(mat,value)=>{if(typeof value==='string'&&/^#[a-fA-F0-9]{6}$/.test(value))mat.color.set(value);};color(M.player,o.shirtColor);color(human.shoeMaterial,o.shoeColor);color(human.racketMaterial,o.racketColor);if(/^#[a-fA-F0-9]{6}$/.test(o.shirtColor||''))human.cosmeticColor=o.shirtColor;if(/^#[a-fA-F0-9]{6}$/.test(o.shoeColor||''))human.cosmeticShoe=o.shoeColor;if(/^#[a-fA-F0-9]{6}$/.test(o.racketColor||''))human.cosmeticRacket=o.racketColor;}
-const ArenaAPI={version:1,startMatch:startExternalMatch,on(name,fn){if(typeof fn!=='function')return()=>{};if(!arenaListeners.has(name))arenaListeners.set(name,new Set());arenaListeners.get(name).add(fn);return()=>arenaListeners.get(name)?.delete(fn);},getStats:arenaStats,getSnapshot:arenaSnapshot,setCosmetics,openMenu:menu,connectNetwork,receiveInput,applySnapshot,disconnectNetwork,setNetworkConnected};
+const ArenaAPI={version:1,startMatch:startExternalMatch,on(name,fn){if(typeof fn!=='function')return()=>{};if(!arenaListeners.has(name))arenaListeners.set(name,new Set());arenaListeners.get(name).add(fn);return()=>arenaListeners.get(name)?.delete(fn);},getStats:arenaStats,getSnapshot:arenaSnapshot,setCosmetics,drawAvatarPreview,openMenu:menu,connectNetwork,receiveInput,applySnapshot,disconnectNetwork,setNetworkConnected};
 if(typeof window!=='undefined'){window.Arena=ArenaAPI;try{window.dispatchEvent(new CustomEvent('arena-ready',{detail:ArenaAPI}));}catch{}}
 
 menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimationFrame(tick);

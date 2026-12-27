@@ -16,7 +16,12 @@
   const q=s=>overlay.querySelector(s);
   const status=q('.arena-online-status'),setup=q('.arena-online-setup'),lobby=q('.arena-online-lobby');
   let network=null,busy=false,matchOptions={};
-  const setStatus=(state,message)=>{status.textContent=message;status.dataset.state=state;if(state==='playing'&&overlay.open){window.ArenaCareer?.hide();overlay.close();}if(state==='closed'){window.Arena?.openMenu();if(!overlay.open)overlay.showModal();}if((state==='error'||state==='reconnecting')&&network?.active&&!overlay.open)overlay.showModal();};
+  const setStatus=(state,message)=>{status.textContent=message;status.dataset.state=state;if(state==='playing'&&overlay.open){window.ArenaCareer?.hide();overlay.close();}if(state==='closed'&&window.Arena?.getStats?.()?.phase!=='result'){window.Arena?.openMenu();if(!overlay.open)overlay.showModal();}if((state==='error'||state==='reconnecting')&&network?.active&&!overlay.open)overlay.showModal();};
+  const renderResult=record=>{
+    const el=document.getElementById('onlineResultStatus');if(!el)return;el.hidden=false;
+    const state=record?.status;
+    el.textContent=state==='agreed'?'Result agreed by all '+record.expected+' players · casual match receipt':state==='disputed'?'Players reported different scores · result not confirmed':state==='closed_unconfirmed'?'Room closed before every player confirmed · no result receipt':state==='pending'?'Waiting for score agreement · '+record.count+'/'+record.expected+' players':state==='submitting'?'Recording casual result…':state==='retry'?'Result agreement pending · reconnect to retry':'Result receipt unavailable · casual match only';
+  };
   const renderRoom=(room,member,role)=>{
     setup.hidden=!!room;lobby.hidden=!room;
     if(!room)return;
@@ -35,7 +40,7 @@
     if(busy)return;
     busy=true;const el=q('[data-action='+action+']');if(el)el.setAttribute('aria-busy','true');
     try {
-      if(!network)network=await window.ArenaNetwork.createArenaNetwork({onStatus:setStatus,onRoom:renderRoom,onError:e=>console.error('Arena online:',e.message)});
+      if(!network)network=await window.ArenaNetwork.createArenaNetwork({onStatus:setStatus,onRoom:renderRoom,onResult:renderResult,onError:e=>console.error('Arena online:',e.message)});
       if(action==='ready')await network.ready(!network.member.ready);
       else if(action==='start')await network.start();
       else if(action==='reconnect')await network.ensureTransport(true);

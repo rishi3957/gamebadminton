@@ -126,3 +126,36 @@
 #arena-career .ac-content{touch-action:pan-y;background:none}
 #arena-career button{touch-action:manipulation}
 #arena-career select{touch-action:manipulation;font-size:16px}
+
+/* Original stadium-inspired hub; real rendered athlete on Quick Play and Locker. */
+#arena-career{background:radial-gradient(ellipse at 78% -15%,#17394a 0,transparent 48%),#080f18;--ac-border:#273b49;--ac-muted:#a2b5c2}
+#arena-career .ac-card,#arena-career .ac-status,#arena-career .ac-wallet,#arena-career .ac-item,#arena-career .ac-history-row{background:#101c28}
+#arena-career .ac-shell{max-width:1280px}
+#arena-career .ac-hero{position:relative;isolation:isolate;min-height:270px;overflow:hidden;background:linear-gradient(120deg,#101f2b 6%,#153c3d 66%,#0c202c 100%);border:1px solid #2f545a}
+#arena-career .ac-hero-copy{position:relative;z-index:2;max-width:60%;pointer-events:none}
+#arena-career .ac-hero h1{font-weight:920;letter-spacing:-.055em;font-style:italic}
+#arena-career .ac-hero-caption{display:block;font-size:.65rem;letter-spacing:.12em;font-weight:850;color:#a9c3c5;margin-top:18px}
+#arena-career .ac-avatar{display:none;max-width:100%;height:auto;border-radius:0;pointer-events:none}
+#arena-career .ac-avatar-ready{display:block}
+#arena-career .ac-hero-avatar{position:absolute;right:0;top:0;bottom:0;width:49%;height:100%;object-fit:cover;object-position:center;border-radius:0;mask-image:linear-gradient(90deg,transparent 0,#000 26%);z-index:1}
+#arena-career .ac-hero:has(.ac-avatar-ready) .ac-hero-art{display:none}
+#arena-career .ac-locker-avatar{width:142px;height:180px;object-fit:cover;border:1px solid #365664;border-radius:10px;flex-shrink:0;background:#0c2634}
+#arena-career .ac-locker-preview:has(.ac-avatar-ready)>i{display:none}
+#arena-career .ac-online-card{border-color:#3a615f}
+@media(min-width:900px) and (min-height:600px){
+ #arena-career .ac-shell{grid-template-columns:minmax(0,1fr) 285px;grid-template-rows:auto auto 1fr auto;grid-template-areas:"header header" "nav nav" "content side" "toast toast";gap:16px}
+ #arena-career .ac-header{grid-area:header}
+ #arena-career .ac-nav{grid-area:nav;position:static;padding:7px;background:#101b26;gap:8px}
+ #arena-career .ac-nav button{border-radius:6px;font-size:.82rem;letter-spacing:.02em;font-weight:800}
+ #arena-career .ac-content{grid-area:content}
+ #arena-career .ac-side{grid-area:side}
+ #arena-career .ac-toast{grid-area:toast}
+}
+@media(max-width:760px){
+ #arena-career .ac-hero{min-height:215px}
+ #arena-career .ac-hero-copy{max-width:70%}
+ #arena-career .ac-hero-avatar{width:53%;mask-image:linear-gradient(90deg,transparent,#000 38%)}
+ #arena-career .ac-hero-caption{font-size:.57rem;margin-top:12px}
+ #arena-career .ac-nav button{font-size:.57rem}
+}
+#arena-career .ac-locker-preview>div .ac-eyebrow{position:static;width:auto;height:auto;display:block;border:0;left:auto;top:auto;margin:0 0 5px}
