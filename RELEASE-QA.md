@@ -28,3 +28,4 @@ node tests/live-doubles-transport.cjs
 ## V18 additions (under verification)
 - Recorded last-rally tactical view (timeline, half/quarter speed) and stamina-limited sprint/split-step.
 - Existing automated regression suite passed after integration. Actual phone/3D visual comparison, long multiplayer match, and replay browser UI need verification.
+- V18 browser compatibility-renderer playtest: completed a real local 7-point singles match (1–7), hit 4 shots and longest rally 5 shots. Pause, tactical replay and timeline playback advanced; main menu Profile recorded the score and awarded +25 XP/+5 coins exactly once. This is actual UI play, not proof of WebGL or BGL parity.
