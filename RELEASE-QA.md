@@ -24,3 +24,7 @@ npm install --no-save @supabase/supabase-js@2.49.4
 node tests/live-engine-smoke.mjs
 node tests/live-doubles-transport.cjs
 ```
+
+## V18 additions (under verification)
+- Recorded last-rally tactical view (timeline, half/quarter speed) and stamina-limited sprint/split-step.
+- Existing automated regression suite passed after integration. Actual phone/3D visual comparison, long multiplayer match, and replay browser UI need verification.
