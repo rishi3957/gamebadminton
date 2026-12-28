@@ -16,7 +16,7 @@ const root=path.resolve(__dirname,'..');
   const {s,vis}=await page.evaluate(()=>({s:Arena.getSnapshot(),vis:Arena.getVisualStats()[0]})),a=s.actors[0],sum=s.points[0]+s.points[1];frames++;
   if(s.points.join(':')!==seen){seen=s.points.join(':');console.log('PRO score',seen);}
   assert(vis&&vis.head.every(Number.isFinite)&&vis.feet.flat().every(Number.isFinite),'finite visible model');heightBounds=[Math.min(heightBounds[0],vis.head[1]-vis.hips[1]),Math.max(heightBounds[1],vis.head[1]-vis.hips[1])];
-  if(vis.swingMode==='contact'&&vis.swing>0&&vis.contact&&vis.swingAge<.075){const token=sum+':'+s.rally+':'+vis.stroke;if(token!==lastContact){lastContact=token;const error=Math.hypot(...vis.racket.map((x,i)=>x-vis.contact[i]));contactErrors.push(error);clips.add(vis.stroke);if(contactErrors.length<=3)await shotImage('contact-'+contactErrors.length);}}
+  if(vis.impact&&String(vis.impact.seq)!==lastContact){const impact=vis.impact;lastContact=String(impact.seq);const error=Math.hypot(...impact.racket.map((x,i)=>x-impact.target[i]));assert.equal(impact.age,0,'local impact measured at launch, not follow-through');assert.ok(Math.abs(error-impact.error)<1e-8);contactErrors.push(error);clips.add(impact.stroke);if(contactErrors.length<=3||error>.18){if(error>.18)console.log('CONTACT MISS',impact);await shotImage('contact-'+contactErrors.length);}}
   if(s.phase==='result')break;
   if(s.phase==='ready'&&s.serverSlot===0&&(serve!==String(sum)||Date.now()-serveAt>1800)){serve=String(sum);serveAt=Date.now();await setKeys([]);await page.keyboard.press(sum%2?'3':'Space');}
   let keys=[];

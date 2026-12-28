@@ -67,6 +67,7 @@ function shotPose(viz,actor,info){let base=info.serving?service:idle;const s=str
  return base;
 }
 export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
+ const newImpact=actor.swing>0&&actor.swingMode==='contact'&&actor.contactPos&&actor.swingAge<.10&&(!viz.lastContact||viz.lastContact.distanceToSquared(actor.contactPos)>1e-10||actor.swingAge<.001&&viz.lastContact!==actor.contactPos);
  const speed=Math.hypot(actor.vx,actor.vz),desired=speed<.3?'idle-subtle':speed<2.2?'walk':speed<5.2?'jog':'sprint';
  const {bones,rest}=viz,motion=viz.motions[desired]||viz.motions['idle-subtle'];
  // Sample each clip in absolute rotation space. AnimationMixer's unchanged
@@ -75,7 +76,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  viz.locomotionPhase=(viz.locomotionPhase+Math.max(0,dt)*(desired==='idle-subtle'?1:clamp(speed/(desired==='walk'?1.5:desired==='jog'?3.4:5.7),.55,1.7)))%(motion?.duration||1);
  for(const name of tags){const t=motion?.tracks[name];const sample=t?Q().fromArray(t.evaluate(viz.locomotionPhase)):rest[name].rotation.clone();let previous=viz.baseRotations[name];if(!previous)previous=viz.baseRotations[name]=sample.clone();else previous.slerp(sample,1-Math.exp(-Math.max(dt,.016)*16));bones[name].position.copy(rest[name].position);bones[name].quaternion.copy(previous);}
  const target=shotPose(viz,actor,info);viz.pose=viz.pose?blendPose(viz.pose,target,1-Math.exp(-Math.max(dt,.016)*18)):target;
- if(actor.swing>0&&actor.swingMode==='contact'&&actor.swingAge<.055)viz.pose=target;
+ if(newImpact)viz.pose=target;
  const pose=viz.pose,weight=actor.swing>0||info.preview||info.serving?1:.65;const facingYaw=actor.root.rotation.y,localX=actor.vx*Math.cos(facingYaw)-actor.vz*Math.sin(facingYaw),localForward=-actor.vx*Math.sin(facingYaw)-actor.vz*Math.cos(facingYaw);
  // Core weight shift and upper-body lean are applied from the rest skeleton,
  // never accumulated over previous frames. Player physics supplies root/hip.
@@ -86,13 +87,31 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  bones.Neck.quaternion.copy(rest.Neck.rotation).multiply(Q().setFromEuler(new THREE.Euler(0,-(actor.gaze?.yaw||0)*.20,0)));
  bones.Head.quaternion.copy(rest.Head.rotation).multiply(Q().setFromEuler(new THREE.Euler(-(actor.gaze?.pitch||0)*.35,-(actor.gaze?.yaw||0)*.35,0)));
  actor.root.updateMatrixWorld(true);
+ // At genuine contact, reach through the shoulder and hip instead of
+ // stretching the rig. Small weight transfer and extension are bounded;
+ // the court-space root and the planted foot targets do not move.
+ if(newImpact){
+  const shoulder=world(bones.RightUpperArm),towards=actor.contactPos.clone().sub(shoulder);
+  const reach=(rest.RightLowerArm.position.length()+rest.RightHand.position.length())*viz.scale+.582-.014;
+  const distance=towards.length(),excess=Math.max(0,distance-reach);
+  if(excess>.006&&distance>.01){
+   const shift=towards.multiplyScalar(Math.min(.21,excess+.014)/distance);
+   shift.y=clamp(shift.y,-.085,.18);const planar=Math.hypot(shift.x,shift.z);if(planar>.16){shift.x*=.16/planar;shift.z*=.16/planar;}
+   const parent=bones.Hips.parent,hip=world(bones.Hips);bones.Hips.position.copy(parent.worldToLocal(hip.add(shift)));
+   actor.root.updateMatrixWorld(true);
+  }
+ }
  const yaw=actor.root.rotation.y,forward=V(-Math.sin(yaw),0,-Math.cos(yaw)),right=V(Math.cos(yaw),0,-Math.sin(yaw));
  // Use authoritative visual foot-lock targets, with anatomical geared legs.
  for(const [i,side] of ['Left','Right'].entries()){const foot=actor.legs[i].foot.getWorldPosition(V());legTo(viz,side,foot,forward);}
  const local=a=>actor.root.localToWorld(V(...a));let off=local(pose.off);if(info.serving&&info.shuttle)off=info.shuttle.clone().addScaledVector(forward,-.035);
  const shoulderLeft=world(bones.LeftUpperArm),offHigh=clamp((off.y-shoulderLeft.y+.08)/.38,0,1);armTo(viz,'Left',off,right.clone().multiplyScalar(-(.26+.46*offHigh)).add(V(0,-.95+offHigh*1.14,0)));
  let tip=local(pose.tip),wrist;
- if(actor.swing>0&&actor.swingMode==='contact'&&actor.swingAge<.075&&actor.contactPos){tip=contactChain(viz,actor.contactPos,tip);wrist=world(bones.RightHand);viz.lastContact=actor.contactPos;viz.contactPose={hand:actor.root.worldToLocal(wrist.clone()).toArray(),tip:actor.root.worldToLocal(tip.clone()).toArray(),off:pose.off.slice(),twist:pose.twist,lean:pose.lean};}
+ if(newImpact){tip=contactChain(viz,actor.contactPos,tip);wrist=world(bones.RightHand);viz.lastContact=actor.contactPos;viz.contactPose={hand:actor.root.worldToLocal(wrist.clone()).toArray(),tip:actor.root.worldToLocal(tip.clone()).toArray(),off:pose.off.slice(),twist:pose.twist,lean:pose.lean};}
  else{const desiredHand=local(pose.hand),shoulder=world(bones.RightUpperArm),high=clamp((desiredHand.y-shoulder.y+.07)/.38,0,1);wrist=armTo(viz,'Right',desiredHand,right.clone().multiplyScalar(.30+.50*high).add(V(0,-.95+high*1.20,0)));}
  const d=tip.clone().sub(wrist).normalize(),origin=wrist.clone().addScaledVector(d,.04);const origQ=actor.racket.getWorldQuaternion(Q()),origDir=V(0,1,0).applyQuaternion(origQ);const q=Q().setFromUnitVectors(origDir,d).multiply(origQ);viz.racket.position.copy(actor.root.worldToLocal(origin));viz.racket.quaternion.copy(actor.root.getWorldQuaternion(Q()).invert().multiply(q));viz.racket.updateMatrixWorld(true);
+ if(newImpact){const tip=viz.racket.localToWorld(V(0,.63,0));viz.impact={seq:(viz.impactSequence=(viz.impactSequence||0)+1),age:actor.swingAge,error:tip.distanceTo(actor.contactPos),target:actor.contactPos.toArray(),racket:tip.toArray(),shoulder:world(bones.RightUpperArm).toArray(),feet:[world(bones.LeftFoot).toArray(),world(bones.RightFoot).toArray()],stroke:actor.stroke};}
+ // Local contact pose remains attached to the athlete after impact. Never
+ // drag the racket toward the old shuttle world position during follow-through.
+ if(actor.contactPos&&viz.lastContact&&viz.lastContact.distanceToSquared(actor.contactPos)<1e-10)viz.lastContact=actor.contactPos;
 }
