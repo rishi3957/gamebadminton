@@ -1,0 +1,1745 @@
+[
+  {
+    "width": 320,
+    "height": 568,
+    "ready": {
+      "phase": "ready",
+      "controls": [
+        {
+          "key": "centerCam",
+          "rect": [
+            240.96875,
+            5,
+            35,
+            34
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "pause",
+          "rect": [
+            283.96875,
+            5,
+            24.75,
+            34
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "assist",
+          "rect": [
+            133,
+            504.828125,
+            54,
+            41.171875
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "joystick",
+          "rect": [
+            14.5,
+            397,
+            95,
+            95
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "lunge",
+          "rect": [
+            12,
+            496,
+            48,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "dive",
+          "rect": [
+            64,
+            496,
+            48,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "sprint",
+          "rect": [
+            12,
+            528,
+            48,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "split",
+          "rect": [
+            64,
+            528,
+            48,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "backhand",
+          "rect": [
+            187,
+            365,
+            58,
+            62
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "forehand",
+          "rect": [
+            250,
+            365,
+            58,
+            67
+          ],
+          "hit": true,
+          "disabled": false
+        }
+      ],
+      "boxes": {
+        ".scoreboard": [
+          8,
+          55,
+          208.8565673828125,
+          58.2840576171875
+        ],
+        ".telemetry": [
+          242.203125,
+          57,
+          68.796875,
+          142
+        ],
+        ".shot-meter": [
+          8,
+          131,
+          224,
+          63.5
+        ],
+        ".callout": [
+          56.1875,
+          219,
+          207.625,
+          30
+        ],
+        ".formation-hud": [
+          8,
+          269,
+          84,
+          71.59375
+        ],
+        ".shot-heading": [
+          153,
+          333,
+          155,
+          27
+        ]
+      },
+      "labels": [
+        {
+          "key": "#you",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#rival",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#targetLabel",
+          "visible": true,
+          "text": "TO 21"
+        },
+        {
+          "key": "#stamina",
+          "visible": true,
+          "text": "100%"
+        },
+        {
+          "key": "#rally",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#speed",
+          "visible": true,
+          "text": "—"
+        },
+        {
+          "key": "#shotGrade",
+          "visible": true,
+          "text": "READY"
+        },
+        {
+          "key": "#powerValue",
+          "visible": true,
+          "text": "58% · PERFECT POWER"
+        },
+        {
+          "key": "#meterHint",
+          "visible": true,
+          "text": "Reach the ring • time your hit"
+        },
+        {
+          "key": "#flightMetrics",
+          "visible": true,
+          "text": "SHUTTLE —"
+        }
+      ],
+      "paint": [
+        {
+          "key": ".scoreboard",
+          "background": "none",
+          "backgroundColor": "rgba(16, 25, 35, 0.94)",
+          "borderColor": "rgb(83, 103, 117)",
+          "boxShadow": "rgba(0, 0, 0, 0.4) 0px 6px 24px 0px"
+        },
+        {
+          "key": ".telemetry",
+          "background": "none",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgb(238, 246, 250)",
+          "boxShadow": "none"
+        },
+        {
+          "key": ".shot-meter",
+          "background": "none",
+          "backgroundColor": "rgba(17, 32, 43, 0.816)",
+          "borderColor": "rgba(120, 147, 154, 0.667)",
+          "boxShadow": "none"
+        },
+        {
+          "key": ".touch-shot",
+          "background": "radial-gradient(circle at 45% 28%, rgba(57, 81, 94, 0.867), rgba(36, 52, 62, 0.91))",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(163, 184, 194, 0.733)",
+          "boxShadow": "rgba(0, 0, 0, 0.467) 0px 3px 12px 0px"
+        },
+        {
+          "key": ".joystick",
+          "background": "radial-gradient(circle, rgba(48, 75, 84, 0.533) 0%, rgba(30, 45, 56, 0.667) 49%, rgba(19, 30, 40, 0.6) 50%, rgba(24, 41, 51, 0.66) 76%, rgba(16, 24, 32, 0.667) 77%)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(121, 146, 155, 0.6)",
+          "boxShadow": "rgba(0, 0, 0, 0.467) 0px 0px 16px 0px inset"
+        }
+      ],
+      "marker": null,
+      "graphics": {
+        "mode": "low",
+        "scale": 0.7,
+        "webgl": true,
+        "modelStatus": "ready",
+        "cameraZoom": 1,
+        "trailPoints": 0,
+        "fallbackReason": null
+      }
+    },
+    "flight": {
+      "phase": "flight",
+      "controls": [
+        {
+          "key": "centerCam",
+          "rect": [
+            240.96875,
+            5,
+            35,
+            34
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "pause",
+          "rect": [
+            283.96875,
+            5,
+            24.75,
+            34
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "assist",
+          "rect": [
+            133,
+            504.828125,
+            54,
+            41.171875
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "joystick",
+          "rect": [
+            14.5,
+            397,
+            95,
+            95
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "lunge",
+          "rect": [
+            12,
+            496,
+            48,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "dive",
+          "rect": [
+            64,
+            496,
+            48,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "sprint",
+          "rect": [
+            12,
+            528,
+            48,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "split",
+          "rect": [
+            64,
+            528,
+            48,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "bhToggle",
+          "rect": [
+            204.5,
+            343,
+            50.640625,
+            27
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "jump",
+          "rect": [
+            270.515625,
+            343,
+            37.46875,
+            27
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "backhand",
+          "rect": [
+            187,
+            375,
+            58,
+            57
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "forehand",
+          "rect": [
+            250,
+            375,
+            58,
+            57
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "drop",
+          "rect": [
+            187,
+            437,
+            58,
+            57
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "net",
+          "rect": [
+            250,
+            437,
+            58,
+            57
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "drive",
+          "rect": [
+            187,
+            499,
+            58,
+            57
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "smash",
+          "rect": [
+            250,
+            499,
+            58,
+            57
+          ],
+          "hit": true,
+          "disabled": false
+        }
+      ],
+      "boxes": {
+        ".scoreboard": [
+          8,
+          55,
+          208.8565673828125,
+          58.2840576171875
+        ],
+        ".telemetry": [
+          242.203125,
+          57,
+          68.796875,
+          142
+        ],
+        ".shot-meter": [
+          8,
+          131,
+          224,
+          63.5
+        ],
+        ".callout": [
+          87.921875,
+          219,
+          144.15625,
+          30
+        ],
+        ".formation-hud": [
+          8,
+          269,
+          84,
+          59.59375
+        ],
+        ".shot-heading": [
+          153,
+          343,
+          155,
+          27
+        ]
+      },
+      "labels": [
+        {
+          "key": "#you",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#rival",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#targetLabel",
+          "visible": true,
+          "text": "TO 21"
+        },
+        {
+          "key": "#stamina",
+          "visible": true,
+          "text": "100%"
+        },
+        {
+          "key": "#rally",
+          "visible": true,
+          "text": "1"
+        },
+        {
+          "key": "#speed",
+          "visible": true,
+          "text": "—"
+        },
+        {
+          "key": "#shotGrade",
+          "visible": true,
+          "text": "MOVE"
+        },
+        {
+          "key": "#powerValue",
+          "visible": true,
+          "text": "58% · PERFECT POWER"
+        },
+        {
+          "key": "#meterHint",
+          "visible": true,
+          "text": "Reach the contact ring"
+        },
+        {
+          "key": "#flightMetrics",
+          "visible": true,
+          "text": "91 km/h · 0.08 / 0.78s"
+        }
+      ],
+      "paint": [
+        {
+          "key": ".scoreboard",
+          "background": "none",
+          "backgroundColor": "rgba(16, 25, 35, 0.94)",
+          "borderColor": "rgb(83, 103, 117)",
+          "boxShadow": "rgba(0, 0, 0, 0.4) 0px 6px 24px 0px"
+        },
+        {
+          "key": ".telemetry",
+          "background": "none",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgb(238, 246, 250)",
+          "boxShadow": "none"
+        },
+        {
+          "key": ".shot-meter",
+          "background": "none",
+          "backgroundColor": "rgba(17, 32, 43, 0.816)",
+          "borderColor": "rgba(120, 147, 154, 0.667)",
+          "boxShadow": "none"
+        },
+        {
+          "key": ".touch-shot",
+          "background": "radial-gradient(circle at 45% 28%, rgba(57, 81, 94, 0.867), rgba(36, 52, 62, 0.91))",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(163, 184, 194, 0.733)",
+          "boxShadow": "rgba(0, 0, 0, 0.467) 0px 3px 12px 0px"
+        },
+        {
+          "key": ".joystick",
+          "background": "radial-gradient(circle, rgba(48, 75, 84, 0.533) 0%, rgba(30, 45, 56, 0.667) 49%, rgba(19, 30, 40, 0.6) 50%, rgba(24, 41, 51, 0.66) 76%, rgba(16, 24, 32, 0.667) 77%)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(121, 146, 155, 0.6)",
+          "boxShadow": "rgba(0, 0, 0, 0.467) 0px 0px 16px 0px inset"
+        }
+      ],
+      "marker": [
+        111.1873563963907,
+        328.8694052166914
+      ],
+      "graphics": {
+        "mode": "low",
+        "scale": 0.7,
+        "webgl": true,
+        "modelStatus": "ready",
+        "cameraZoom": 1,
+        "trailPoints": 6,
+        "fallbackReason": null
+      }
+    },
+    "charge": {
+      "power": "58% · PERFECT POWER",
+      "gauge": false
+    }
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "ready": {
+      "phase": "ready",
+      "controls": [
+        {
+          "key": "centerCam",
+          "rect": [
+            294.203125,
+            5,
+            41.796875,
+            34
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "pause",
+          "rect": [
+            344,
+            5,
+            34,
+            34
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "assist",
+          "rect": [
+            168,
+            780.828125,
+            54,
+            41.171875
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "joystick",
+          "rect": [
+            15,
+            664,
+            104,
+            104
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "lunge",
+          "rect": [
+            12,
+            772,
+            53,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "dive",
+          "rect": [
+            69,
+            772,
+            53,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "sprint",
+          "rect": [
+            12,
+            804,
+            53,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "split",
+          "rect": [
+            69,
+            804,
+            53,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "backhand",
+          "rect": [
+            243,
+            633,
+            65,
+            62
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "forehand",
+          "rect": [
+            313,
+            633,
+            65,
+            67
+          ],
+          "hit": true,
+          "disabled": false
+        }
+      ],
+      "boxes": {
+        ".scoreboard": [
+          52.0390625,
+          55,
+          254.703125,
+          71.078125
+        ],
+        ".telemetry": [
+          312.203125,
+          57,
+          68.796875,
+          142
+        ],
+        ".shot-meter": [
+          107.5,
+          139,
+          175,
+          69
+        ],
+        ".callout": [
+          91.1875,
+          229,
+          207.625,
+          30
+        ],
+        ".formation-hud": [
+          8,
+          277,
+          84,
+          71.59375
+        ],
+        ".shot-heading": [
+          204,
+          601,
+          174,
+          27
+        ]
+      },
+      "labels": [
+        {
+          "key": "#you",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#rival",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#targetLabel",
+          "visible": true,
+          "text": "TO 21"
+        },
+        {
+          "key": "#stamina",
+          "visible": true,
+          "text": "100%"
+        },
+        {
+          "key": "#rally",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#speed",
+          "visible": true,
+          "text": "—"
+        },
+        {
+          "key": "#shotGrade",
+          "visible": true,
+          "text": "READY"
+        },
+        {
+          "key": "#powerValue",
+          "visible": true,
+          "text": "58% · PERFECT POWER"
+        },
+        {
+          "key": "#meterHint",
+          "visible": true,
+          "text": "Reach the ring • time your hit"
+        },
+        {
+          "key": "#flightMetrics",
+          "visible": true,
+          "text": "SHUTTLE —"
+        }
+      ],
+      "paint": [
+        {
+          "key": ".scoreboard",
+          "background": "none",
+          "backgroundColor": "rgba(16, 25, 35, 0.94)",
+          "borderColor": "rgb(83, 103, 117)",
+          "boxShadow": "rgba(0, 0, 0, 0.4) 0px 6px 24px 0px"
+        },
+        {
+          "key": ".telemetry",
+          "background": "none",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgb(238, 246, 250)",
+          "boxShadow": "none"
+        },
+        {
+          "key": ".shot-meter",
+          "background": "none",
+          "backgroundColor": "rgba(17, 32, 43, 0.816)",
+          "borderColor": "rgba(120, 147, 154, 0.667)",
+          "boxShadow": "none"
+        },
+        {
+          "key": ".touch-shot",
+          "background": "radial-gradient(circle at 45% 28%, rgba(57, 81, 94, 0.867), rgba(36, 52, 62, 0.91))",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(163, 184, 194, 0.733)",
+          "boxShadow": "rgba(0, 0, 0, 0.467) 0px 3px 12px 0px"
+        },
+        {
+          "key": ".joystick",
+          "background": "radial-gradient(circle, rgba(48, 75, 84, 0.533) 0%, rgba(30, 45, 56, 0.667) 49%, rgba(19, 30, 40, 0.6) 50%, rgba(24, 41, 51, 0.66) 76%, rgba(16, 24, 32, 0.667) 77%)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(121, 146, 155, 0.6)",
+          "boxShadow": "rgba(0, 0, 0, 0.467) 0px 0px 16px 0px inset"
+        }
+      ],
+      "marker": null,
+      "graphics": {
+        "mode": "low",
+        "scale": 0.7,
+        "webgl": true,
+        "modelStatus": "ready",
+        "cameraZoom": 1,
+        "trailPoints": 0,
+        "fallbackReason": null
+      }
+    },
+    "flight": {
+      "phase": "flight",
+      "controls": [
+        {
+          "key": "centerCam",
+          "rect": [
+            294.203125,
+            5,
+            41.796875,
+            34
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "pause",
+          "rect": [
+            344,
+            5,
+            34,
+            34
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "assist",
+          "rect": [
+            168,
+            780.828125,
+            54,
+            41.171875
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "joystick",
+          "rect": [
+            15,
+            664,
+            104,
+            104
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "lunge",
+          "rect": [
+            12,
+            772,
+            53,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "dive",
+          "rect": [
+            69,
+            772,
+            53,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "sprint",
+          "rect": [
+            12,
+            804,
+            53,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "split",
+          "rect": [
+            69,
+            804,
+            53,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "bhToggle",
+          "rect": [
+            265,
+            607,
+            50.640625,
+            27
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "jump",
+          "rect": [
+            340.515625,
+            607,
+            37.46875,
+            27
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "backhand",
+          "rect": [
+            243,
+            639,
+            65,
+            61
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "forehand",
+          "rect": [
+            313,
+            639,
+            65,
+            61
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "drop",
+          "rect": [
+            243,
+            705,
+            65,
+            61
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "net",
+          "rect": [
+            313,
+            705,
+            65,
+            61
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "drive",
+          "rect": [
+            243,
+            771,
+            65,
+            61
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "smash",
+          "rect": [
+            313,
+            771,
+            65,
+            61
+          ],
+          "hit": true,
+          "disabled": false
+        }
+      ],
+      "boxes": {
+        ".scoreboard": [
+          52.0390625,
+          55,
+          254.703125,
+          71.078125
+        ],
+        ".telemetry": [
+          312.203125,
+          57,
+          68.796875,
+          142
+        ],
+        ".shot-meter": [
+          107.5,
+          139,
+          175,
+          69
+        ],
+        ".callout": [
+          122.921875,
+          229,
+          144.15625,
+          30
+        ],
+        ".formation-hud": [
+          8,
+          277,
+          84,
+          59.59375
+        ],
+        ".shot-heading": [
+          204,
+          607,
+          174,
+          27
+        ]
+      },
+      "labels": [
+        {
+          "key": "#you",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#rival",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#targetLabel",
+          "visible": true,
+          "text": "TO 21"
+        },
+        {
+          "key": "#stamina",
+          "visible": true,
+          "text": "100%"
+        },
+        {
+          "key": "#rally",
+          "visible": true,
+          "text": "1"
+        },
+        {
+          "key": "#speed",
+          "visible": true,
+          "text": "—"
+        },
+        {
+          "key": "#shotGrade",
+          "visible": true,
+          "text": "MOVE"
+        },
+        {
+          "key": "#powerValue",
+          "visible": true,
+          "text": "58% · PERFECT POWER"
+        },
+        {
+          "key": "#meterHint",
+          "visible": true,
+          "text": "Reach the contact ring"
+        },
+        {
+          "key": "#flightMetrics",
+          "visible": true,
+          "text": "127 km/h · 0.03 / 0.78s"
+        }
+      ],
+      "paint": [
+        {
+          "key": ".scoreboard",
+          "background": "none",
+          "backgroundColor": "rgba(16, 25, 35, 0.94)",
+          "borderColor": "rgb(83, 103, 117)",
+          "boxShadow": "rgba(0, 0, 0, 0.4) 0px 6px 24px 0px"
+        },
+        {
+          "key": ".telemetry",
+          "background": "none",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgb(238, 246, 250)",
+          "boxShadow": "none"
+        },
+        {
+          "key": ".shot-meter",
+          "background": "none",
+          "backgroundColor": "rgba(17, 32, 43, 0.816)",
+          "borderColor": "rgba(120, 147, 154, 0.667)",
+          "boxShadow": "none"
+        },
+        {
+          "key": ".touch-shot",
+          "background": "radial-gradient(circle at 45% 28%, rgba(57, 81, 94, 0.867), rgba(36, 52, 62, 0.91))",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(163, 184, 194, 0.733)",
+          "boxShadow": "rgba(0, 0, 0, 0.467) 0px 3px 12px 0px"
+        },
+        {
+          "key": ".joystick",
+          "background": "radial-gradient(circle, rgba(48, 75, 84, 0.533) 0%, rgba(30, 45, 56, 0.667) 49%, rgba(19, 30, 40, 0.6) 50%, rgba(24, 41, 51, 0.66) 76%, rgba(16, 24, 32, 0.667) 77%)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(121, 146, 155, 0.6)",
+          "boxShadow": "rgba(0, 0, 0, 0.467) 0px 0px 16px 0px inset"
+        }
+      ],
+      "marker": [
+        119.8110367218567,
+        564.7528011514918
+      ],
+      "graphics": {
+        "mode": "low",
+        "scale": 0.7,
+        "webgl": true,
+        "modelStatus": "ready",
+        "cameraZoom": 1,
+        "trailPoints": 4,
+        "fallbackReason": null
+      }
+    },
+    "charge": {
+      "power": "6% · LOW POWER",
+      "gauge": true
+    }
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "ready": {
+      "phase": "ready",
+      "controls": [
+        {
+          "key": "centerCam",
+          "rect": [
+            748.203125,
+            -0.5,
+            41.796875,
+            34
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "pause",
+          "rect": [
+            798,
+            -0.5,
+            34,
+            34
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "assist",
+          "rect": [
+            406.6875,
+            350.21875,
+            78.3125,
+            32.78125
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "joystick",
+          "rect": [
+            20,
+            214,
+            104,
+            104
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "lunge",
+          "rect": [
+            12,
+            322,
+            58,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "dive",
+          "rect": [
+            74,
+            322,
+            58,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "sprint",
+          "rect": [
+            12,
+            354,
+            58,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "split",
+          "rect": [
+            74,
+            354,
+            58,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "backhand",
+          "rect": [
+            697,
+            250,
+            65,
+            60
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "forehand",
+          "rect": [
+            767,
+            250,
+            65,
+            67
+          ],
+          "hit": true,
+          "disabled": false
+        }
+      ],
+      "boxes": {
+        ".scoreboard": [
+          322.665771484375,
+          39,
+          198.66845703125,
+          55.44093322753906
+        ],
+        ".telemetry": [
+          652.203125,
+          40,
+          184.796875,
+          50
+        ],
+        ".shot-meter": [
+          690,
+          96,
+          145,
+          79
+        ],
+        ".callout": [
+          320.1875,
+          320,
+          203.625,
+          28
+        ],
+        ".formation-hud": [
+          8,
+          42,
+          107.46875,
+          49.59375
+        ],
+        ".shot-heading": [
+          627,
+          218,
+          205,
+          27
+        ]
+      },
+      "labels": [
+        {
+          "key": "#you",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#rival",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#targetLabel",
+          "visible": true,
+          "text": "TO 21"
+        },
+        {
+          "key": "#stamina",
+          "visible": true,
+          "text": "100%"
+        },
+        {
+          "key": "#rally",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#speed",
+          "visible": true,
+          "text": "—"
+        },
+        {
+          "key": "#shotGrade",
+          "visible": true,
+          "text": "READY"
+        },
+        {
+          "key": "#powerValue",
+          "visible": true,
+          "text": "58% · PERFECT POWER"
+        },
+        {
+          "key": "#meterHint",
+          "visible": true,
+          "text": "Reach the ring • time your hit"
+        },
+        {
+          "key": "#flightMetrics",
+          "visible": true,
+          "text": "SHUTTLE —"
+        }
+      ],
+      "paint": [
+        {
+          "key": ".scoreboard",
+          "background": "none",
+          "backgroundColor": "rgba(16, 25, 35, 0.94)",
+          "borderColor": "rgb(83, 103, 117)",
+          "boxShadow": "rgba(0, 0, 0, 0.4) 0px 6px 24px 0px"
+        },
+        {
+          "key": ".telemetry",
+          "background": "none",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgb(238, 246, 250)",
+          "boxShadow": "none"
+        },
+        {
+          "key": ".shot-meter",
+          "background": "none",
+          "backgroundColor": "rgba(17, 32, 43, 0.816)",
+          "borderColor": "rgba(120, 147, 154, 0.667)",
+          "boxShadow": "none"
+        },
+        {
+          "key": ".touch-shot",
+          "background": "radial-gradient(circle at 45% 28%, rgba(57, 81, 94, 0.867), rgba(36, 52, 62, 0.91))",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(163, 184, 194, 0.733)",
+          "boxShadow": "rgba(0, 0, 0, 0.467) 0px 3px 12px 0px"
+        },
+        {
+          "key": ".joystick",
+          "background": "radial-gradient(circle, rgba(48, 75, 84, 0.533) 0%, rgba(30, 45, 56, 0.667) 49%, rgba(19, 30, 40, 0.6) 50%, rgba(24, 41, 51, 0.66) 76%, rgba(16, 24, 32, 0.667) 77%)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(121, 146, 155, 0.6)",
+          "boxShadow": "rgba(0, 0, 0, 0.467) 0px 0px 16px 0px inset"
+        }
+      ],
+      "marker": null,
+      "graphics": {
+        "mode": "low",
+        "scale": 0.7,
+        "webgl": true,
+        "modelStatus": "ready",
+        "cameraZoom": 1,
+        "trailPoints": 0,
+        "fallbackReason": null
+      }
+    },
+    "flight": {
+      "phase": "flight",
+      "controls": [
+        {
+          "key": "centerCam",
+          "rect": [
+            748.203125,
+            -0.5,
+            41.796875,
+            34
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "pause",
+          "rect": [
+            798,
+            -0.5,
+            34,
+            34
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "assist",
+          "rect": [
+            410.8125,
+            350.21875,
+            74.1875,
+            32.78125
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "joystick",
+          "rect": [
+            20,
+            214,
+            104,
+            104
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "lunge",
+          "rect": [
+            12,
+            322,
+            58,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "dive",
+          "rect": [
+            74,
+            322,
+            58,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "sprint",
+          "rect": [
+            12,
+            354,
+            58,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "split",
+          "rect": [
+            74,
+            354,
+            58,
+            28
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "bhToggle",
+          "rect": [
+            703.5,
+            225,
+            50.640625,
+            27
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "jump",
+          "rect": [
+            794.515625,
+            225,
+            37.46875,
+            27
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "backhand",
+          "rect": [
+            642,
+            257,
+            60,
+            60
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "forehand",
+          "rect": [
+            707,
+            257,
+            60,
+            60
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "drop",
+          "rect": [
+            772,
+            257,
+            60,
+            60
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "net",
+          "rect": [
+            642,
+            322,
+            60,
+            60
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "drive",
+          "rect": [
+            707,
+            322,
+            60,
+            60
+          ],
+          "hit": true,
+          "disabled": false
+        },
+        {
+          "key": "smash",
+          "rect": [
+            772,
+            322,
+            60,
+            60
+          ],
+          "hit": true,
+          "disabled": false
+        }
+      ],
+      "boxes": {
+        ".scoreboard": [
+          322.665771484375,
+          39,
+          198.66845703125,
+          55.44093322753906
+        ],
+        ".telemetry": [
+          652.203125,
+          40,
+          184.796875,
+          50
+        ],
+        ".shot-meter": [
+          690,
+          96,
+          145,
+          67
+        ],
+        ".callout": [
+          351.921875,
+          320,
+          140.15625,
+          28
+        ],
+        ".formation-hud": [
+          8,
+          42,
+          95.75,
+          49.59375
+        ],
+        ".shot-heading": [
+          627,
+          225,
+          205,
+          27
+        ]
+      },
+      "labels": [
+        {
+          "key": "#you",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#rival",
+          "visible": true,
+          "text": "0"
+        },
+        {
+          "key": "#targetLabel",
+          "visible": true,
+          "text": "TO 21"
+        },
+        {
+          "key": "#stamina",
+          "visible": true,
+          "text": "100%"
+        },
+        {
+          "key": "#rally",
+          "visible": true,
+          "text": "1"
+        },
+        {
+          "key": "#speed",
+          "visible": true,
+          "text": "—"
+        },
+        {
+          "key": "#shotGrade",
+          "visible": true,
+          "text": "MOVE"
+        },
+        {
+          "key": "#powerValue",
+          "visible": true,
+          "text": "58% · PERFECT POWER"
+        },
+        {
+          "key": "#meterHint",
+          "visible": true,
+          "text": "Reach the contact ring"
+        },
+        {
+          "key": "#flightMetrics",
+          "visible": true,
+          "text": "112 km/h · 0.05 / 0.78s"
+        }
+      ],
+      "paint": [
+        {
+          "key": ".scoreboard",
+          "background": "none",
+          "backgroundColor": "rgba(16, 25, 35, 0.94)",
+          "borderColor": "rgb(83, 103, 117)",
+          "boxShadow": "rgba(0, 0, 0, 0.4) 0px 6px 24px 0px"
+        },
+        {
+          "key": ".telemetry",
+          "background": "none",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgb(238, 246, 250)",
+          "boxShadow": "none"
+        },
+        {
+          "key": ".shot-meter",
+          "background": "none",
+          "backgroundColor": "rgba(17, 32, 43, 0.816)",
+          "borderColor": "rgba(120, 147, 154, 0.667)",
+          "boxShadow": "none"
+        },
+        {
+          "key": ".touch-shot",
+          "background": "radial-gradient(circle at 45% 28%, rgba(57, 81, 94, 0.867), rgba(36, 52, 62, 0.91))",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(163, 184, 194, 0.733)",
+          "boxShadow": "rgba(0, 0, 0, 0.467) 0px 3px 12px 0px"
+        },
+        {
+          "key": ".joystick",
+          "background": "radial-gradient(circle, rgba(48, 75, 84, 0.533) 0%, rgba(30, 45, 56, 0.667) 49%, rgba(19, 30, 40, 0.6) 50%, rgba(24, 41, 51, 0.66) 76%, rgba(16, 24, 32, 0.667) 77%)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "borderColor": "rgba(121, 146, 155, 0.6)",
+          "boxShadow": "rgba(0, 0, 0, 0.467) 0px 0px 16px 0px inset"
+        }
+      ],
+      "marker": [
+        374.89895270951786,
+        277.71458055437245
+      ],
+      "graphics": {
+        "mode": "low",
+        "scale": 0.7,
+        "webgl": true,
+        "modelStatus": "ready",
+        "cameraZoom": 1,
+        "trailPoints": 6,
+        "fallbackReason": null
+      }
+    },
+    "charge": {
+      "power": "58% · PERFECT POWER",
+      "gauge": false
+    }
+  }
+]

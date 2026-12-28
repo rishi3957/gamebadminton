@@ -1,0 +1,47 @@
+[
+  {
+    "width": 320,
+    "height": 568,
+    "held": {
+      "gauge": true,
+      "text": "6%",
+      "power": "6% · LOW POWER",
+      "rect": [
+        270.84375,
+        285.3125,
+        24.65625,
+        83
+      ]
+    }
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "held": {
+      "gauge": true,
+      "text": "11%",
+      "power": "11% · LOW POWER",
+      "rect": [
+        340.359375,
+        434.03125,
+        26.78125,
+        83
+      ]
+    }
+  },
+  {
+    "width": 844,
+    "height": 390,
+    "held": {
+      "gauge": true,
+      "text": "46%",
+      "power": "46% · OPTIMAL",
+      "rect": [
+        521.4296875,
+        189.71875,
+        31.421875,
+        83
+      ]
+    }
+  }
+]
