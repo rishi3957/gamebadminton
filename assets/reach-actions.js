@@ -9,10 +9,13 @@ const key=(t,w,hipY,hipForward,pitch,left,right,off,hand,tip,footPitch=[0,0])=>(
 const neutral=key(0,0,.72,0,0,[-.21,.077,-.055],[.21,.077,.055],[-.40,1.10,.22],[.30,1.12,.39],[.43,1.69,.58]);
 const finish={...neutral,t:1};
 const tracks={
+ // The calibrated .130m ankle datum shortens vertical trail reach.
+ // Extend only the rear visual toe-off arc by 3.5cm at the low lunge
+ // plateau; the leading planted anchor, pelvis and racket are unchanged.
  lunge:[neutral,
   key(.16,.70,.58,.045,.30,[-.19,.085,-.29],[.21,.20,.32],[-.45,.92,-.10],[.29,.94,.51],[.37,.87,1.08],[.14,0]),
-  key(.34,1,.52,.045,.49,[-.19,.115,-.53],[.21,.077,.60],[-.43,.84,-.12],[.28,.72,.65],[.34,.54,1.20],[.23,0]),
-  key(.56,1,.52,.065,.49,[-.18,.115,-.54],[.21,.077,.60],[-.44,.83,-.13],[.28,.74,.67],[.34,.56,1.22],[.23,0]),
+  key(.34,1,.52,.045,.49,[-.19,.115,-.565],[.21,.077,.60],[-.43,.84,-.12],[.28,.72,.65],[.34,.54,1.20],[.23,0]),
+  key(.56,1,.52,.065,.49,[-.18,.115,-.575],[.21,.077,.60],[-.44,.83,-.13],[.28,.74,.67],[.34,.56,1.22],[.23,0]),
   key(.77,.66,.58,.055,.28,[-.20,.077,-.30],[.20,.13,.39],[-.41,.96,.02],[.30,.95,.48],[.40,1.21,.99],[.04,.06]),finish],
  dive:[neutral,
   key(.14,.75,.60,.035,.40,[-.18,.10,-.26],[.19,.21,.22],[-.34,.69,.26],[.27,.89,.54],[.34,.88,1.11],[.12,.10]),
@@ -30,6 +33,14 @@ export function sampleReachAction(motion={}){
  for(const field of ['off','hand','tip','footPitch'])o[field]=vMix(a[field],b[field],k);o.feet=a.feet.map((v,j)=>vMix(v,b.feet[j],k));
  o.plantLead=name==='lunge'&&t>=.34&&t<=.62;
  return o;
+}
+// A low lunge with a calibrated ankle can become over-compressed when
+// the moving pelvis passes its fixed leading shoe. Preserve the plant
+// and use only the small vertical reserve required by the actual links.
+export function lungeLeadReserve(hip,ankle,upper,lower,minAngle=70,maxLift=.045){
+ if(!hip||!ankle||![upper,lower,minAngle,maxLift].every(Number.isFinite)||upper<=0||lower<=0)return 0;
+ const minimum2=upper*upper+lower*lower-2*upper*lower*Math.cos(minAngle*Math.PI/180),planar2=(hip.x-ankle.x)**2+(hip.z-ankle.z)**2,vertical=hip.y-ankle.y;
+ return clamp(Math.sqrt(Math.max(0,minimum2-planar2))-vertical,0,maxLift);
 }
 // Prefer the real incoming zone over a camera-relative or net-facing guess.
 // Freeze this vector for one visual action so a passed shuttle cannot turn a

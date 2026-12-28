@@ -256,7 +256,7 @@ function render(){
  const avatar=root.querySelector('[data-avatar-preview]');if(avatar&&!root.hidden)requestAnimationFrame(()=>{if(avatar.isConnected&&!root.hidden)redrawAvatar();});
  if(focus?.view)root.querySelector('[data-view="'+focus.view+'"]')?.focus({preventScroll:true});else if(focus?.action)root.querySelector('[data-action="'+focus.action+'"]')?.focus({preventScroll:true});else if(focus?.pref)root.querySelector('[data-pref="'+focus.pref+'"]')?.focus({preventScroll:true});else if(focus?.appearance)root.querySelector('[data-appearance="'+focus.appearance+'"][data-color="'+focus.color+'"]')?.focus({preventScroll:true});else if(focus?.item)root.querySelector('[data-item="'+focus.item+'"]')?.focus({preventScroll:true});
 }
-function show(){if(!root)return;root.hidden=false;render();}
+function show(){if(!root)return;root.hidden=false;render();$('setup')?.classList.add('hidden');document.body.classList.remove('arena-booting');}
 function hide(){if(root)root.hidden=true;}
 function start(settings){if(!arena||pending)return;pending=settings;pendingMatchId=null;drillProgress=0;setCosmetics();hide();try{const r=arena.startMatch(settings);if(r===false)throw new Error('Could not start');if(r?.catch)r.catch(()=>{pending=null;show();notify('Could not start the match. Try again.');});}catch{pending=null;show();notify('Could not start the match. Try again.');}}
 function click(e){const b=e.target.closest('button');if(!b||b.disabled)return;toast='';
