@@ -1,0 +1,77 @@
+{
+  "testedCode": "0f7e1044abfa89d00d5a44a320f567bf70cdada8",
+  "source": "Exact independent browser contactQA actual synthetic normal matches",
+  "matches": {
+    "singles": {
+      "mode": "singles",
+      "score": [
+        4,
+        21
+      ],
+      "humanHits": 45,
+      "partnerHits": 0,
+      "longestRally": 6,
+      "launches": [
+        {
+          "slot": 0,
+          "count": 50,
+          "maxErrorM": 0.0028664711878746037,
+          "minFootYM": 0.07699999998600404
+        },
+        {
+          "slot": 1,
+          "count": 63,
+          "maxErrorM": 0.002191650283239343,
+          "minFootYM": 0.07699999996240264
+        }
+      ],
+      "torsoCorrections": []
+    },
+    "doubles": {
+      "mode": "doubles",
+      "score": [
+        7,
+        21
+      ],
+      "humanHits": 41,
+      "partnerHits": 19,
+      "longestRally": 9,
+      "launches": [
+        {
+          "slot": 0,
+          "count": 47,
+          "maxErrorM": 0.00251332497184728,
+          "minFootYM": 0.0769999998944621
+        },
+        {
+          "slot": 1,
+          "count": 25,
+          "maxErrorM": 0.0021862671839904986,
+          "minFootYM": 0.07699999992484774
+        },
+        {
+          "slot": 2,
+          "count": 21,
+          "maxErrorM": 0.00218663488053672,
+          "minFootYM": 0.0769999999469756
+        },
+        {
+          "slot": 3,
+          "count": 54,
+          "maxErrorM": 0.0021635672757293434,
+          "minFootYM": 0.07699999983583605
+        }
+      ],
+      "torsoCorrections": [
+        {
+          "slot": 0,
+          "seq": 19,
+          "stroke": "backhand",
+          "shoulderDistanceBeforeM": 1.145861573762736,
+          "shoulderDistanceAfterM": 1.0956519119504176,
+          "errorM": 0.0022477614840029315
+        }
+      ]
+    }
+  }
+}
