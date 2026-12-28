@@ -71,6 +71,14 @@ for k in S:
   dest=MAP[k]
   if dest in ['LeftHand','RightHand']: trans[k]=trans['hand_'+('l' if dest=='LeftHand' else 'r')]
   else: trans[k]=trans['head']
+# Static handle-local rest frame built from source palm axes, preserving the
+# original hand bone origin. Shape is authored independently around the
+# actual existing Arena racket cylinder (no copied external character hand).
+wr=S['hand_r']; A=(S['middle_01_r']-wr).normalized(); B=S['index_01_r']-S['pinky_01_r'];B=(B-A*B.dot(A)).normalized();C=A.cross(B).normalized()
+gM=trans['hand_r'][2]; gA=(gM@A).normalized();gB=(gM@B).normalized();gC=gA.cross(gB).normalized();gA=gB.cross(gC).normalized();frame=Matrix((gA,gB,gC)).transposed()
+def gl(v):return [round(v.x,6),round(v.z,6),round(-v.y,6)]
+print('FISTFRAME',gl(gA),gl(gB),gl(gC))
+skin_uv=None
 # Make torso/skin and source limb transform continuous through weight blend.
 old_hidden=0; total_verts=0
 for o in source:
@@ -105,8 +113,20 @@ for o in source:
  if o.name=='Body' and '_CCZONE' in mesh.attributes:
   attr=mesh.attributes['_CCZONE']; hidden=(1|8|256);mask=[int(round(x.value)) for x in attr.data]
   bm=bmesh.new();bm.from_mesh(mesh);bm.verts.ensure_lookup_table();remove=[]
+  # Remove the original open distal hand along the proximal wrist
+  # transition, leaving forearm cuff/skin and original lower-arm weights.
+  rightHand=[sum(w for k,w in ww if MAP.get(k)=='RightHand') for ww in original_weights]
+  distal=[rightHand[i]>.62 and (coords[i]-wr).dot(A)>.014 for i in range(len(coords))]
+  candidates=[]
+  uv_layer=mesh.uv_layers.active
+  for p0 in mesh.polygons:
+   for li in p0.loop_indices:
+    vi=mesh.loops[li].vertex_index
+    if rightHand[vi]>.82 and .007<(coords[vi]-wr).dot(A)<.018:
+     candidates.append(uv_layer.data[li].uv.copy())
+  if candidates:skin_uv=tuple(candidates[len(candidates)//2]);print('WRIST UV',skin_uv)
   for f in bm.faces:
-   if all(mask[v.index]&hidden for v in f.verts):remove.append(f)
+   if all(mask[v.index]&hidden for v in f.verts) or any(distal[v.index] for v in f.verts):remove.append(f)
   old_hidden=len(remove);bmesh.ops.delete(bm,geom=remove,context='FACES');loose=[v for v in bm.verts if not v.link_faces];bmesh.ops.delete(bm,geom=loose,context='VERTS');bm.to_mesh(mesh);bm.free();mesh.update()
   print('removed',old_hidden,'body triangles/face groups')
  for m in list(o.modifiers):o.modifiers.remove(m)
@@ -148,6 +168,90 @@ for o in source:
     nt=mat.node_tree;mix=nt.nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY';mix.inputs[0].default_value=1;mix.inputs[2].default_value=col;nt.links.new(old.outputs['Color'],mix.inputs[1]);nt.links.new(mix.outputs[0],b.inputs['Base Color'])
    else:b.inputs['Base Color'].default_value=col
   elif mat.name=='Iris':b.inputs['Base Color'].default_value=(.08,.045,.022,1)
+# Build a closed fist using handle-concentric phalange curves and a
+# single connected palm/wrist volume. Inner surface clears the cylindrical
+# shaft (world radius .02064m, scaled mesh radius .0211m).
+parts=[]
+def mesh_obj(name,verts,faces):
+ mesh=bpy.data.meshes.new(name);mesh.from_pydata(verts,[],faces);mesh.update();o=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(o);parts.append(o);return o
+def tube(name,points,radii,steps=12):
+ vs=[];fs=[]
+ for i,p in enumerate(points):
+  p=Vector(p);a=Vector(points[max(0,i-1)]);b=Vector(points[min(len(points)-1,i+1)]);t=(b-a).normalized()
+  n=t.cross(Vector((0,1,0)))
+  if n.length<1e-5:n=t.cross(Vector((1,0,0)))
+  n.normalize();g=t.cross(n).normalized();rad=radii[i] if isinstance(radii,list) else radii
+  for j in range(steps):
+   theta=j*2*math.pi/steps;vs.append(p+rad*(math.cos(theta)*n+math.sin(theta)*g))
+ for i in range(len(points)-1):
+  for j in range(steps):a=i*steps+j;b=i*steps+(j+1)%steps;fs.append((a,b,b+steps,a+steps))
+ fs.append(tuple(reversed(range(steps))));fs.append(tuple(range((len(points)-1)*steps,len(points)*steps)))
+ return mesh_obj(name,vs,fs)
+def ellipsoid(name,center,scales,angle=0):
+ bpy.ops.mesh.primitive_uv_sphere_add(segments=24,ring_count=16,location=center);o=bpy.context.object;o.name=name;o.scale=scales;o.rotation_euler.y=-angle
+ bpy.ops.object.transform_apply(location=True,rotation=True,scale=True);parts.append(o);return o
+# Four digit arcs, anatomically staggered. The tube radii leave at least 2mm
+# clearance from the thick end of the racket grip without deforming fingers.
+def polar(r,y,t):return (r*math.cos(t),y,r*math.sin(t))
+for i,y in enumerate((.052,.071,.091,.111)):
+ r=.033;rad=(.0084,.0090,.0094,.0092)[i];start=.52;end=4.27-(.12 if i==0 else 0)
+ ts=[start+(end-start)*j/18 for j in range(19)];pts=[polar(r,y+.003*math.sin(t-.6),t) for t in ts];tube('Digit'+str(i),pts,rad)
+ # Rounded distal tips, still clear of handle.
+ ellipsoid('tip'+str(i),pts[-1],(rad*.96,rad*.96,rad*.96))
+# Main palm on dorsal side; bounded radial thickness leaves handle hollow.
+ellipsoid('Palm',polar(.042,.080,.53),(.014,.056,.021),.53)
+# Thumb curls opposite index in a diagonal over the upper grip.
+thumb=[polar(.043,.070,.25),polar(.043,.094,.06),polar(.039,.115,-.37),polar(.035,.127,-.83),polar(.034,.126,-1.25)]
+tube('Thumb',thumb,[.011,.0108,.0102,.0097,.0086]);ellipsoid('Thumbtip',thumb[-1],(.0085,.0085,.0085))
+# Rounded anatomical wrist pivot. The proximal flesh pad is spherical,
+# centered exactly on the unchanged wrist bone, so overlap with original
+# forearm remains continuous through arbitrary racket wrist rotation.
+# It fits below the shaft butt; soft curved connector blends into palm.
+ellipsoid('WristPad',(0,.000,-.002),(.0275,.0275,.0265))
+# Loft in Y layers with rounded taper, all joining the dorsal palm.
+rings=[(-.009,0.,.021),(.002,.003,.0275),(.013,.009,.026),(.023,.020,.0225),(.033,.039,.0205),(.041,.044,.0195),(.053,.044,.020),(.067,.042,.021)]
+vs=[];fs=[];N=32
+for y,r,rr in rings:
+ c=Vector(polar(r,y,.53))
+ for j in range(N):
+  th=j*2*math.pi/N;vs.append(c+Vector((rr*math.cos(th),0,rr*math.sin(th))))
+for i in range(len(rings)-1):
+ for j in range(N):a=i*N+j;b=i*N+(j+1)%N;fs.append((a,b,b+N,a+N))
+fs.append(tuple(reversed(range(N))));fs.append(tuple(range((len(rings)-1)*N,len(rings)*N)))
+mesh_obj('WristConnector',vs,fs)
+# Voxel union removes internal joins and produces a single skin surface.
+bpy.ops.object.select_all(action='DESELECT')
+for o in parts:o.select_set(True)
+bpy.context.view_layer.objects.active=parts[0];bpy.ops.object.join();fist=bpy.context.object;fist.name='ArenaFist'
+fist.data.remesh_voxel_size=.00145;bpy.ops.object.voxel_remesh()
+smooth=fist.modifiers.new('Skin polish','SMOOTH');smooth.factor=.45;smooth.iterations=3;bpy.ops.object.modifier_apply(modifier=smooth.name)
+low=fist.modifiers.new('mobile-friendly fist','DECIMATE');low.ratio=.09;bpy.ops.object.modifier_apply(modifier=low.name)
+# Remove any accidental union intrusion near the handle butt. Resolution is
+# ~1.5mm, radius buffer 2.5mm, so even triangle chords clear the handle.
+for v in fist.data.vertices:
+ p=v.co
+ if .0405<p.y<.18:
+  r=math.hypot(p.x,p.z);clear=.0238
+  if r<clear and r>1e-7:p.x*=clear/r;p.z*=clear/r
+  elif r<=1e-7:p.x=clear
+ # Blend the new base around the original joint; wrist itself stays
+ # anchored. Map into rest axes of canonical 17-bone athlete.
+ v.co=T['RightHand']+frame@p
+fist.data.materials.append(next(m for m in bpy.data.materials if m.name=='ArenaSkin'))
+uvname=next(o for o in source if o.name=='Body').data.uv_layers.active.name
+print('FIST using primary skin UV',uvname)
+uv=fist.data.uv_layers.new(name=uvname)
+ut=(.036,.96) # verified uniform bronze diffuse / neutral normal patch from same CC0 skin
+for poly in fist.data.polygons:
+ poly.use_smooth=True
+ for li in poly.loop_indices:
+  # same skin map, sampled in a nearby wrist patch to keep matching tone.
+  q=frame.transposed()@(fist.data.vertices[fist.data.loops[li].vertex_index].co-T['RightHand'])
+  uv.data[li].uv=(ut[0]+q.x*.025,ut[1]+q.y*.025)
+fist.parent=target;fist.matrix_parent_inverse=Matrix.Identity(4);fist.matrix_world=Matrix.Identity(4)
+vg=fist.vertex_groups.new(name='RightHand');vg.add(list(range(len(fist.data.vertices))),1,'REPLACE')
+am=fist.modifiers.new('Arena Skin','ARMATURE');am.object=target;am.use_vertex_groups=True
+source.append(fist);print('FIST vertices',len(fist.data.vertices),'faces',len(fist.data.polygons),'UV',ut)
 # Add 2-3 mm fabric ease at visible sleeve/shorts, using normals. Keep body
 # behind garment mesh rather than painted jersey appearance.
 for o in source:

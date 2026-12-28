@@ -1,5 +1,7 @@
 # Arena Athlete v2 — original athletic avatar
 
+**Release asset supersedes this baseline:** [closed-grip provenance](ATHLETE-GRIP-PROVENANCE.md) documents the updated build scripts and exact final binary hash. The source licenses and original rig/clip history below remain applicable.
+
 This candidate is not sourced from BadmintonGo or any proprietary game. It combines independently retargeted public-domain/CC0 assets and the original Arena 17-bone rig/animation clips.
 
 ## Upstream asset licensing

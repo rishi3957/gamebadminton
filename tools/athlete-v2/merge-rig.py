@@ -9,6 +9,26 @@ O=Path(os.environ.get('ARENA_BUILD',str(Path(__file__).resolve().parent))); orig
 def read(p):
  b=p.read_bytes();assert b[:4]==b'glTF';n=struct.unpack_from('<I',b,12)[0];j=json.loads(b[20:20+n]);n2,k=struct.unpack_from('<II',b,20+n);assert k==0x004e4942;return j,bytearray(b[28+n:28+n+n2])
 A,ab=read(original); B,bb=read(donor)
+# Blender joins the original skin's source UV layers in exporter order,
+# not active layer order. The sculpted grip's uniform UV patch is exported
+# in TEXCOORD_1. ArenaSkin samples TEXCOORD_0, so copy only the verified
+# grip marker UV values into its primary UV view. Geometry is unchanged.
+skinPrim=next(p for p in B['meshes'][0]['primitives'] if B['materials'][p['material']]['name']=='ArenaSkin')
+attrs=skinPrim['attributes'];a0=B['accessors'][attrs['TEXCOORD_0']];a1=B['accessors'][attrs['TEXCOORD_1']]
+assert a0['componentType']==5126 and a1['componentType']==5126 and a0['count']==a1['count']
+v0=B['bufferViews'][a0['bufferView']];v1=B['bufferViews'][a1['bufferView']]
+off0=v0.get('byteOffset',0)+a0.get('byteOffset',0);off1=v1.get('byteOffset',0)+a1.get('byteOffset',0);stride0=v0.get('byteStride',8);stride1=v1.get('byteStride',8)
+fixed=0
+for i in range(a0['count']):
+ u,v=struct.unpack_from('<ff',bb,off1+i*stride1)
+ if .03<u<.04 and .03<v<.05:
+  struct.pack_into('<ff',bb,off0+i*stride0,u,v);fixed+=1
+assert 3000<fixed<4000,('unexpected sculpted grip UV count',fixed)
+print('Corrected primary grip UVs',fixed)
+if 'min' in a0 or 'max' in a0:
+ uv=np.array([struct.unpack_from('<ff',bb,off0+i*stride0) for i in range(a0['count'])])
+ a0['min']=uv.min(axis=0).tolist();a0['max']=uv.max(axis=0).tolist()
+
 assert [A['nodes'][i]['name'] for i in A['skins'][0]['joints']]==[B['nodes'][i]['name'] for i in B['skins'][0]['joints']]
 # Rebase shoe soles to canonical ground with same ankle skin weight. Original
 # donor geometry imported at its natural ankle-to-sole depth; Mint ankle is
