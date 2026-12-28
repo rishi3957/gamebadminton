@@ -21,6 +21,7 @@
     const el=document.getElementById('onlineResultStatus');if(!el)return;el.hidden=false;
     const state=record?.status;
     el.textContent=state==='agreed'?'Result agreed by all '+record.expected+' players · casual match receipt':state==='disputed'?'Players reported different scores · result not confirmed':state==='closed_unconfirmed'?'Room closed before every player confirmed · no result receipt':state==='pending'?'Waiting for score agreement · '+record.count+'/'+record.expected+' players':state==='submitting'?'Recording casual result…':state==='retry'?'Result agreement pending · reconnect to retry':'Result receipt unavailable · casual match only';
+    if(state==='agreed')window.ArenaCup?.confirmedReceipt?.(record);
   };
   const renderRoom=(room,member,role)=>{
     setup.hidden=!!room;lobby.hidden=!room;
@@ -36,11 +37,15 @@
     q('[data-action=ready]').disabled=room.status!=='lobby';
     const start=q('[data-action=start]');start.hidden=role!=='host';start.disabled=room.status!=='lobby'||room.members.length!==(room.mode==='singles'?2:4)||!room.members.every(m=>m.ready&&m.connected!==false);
   };
+  async function getNetwork(){
+   if(!network)network=await window.ArenaNetwork.createArenaNetwork({onStatus:setStatus,onRoom:renderRoom,onResult:renderResult,onError:e=>console.error('Arena online:',e.message)});
+   return network;
+  }
   const run=async action=>{
     if(busy)return;
     busy=true;const el=q('[data-action='+action+']');if(el)el.setAttribute('aria-busy','true');
     try {
-      if(!network)network=await window.ArenaNetwork.createArenaNetwork({onStatus:setStatus,onRoom:renderRoom,onResult:renderResult,onError:e=>console.error('Arena online:',e.message)});
+      await getNetwork();
       if(action==='ready')await network.ready(!network.member.ready);
       else if(action==='start')await network.start();
       else if(action==='reconnect')await network.ensureTransport(true);
@@ -62,6 +67,14 @@
       if(network?.room)renderRoom(network.room,network.member,network.role);
     },
     leave:()=>network?.leave(),
+    getNetwork,
+    async joinAssignedRoom(code,name){
+      const n=await getNetwork();
+      if(n.room&&n.room.code!==code){if(window.Arena?.getStats?.()?.phase==='result'||n.room.status==='closed')await n.leave();else throw Error('Leave the current match before joining your cup room.');}
+      this.open({mode:'singles'});q('[name=code]').value=code;q('[name=displayName]').value=name||'Guest';
+      if(!n.room)await n.enter('join',{code,name:name||'Guest'});
+      else renderRoom(n.room,n.member,n.role);
+    },
     get network(){return network;}
   };
   document.querySelectorAll('[data-arena-online]').forEach(el=>el.addEventListener('click',()=>window.ArenaMultiplayer.open()));

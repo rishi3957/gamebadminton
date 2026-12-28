@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {TrustedInputLedger,makeReplayHeader,replayDigest,toEngineInput} from '../server/match-ledger.mjs';
+const header=makeReplayHeader({seed:41,mode:'singles',target:21,games:1});
+const a=new TrustedInputLedger(header),b=new TrustedInputLedger(header);
+const move={seq:1,tick:999,slot:3,moveX:.33333,moveZ:0},shot={seq:1,action:'shot',shot:'smash',power:.65};
+a.accept(move,5,0);a.accept(shot,5,1);
+b.accept(shot,5,1);b.accept(move,5,0);
+assert.deepEqual(a.finalize(6),b.finalize(6));
+assert.equal(await replayDigest(a.finalize(6)),await replayDigest(b.finalize(6)));
+assert.deepEqual(toEngineInput(a.finalize(6).events[0]),{seq:1,moveX:.333,moveZ:0});
+assert.throws(()=>a.accept(move,6,0),/sequence/);assert.throws(()=>a.accept({seq:2,moveX:2,moveZ:0},6,0),/bounds/);
+assert.throws(()=>a.accept({seq:2,action:'shot',shot:'clear',power:1},6,3),/slot/);
+assert.throws(()=>a.accept({seq:2,action:'smash'},6,0),/action/);
+assert.throws(()=>a.accept({seq:2,moveX:0,moveZ:0},4,0),/tick/);
+const c=new TrustedInputLedger(header);for(let i=1;i<=12;i++)c.accept({seq:i,action:'jump'},i,0);
+assert.throws(()=>c.accept({seq:13,action:'jump'},13,0),/rate/);
+assert.notEqual(await replayDigest(c.finalize(20)),await replayDigest(a.finalize(6)));
+console.log('TRUSTED INPUT LEDGER PASS: authenticated slot/tick, order, rate, bounds, canonical digest and tamper marker');
