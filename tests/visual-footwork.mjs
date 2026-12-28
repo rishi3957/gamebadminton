@@ -76,15 +76,23 @@ const renderedShoe={x:.9005925942545205,y:.1308806029915217,z:3.8231605059610656
 const linkLength=(.39894582964582437+.39851865749596066)*.98,limit=linkLength-.004;
 const hip={x:renderedShoe.x+err.x/errLen*limit,y:renderedShoe.y+err.y/errLen*limit,z:renderedShoe.z+err.z/errLen*limit},compression=visualPlantCompression([{hip,ankle:observedPlant,length:linkLength}]);
 assert.ok(compression>.08&&compression<=MAX_PLANT_COMPRESSION);assert.ok(Math.hypot(hip.x-observedPlant.x,hip.y-compression-observedPlant.y,hip.z-observedPlant.z)<linkLength-.004,'knee flex restores reachable planted ankle');
-// Replay a deterministic lead/trail order using both feet's current state
-// (mirrors game.js). Prior V40: 72 one-foot and 20 both-foot swing frames,
-// ratio 20/92=21.7% of active swing frames at 5.6m/s. Do not increase that ratio.
-let reachFeet=[null,null],reachX=0,one=0,both=0,none=0,plantCount=0;
-for(const [vx,n] of [[0,18],[5.6,34],[0,30],[-5.6,34],[0,30]])for(let tick=0;tick<n;tick++){
- reachX+=vx/60;const yaw=vx?-.38*Math.sign(vx):0,lateral=vx*Math.cos(yaw),order=lateral>.2?[1,0]:[0,1];
- for(const j of order){const prev=reachFeet[j],next=visualFootTarget(prev,{x:reachX,z:3.85,yaw,vx,vz:0,dt:1/60,ground:.077,athletic:true,side:j===0?-1:1,phase:j*.5,otherFoot:reachFeet[1-j]});reachFeet[j]=next;
-  if(prev&&!prev.swing&&!next.swing){assert.equal(next.position.x,prev.position.x);assert.equal(next.position.z,prev.position.z);plantCount++;}}
- const swingsNow=reachFeet.filter(f=>f.swing).length;if(swingsNow===2)both++;else if(swingsNow===1)one++;else none++;
+// Replay a deterministic lead/trail order using both current feet. Count
+// only moving chassé ticks: stopped settling must not dilute double-airborne
+// ratio. Prior V40 manual 5.6m/s was 40 one / 20 both = 33.3%; actual 854
+// captured manual movement below was 27 one /21 both = 43.75%.
+function cadence(rows,initial=null){let feet=initial||[null,null],one=0,both=0,none=0,plantCount=0;
+ for(const {root:[x,z],velocity:[vx,vz],yaw,stage} of rows){const lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),order=lateral>.2?[1,0]:[0,1];
+  for(const j of order){const prev=feet[j],next=visualFootTarget(prev,{x,z,yaw,vx,vz,dt:1/60,ground:.077,athletic:true,side:j===0?-1:1,phase:j*.5,otherFoot:feet[1-j]});feet[j]=next;
+   if(prev&&!prev.swing&&!next.swing){assert.equal(next.position.x,prev.position.x);assert.equal(next.position.z,prev.position.z);plantCount++;}}
+  if(stage==='cross'||stage==='reverse'){const n=feet.filter(f=>f.swing).length;if(n===2)both++;else if(n===1)one++;else none++;}
+ }
+ return {one,both,none,plantCount,ratio:both/(one+both)};
 }
-assert.equal(one,72,'original one-foot cadence unchanged');assert.equal(both,20,'original both-foot cadence unchanged');assert.ok(plantCount>80);
-console.log('ANATOMICAL PLANT REACH PASS',{oldOffset,compression,one,both,none,plantCount});
+function synthetic(speed){let x=0,rows=[];for(const [vx,n,stage] of [[0,18,'ready'],[speed,34,'cross'],[0,30,'stop'],[-speed,34,'reverse'],[0,30,'settle']])for(let t=0;t<n;t++){x+=vx/60;rows.push({root:[x,3.85],velocity:[vx,0],yaw:vx?-.38*Math.sign(vx):0,stage});}return rows;}
+const speeds=[3,4,5.6,6.6,8.2],synth=speeds.map(speed=>({speed,...cadence(synthetic(speed))}));
+for(const r of synth){assert.ok(r.plantCount>80&&r.one>20&&r.ratio<=.30,'single-leg support at speed '+r.speed+': '+JSON.stringify(r));}
+import fs from 'node:fs';
+const recorded=JSON.parse(fs.readFileSync(new URL('./fixtures/gait-854-replay.json',import.meta.url),'utf8'));
+const initial=recorded.initial.targets.map((f,i)=>{const p={x:f.position[0],y:f.position[1],z:f.position[2]};return {phase:i*.5,position:p,from:{...p},target:{...p},lastRoot:{x:recorded.initial.root[0],z:recorded.initial.root[1]},swing:f.swing,plantAge:f.plantAge,swingAge:f.swingAge,swingDuration:f.swingDuration};});
+const actualReplay=cadence(recorded.rows,initial);assert.ok(actualReplay.one>20&&actualReplay.ratio<=.30,'recorded browser lateral trajectory improved from .4375: '+JSON.stringify(actualReplay));
+console.log('ANATOMICAL PLANT REACH / SINGLE-LEG CHASSE SUPPORT PASS',{oldOffset,compression,synthetic:synth,actualReplay});

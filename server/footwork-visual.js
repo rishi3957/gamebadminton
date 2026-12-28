@@ -38,7 +38,13 @@ function athleticStep(previous,input){
  const forward=moving?{x:vx/speed,z:vz/speed}:{x:0,z:0},rest=athleticStance(input);
  // Running/court chassé has a shorter stance at higher velocity. The
  // predicted landing is ahead of the *future* pelvis, not the current one.
- const duration=moving?clamp(.235-speed*.017,.105,.215):.17;
+ // In a lateral chassé the lead shoe must re-establish support before
+ // the trailing shoe closes. Limit airborne root travel to an anatomical
+ // support span (lead ~.45m, trailing close ~.54m). At manual speeds that
+ // means a fast lead step, not a long two-legged hop. True sprint/other
+ // directions retain the original gait timing.
+ const closeSupport=shuffle&&speed<6.8;
+ const duration=moving?(closeSupport?clamp(Math.min(.235-speed*.017,(lead?.45:.54)/speed),.085,.215):clamp(.235-speed*.017,.105,.215)):.17;
  const ahead=moving?clamp(speed*(shuffle?(lead?.075:.039):along<-.15?.045:.063),.05,.32):0;
  const predicted=remaining=>({x:rest.x+forward.x*(ahead+speed*remaining),z:rest.z+forward.z*(ahead+speed*remaining),y:ground});
  const fresh=()=>({phase,position:{...rest},from:{...rest},target:predicted(0),lastRoot:{x,z},swing:false,plantAge:phase*.21,swingAge:0,swingDuration:duration});
@@ -66,7 +72,11 @@ function athleticStep(previous,input){
  // until its partner lands, except when the moving root would otherwise
  // overextend the leg. A sprint can have a brief natural aerial interval.
  const partnerAir=otherFoot?.swing===true;
- const emergency=moving&&offset>.38&&(otherFoot?.swingAge||0)>.035;
+ const partnerRemaining=Math.max(0,(otherFoot?.swingDuration||duration)-(otherFoot?.swingAge||0));
+ // Preserve the short stagger while the support shoe is still in mid-air.
+ // The .46m extreme offset is a genuine reach escape, not regular cadence;
+ // otherwise the partner should be within about two fixed ticks of landing.
+ const emergency=moving&&offset>.38&&(otherFoot?.swingAge||0)>.035&&(!closeSupport||partnerRemaining<=.034||offset>.46);
  const start=readyToStep&&(!partnerAir||emergency);
  if(start){const target=predicted(duration);return {phase:.48,position:{...p},from:{...p},target,lastRoot:{x,z},swing:true,plantAge:0,swingAge:0,swingDuration:duration};}
  return {phase:moving?Math.min(.47,age/period*.48):0,position:{x:p.x,z:p.z,y:ground},from:previous.from,target:previous.target,lastRoot:{x,z},swing:false,plantAge:age,swingAge:0,swingDuration:duration};
