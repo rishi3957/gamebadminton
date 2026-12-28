@@ -230,3 +230,10 @@
  #arena-career .ac-brand{font-size:.72rem;gap:6px}
  #arena-career .ac-brand .ac-emblem{height:34px;width:34px}
 }
+
+/* Explicit pixel density: measured court buffer versus current display target. */
+#arena-career .ac-clarity{display:grid;gap:8px;padding:12px;border:1px solid var(--ac-border);border-radius:10px;background:#10202c}
+#arena-career .ac-clarity dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;margin:0;align-items:baseline}
+#arena-career .ac-clarity dt{color:var(--ac-muted);font-size:.78rem}
+#arena-career .ac-clarity dd{margin:0;text-align:right;font-size:.78rem;font-weight:800;color:#e7f2f8;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#arena-career .ac-clarity p{font-size:.75rem;line-height:1.45;color:#c5d9e4;margin:0;border-top:1px solid var(--ac-border);padding-top:8px}
