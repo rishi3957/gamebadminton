@@ -129,7 +129,7 @@ function reachContext(viz,actor,info){
  const high=actor.swingMode==='contact'&&actor.contactPos&&actor.swingAge<.16?clamp((actor.contactPos.y-(sample.name==='dive'?.85:1.05))/(sample.name==='dive'?.65:.75),0,1)*(1-actor.swingAge/.16):0;
  const w=sample.w*(1-.88*high),point=a=>root.position.clone().addScaledVector(right,a[0]).add(V(0,a[1],0)).addScaledVector(forward,a[2]);
  viz.reachVisual={name:sample.name,progress:sample.t,direction:[dir.x,dir.z],weight:w,leadAnchor:null};
- return {sample,w,forward,right,point};
+ return {sample,w,high,forward,right,point};
 }
 export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const newImpact=actor.swing>0&&actor.swingMode==='contact'&&actor.contactPos&&actor.swingAge<.10&&(!viz.lastContact||viz.lastContact.distanceToSquared(actor.contactPos)>1e-10||actor.swingAge<.001&&viz.lastContact!==actor.contactPos);
@@ -152,7 +152,14 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  bones.Neck.quaternion.copy(rest.Neck.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(0,-.055),turn(-(actor.gaze?.yaw||0)*.20,0),0)));
  bones.Head.quaternion.copy(rest.Head.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(-(actor.gaze?.pitch||0)*.35,-.12),turn(-(actor.gaze?.yaw||0)*.35,0),0)));
  actor.root.updateMatrixWorld(true);
- if(reach){const parent=bones.Hips.parent,hip=world(bones.Hips).lerp(reach.point([0,reach.sample.hipY,reach.sample.hipForward]),rw);bones.Hips.position.copy(parent.worldToLocal(hip));actor.root.updateMatrixWorld(true);}
+ if(reach){const parent=bones.Hips.parent,hip=world(bones.Hips);
+  // The hidden legacy dive proxy also depresses its pelvis. At a genuine
+  // high contact, attenuating the new prone pose alone would still seed a
+  // too-low shoulder for the existing arm/racket chain. Restore an upright
+  // hip seed only as demanded by the actual contact height, with the same
+  // taper during follow-through. Low/missed dive saves remain fully prone.
+  if(reach.high>0)hip.y+=(Math.max(hip.y,actor.root.position.y+.89)-hip.y)*reach.high;
+  hip.lerp(reach.point([0,reach.sample.hipY,reach.sample.hipForward]),rw);bones.Hips.position.copy(parent.worldToLocal(hip));actor.root.updateMatrixWorld(true);}
  // Visual weight transfer, expressed in actor coordinates and then converted
  // to the hip parent space. Stay inside the established planted-foot reach;
  // the existing exact-contact solver owns any additional impact extension.
