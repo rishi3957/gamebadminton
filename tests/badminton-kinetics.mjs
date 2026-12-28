@@ -111,3 +111,5 @@ for(let i=0;i<500;i++){const q=airborne(i/500);assert.ok(q.weight>=0&&q.weight<=
 assert.ok(maxStep<.02,'scissor ankle guide continuous');console.log('FULL BODY STROKE ACCENTS PASS',{load:load.feet,strike:strike.feet,maxStep});
 
 assert.equal(jumpSmashCounterbalance(.62).weight,1);assert.ok(jumpSmashCounterbalance(.62*.70).off[1]>1.8);assert.equal(jumpSmashCounterbalance(.62*.20).weight,0);assert.equal(jumpSmashCounterbalance(0),null);
+
+assert.equal(visualStrokeType('forehand',2.22,5.73),'clear');assert.equal(visualStrokeType('forehand',2.22,-5.73),'clear');assert.equal(visualStrokeType('forehand',1.7,5.73),'forehand');assert.equal(visualStrokeType('forehand',2.0,2.1),'forehand');

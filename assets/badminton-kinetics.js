@@ -129,6 +129,10 @@ export const badmintonStrokeNames=Object.freeze(Object.keys(profiles));
 export function visualStrokeType(type,height,depth){
  if(!Number.isFinite(height)||!Number.isFinite(depth))return type;
  if(height<1.52&&['clear','forehand','backhand'].includes(type))return type==='backhand'?'backhandLift':'forehandLift';
+ // The public forehand control sends a clear trajectory. At true high
+ // mid/rear-court contact that same input needs an overhead clear action,
+ // not a waist/chest-height side release. Keep all physical shot labels.
+ if(type==='forehand'&&height>=1.85&&Math.abs(depth)>2.75)return 'clear';
  if(height>=1.70&&Math.abs(depth)>3.55&&['backhand','backhandSmash','backhandDrop'].includes(type))return 'rear'+type[0].toUpperCase()+type.slice(1);
  return type;
 }
