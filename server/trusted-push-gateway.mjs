@@ -18,7 +18,7 @@ export async function createTrustedPushGateway({code,bootstrapToken,authenticate
  if(!/^\d{6}$/.test(code)||!bootstrapToken||typeof authenticate!=='function'||typeof rpc!=='function')throw Error('Trusted configuration required');
  const owner=randomUUID(),user=await authenticate(bootstrapToken),access=async id=>rpc('arena_referee_access',{p_code:code,p_user:id});
  const a=user?await access(user):null;
- if(!a||a.roomStatus!=='playing'||a.slot!==0||a.options?.refereeExperimental!==true||a.options?.refereeTransport!=='push'||a.session)throw Error('Experimental room is unavailable');
+ if(!a||a.roomStatus!=='playing'||a.admitted!==true||a.slot!==0||a.options?.refereeExperimental!==true||a.options?.refereeTransport!=='push'||a.session)throw Error('Experimental room is unavailable');
  const lease=await rpc('arena_referee_claim_worker',{p_code:code,p_owner:owner});if(!lease)throw Error('Another trusted worker owns this match');
  const mode=a.mode,target=bounded(a.options.target,[7,15,21],21),games=bounded(a.options.games,[1,3],1),slots=mode==='doubles'?4:2;
  const match=new AuthoritativeMatch({seed,mode,target,games,matchId:'push-'+code});
@@ -88,7 +88,7 @@ export async function createTrustedPushGateway({code,bootstrapToken,authenticate
     if(body?.kind!=='join'||typeof body.token!=='string'||body.token.length>8192){ws.close(1008,'Authentication required');return;}
     authInFlight=true;
     try{const id=await authenticate(body.token),member=id?await access(id):null;
-     if(!member||member.roomStatus!=='playing'||!Number.isInteger(member.slot)||member.slot<0||member.slot>=slots||member.options?.refereeTransport!=='push')throw Error('Not eligible');
+     if(!member||member.roomStatus!=='playing'||member.admitted!==true||!Number.isInteger(member.slot)||member.slot<0||member.slot>=slots||member.options?.refereeTransport!=='push')throw Error('Not eligible');
      if(ws.readyState!==WebSocket.OPEN)return;
      slot=member.slot;const prior=clients.get(slot);if(prior&&prior!==ws)prior.close(1000,'Reconnected elsewhere');clients.set(slot,ws);clearTimeout(deadline);
      send(ws,{kind:'joined',slot,slots,started,ranked:false,lastSeq:match.ledger.lastSeq.get(slot)||0,snapshot:match.snapshot()});

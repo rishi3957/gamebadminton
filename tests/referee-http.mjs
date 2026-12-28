@@ -20,6 +20,8 @@ const rpc=async(name,params)=>{
 const handler=createRefereeHttp({authenticate:async t=>({a:u0,b:u1,c:u2})[t],rpc,randomSeed:()=>823});
 async function req(slot,body={}){const r=await handler(new Request('https://localhost/referee',{method:'POST',headers:{authorization:'Bearer '+slot},body:JSON.stringify({kind:'state',code:'123456',...body})}));return {...await r.json(),status:r.status};}
 assert.equal((await req('bad')).status,401);assert.equal((await req('c')).status,403);assert.equal((await req('a',{code:'654321'})).status,409);
+assert.equal((await req('a')).status,409,'self-configured room is not admitted');
+assert.equal(await rpc('arena_referee_admit',{p_code:'123456',p_transport:'http',p_minutes:5}),true);
 let s=(await req('a')).snapshot;assert.equal(s.tick,0);assert.equal((await req('b')).slot,1);
 assert.equal((await req('a',{kind:'input',input:{seq:1,assist:true}})).status,400);
 const first={kind:'input',input:{seq:1,action:'shot',shot:'clear',power:.58,slot:1,tick:99999}};

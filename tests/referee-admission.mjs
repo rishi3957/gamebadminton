@@ -1,0 +1,34 @@
+import {PGlite} from '@electric-sql/pglite';
+import fs from 'node:fs/promises';import assert from 'node:assert/strict';
+import {AuthoritativeMatch} from '../server/authoritative-match.mjs';
+const db=new PGlite(),u0='00000000-0000-0000-0000-000000000001',u1='00000000-0000-0000-0000-000000000002',other='00000000-0000-0000-0000-000000000003';
+await db.exec("create role anon;create role authenticated;create role service_role;create table arena_rooms(code text primary key,mode text,options jsonb,status text);create table arena_members(code text references arena_rooms(code),user_id uuid,slot int,primary key(code,user_id),unique(code,slot));");
+for(const code of ['111111','222222','333333','444444','555555']){
+ await db.query("insert into arena_rooms values($1,'singles',$2,'playing')",[code,JSON.stringify({target:7,games:1,refereeExperimental:true,refereeTransport:'push'})]);
+ await db.query('insert into arena_members values($1,$2,0),($1,$3,1)',[code,u0,u1]);
+}
+await db.query('delete from arena_members where code=$1 and user_id=$2',['555555',u1]);
+for(const file of ['migration-referee-storage.sql','migration-referee-push.sql'])await db.exec(await fs.readFile(new URL('../'+file,import.meta.url),'utf8'));
+const rpc=async(name,args)=>{return (await db.query('select '+name+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') as v',args)).rows[0].v;};
+await db.exec('set role authenticated');
+await assert.rejects(()=>rpc('arena_referee_admit',['111111','push',5]),/permission denied/);await assert.rejects(()=>db.exec('select * from arena_referee_allowlist'),/permission denied/);
+await db.exec('reset role;set role service_role');
+assert.equal(await rpc('arena_referee_claim_worker',['111111',other]),false);
+assert.equal(await rpc('arena_referee_admit',['111111','http',5]),false);
+assert.equal(await rpc('arena_referee_admit',['111111','push',31]),false);
+assert.equal(await rpc('arena_referee_admit',['555555','push',5]),false);
+for(const code of ['111111','222222','333333','444444'])assert.equal(await rpc('arena_referee_admit',[code,'push',5]),true);
+assert.equal(await rpc('arena_referee_admit',['111111','push',5]),false,'cannot renew/reassign admit');assert.equal(await rpc('arena_referee_claim_worker',['111111',other]),true);
+const sim=new AuthoritativeMatch({mode:'singles',target:7,games:1,seed:823,matchId:'admitted'});
+assert.equal(await rpc('arena_referee_init',['111111',JSON.stringify(sim.checkpoint())]),0);
+assert.equal(await rpc('arena_referee_revoke',['111111']),true);
+assert.equal(await rpc('arena_referee_worker_heartbeat',['111111',other]),false);
+sim.step();assert.equal(await rpc('arena_referee_commit',['111111',0,JSON.stringify(sim.checkpoint()),'[]']),null);
+assert.equal((await rpc('arena_referee_access',['111111',u0])).session,null);
+await db.exec('reset role');await db.exec("update arena_referee_allowlist set expires_at=clock_timestamp()-interval '1 second' where code='222222'");
+await db.query('update arena_members set user_id=$1 where code=$2 and user_id=$3',[other,'333333',u1]);
+await db.exec("update arena_rooms set status='closed' where code='444444';set role service_role");
+for(const code of ['222222','333333','444444'])assert.equal(await rpc('arena_referee_permitted',[code,'push']),false);
+assert.equal((await rpc('arena_referee_access',['333333',other])).admitted,false);
+console.log('REFEREE ADMISSION PASS: client flags cannot authorize service, non-browser grant, transport/roster/expiry/revocation, fail-closed worker and CAS');
+await db.close();

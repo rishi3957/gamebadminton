@@ -225,3 +225,14 @@ html,body{width:100%;height:100%;max-width:100%;overflow:hidden;overscroll-behav
  body.desktop-immersive:not(.mobile-ui) .shot-meter{left:auto;right:16px;bottom:16px;transform:none}
  body.desktop-immersive:not(.mobile-ui) .callout{top:15px;bottom:auto;left:57%;max-width:48%}
 }
+
+/* Guided lesson, deliberately outside the centre of the court. */
+.guided-lesson{position:absolute;z-index:7;right:14px;top:76px;width:min(255px,36%);padding:12px 14px;border:1px solid #486357;border-radius:12px;background:#0a1821ee;box-shadow:0 8px 25px #0006;color:#eef7f4;pointer-events:auto}
+.guided-lesson[hidden],.guided-lesson button[hidden]{display:none!important}
+.guided-top{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#befa68;font-size:10px;letter-spacing:.12em}
+.guided-lesson h3{font-size:17px;margin:6px 0 4px}.guided-lesson p{font-size:12px;line-height:1.4;margin:0 0 9px;color:#c6d6d7}
+.guided-lesson button{border:1px solid #3f5760;border-radius:6px;background:#132733;color:#e7f4f3;font-size:10px;font-weight:800;padding:5px 7px}
+.lesson-track{height:4px;background:#273c45;border-radius:4px;overflow:hidden}.lesson-track i{height:100%;display:block;background:#befa68;width:0;transition:width .2s}
+#lessonFinish{display:block;width:100%;margin-top:9px;background:#befa68;color:#12251b;border:none;padding:9px}
+.mobile-ui .guided-lesson{top:212px;right:9px;width:min(218px,58%);padding:8px 10px}.mobile-ui .guided-lesson h3{font-size:14px}.mobile-ui .guided-lesson p{font-size:11px}
+.mobile-landscape .guided-lesson{top:55px;left:8px;right:auto;width:185px;padding:7px 9px}.mobile-landscape .guided-lesson h3{font-size:13px}.mobile-landscape .guided-lesson p{font-size:10px;margin-bottom:5px}

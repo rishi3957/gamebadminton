@@ -12,7 +12,7 @@ create or replace function public.arena_referee_claim_worker(p_code text,p_owner
 language plpgsql security definer set search_path='' as $$
 declare allowed boolean;
 begin
- select options->>'refereeExperimental'='true' and options->>'refereeTransport'='push' into allowed
+ select options->>'refereeExperimental'='true' and options->>'refereeTransport'='push' and public.arena_referee_permitted(p_code,'push') into allowed
  from public.arena_rooms where code=p_code and status='playing' for update;
  if allowed is distinct from true then return false;end if;
  insert into public.arena_referee_workers(code,owner) values(p_code,p_owner) on conflict(code) do nothing;
@@ -22,7 +22,7 @@ create or replace function public.arena_referee_worker_heartbeat(p_code text,p_o
 language plpgsql security definer set search_path='' as $$
 begin
  update public.arena_referee_workers w set heartbeat_at=now()
- where w.code=p_code and w.owner=p_owner and exists(select 1 from public.arena_rooms r where r.code=p_code and r.status='playing');
+ where w.code=p_code and w.owner=p_owner and public.arena_referee_permitted(p_code,'push') and exists(select 1 from public.arena_rooms r where r.code=p_code and r.status='playing');
  return found;
 end $$;
 create or replace function public.arena_referee_abort_worker(p_code text,p_owner uuid) returns boolean

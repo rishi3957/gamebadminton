@@ -1,6 +1,49 @@
 -- STAGED ONLY: server-owned referee state and append-only canonical inputs.
 -- Do not enable ranked until a trusted authenticated gateway is deployed.
 -- Service-role RPCs are intentionally inaccessible to browser roles.
+-- A player-controlled room JSON flag is not permission to use the trusted
+-- infrastructure. A service operator must separately admit a specific full
+-- roster and transport for a short test window. Never grant browser roles.
+create table if not exists public.arena_referee_allowlist(
+ code text primary key references public.arena_rooms(code) on delete cascade,
+ transport text not null check(transport in('http','push')),
+ roster jsonb not null,expires_at timestamptz not null,
+ revoked boolean not null default false,created_at timestamptz not null default now()
+);
+alter table public.arena_referee_allowlist enable row level security;
+revoke all on public.arena_referee_allowlist from public,anon,authenticated;
+create or replace function public.arena_referee_roster(p_code text) returns jsonb
+language sql stable security definer set search_path='' as $$
+ select coalesce(jsonb_agg(jsonb_build_array(slot,user_id) order by slot),'[]'::jsonb)
+ from public.arena_members where code=p_code
+$$;
+create or replace function public.arena_referee_admit(p_code text,p_transport text,p_minutes integer) returns boolean
+language plpgsql security definer set search_path='' as $$
+declare r public.arena_rooms;roster jsonb;
+begin
+ if p_transport not in('http','push') or p_minutes is null or p_minutes not between 1 and 30 then return false;end if;
+ select * into r from public.arena_rooms where code=p_code and status='playing' for update;
+ if not found then return false;end if;
+ if r.options->>'refereeExperimental' is distinct from 'true' or coalesce(r.options->>'refereeTransport','http')<>p_transport then return false;end if;
+ roster:=public.arena_referee_roster(p_code);
+ if jsonb_array_length(roster)<>(case when r.mode='doubles' then 4 else 2 end) then return false;end if;
+ insert into public.arena_referee_allowlist(code,transport,roster,expires_at) values(p_code,p_transport,roster,clock_timestamp()+make_interval(mins=>p_minutes)) on conflict(code) do nothing;
+ return found;
+end $$;
+create or replace function public.arena_referee_permitted(p_code text,p_transport text default null) returns boolean
+language sql stable security definer set search_path='' as $$
+ select exists(select 1 from public.arena_referee_allowlist g join public.arena_rooms r on r.code=g.code
+ where g.code=p_code and not g.revoked and g.expires_at>clock_timestamp() and r.status='playing'
+ and (p_transport is null or g.transport=p_transport) and g.roster=public.arena_referee_roster(p_code))
+$$;
+create or replace function public.arena_referee_revoke(p_code text) returns boolean
+language plpgsql security definer set search_path='' as $$
+begin
+ update public.arena_referee_allowlist set revoked=true where code=p_code and not revoked;
+ return found;
+end $$;
+revoke execute on function public.arena_referee_roster(text),public.arena_referee_admit(text,text,integer),public.arena_referee_permitted(text,text),public.arena_referee_revoke(text) from public,anon,authenticated;
+grant execute on function public.arena_referee_admit(text,text,integer),public.arena_referee_permitted(text,text),public.arena_referee_revoke(text) to service_role;
 create table if not exists public.arena_referee_sessions(
  code text primary key references public.arena_rooms(code) on delete cascade,
  version bigint not null default 0, tick integer not null default 0,
@@ -25,9 +68,9 @@ revoke all on public.arena_referee_sessions,public.arena_referee_events,public.a
 -- Trusted gateway verifies Supabase JWT before passing its user ID.
 create or replace function public.arena_referee_access(p_code text,p_user uuid) returns jsonb
 language sql stable security definer set search_path='' as $$
- select jsonb_build_object('code',r.code,'slot',m.slot,'mode',r.mode,'options',r.options,'roomStatus',r.status,'serverTime',clock_timestamp(),
- 'verifiedResult',case when v.code is null then null else jsonb_build_object('digest',v.digest,'gameScores',v.game_scores,'winningSide',v.winning_side,'ranked',v.ranked) end,
- 'session',case when s.code is null then null else jsonb_build_object('version',s.version,'tick',s.tick,'checkpoint',s.checkpoint,'eventCount',s.event_count,'status',s.status,'createdAt',s.created_at,'updatedAt',s.updated_at) end)
+ select jsonb_build_object('code',r.code,'slot',m.slot,'mode',r.mode,'options',r.options,'roomStatus',r.status,'serverTime',clock_timestamp(),'admitted',public.arena_referee_permitted(r.code,coalesce(r.options->>'refereeTransport','http')),
+ 'verifiedResult',case when v.code is null or not public.arena_referee_permitted(r.code) then null else jsonb_build_object('digest',v.digest,'gameScores',v.game_scores,'winningSide',v.winning_side,'ranked',v.ranked) end,
+ 'session',case when s.code is null or not public.arena_referee_permitted(r.code) then null else jsonb_build_object('version',s.version,'tick',s.tick,'checkpoint',s.checkpoint,'eventCount',s.event_count,'status',s.status,'createdAt',s.created_at,'updatedAt',s.updated_at) end)
  from public.arena_rooms r join public.arena_members m on m.code=r.code and m.user_id=p_user left join public.arena_referee_sessions s on s.code=r.code left join public.arena_referee_verified v on v.code=r.code where r.code=p_code
 $$;
 create or replace function public.arena_referee_init(p_code text,p_checkpoint jsonb) returns bigint
@@ -35,7 +78,7 @@ language plpgsql security definer set search_path='' as $$
 declare r public.arena_rooms;v bigint; header jsonb;
 begin
  select * into r from public.arena_rooms where code=p_code and status='playing' for update;
- if not found then raise exception 'Room not active';end if;
+ if not found or not public.arena_referee_permitted(p_code,coalesce(r.options->>'refereeTransport','http')) then raise exception 'Room not admitted';end if;
  if (select count(*) from public.arena_members where code=p_code)<>(case when r.mode='doubles' then 4 else 2 end) then raise exception 'Roster incomplete';end if;
  header:=p_checkpoint->'header';
  if p_checkpoint->>'version' is distinct from '1' or p_checkpoint->>'tick' is distinct from '0' or p_checkpoint->>'phase' is distinct from 'ready'
@@ -53,7 +96,7 @@ language plpgsql security definer set search_path='' as $$
 declare s public.arena_referee_sessions;e jsonb;new_tick int;n int;i int:=0;max_slot int;new_status text;
 begin
  select * into s from public.arena_referee_sessions where code=p_code for update;
- if not found or s.version is distinct from p_version or s.status<>'active' then return null;end if;
+ if not found or s.version is distinct from p_version or s.status<>'active' or not public.arena_referee_permitted(p_code) then return null;end if;
  if p_checkpoint->>'version' is distinct from '1' or p_checkpoint->'header' is distinct from s.checkpoint->'header'
  or p_checkpoint->>'matchId' is distinct from s.checkpoint->>'matchId'
  or coalesce(p_checkpoint->>'tick','')!~'^[0-9]{1,6}$' or jsonb_typeof(p_events) is distinct from 'array' or octet_length(p_checkpoint::text)>200000 or octet_length(p_events::text)>65000 then raise exception 'Invalid checkpoint';end if;
@@ -77,7 +120,7 @@ language plpgsql security definer set search_path='' as $$
 declare s public.arena_referee_sessions;w int;
 begin
  select * into s from public.arena_referee_sessions where code=p_code for update;
- if not found or s.version is distinct from p_version or s.status<>'finished' then return false;end if;
+ if not found or s.version is distinct from p_version or s.status<>'finished' or not public.arena_referee_permitted(p_code) then return false;end if;
  w:=case when (s.checkpoint->'gamesWon'->>0)::int>(s.checkpoint->'gamesWon'->>1)::int then 0 else 1 end;
  if p_winner<>w or p_scores is distinct from s.checkpoint->'gameScores' or p_digest!~'^[0-9a-f]{64}$' then raise exception 'Verified result mismatch';end if;
  insert into public.arena_referee_verified(code,digest,game_scores,winning_side) values(p_code,p_digest,p_scores,p_winner);

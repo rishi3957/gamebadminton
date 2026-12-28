@@ -11,6 +11,8 @@ const rpc=async(name,params)=>{const vs=Object.values(params).map(v=>v!==null&&t
 await db.exec('set role authenticated');await assert.rejects(()=>rpc('arena_referee_claim_worker',{p_code:'123456',p_owner:other}),/permission denied/);
 await db.exec('reset role;set role service_role');
 const runtime={authenticate:async token=>({first:u0,second:u1,outsider:other})[token]||null,rpc,code:'123456',bootstrapToken:'first',seed:823,intervalMs:5,disconnectMs:5000};
+await assert.rejects(()=>createTrustedPushGateway(runtime),/unavailable/);
+assert.equal(await rpc("arena_referee_admit",{p_code:"123456",p_transport:"push",p_minutes:5}),true);
 const service=await createTrustedPushGateway(runtime);
 const clients=Array.from({length:2},(_,slot)=>({slot,seq:0,serve:'',shot:'',paused:0,resumed:0,rejected:0,last:null}));
 try{

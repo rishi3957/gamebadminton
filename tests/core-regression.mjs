@@ -9,7 +9,7 @@ const modes=['singles','doubles','practice'].map(x=>{let b=new E();b.dataset.mod
 const shots=['backhand','forehand','drop','smash'].map(x=>{let b=new E();b.dataset.mobileShot=x;return b});
 globalThis.document={...new E(),body:new E(),getElementById:get,createElement:()=>new E(),querySelector:()=>new E(),querySelectorAll:s=>s==='[data-mode]'?modes:s.includes('mobile')?shots:[],addEventListener:E.prototype.addEventListener,emit:E.prototype.emit};
 globalThis.window={addEventListener(){},devicePixelRatio:1};globalThis.location={search:'?lite=1'};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>1;globalThis.setInterval=()=>1;
-let src=fs.readFileSync(new URL('../game.js',import.meta.url),'utf8').replace("'./three.module.min.js'",JSON.stringify(new URL('../three.module.min.js',import.meta.url).href)).replace("'./assets/athlete-head.js'",JSON.stringify(new URL('../assets/athlete-head.js',import.meta.url).href)).replace("'./server/shuttle-physics.js'",JSON.stringify(new URL('../server/shuttle-physics.js',import.meta.url).href)).replace("'./server/match-rules.js'",JSON.stringify(new URL('../server/match-rules.js',import.meta.url).href)).replace("'./server/footwork-visual.js'",JSON.stringify(new URL('../server/footwork-visual.js',import.meta.url).href));
+let src=fs.readFileSync(new URL('../game.js',import.meta.url),'utf8').replace("'./three.module.min.js'",JSON.stringify(new URL('../three.module.min.js',import.meta.url).href)).replace("'./assets/athlete-head.js'",JSON.stringify(new URL('../assets/athlete-head.js',import.meta.url).href)).replace("'./assets/athlete-hand.js'",JSON.stringify(new URL('../assets/athlete-hand.js',import.meta.url).href)).replace("'./server/shuttle-physics.js'",JSON.stringify(new URL('../server/shuttle-physics.js',import.meta.url).href)).replace("'./server/match-rules.js'",JSON.stringify(new URL('../server/match-rules.js',import.meta.url).href)).replace("'./server/footwork-visual.js'",JSON.stringify(new URL('../server/footwork-visual.js',import.meta.url).href));
 src += '\nexport {begin,update,hit,launch,setMode,finishPoint,menu,score,players,shuttle,trajectory,sample,netCollision,legalLanding,serverActor,skillFor,formation,interceptPlan,atMarker,inContactWindow,tryHumanHit,clearMovement,arenaSnapshot,arenaStats,launchDrillFeed,alignRacketAtContact,beginStroke,guestTick};export function state(){return {joyX,joyZ,joystickTouch,joystickPointer,queued,mode,phase,points:[...points],gamesWon:[...gamesWon],server,gameNumber,partnerHits,practiceReturns,practiceFeeds,totalHits,serverActor:serverActor().label,formation,flightFrom:flight?.from,flight:flight?{...flight,receiver:flight.receiver?.label}:null,receiver:flight?.receiver?.label,stamina}}';
 const m=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
 function assert(c,msg){if(!c)throw Error(msg)}
@@ -132,3 +132,25 @@ assert(Math.abs(m.players[0].root.position.x-beforeX)<1e-8,'visual coordinate do
 m.guestTick(.03);assert(Math.abs(m.players[0].root.position.x-exactX)<Math.abs(beforeX-exactX),'guest visual interpolates toward target');
 API.disconnectNetwork();
 console.log('GUEST VISUAL SMOOTHING PASS');
+
+// Guided lesson gates movement and real return outcomes; no feeds before
+// successful manual joystick movement. Physical/contact position fixture is
+// separate from the real browser lesson play-through.
+API.startMatch({mode:'practice',drill:'tutorial',guided:true,difficulty:0,seed:823});
+for(let i=0;i<150;i++)m.update(1/60);
+assert(API.getTutorial().step===0&&m.state().phase==='ready'&&API.getStats().practiceFeeds===0,'guided feed waits for movement');
+joy.emit('touchstart',ev([a],[a]));for(let i=0;i<40;i++)m.update(1/60);document.emit('touchend',ev([a],[]));
+assert(API.getTutorial().step===1&&API.getTutorial().distance>=.8,'actual joystick movement advances lesson');
+for(let j=0;j<5000&&API.getTutorial()?.step!==3;j++){
+ const f=m.state().flight;
+ if(f&&f.from===1&&m.state().phase==='flight'){
+  m.players[0].x=f.plan.zone.x;m.players[0].z=f.plan.zone.z;
+  if(!m.state().queued&&f.t/f.duration>.56)m.hit('clear',.58);
+ }
+ m.update(1/60);
+}
+assert(API.getTutorial().step===3&&API.getStats().practiceReturns>=3,'three real legal returns finish guided lesson');
+get('lessonFinish').onclick();assert(API.getTutorial()===null&&m.state().phase==='menu','lesson return to menu');
+API.startMatch({mode:'practice',drill:'tutorial',guided:true,difficulty:0});get('lessonSkip').onclick();assert(API.getTutorial()===null,'skip dismisses guide without ending practice');
+for(let i=0;i<60;i++)m.update(1/60);assert(API.getStats().practiceFeeds>0,'skipping resumes ordinary practice');
+console.log('GUIDED LESSON PASS: movement gate, contact, three legal returns, menu and skip');

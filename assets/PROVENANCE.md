@@ -7,3 +7,5 @@ The athlete's customized face and scalp geometry was produced by Arrow from the 
 - [Source base mesh](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj).
 - [Pinned project license](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md) specifies CC0 1.0 Universal for the base mesh. [CC0 legal code](https://creativecommons.org/publicdomain/zero/1.0/legalcode).
 - Extraction retains only head/neck surfaces; the original full base, MakeHuman executable and textures are not shipped. The transform, morph, scalp selection and quantization are Arena-specific.
+
+V30 wrist/hand geometry is a second customized derivative of the same pinned CC0 base. `tools/build-athlete-hand.py` clips and transforms only the left hand/wrist surface, using the base's original wrist/finger joint helper geometry for orientation, then mirrors it for the other hand. No full body, original model, photos, or reference game assets are shipped. Arena designs the racket grip transform, materials, athlete rig and contact animation.
