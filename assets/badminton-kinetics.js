@@ -19,7 +19,7 @@ const ohImpact=make([.32,1.78,-.28],[.34,2.33,-.52],[-.36,1.11,-.22],-.10,.02,.3
 const bhLoad=make([-.10,1.50,.08],[-.48,1.95,.32],[-.43,1.16,.02],-.63,-.02,.78,[-.05,-.02,.035],-.04,.10,[-.50,.47,-.32]);
 const bhLag=make([-.26,1.68,-.07],[-.52,1.46,.48],[-.39,1.14,.04],-.42,-.04,.95,[-.03,.01,.012],.20,.14,[-.36,.48,-.15]);
 const netLoad=make([.29,1.07,-.30],[.43,1.32,-.80],[-.39,1.02,.04],.11,.24,-.12,[.015,-.025,-.025],-.015,-.07,[.57,-.55,-.10]);
-const serveLoad=make([.24,.99,-.31],[.10,1.15,-.81],[-.10,1.24,-.31],.20,.08,-.20,[.019,-.015,.023],.015,.03,[.43,-.62,.16]);
+const serveLoad=make([.25,.79,.055],[.12,1.09,-.41],[-.10,1.24,-.31],.20,.08,-.20,[.019,-.015,.023],.015,.03,[.43,-.62,.16]);
 const P=(window,load,lag,impact,carry,finish)=>({window,load,lag,impact,carry,finish});
 const profiles={
  clear:P(.62,ohLoad,ohLag,ohImpact,
@@ -81,18 +81,64 @@ const profiles={
   make([.36,.89,-.61],[.39,1.15,-1.13],[-.45,.86,.14],-.02,.43,.26,[0,-.04,-.069],0,-.08,[.49,-.52,-.23]),
   make([.31,.90,-.52],[.37,1.20,-1.01],[-.43,.90,.11],0,.36,.23,[0,-.027,-.043],0,-.07,[.48,-.46,-.16])),
  shortServe:P(.40,serveLoad,
-  make([.24,.99,-.27],[.07,1.09,-.82],[-.09,1.24,-.31],.22,.08,-.37,[.023,-.016,.016],-.03,.03,[.42,-.66,.08]),
-  make([.24,1.01,-.38],[.09,1.16,-.93],[-.12,1.24,-.28],.06,.09,.21,[.012,-.006,-.026],-.02,.03,[.38,-.64,-.05]),
-  make([.23,1.11,-.42],[.10,1.28,-.97],[-.27,1.06,-.13],.02,.13,.36,[.007,-.008,-.03],0,.01,[.40,-.52,-.13]),
-  make([.24,1.13,-.40],[.12,1.37,-.93],[-.38,1.05,-.08],0,.16,.34,[0,-.01,-.015],0,0,[.42,-.40,-.09])),
+  make([.24,.78,.09],[.08,1.01,-.42],[-.09,1.24,-.31],.22,.08,-.37,[.023,-.016,.016],-.03,.03,[.42,-.66,.08]),
+  make([.25,.81,-.02],[.16,1.16,-.45],[-.12,1.24,-.28],.06,.09,.21,[.012,-.006,-.026],-.02,.03,[.38,-.64,-.05]),
+  make([.26,.88,-.20],[.17,1.25,-.62],[-.27,1.06,-.13],.02,.13,.36,[.007,-.008,-.03],0,.01,[.40,-.52,-.13]),
+  make([.27,1.03,-.31],[.15,1.35,-.78],[-.38,1.05,-.08],0,.16,.34,[0,-.01,-.015],0,0,[.42,-.40,-.09])),
  flickServe:P(.42,serveLoad,
-  make([.26,.99,-.24],[.11,1.02,-.80],[-.10,1.24,-.30],.29,.08,-.54,[.029,-.02,.023],-.05,.04,[.45,-.64,.13]),
-  make([.26,1.01,-.38],[.10,1.17,-.93],[-.13,1.24,-.28],.03,.08,.55,[.017,.004,-.027],-.03,.035,[.42,-.60,-.11]),
-  make([.26,1.28,-.43],[.12,1.71,-.79],[-.29,1.10,-.12],-.16,.12,.88,[.006,.013,-.041],0,.04,[.50,-.25,-.15]),
-  make([.25,1.39,-.33],[.12,1.93,-.53],[-.37,1.06,-.06],-.17,.15,.73,[0,-.001,-.02],.02,.03,[.53,-.10,-.10]))
+  make([.26,.77,.12],[.10,.93,-.40],[-.10,1.24,-.30],.29,.08,-.54,[.029,-.02,.023],-.05,.04,[.45,-.64,.13]),
+  make([.28,.82,-.02],[.17,1.17,-.44],[-.13,1.24,-.28],.03,.08,.55,[.017,.004,-.027],-.03,.035,[.42,-.60,-.11]),
+  make([.30,1.13,-.18],[.18,1.64,-.39],[-.29,1.10,-.12],-.16,.12,.88,[.006,.013,-.041],0,.04,[.50,-.25,-.15]),
+  make([.31,1.35,-.24],[.19,1.88,-.45],[-.37,1.06,-.06],-.17,.15,.73,[0,-.001,-.02],.02,.03,[.53,-.10,-.10]))
 };
+// Render-only technique variants. A low clear-family return is an underhand
+// lift, not an overhead pose. A high deep-court backhand uses a turned trunk,
+// an elbow-led high release, and an uncoil toward the ready orientation.
+// These variants do NOT add shot inputs, rename authority strokes, or change
+// the physical shuttle trajectory. All new poses are original authoring.
+const rearLoad=make([-.11,1.51,.14],[-.45,1.94,.33],[-.44,1.13,.06],1.75,-.02,.68,[-.040,-.024,.030],.18,.09,[-.52,.41,-.22]);
+const rearLag=make([-.34,1.67,-.06],[-.62,1.43,.37],[-.42,1.07,.06],1.48,.02,.84,[-.032,.012,.015],.18,.10,[-.46,.53,-.20]);
+const rearImpact=make([-.33,1.71,-.25],[-.58,2.20,-.49],[-.43,1.10,.05],1.10,.08,-.53,[-.023,.031,-.030],.12,.02,[-.40,.38,-.18]);
+const rearCarry=make([-.02,1.48,-.47],[.28,1.67,-.94],[-.40,1.03,.03],.55,.16,-.89,[.012,.003,-.036],.03,-.08,[.24,.03,-.30]);
+const rearFinish=make([.30,1.37,-.35],[.68,1.36,-.81],[-.37,.99,.06],.08,.18,-.99,[.025,-.016,-.026],-.08,-.07,[.52,-.12,-.13]);
+const liftRight=make([.28,.88,-.04],[.44,.78,.50],[-.40,1.08,-.05],.36,.29,-.42,[.035,-.041,.005],-.05,-.12,[.57,-.64,.22]);
+const liftLeft=make([-.25,.91,-.05],[-.42,.78,.49],[-.39,1.04,.05],-.32,.27,.52,[-.028,-.043,.007],.07,.10,[-.50,-.61,-.20]);
+const variants={
+ rearBackhand:P(.61,rearLoad,rearLag,rearImpact,rearCarry,rearFinish),
+ rearBackhandSmash:P(.62,rearLoad,rearLag,
+  make([-.31,1.73,-.29],[-.61,2.18,-.53],[-.43,1.08,.04],1.02,.12,-.59,[-.020,.032,-.042],.14,.05,[-.39,.37,-.18]),
+  make([.12,1.43,-.47],[.47,1.42,-.93],[-.36,.99,.08],.43,.23,-1.05,[.016,-.005,-.046],.02,-.08,[.27,.01,-.35]),
+  make([.38,1.13,-.27],[.72,.84,-.64],[-.37,.95,.03],.03,.27,-1.23,[.031,-.035,-.025],-.08,-.12,[.53,-.28,-.15])),
+ rearBackhandDrop:P(.60,rearLoad,rearLag,
+  make([-.30,1.69,-.24],[-.54,2.17,-.49],[-.42,1.10,.04],1.12,.08,-.31,[-.018,.026,-.034],.12,.02,[-.39,.37,-.18]),
+  make([-.19,1.50,-.42],[-.20,1.65,-.98],[-.41,1.05,.04],.62,.17,-.50,[-.008,.004,-.031],.05,-.05,[-.16,.02,-.31]),
+  make([.08,1.38,-.43],[.28,1.52,-.96],[-.39,1.02,.04],.10,.19,-.56,[.010,-.006,-.023],-.02,-.05,[.30,-.17,-.28])),
+ forehandLift:P(.38,liftRight,
+  make([.37,.91,-.24],[.60,.61,-.67],[-.39,1.03,-.02],.25,.32,-.73,[.028,-.039,-.020],-.08,-.11,[.56,-.62,-.10]),
+  make([.34,1.05,-.39],[.45,1.27,-.91],[-.37,1.06,.04],.02,.22,.41,[.016,-.016,-.050],-.12,.02,[.48,-.40,-.17]),
+  make([.29,1.31,-.42],[.25,1.78,-.75],[-.36,1.05,.06],-.14,.16,.81,[.008,.015,-.048],-.03,.08,[.42,-.06,-.28]),
+  make([.19,1.34,-.30],[.05,1.89,-.40],[-.38,1.05,.03],-.12,.17,.68,[.005,.003,-.024],.03,.04,[.40,-.10,-.19])),
+ backhandLift:P(.38,liftLeft,
+  make([-.32,.94,-.21],[-.52,.65,-.65],[-.42,1.02,.05],-.23,.30,.73,[-.023,-.040,-.018],.12,.11,[-.43,-.61,-.18]),
+  make([-.34,1.06,-.37],[-.37,1.29,-.90],[-.40,1.04,.04],-.04,.22,-.40,[-.014,-.019,-.044],.11,.02,[-.35,-.42,-.20]),
+  make([-.15,1.30,-.44],[.05,1.75,-.77],[-.39,1.05,.04],.13,.16,-.83,[.003,.014,-.046],.02,-.07,[.16,-.10,-.34]),
+  make([.13,1.32,-.36],[.27,1.87,-.47],[-.36,1.03,.04],.11,.18,-.70,[.009,.002,-.023],-.04,-.03,[.36,-.12,-.20]))
+};
+export const visualStrokeVariants=Object.freeze(Object.keys(variants));
 export const badmintonStrokeNames=Object.freeze(Object.keys(profiles));
-export function strokePreparationWindow(type){return (profiles[type]??profiles.clear).window;}
+export function visualStrokeType(type,height,depth){
+ if(!Number.isFinite(height)||!Number.isFinite(depth))return type;
+ if(height<1.52&&['clear','forehand','backhand'].includes(type))return type==='backhand'?'backhandLift':'forehandLift';
+ if(height>=1.70&&Math.abs(depth)>3.55&&['backhand','backhandSmash','backhandDrop'].includes(type))return 'rear'+type[0].toUpperCase()+type.slice(1);
+ return type;
+}
+// Do not stand tall throughout a long chase merely because an overhead
+// input is held. Raise the visual pelvis only in final preparation.
+export function overheadPreparationRise(remaining){
+ if(!Number.isFinite(remaining))return 0;
+ const t=clamp((.35-remaining)/.26,0,1);return t*t*(3-2*t);
+}
+export function strokePreparationWindow(type){return (profiles[type]??variants[type]??profiles.clear).window;}
 export function strokeBasePose(p){return copy(p);}
 export function blendStrokePose(a,b,t){a=copy(a);b=copy(b);t=clamp(Number.isFinite(t)?t:0,0,1);if(t===0)return a;if(t===1)return b;const da=racketDir(a),db=racketDir(b),dir=slerpDir(da,db,t),l=length(da)+(length(db)-length(da))*t;for(const k of FIELDS){if(k!=="tip")a[k]=a[k].map((n,i)=>n+(b[k][i]-n)*t);}a.tip=a.hand.map((n,i)=>n+dir[i]*l);for(const k of SCALARS)a[k]+=(b[k]-a[k])*t;return a;}
 // Shape-preserving cubic interpolation. A local turning point zeroes its
@@ -110,14 +156,14 @@ function interpolate(keys,poses,t){const o={};for(const k of FIELDS){if(k==='tip
  // endpoints. A head-lag-to-release arc cannot collapse through the wrist.
  let i=0;while(i+1<keys.length-1&&t>keys[i+1])i++;let u=clamp((t-keys[i])/(keys[i+1]-keys[i]),0,1);u=u*u*(3-2*u);
  const dirs=poses.map(racketDir),dir=slerpDir(dirs[i],dirs[i+1],u),l=cubic(keys,dirs.map(length),t);o.tip=o.hand.map((x,j)=>x+dir[j]*l);return o;}
-const compact=new Set(['drive','net','lungeNet','diveNet','shortServe','flickServe']);
+const compact=new Set(['drive','net','lungeNet','diveNet','shortServe','flickServe','forehandLift','backhandLift']);
 // phase='prep': motion from ready to plausible impact seed. The actual
 // shuttle contact may be anywhere within the legal reach; contact solver wins.
 // phase='post': starts at exact captured impact (when supplied) and recovers
 // to ready stance. It never drags the wrist toward the old world contact.
 // phase='dry': visual-only missed swing; same prep/release curve compressed.
 export function sampleBadmintonStroke({type='clear',phase='prep',t=0,base=DEFAULT,impact=null}={}){
- const s=profiles[type]??profiles.clear,neutral=copy(base),hit=impact?copy(impact):copy(s.impact);t=clamp(Number.isFinite(t)?t:0,0,1);
+ const s=profiles[type]??variants[type]??profiles.clear,neutral=copy(base),hit=impact?copy(impact):copy(s.impact);t=clamp(Number.isFinite(t)?t:0,0,1);
  if(phase==='dry'){const split=compact.has(type)?.39:.43;return sampleBadmintonStroke({type,phase:t<split?'prep':'post',t:t<split?t/split:(t-split)/(1-split),base:neutral,impact});}
  if(phase==='prep'){
   if(t===0)return neutral;if(t===1)return copy(s.impact);

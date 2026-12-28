@@ -28,12 +28,22 @@ export function visualPlantCompression(plants,{max=MAX_PLANT_COMPRESSION,margin=
  }
  return clamp(needed,0,max);
 }
+// The planted-leg correction at a true contact may not exhaust the
+// existing arm/racket chain. Solve the remaining vertical slack exactly,
+// preserving a margin above the production chain's 4mm reach clamp.
+export function reachablePlantCompression(required,shoulder,target,reach,reserve=.012){
+ if(!Number.isFinite(required)||required<=0||!shoulder||!target||reach<=reserve)return 0;
+ const horizontal2=(target.x-shoulder.x)**2+(target.z-shoulder.z)**2,dy=target.y-shoulder.y,budget2=(reach-reserve)**2-horizontal2;
+ if(budget2<=0)return 0;
+ const vertical=Math.sqrt(budget2),upper=vertical-dy,lower=-vertical-dy,applied=Math.min(required,upper);
+ return applied>0&&applied>=lower?applied:0;
+}
 // Normal lateral chassé uses an explicit single-support handover. Process
 // the currently lifted shoe first so a landing this tick may be followed
 // by the other shoe's toe-off, without producing an artificial aerial tick.
-function closeSupportGait(vx,vz,yaw){const speed=Math.hypot(vx,vz);return speed>.20&&speed<6.8&&Math.abs(vx*Math.cos(yaw)-vz*Math.sin(yaw))/speed>.72;}
-export function athleticFootOrder({vx,vz,yaw,targets}){const lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),fallback=lateral>.2?[1,0]:[0,1];
- if(closeSupportGait(vx,vz,yaw)&&targets?.[0]&&targets?.[1]&&!!targets[0].swing!==!!targets[1].swing)return targets[0].swing?[0,1]:[1,0];return fallback;
+function closeSupportGait(vx,vz,yaw,recovering=false){const speed=Math.hypot(vx,vz);return speed>.20&&speed<6.8&&(recovering||Math.abs(vx*Math.cos(yaw)-vz*Math.sin(yaw))/speed>.72);}
+export function athleticFootOrder({vx,vz,yaw,targets,recovering=false}){const lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),fallback=lateral>.2?[1,0]:[0,1];
+ if(closeSupportGait(vx,vz,yaw,recovering)&&targets?.[0]&&targets?.[1]&&!!targets[0].swing!==!!targets[1].swing)return targets[0].swing?[0,1]:[1,0];return fallback;
 }
 // Horizontal support allowance comes from the .7815m visible leg at the
 // existing bounded .09m knee/hip compression. Reserve several centimetres
@@ -45,15 +55,19 @@ function supportBudget(foot,input,speed,forward){
  const hipShift=-side*.103+clamp(lateral*.008,-.04,.04); // other, planted leg
  const dx=x+rx*hipShift-foot.position.x,dz=z+rz*hipShift-foot.position.z;
  const along=dx*forward.x+dz*forward.z,perp2=Math.max(0,dx*dx+dz*dz-along*along);
- return Math.max(0,Math.sqrt(Math.max(0,SUPPORT_REACH*SUPPORT_REACH-perp2))-along-SUPPORT_RESERVE)/speed;
+ // A high contact carries the pelvis a little taller during recovery.
+ // With .7815m limb reach, .65m vertical separation and joint margin,
+ // horizontal support is about .42m instead of the low-ready .47m.
+ const reach=input.recovering?.42:SUPPORT_REACH;
+ return Math.max(0,Math.sqrt(Math.max(0,reach*reach-perp2))-along-SUPPORT_RESERVE)/speed;
 }
 // Athletic locomotion: a visible stance shoe is immutable in world space.
 // At running speed, shorten the weight-bearing interval and begin toe-off
 // before reach is exhausted. Only a lifted foot may chase a new target.
 // Stopping uses a real settling step, not dragging both soles into place.
 function athleticStep(previous,input){
- const {x,z,yaw,vx,vz,side,dt,phase,ground=.075,lunge=0,otherFoot=null}=input,step=clamp(dt,0,.05);
- const speed=Math.hypot(vx,vz),moving=speed>.20,lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),along=-vx*Math.sin(yaw)-vz*Math.cos(yaw),shuffle=moving&&Math.abs(lateral)/speed>.72,lead=side*lateral>0;
+ const {x,z,yaw,vx,vz,side,dt,phase,ground=.075,lunge=0,otherFoot=null,recovering=false}=input,step=clamp(dt,0,.05);
+ const speed=Math.hypot(vx,vz),moving=speed>.20,recoverySupport=recovering&&speed<6.8,lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),along=-vx*Math.sin(yaw)-vz*Math.cos(yaw),shuffle=moving&&Math.abs(lateral)/speed>.72,lead=side*lateral>0;
  const forward=moving?{x:vx/speed,z:vz/speed}:{x:0,z:0},rest=athleticStance(input);
  // Running/court chassé has a shorter stance at higher velocity. The
  // predicted landing is ahead of the *future* pelvis, not the current one.
@@ -62,13 +76,17 @@ function athleticStep(previous,input){
  // support span (lead ~.45m, trailing close ~.54m). At manual speeds that
  // means a fast lead step, not a long two-legged hop. True sprint/other
  // directions retain the original gait timing.
- const closeSupport=closeSupportGait(vx,vz,yaw);
+ // The first grounded recovery step can be diagonal/forward rather
+ // than lateral. Use the same single-support anatomical runway during a
+ // genuine stroke follow-through instead of leaving a locked trail shoe
+ // behind until a long running swing completes. Ordinary running is unchanged.
+ const closeSupport=closeSupportGait(vx,vz,yaw,recovering);
  const normalDuration=clamp(.235-speed*.017,.105,.215),supportTime=closeSupport?supportBudget(otherFoot,input,speed,forward):Infinity;
  // Limit the lift not merely by speed but by how long the other planted
  // leg can anatomically support the moving pelvis. Fast first/turn steps
  // land sooner; the established support shoe's target is never dragged.
  const duration=moving?(closeSupport?clamp(Math.min(normalDuration,(lead?.45:.54)/speed,supportTime),.034,.215):normalDuration):.17;
- const ahead=moving?clamp(speed*(shuffle?(lead?.075:closeSupport?.058:.039):along<-.15?.045:.063),.05,(lead||!closeSupport)? .32:.30):0;
+ const ahead=moving?clamp(speed*(recoverySupport?.036:shuffle?(lead?.075:closeSupport?.058:.039):along<-.15?.045:.063),.05,recoverySupport?.23:(lead||!closeSupport)?.32:.30):0;
  const predicted=remaining=>({x:rest.x+forward.x*(ahead+speed*remaining),z:rest.z+forward.z*(ahead+speed*remaining),y:ground});
  const fresh=()=>({phase,position:{...rest},from:{...rest},target:predicted(0),lastRoot:{x,z},swing:false,plantAge:phase*.21,swingAge:0,swingDuration:duration});
  // Legitimate point reset/teleport is distinct from ordinary running.
@@ -95,7 +113,12 @@ function athleticStep(previous,input){
  // toe-off before the visible leg reaches full extension.
  const reach=moving?clamp(.33-speed*.018,.22,.32):.115;
  const period=moving?clamp(.27-speed*.025,.105,.24):Infinity;
- const readyToStep=moving?(offset>reach||age>period):(offset>.115&&age>.09);
+ // A stationary strike resets the stance ages. On the first actual
+ // moving recovery tick, release the lead shoe rather than waiting
+ // for the root to consume the other shoe's entire reachable runway.
+ const initialRecovery=recoverySupport&&moving&&previous.plantAge==null&&side===(lateral>.2?1:-1);
+ const ownBudget=recoverySupport&&moving?supportBudget(previous,{...input,side:-side},speed,forward):Infinity;
+ const readyToStep=moving?(offset>reach||age>period||initialRecovery||ownBudget<.045):(offset>.115&&age>.09);
  // Lead/trail scheduling avoids synchronized hops: the second foot waits
  // until its partner lands, except when the moving root would otherwise
  // overextend the leg. A sprint can have a brief natural aerial interval.
@@ -108,8 +131,8 @@ function athleticStep(previous,input){
  if(start){const target=predicted(duration);return {phase:.48,position:{...p},from:{...p},target,lastRoot:{x,z},swing:true,plantAge:0,swingAge:0,swingDuration:duration};}
  return {phase:moving?Math.min(.47,age/period*.48):0,position:{x:p.x,z:p.z,y:ground},from:previous.from,target:previous.target,lastRoot:{x,z},swing:false,plantAge:age,swingAge:0,swingDuration:duration};
 }
-export function visualFootTarget(previous,{x,z,yaw,vx,vz,side,dt,phase,ground=.075,athletic=false,serving=false,split=0,lunge=0,otherFoot=null}){
- if(athletic)return athleticStep(previous,{x,z,yaw,vx,vz,side,dt,phase,ground,athletic,serving,split,lunge,otherFoot});
+export function visualFootTarget(previous,{x,z,yaw,vx,vz,side,dt,phase,ground=.075,athletic=false,serving=false,split=0,lunge=0,otherFoot=null,recovering=false}){
+ if(athletic)return athleticStep(previous,{x,z,yaw,vx,vz,side,dt,phase,ground,athletic,serving,split,lunge,otherFoot,recovering});
  const speed=Math.hypot(vx,vz),moving=speed>.2,lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),along=-vx*Math.sin(yaw)-vz*Math.cos(yaw);
  const sideShare=speed>.001?Math.abs(lateral)/speed:0,shuffle=athletic&&sideShare>.72;
  const period=1/(athletic?(shuffle?1.85:1.60)+speed*.25:1.4+speed*.21);

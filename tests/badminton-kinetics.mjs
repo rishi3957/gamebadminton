@@ -71,3 +71,30 @@ assert.equal(isForehandOverhead('backhandSmash'),false);assert.equal(isForehandO
 assert.ok(maxDelta>.015,'recorded motion actually affects pose');
 if(real){const p=sample('clear','post',.23),a=blendRecordedOverhead(p,real.overheadFast,'post',.23),b=blendRecordedOverhead(p,real.overheadControl,'post',.23);maxSourceVariation=dist(a.hand,b.hand);assert.ok(maxSourceVariation>.01,'recorded variants produce distinct arcs');}
 console.log('OVERHEAD CURVATURE PASS',JSON.stringify({real:!!real,nCurves,maxDelta,maxSourceVariation}));
+
+import {visualStrokeType,visualStrokeVariants} from '../assets/badminton-kinetics.js';
+assert.equal(visualStrokeType('backhand',1.81,5.8),'rearBackhand');
+assert.equal(visualStrokeType('backhandSmash',2.16,-4.9),'rearBackhandSmash');
+assert.equal(visualStrokeType('backhandDrop',1.82,4.1),'rearBackhandDrop');
+assert.equal(visualStrokeType('backhand',1.576,5.2),'backhand');
+assert.equal(visualStrokeType('backhand',2.1,2.1),'backhand');
+assert.equal(visualStrokeType('clear',1.25,1.7),'forehandLift');
+assert.equal(visualStrokeType('forehand',.9,-1.3),'forehandLift');
+assert.equal(visualStrokeType('backhand',1.2,2.2),'backhandLift');
+assert.equal(visualStrokeType('drop',1.3,1.5),'drop');
+for(const type of visualStrokeVariants){
+ assert.deepEqual(sample(type,'prep',0),neutral);assert.deepEqual(sample(type,'post',1),neutral);
+ assert.deepEqual(sample(type,'prep',1),sample(type,'post',0));
+ let last=null;
+ for(let i=0;i<=240;i++){const p=sample(type,'dry',i/240);assert.ok(dist(p.hand,p.tip)>.49&&dist(p.hand,p.tip)<.68);if(last){assert.ok(dist(p.hand,last.hand)<.08);assert.ok(angle(dir(p),dir(last))<.2);}last=p;}
+}
+for(const type of ['rearBackhand','rearBackhandSmash','rearBackhandDrop']){
+ assert.ok(sample(type,'prep',.51).twist>=1.6,'rear court body turns before elbow release');
+ assert.ok(sample(type,'prep',1).hand[1]>1.65,'high backhand seed');
+ assert.ok(sample(type,'post',.8).twist<.2,'body uncurls to ready');
+}
+for(const type of ['forehandLift','backhandLift']){
+ assert.ok(sample(type,'prep',.39).hand[1]<1.0,'underhand load below waist');
+ assert.ok(sample(type,'post',.33).tip[1]>sample(type,'prep',1).tip[1]+.45,'upward lift followthrough');
+}
+console.log('VISUAL TECHNIQUE VARIANTS PASS',visualStrokeVariants);

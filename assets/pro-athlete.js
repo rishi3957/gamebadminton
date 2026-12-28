@@ -4,24 +4,58 @@
 import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {clone} from './vendor/SkeletonUtils.js';
-import {visualPlantCompression} from '../server/footwork-visual.js';
-import {solveVisualContactChain} from './contact-chain.js?v=45';
-import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=45';
+import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=46';
+import {solveVisualContactChain} from './contact-chain.js?v=46';
+import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=46';
 import {sampleReachAction,reachActionDirection,shortestActionYaw} from './reach-actions.js';
-import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead} from './badminton-kinetics.js';
+import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise} from './badminton-kinetics.js?v=46';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Query-only impact instrumentation. No normal-play allocations or solver changes.
 const CONTACT_QA=typeof location!=='undefined'&&new URLSearchParams(location.search).has('contactqa');
 const tags=['Hips','Spine','Chest','Neck','Head','LeftUpperArm','LeftLowerArm','LeftHand','RightUpperArm','RightLowerArm','RightHand','LeftUpperLeg','LeftLowerLeg','LeftFoot','RightUpperLeg','RightLowerLeg','RightFoot'];
 const idle={hand:[.30,1.12,-.39],tip:[.43,1.69,-.58],off:[-.40,1.10,-.22],twist:0,lean:.23};
-const service={hand:[.27,.99,-.30],tip:[.12,1.23,-.79],off:[-.10,1.25,-.29],twist:.18,lean:.08};
+const service={hand:[.25,.76,.055],tip:[.16,1.08,-.42],off:[-.10,1.25,-.29],twist:.18,lean:.08};
 const supportedStrokes=new Set(badmintonStrokeNames);
 export async function loadProAthlete(){
  const read=async path=>{const r=await fetch(new URL(path,import.meta.url));if(!r.ok)throw Error('Sports motion unavailable');return r.json();};
- const [template,footwork,overhead]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null)]);template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
+ const [template,footwork,overhead]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb?v=46',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null)]);template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
 }
 function rootless(clip,hips){const q=clip.clone();for(const track of q.tracks){if(track.name==='Hips.position'){for(let i=0;i<track.values.length;i+=3){track.values[i]=hips.x;track.values[i+2]=hips.z;}}}return q;}
-function recolor(mat,color,number){const tint=new THREE.Color(color),appearance=Object.fromEntries(['skinColor','hairColor','shoeColor','shortsColor'].map(k=>[k,new THREE.Vector4(0,0,0,0)]));const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.clearRect(0,0,128,128);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f4f6e9';x.font='900 67px Arial';x.fillText(number||'07',64,51);x.font='bold 16px Arial';x.fillText('ARENA',64,96);const mark=new THREE.CanvasTexture(c);mark.colorSpace=THREE.SRGBColorSpace;mat=mat.clone();mat.roughness=.83;mat.metalness=0;mat.onBeforeCompile=shader=>{shader.uniforms.arenaKit={value:tint};shader.uniforms.arenaMark={value:mark};shader.uniforms.arenaSkin={value:appearance.skinColor};shader.uniforms.arenaHair={value:appearance.hairColor};shader.uniforms.arenaShoe={value:appearance.shoeColor};shader.uniforms.arenaShorts={value:appearance.shortsColor};shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;').replace('#include <begin_vertex>','#include <begin_vertex>\narenaRest=position;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;uniform vec3 arenaKit;uniform sampler2D arenaMark;uniform vec4 arenaSkin,arenaHair,arenaShoe,arenaShorts;').replace('#include <color_fragment>',`#include <color_fragment>
+// v2 athlete uses actual independently skinned kit, skin and hair materials.
+// Match-specific colors are uniforms so existing cosmetic API stays intact.
+function recolorSeparateMaterial(mat,color,number){
+ const tint=new THREE.Color(color),appearance=Object.fromEntries(['skinColor','hairColor','shoeColor','shortsColor'].map(k=>[k,new THREE.Vector4(0,0,0,0)]));
+ const kind=mat.name,slot={ArenaSkin:'skinColor',ArenaHair:'hairColor',ArenaShoes:'shoeColor',ArenaShorts:'shortsColor'}[kind];
+ mat=mat.clone();const original=mat.color?.clone()||new THREE.Color(0xffffff);
+ if(kind==='ArenaJersey'||slot){
+  mat.color.set(0xffffff);mat.metalness=0;
+  const uniform=slot?appearance[slot]:new THREE.Vector4();
+  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.clearRect(0,0,128,128);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f4f6e9';x.font='900 67px Arial';x.fillText(number||'07',64,51);x.font='bold 16px Arial';x.fillText('ARENA',64,96);const mark=new THREE.CanvasTexture(c);mark.colorSpace=THREE.SRGBColorSpace;
+  mat.onBeforeCompile=shader=>{
+   shader.uniforms.arenaKit={value:tint};shader.uniforms.arenaOriginal={value:original};shader.uniforms.arenaAppearance={value:uniform};shader.uniforms.arenaMark={value:mark};
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;').replace('#include <begin_vertex>','#include <begin_vertex>\narenaRest=position;');
+   const body=kind==='ArenaJersey'?`
+    // The skin and sewn shirt are distinct geometry. Preserve the real cloth
+    // albedo/normal detail and apply team color only to the jersey surface.
+    diffuseColor.rgb*=arenaKit;
+    vec2 markUV=vec2(.5-arenaRest.x/.25,(arenaRest.y-1.06)/.32);
+    if(arenaRest.z<-.035&&markUV.x>=0.&&markUV.x<=1.&&markUV.y>=0.&&markUV.y<=1.){vec4 logo=texture2D(arenaMark,markUV);diffuseColor.rgb=mix(diffuseColor.rgb,logo.rgb,logo.a*.92);}
+    `:kind==='ArenaSkin'?`
+    // Tint by chroma rather than replacing real facial and skin variation.
+    vec3 base=diffuseColor.rgb*arenaOriginal;
+    vec3 selected=clamp(base*arenaAppearance.rgb/vec3(.59,.36,.27),0.,1.);
+    diffuseColor.rgb=mix(base,selected,arenaAppearance.a);
+    `:`
+    vec3 base=diffuseColor.rgb*arenaOriginal;
+    vec3 selected=diffuseColor.rgb*arenaAppearance.rgb;
+    diffuseColor.rgb=mix(base,selected,arenaAppearance.a);
+    `;
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;uniform vec3 arenaKit,arenaOriginal;uniform vec4 arenaAppearance;uniform sampler2D arenaMark;').replace('#include <color_fragment>','#include <color_fragment>\n'+body);
+  };mat.customProgramCacheKey=()=> 'arena-separate-athlete-v2-'+kind;
+ }
+ return {mat,tint,appearance};
+}
+function recolor(mat,color,number){if(mat.name?.startsWith('Arena')||['Eye','Eyebrow','Eyelash','Iris','Cornea'].includes(mat.name))return recolorSeparateMaterial(mat,color,number);const tint=new THREE.Color(color),appearance=Object.fromEntries(['skinColor','hairColor','shoeColor','shortsColor'].map(k=>[k,new THREE.Vector4(0,0,0,0)]));const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.clearRect(0,0,128,128);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f4f6e9';x.font='900 67px Arial';x.fillText(number||'07',64,51);x.font='bold 16px Arial';x.fillText('ARENA',64,96);const mark=new THREE.CanvasTexture(c);mark.colorSpace=THREE.SRGBColorSpace;mat=mat.clone();mat.roughness=.83;mat.metalness=0;mat.onBeforeCompile=shader=>{shader.uniforms.arenaKit={value:tint};shader.uniforms.arenaMark={value:mark};shader.uniforms.arenaSkin={value:appearance.skinColor};shader.uniforms.arenaHair={value:appearance.hairColor};shader.uniforms.arenaShoe={value:appearance.shoeColor};shader.uniforms.arenaShorts={value:appearance.shortsColor};shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;').replace('#include <begin_vertex>','#include <begin_vertex>\narenaRest=position;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;uniform vec3 arenaKit;uniform sampler2D arenaMark;uniform vec4 arenaSkin,arenaHair,arenaShoe,arenaShorts;').replace('#include <color_fragment>',`#include <color_fragment>
  vec3 c=diffuseColor.rgb;float maxc=max(c.r,max(c.g,c.b));float minc=min(c.r,min(c.g,c.b));float clothHue=smoothstep(.015,.075,c.b-c.r)*smoothstep(.005,.045,c.g-c.r);
  // Original short-sleeve performance jersey: a continuous rest-space
  // garment region with an actual expanded sleeve silhouette, not patches.
@@ -86,9 +120,9 @@ function aimBone(bone,child,end){const a=world(bone),old=world(child).sub(a).nor
 function twoBone(a,target,upper,lower,hint){let axis=target.clone().sub(a),raw=axis.length();if(raw<.0001)axis.set(0,-1,0),raw=1;axis.normalize();let d=clamp(raw,Math.abs(upper-lower)+.008,upper+lower-.004),hintV=hint.clone().addScaledVector(axis,-hint.dot(axis));if(hintV.lengthSq()<1e-6)hintV=V(0,0,1).addScaledVector(axis,-axis.z);hintV.normalize();const p=(d*d+upper*upper-lower*lower)/(2*d),h=Math.sqrt(Math.max(0,upper*upper-p*p));return [a.clone().addScaledVector(axis,p).addScaledVector(hintV,h),a.clone().addScaledVector(axis,d)];}
 function armTo(viz,side,target,hint){const a=viz.bones[side+'UpperArm'],b=viz.bones[side+'LowerArm'],c=viz.bones[side+'Hand'];const lens=[viz.rest[side+'LowerArm'].position.length()*viz.scale,viz.rest[side+'Hand'].position.length()*viz.scale];const [elbow,wrist]=twoBone(world(a),target,...lens,hint);aimBone(a,b,elbow);aimBone(b,c,wrist);return world(c);}
 function legTo(viz,side,target,hint,footPitch=0){const a=viz.bones[side+'UpperLeg'],b=viz.bones[side+'LowerLeg'],c=viz.bones[side+'Foot'];const [knee,ankle]=twoBone(world(a),target,viz.rest[side+'LowerLeg'].position.length()*viz.scale,viz.rest[side+'Foot'].position.length()*viz.scale,hint);aimBone(a,b,knee);aimBone(b,c,ankle);const worldFacing=viz.group.getWorldQuaternion(Q()).multiply(Q().setFromAxisAngle(V(1,0,0),footPitch));c.quaternion.copy(c.parent.getWorldQuaternion(Q()).invert().multiply(worldFacing));c.updateMatrixWorld(true);}
-function contactChain(viz,target,tipHint,qa=null){
+function contactChain(viz,target,tipHint,qa=null,strategy='adaptive'){
  const a=viz.bones.RightUpperArm,b=viz.bones.RightLowerArm,c=viz.bones.RightHand,root=world(a),w=world(c),lens=[viz.rest.RightLowerArm.position.length()*viz.scale,viz.rest.RightHand.position.length()*viz.scale,.582];
- const {j,goal,reach,reachable,targetDistance,iterations,seed,seedRacketDir}=solveVisualContactChain(root,world(b),w,tipHint,target,lens,{capture:!!qa});
+ const {j,goal,reach,reachable,targetDistance,iterations,seed,seedRacketDir}=solveVisualContactChain(root,world(b),w,tipHint,target,lens,{capture:!!qa,strategy});
  if(qa)qa.chain={lens:[...lens],reach,shoulder:root.toArray(),distanceToTarget:targetDistance,goal:goal.toArray(),clampDistance:goal.distanceTo(target),reachable,seed,seedRacketDir,iterations};
  aimBone(a,b,j[1]);aimBone(b,c,j[2]);
  if(qa){const actual=[world(a),world(b),world(c)];Object.assign(qa.chain,{solved:j.map(p=>p.toArray()),residualToGoal:j[3].distanceTo(goal),residualToTarget:j[3].distanceTo(target),actualArm:actual.map(p=>p.toArray()),jointMappingErrors:actual.map((p,i)=>p.distanceTo(j[i])),solvedLengths:lens.map((_,i)=>j[i].distanceTo(j[i+1])),actualArmLengths:[actual[0].distanceTo(actual[1]),actual[1].distanceTo(actual[2])]});}
@@ -107,10 +141,15 @@ function strokeCurve(viz,type,phase,t,base,impact=null){
  const split=.43,section=phase==='dry'?(t<split?'prep':'post'):phase,u=phase==='dry'?(t<split?t/split:(t-split)/(1-split)):t;
  return blendRecordedOverhead(p,viz.overheadClip,section,u,.85);
 }
-function shotPose(viz,actor,info,newImpact){const base=info.serving?service:idle,type=supportedStrokes.has(actor.stroke)?actor.stroke:'clear';
+function shotPose(viz,actor,info,newImpact){const base=info.serving?service:idle,physical=supportedStrokes.has(actor.stroke)?actor.stroke:'clear';
+ const chosen=actor.contactPos?visualStrokeType(physical,actor.contactPos.y,actor.contactPos.z):physical;
+ const type=actor.swingMode==='contact'?(newImpact?chosen:viz.contactStrokeType??chosen):physical;
+ if(newImpact)viz.contactStrokeType=type;
+ viz.visualStroke=type;
+ const previewType=info.plannedContact?visualStrokeType(info.preview,info.plannedContact.y,info.plannedContact.z):info.preview;
  // Cycle real overhead variants only between stroke events; never choose a
  // different clip in the middle of a swing or assign a source shot label.
- const overheadActive=(actor.swing>0&&isForehandOverhead(type))||(!info.serving&&isForehandOverhead(info.preview));
+ const overheadActive=(actor.swing>0&&isForehandOverhead(type))||(!info.serving&&isForehandOverhead(previewType));
  if(overheadActive&&!viz.overheadActive){const clips=viz.sportsMotion?.overhead;const i=(viz.overheadIndex=(viz.overheadIndex??-1)+1)%recordedOverheadNames.length;viz.overheadSource=recordedOverheadNames[i];viz.overheadClip=clips?.[viz.overheadSource]||null;}
  viz.overheadActive=overheadActive;
  if(newImpact)return strokeCurve(viz,type,'prep',1,base);
@@ -119,9 +158,15 @@ function shotPose(viz,actor,info,newImpact){const base=info.serving?service:idle
   const impact=viz.contactPose&&viz.lastContact&&actor.contactPos&&viz.lastContact.distanceToSquared(actor.contactPos)<1e-10?viz.contactPose:null;
   return strokeCurve(viz,type,'post',t,base,impact);
  }
+ if(info.serving&&actor.swing<=0){
+  const serveType=info.preview==='flickServe'?'flickServe':'shortServe';viz.visualStroke=serveType;
+  if(info.serveCharge>0)return strokeCurve(viz,serveType,'prep',clamp(info.serveCharge/.44,0,.83),base);
+  return strokeBasePose(base);
+ }
  if(info.preview&&supportedStrokes.has(info.preview)&&!info.serving){
-  const duration=strokePreparationWindow(info.preview),t=clamp(1-(info.remaining??duration)/duration,0,1);
-  return strokeCurve(viz,info.preview,'prep',t,base);
+  const preview=previewType;viz.visualStroke=preview;
+  const duration=strokePreparationWindow(preview),t=clamp(1-(info.remaining??duration)/duration,0,1);
+  return strokeCurve(viz,preview,'prep',t,base);
  }
  if(!info.serving){const lunge=actor.motion?.lunge||0,dive=actor.motion?.dive||0,split=actor.motion?.split||0;
   if(dive>0)return blendStrokePose(base,sampleBadmintonStroke({type:'diveNet',phase:'prep',t:.75,base}),Math.sin(Math.PI*clamp(dive/.72,0,1)));
@@ -163,13 +208,15 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  for(const name of tags){const t=motion?.tracks[name];const sample=t?Q().fromArray(t.evaluate(viz.locomotionPhase)):rest[name].rotation.clone();let previous=viz.baseRotations[name];if(!previous)previous=viz.baseRotations[name]=sample.clone();else previous.slerp(sample,1-Math.exp(-Math.max(dt,.016)*16));bones[name].position.copy(rest[name].position);bones[name].quaternion.copy(previous);}
  const target=shotPose(viz,actor,info,newImpact);viz.pose=viz.pose?blendStrokePose(viz.pose,target,1-Math.exp(-Math.max(dt,.016)*(actor.swing>0||info.preview?32:18))):target;
  if(newImpact)viz.pose=target;
+ const rearTurn=viz.visualStroke?.startsWith('rearBackhand')===true,hipTwist=rearTurn?.40:.18,spineTwist=rearTurn?.24:.26,chestTwist=rearTurn?.36:.56;
  const pose=viz.pose,gait=sportGait(viz,actor,dt),weight=actor.swing>0||info.preview||info.serving?1:.65,reachPitch=reach?.sample.pitch||0;const facingYaw=actor.root.rotation.y,localX=actor.vx*Math.cos(facingYaw)-actor.vz*Math.sin(facingYaw),localForward=-actor.vx*Math.sin(facingYaw)-actor.vz*Math.cos(facingYaw);
  // Core weight shift and upper-body lean are applied from the rest skeleton,
  // never accumulated over previous frames. Player physics supplies root/hip.
- const overhead=(actor.swing>0&&actor.contactPos?.y>1.75)||(['clear','smash','jumpSmash','backhandSmash','drop','backhandDrop'].includes(info.preview));const extension=overhead?.055:info.serving?-.025:-.070,gaitLift=!newImpact&&actor.swing<=0&&gait?clamp(gait[12]*.60,-.048,.045):0;bones.Hips.position.set(rest.Hips.position.x-clamp(localX*.008,-.04,.04),Math.max(.54,actor.body.position.y+extension+gaitLift)/viz.scale,rest.Hips.position.z+clamp(localForward*.007,-.035,.035));
- bones.Hips.quaternion.copy(rest.Hips.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(-pose.lean*.18-clamp(localForward*.018,-.11,.11)-(actor.swing<=0&&gait?clamp(gait[14]*.22,-.10,.10):0),reachPitch*.76),turn(-pose.twist*.18*weight-pose.hipLead+(actor.swing<=0&&gait?clamp(gait[13]*.32,-.16,.16):0),0),turn(clamp(localX*.025,-.14,.14)+pose.tilt*.22,0))));
- bones.Spine.quaternion.copy(rest.Spine.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(-pose.lean*.42,reachPitch*.16),turn(-pose.twist*.26*weight+pose.hipLead*.30,0),turn(pose.tilt*.28,0))));
- bones.Chest.quaternion.copy(rest.Chest.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(-pose.lean*.58,reachPitch*.08),turn(-pose.twist*.56*weight+pose.hipLead*.70,0),turn(pose.tilt*.50,0))));
+ const highPreview=['clear','smash','jumpSmash','backhandSmash','drop','backhandDrop'].includes(info.preview),overheadContact=actor.swing>0&&(actor.contactPos?.y>1.75||highPreview);
+ const extension=overheadContact?.055:info.serving?-.025:-.070+(actor.swing<=0&&highPreview?.125*overheadPreparationRise(info.remaining):0),gaitLift=!newImpact&&actor.swing<=0&&gait?clamp(gait[12]*.60,-.048,.045):0;bones.Hips.position.set(rest.Hips.position.x-clamp(localX*.008,-.04,.04),Math.max(.54,actor.body.position.y+extension+gaitLift)/viz.scale,rest.Hips.position.z+clamp(localForward*.007,-.035,.035));
+ bones.Hips.quaternion.copy(rest.Hips.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(-pose.lean*.18-clamp(localForward*.018,-.11,.11)-(actor.swing<=0&&gait?clamp(gait[14]*.22,-.10,.10):0),reachPitch*.76),turn(-pose.twist*hipTwist*weight-pose.hipLead+(actor.swing<=0&&gait?clamp(gait[13]*.32,-.16,.16):0),0),turn(clamp(localX*.025,-.14,.14)+pose.tilt*.22,0))));
+ bones.Spine.quaternion.copy(rest.Spine.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(-pose.lean*.42,reachPitch*.16),turn(-pose.twist*spineTwist*weight+pose.hipLead*.30,0),turn(pose.tilt*.28,0))));
+ bones.Chest.quaternion.copy(rest.Chest.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(-pose.lean*.58,reachPitch*.08),turn(-pose.twist*chestTwist*weight+pose.hipLead*.70,0),turn(pose.tilt*.50,0))));
  bones.Neck.quaternion.copy(rest.Neck.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(0,-.055),turn(-(actor.gaze?.yaw||0)*.20,0),0)));
  bones.Head.quaternion.copy(rest.Head.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(-(actor.gaze?.pitch||0)*.35,-.12),turn(-(actor.gaze?.yaw||0)*.35,0),0)));
  if(newImpact)viz.contactTorso=null;
@@ -230,10 +277,23 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const planted=actor.footTargets?['Left','Right'].flatMap((side,i)=>{const f=actor.footTargets[i];return f&&!f.swing?[{hip:world(bones[side+'UpperLeg']),ankle:f.position,length:(rest[side+'LowerLeg'].position.length()+rest[side+'Foot'].position.length())*viz.scale}]:[]}):[];
  if(!newImpact&&planted.length){const need=visualPlantCompression(planted),compression=Math.max(need,(viz.plantCompression||0)*Math.exp(-Math.max(dt,.016)*16));viz.plantCompression=compression;
   if(compression>.0001){const parent=bones.Hips.parent,hip=world(bones.Hips);hip.y-=compression;bones.Hips.position.copy(parent.worldToLocal(hip));actor.root.updateMatrixWorld(true);}
- }else viz.plantCompression=0;
+ }else{
+  viz.plantCompression=0;
+  // At a genuine grounded impact, use only anatomically necessary pelvis
+  // compression, and only when the actual arm/racket target remains safely
+  // reachable. It must not exchange accurate contact for a cosmetic lock.
+  if(newImpact&&planted.length){
+   const need=visualPlantCompression(planted),shoulder=world(bones.RightUpperArm),reach=(rest.RightLowerArm.position.length()+rest.RightHand.position.length())*viz.scale+.582,applied=reachablePlantCompression(need,shoulder,actor.contactPos,reach);
+   if(applied>.0001){
+    const parent=bones.Hips.parent,hip=world(bones.Hips);hip.y-=applied;bones.Hips.position.copy(parent.worldToLocal(hip));actor.root.updateMatrixWorld(true);viz.plantCompression=applied;
+   }
+  }
+ }
  // Use authoritative visual foot-lock targets, with anatomical geared legs.
  for(const [i,side] of ['Left','Right'].entries()){const lock=actor.footTargets?.[i];let foot=lock&&!lock.swing?V(lock.position.x,lock.position.y,lock.position.z):actor.legs[i].foot.getWorldPosition(V());
-  let kneeHint=forward,footPitch=0;
+  // Rear-court backhand turns the pelvis and shoulders while the
+  // authoritative ankle lock stays fixed. Bend the knee with that stance.
+  let kneeHint=rearTurn?forward.clone().applyAxisAngle(V(0,1,0),(-pose.twist*hipTwist*weight-pose.hipLead)*.65):forward,footPitch=0;
   if(reach){const actionFoot=reach.point(reach.sample.feet[i]);foot.lerp(actionFoot,rw);foot.y=Math.max(actor.root.position.y+.077,foot.y);
    if(reach.sample.name==='lunge'&&i===1&&reach.sample.plantLead){
     if(!viz.actionLeadAnchor&&!viz.actionLeadReleased)viz.actionLeadAnchor=actionFoot.clone();
@@ -263,9 +323,28 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
   // contact IK. The solver retains the same lengths and exact ball target.
   if(impactQA)impactQA.poseSeed={desiredHand:desiredHand.toArray(),tipHint:tip.toArray(),elbowHint:hint.toArray()};armTo(viz,'Right',desiredHand,hint);tip=contactChain(viz,actor.contactPos,tip,impactQA);wrist=world(bones.RightHand);viz.lastContact=actor.contactPos;
   viz.contactPose={...strokeBasePose(pose),hand:actor.root.worldToLocal(wrist.clone()).toArray(),tip:actor.root.worldToLocal(tip.clone()).toArray()};viz.pose=viz.contactPose;
- }else wrist=armTo(viz,'Right',desiredHand,hint);
+  }else{
+  wrist=armTo(viz,'Right',desiredHand,hint);
+  // Final windup must anticipate the actual incoming high/low contact,
+  // not snap from a canned wrist/racket guide to the shuttle at impact.
+  // Use the physical plan (or live reachable shuttle) purely as a visual
+  // hint. Never mark an impact, queue a shot, or alter actual contact.
+  if(actor.swing<=0&&info.serving&&info.shuttle){
+   const poised=info.shuttle.clone().add(V(-.03,-.16,-actor.side*.04));
+   tip=contactChain(viz,tip.clone().lerp(poised,.80),tip,null,24);wrist=world(bones.RightHand);
+  }
+  if(actor.swing<=0&&!info.serving&&info.preview&&info.previewContact&&!reach){
+   const anticipation=clamp((.31-(info.remaining??1))/.22,0,1),smooth=anticipation*anticipation*(3-2*anticipation),weight=.92*smooth;
+   if(weight>.001){const guide=tip.clone().lerp(info.previewContact,weight);tip=contactChain(viz,guide,tip,null,24);wrist=world(bones.RightHand);}
+  }
+ }
  const d=tip.clone().sub(wrist).normalize(),origin=wrist.clone().addScaledVector(d,.04);const origQ=actor.racket.getWorldQuaternion(Q()),origDir=V(0,1,0).applyQuaternion(origQ);const q=Q().setFromUnitVectors(origDir,d).multiply(origQ).multiply(Q().setFromAxisAngle(V(0,1,0),pose.roll));viz.racket.position.copy(actor.root.worldToLocal(origin));viz.racket.quaternion.copy(actor.root.getWorldQuaternion(Q()).invert().multiply(q));viz.racket.updateMatrixWorld(true);
- if(newImpact){const tip=viz.racket.localToWorld(V(0,.63,0));viz.impact={seq:(viz.impactSequence=(viz.impactSequence||0)+1),age:actor.swingAge,error:tip.distanceTo(actor.contactPos),target:actor.contactPos.toArray(),racket:tip.toArray(),shoulder:world(bones.RightUpperArm).toArray(),feet:[world(bones.LeftFoot).toArray(),world(bones.RightFoot).toArray()],stroke:actor.stroke,overheadSource:isForehandOverhead(actor.stroke)&&viz.overheadClip?viz.overheadSource:null};
+ // The static skinned grip is calibrated to handle-local +Y. Match the
+ // hand's rest grasp frame to the actual solved handle rotation. This only
+ // rotates the wrist mesh; the bone origin and tip chain remain untouched.
+ const gripRest=Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(-.004305,-.941583,.336754),V(.356356,.313205,.880292),V(-.93434,.123794,.33419)));
+ const rightHand=bones.RightHand,handWorld=q.clone().multiply(gripRest.invert());rightHand.quaternion.copy(rightHand.parent.getWorldQuaternion(Q()).invert().multiply(handWorld));rightHand.updateMatrixWorld(true);
+ if(newImpact){const tip=viz.racket.localToWorld(V(0,.63,0));viz.impact={seq:(viz.impactSequence=(viz.impactSequence||0)+1),age:actor.swingAge,error:tip.distanceTo(actor.contactPos),target:actor.contactPos.toArray(),racket:tip.toArray(),shoulder:world(bones.RightUpperArm).toArray(),feet:[world(bones.LeftFoot).toArray(),world(bones.RightFoot).toArray()],stroke:actor.stroke,visualStroke:viz.contactStrokeType??actor.stroke,overheadSource:isForehandOverhead(viz.contactStrokeType??actor.stroke)&&viz.overheadClip?viz.overheadSource:null};
   if(impactQA){const solvedTip=V(...impactQA.chain.solved[3]),actualWrist=world(bones.RightHand);Object.assign(impactQA,{visibleTip:tip.toArray(),visibleWrist:actualWrist.toArray(),tipMappingError:tip.distanceTo(solvedTip),visibleRacketLength:tip.distanceTo(actualWrist),visibleError:viz.impact.error});viz.impact.diagnostics=impactQA;(viz.contactQARows??=[]).push(viz.impact);if(viz.contactQARows.length>512)viz.contactQARows.shift();}
  }
  // Local contact pose remains attached to the athlete after impact. Never
