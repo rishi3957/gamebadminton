@@ -750,7 +750,8 @@ function animatePlayer(p,dt){poseFor(p,dt);poseServeHand(p);if(p.pro&&proUpdate)
 function refreshContactMarker(f,paint=false){
  if(!f||phase!=='flight'){markerFeedbackState='hidden';return;}
  const t=clamp(f.t/f.duration,0,1),valid=legalLanding(f),zone=f.plan.zone,receiver=f.receiver;
- const feedback=markerFeedback({legal:valid,incoming:f.from===1,selected:receiver===human||!!queued,inside:atMarker(human,f),eligible:valid&&f.from===1&&inContactWindow(human,f,shuttle.position,t),remaining:f.plan.t*f.duration-f.t});
+ const eligible=valid&&f.from===1&&inContactWindow(human,f,shuttle.position,t);
+ const feedback=markerFeedback({legal:valid,incoming:f.from===1,selected:receiver===human||!!queued,inside:atMarker(human,f),eligible,recovering:eligible&&!strokeReady(human),remaining:f.plan.t*f.duration-f.t});
  markerFeedbackState=feedback.state;marker.material.color.setHex(feedback.color);markerFill.material.color.setHex(feedback.color);
  marker.visible=markerFill.visible=true;marker.position.set(valid?zone.x:f.b.x,.053,valid?zone.z:f.b.z);markerFill.position.set(marker.position.x,.051,marker.position.z);
  // Subtle visual pulse on the actual contact window, without changing ring radius.
@@ -997,7 +998,14 @@ $('serve').onclick=()=>{if(!paused&&phase==='ready'&&humanServing())network?.rol
 function setAssist(value){assist=!!value;$('assist').setAttribute('aria-pressed',String(assist));$('assist').innerHTML='AUTO FOOTWORK <b>'+(assist?'ON':'OFF')+'</b>';$('landingHint').textContent=assist?'Auto footwork on':'Manual footwork';}
 $('assist').onclick=()=>{if(guidedLesson&&guidedLesson.step<3){message('Manual controls during lesson');return;}setAssist(!assist);message(assist?'Auto footwork enabled':'Manual footwork enabled');};
 document.querySelectorAll('[data-shot]').forEach(b=>chargeControl(b,power=>hit(b.dataset.shot,power)));
-document.querySelectorAll('[data-move]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);moveKeys.add(b.dataset.move);});for(let name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,()=>moveKeys.delete(b.dataset.move));});
+// Count active input sources, not just directions: alternate keys and
+// simultaneous pointers can hold the same direction without cancelling one another.
+const movementSources=new Map();
+function setMovementSource(source,direction){
+ if(direction)movementSources.set(source,direction);else movementSources.delete(source);
+ moveKeys.clear();for(const held of movementSources.values())moveKeys.add(held);
+}
+document.querySelectorAll('[data-move]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);setMovementSource('pointer:'+e.pointerId,b.dataset.move);});for(let name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,e=>{const source='pointer:'+e.pointerId;if(movementSources.get(source)===b.dataset.move)setMovementSource(source,null);});});
 let mapping={w:'up',arrowup:'up',a:'left',arrowleft:'left',s:'down',arrowdown:'down',d:'right',arrowright:'right'};
 let keyboardCharge=null;
 const keyShots={q:'drop','1':'drop',e:'net','2':'net',f:'drive','3':'drive',k:'forehand','4':'forehand','5':'smash','6':'backhand',j:'auto'};
@@ -1009,11 +1017,11 @@ function releaseKeyboardShot(k){const g=keyboardCharge;if(!g||g.key!==k)return;k
  if(!canControl()||g.token!==(phase==='flight'?flight:'serve'))return;
  const power=chargePower(performance.now()-g.started,true,g.type);if(g.type==='auto')autoShot(power);else mobileShot(g.type,power);
 }
-document.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['input','select','textarea'].includes(document.activeElement.tagName.toLowerCase()))return;if(mapping[k]){e.preventDefault();moveKeys.add(mapping[k]);}if(e.repeat)return;if(k===' '){e.preventDefault();if(mouseGesture&&!mouseGesture.dragged&&mouseGesture.button===0&&phase==='flight'){mouseGesture.combo='backhandSmash';return;}if(phase==='ready'&&humanServing()&&!paused)hit('clear');else jump();}if(k==='q'&&mouseGesture&&!mouseGesture.dragged&&mouseGesture.button===0&&phase==='flight'){e.preventDefault();mouseGesture.combo='backhandDrop';return;}if(keyShots[k]&&canControl()){e.preventDefault();if(!keyboardCharge){keyboardCharge={key:k,type:keyShots[k],started:performance.now(),token:phase==='flight'?flight:'serve'};paintPower(chargePower(0,false));}}if(k==='b'){if(mobileUI)setBackhandMode(!bhMode);else toggleDesktopControls();}if(k==='c')lunge();if(k==='z')dive();if(k==='shift')sprint();if(k==='x'||k==='tab'&&canControl()){if(k==='tab')e.preventDefault();splitStep();}if(k==='g')centerView();if(k==='p'&&!network&&window.ArenaReplay?.getInfo()?.frames){if(!paused&&['flight','ready','point','ending','nextgame','interval'].includes(phase))togglePause();window.ArenaReplay.open();}if(k==='escape')togglePause();});
-document.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(mapping[k])moveKeys.delete(mapping[k]);if(keyShots[k])releaseKeyboardShot(k);});window.addEventListener('blur',clearMovement);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearMovement();if(document.hidden&&!network&&!paused&&['flight','ready'].includes(phase))togglePause();});
+document.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['input','select','textarea'].includes(document.activeElement.tagName.toLowerCase()))return;if(mapping[k]){e.preventDefault();setMovementSource('key:'+k,mapping[k]);}if(e.repeat)return;if(k===' '){e.preventDefault();if(mouseGesture&&!mouseGesture.dragged&&mouseGesture.button===0&&phase==='flight'){mouseGesture.combo='backhandSmash';return;}if(phase==='ready'&&humanServing()&&!paused)hit('clear');else jump();}if(k==='q'&&mouseGesture&&!mouseGesture.dragged&&mouseGesture.button===0&&phase==='flight'){e.preventDefault();mouseGesture.combo='backhandDrop';return;}if(keyShots[k]&&canControl()){e.preventDefault();if(!keyboardCharge){keyboardCharge={key:k,type:keyShots[k],started:performance.now(),token:phase==='flight'?flight:'serve'};paintPower(chargePower(0,false));}}if(k==='b'){if(mobileUI)setBackhandMode(!bhMode);else toggleDesktopControls();}if(k==='c')lunge();if(k==='z')dive();if(k==='shift')sprint();if(k==='x'||k==='tab'&&canControl()){if(k==='tab')e.preventDefault();splitStep();}if(k==='g')centerView();if(k==='p'&&!network&&window.ArenaReplay?.getInfo()?.frames){if(!paused&&['flight','ready','point','ending','nextgame','interval'].includes(phase))togglePause();window.ArenaReplay.open();}if(k==='escape')togglePause();});
+document.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(mapping[k])setMovementSource('key:'+k,null);if(keyShots[k])releaseKeyboardShot(k);});window.addEventListener('blur',clearMovement);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearMovement();if(document.hidden&&!network&&!paused&&['flight','ready'].includes(phase))togglePause();});
 
 function clearJoystick(){joyX=joyZ=0;joystickPointer=null;joystickTouch=null;const knob=$('joyKnob');if(knob)knob.style.transform='translate(-50%,-50%)';}
-function clearMovement(){moveKeys.clear();clearJoystick();activeCharge=null;keyboardCharge=null;for(const reset of inputResetters)reset();}
+function clearMovement(){movementSources.clear();moveKeys.clear();clearJoystick();activeCharge=null;keyboardCharge=null;for(const reset of inputResetters)reset();}
 const joystick=$('joystick');
 const touchBy=(list,id)=>Array.from(list||[]).find(t=>t.identifier===id);
 const consume=e=>{if(e.cancelable)e.preventDefault();};

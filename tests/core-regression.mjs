@@ -1,16 +1,17 @@
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
 class E {
- constructor(id=''){this.listeners={};this.id=id;this.style={};this.textContent='';this.value=id==='target'?'7':id==='difficulty'?'0':id==='games'?'1':id==='cameraMode'?'behind':'';this.classList={add(){},remove(){},toggle(){},contains(){return false}};this.dataset={};this.clientWidth=390;this.clientHeight=450;this.width=390;this.height=450;}
- addEventListener(n,fn){(this.listeners[n]??=[]).push(fn)} emit(n,e){for(const fn of this.listeners[n]||[])fn(e)} setAttribute(){} querySelector(){return new E()} cloneNode(){return new E(this.id)} replaceWith(){} getContext(){return {fillRect(){},fillText(){}}} getBoundingClientRect(){return {left:0,top:0,width:116,height:116}}
+ constructor(id=''){this.listeners={};this.tagName='DIV';this.id=id;this.style={};this.textContent='';this.value=id==='target'?'7':id==='difficulty'?'0':id==='games'?'1':id==='cameraMode'?'behind':'';this.classList={add(){},remove(){},toggle(){},contains(){return false}};this.dataset={};this.clientWidth=390;this.clientHeight=450;this.width=390;this.height=450;}
+ addEventListener(n,fn){(this.listeners[n]??=[]).push(fn)} emit(n,e){for(const fn of this.listeners[n]||[])fn(e)} setAttribute(){} setPointerCapture(){} querySelector(){return new E()} cloneNode(){return new E(this.id)} replaceWith(){} getContext(){return {fillRect(){},fillText(){}}} getBoundingClientRect(){return {left:0,top:0,width:116,height:116}}
 }
 const ids={};const get=id=>ids[id]??=new E(id);
 const modes=['singles','doubles','practice'].map(x=>{let b=new E();b.dataset.mode=x;return b});
 const shots=['backhand','forehand','drop','smash'].map(x=>{let b=new E();b.dataset.mobileShot=x;return b});
-globalThis.document={...new E(),body:new E(),getElementById:get,createElement:()=>new E(),querySelector:()=>new E(),querySelectorAll:s=>s==='[data-mode]'?modes:s.includes('mobile')?shots:[],addEventListener:E.prototype.addEventListener,emit:E.prototype.emit};
+const moveButtons=['up','down','left','right'].map(move=>{const b=new E();b.dataset.move=move;return b});
+globalThis.document={...new E(),activeElement:new E(),body:new E(),getElementById:get,createElement:()=>new E(),querySelector:()=>new E(),querySelectorAll:s=>s==='[data-mode]'?modes:s==='[data-move]'?moveButtons:s.includes('mobile')?shots:[],addEventListener:E.prototype.addEventListener,emit:E.prototype.emit};
 globalThis.window={addEventListener(){},devicePixelRatio:1};globalThis.location={search:'?lite=1'};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>1;globalThis.setInterval=()=>1;
 let src=fs.readFileSync(new URL('../game.js',import.meta.url),'utf8').replace("'./three.module.min.js'",JSON.stringify(new URL('../three.module.min.js',import.meta.url).href)).replace("'./assets/athlete-head.js'",JSON.stringify(new URL('../assets/athlete-head.js',import.meta.url).href)).replace("'./assets/athlete-hand.js'",JSON.stringify(new URL('../assets/athlete-hand.js',import.meta.url).href)).replace("'./assets/athlete-limbs.js'",JSON.stringify(new URL('../assets/athlete-limbs.js',import.meta.url).href)).replace("'./server/shuttle-physics.js'",JSON.stringify(new URL('../server/shuttle-physics.js',import.meta.url).href)).replace(/'\.\/server\/match-rules\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/match-rules.js',import.meta.url).href)).replace(/'\.\/server\/footwork-visual\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/footwork-visual.js',import.meta.url).href));
-src += '\nexport {begin,update,hit,launch,setMode,finishPoint,menu,score,players,shuttle,trajectory,sample,netCollision,legalLanding,serverActor,skillFor,formation,interceptPlan,atMarker,inContactWindow,tryHumanHit,clearMovement,arenaSnapshot,arenaStats,launchDrillFeed,alignRacketAtContact,beginStroke,guestTick};export function state(){return {joyX,joyZ,joystickTouch,joystickPointer,queued,mode,phase,points:[...points],gamesWon:[...gamesWon],server,gameNumber,partnerHits,practiceReturns,practiceFeeds,totalHits,serverActor:serverActor().label,formation,flightFrom:flight?.from,flight:flight?{...flight,receiver:flight.receiver?.label}:null,receiver:flight?.receiver?.label,stamina}}';
+src += '\nexport {begin,update,hit,launch,setMode,finishPoint,menu,score,players,shuttle,trajectory,sample,netCollision,legalLanding,serverActor,skillFor,formation,interceptPlan,atMarker,inContactWindow,tryHumanHit,clearMovement,arenaSnapshot,arenaStats,launchDrillFeed,alignRacketAtContact,beginStroke,guestTick,refreshContactMarker};export const liveFlight=()=>flight;export function state(){return {moveKeys:[...moveKeys],joyX,joyZ,joystickTouch,joystickPointer,queued,mode,phase,points:[...points],gamesWon:[...gamesWon],server,gameNumber,partnerHits,practiceReturns,practiceFeeds,totalHits,serverActor:serverActor().label,formation,flightFrom:flight?.from,flight:flight?{...flight,receiver:flight.receiver?.label}:null,receiver:flight?.receiver?.label,stamina}}';
 const m=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
 function assert(c,msg){if(!c)throw Error(msg)}
 
@@ -172,9 +173,51 @@ API.startMatch({mode:'singles',difficulty:1,footwork:'manual',seed:338});m.shutt
 const markerFlight=m.state().flight;const h=m.players[0];h.x=-2.5;h.z=1.1;m.update(1/60);assert(API.getSnapshot().marker.state==='move','outside ring must be yellow');
 h.x=markerFlight.plan.zone.x;h.z=markerFlight.plan.zone.z;m.update(1/60);assert(API.getSnapshot().marker.state==='wait','inside early must not be green');
 let green=false,late=false;
-for(let i=0;i<160&&m.state().phase==='flight';i++){m.update(1/60);const s=API.getSnapshot();if(s.marker.state==='hit'){green=true;assert(s.marker.color==='#78ff45','green only in actionable contact window');}if(s.marker.state==='late')late=true;}
+for(let i=0;i<160&&m.state().phase==='flight';i++){m.update(1/60);const s=API.getSnapshot();if(s.marker.state==='hit'){assert(s.marker.color==='#78ff45','green only in actionable contact window');if(!green){h.swing=.4;h.swingAge=0;h.swingMode='dry';m.refreshContactMarker(m.liveFlight(),true);assert(API.getSnapshot().marker.state==='recover','racket cooldown must not show HIT NOW');h.swing=0;m.refreshContactMarker(m.liveFlight(),true);assert(API.getSnapshot().marker.state==='hit','green restored when racket is ready');}green=true;}if(s.marker.state==='late')late=true;}
 assert(green&&late,'true contact window changes to green and missed window to red');console.log('MARKER TIMING PASS: yellow move, cyan wait, green contact, red late');
 API.startMatch({mode:'singles',difficulty:1,footwork:'manual',seed:823});m.shuttle.position.set(0,2.5,-3.2);m.launch(1,'clear',false,m.players[1],1,.58,{x:.85,z:4.4,duration:1.88});m.hit('clear',.58);assert(m.state().queued===null&&m.players[0].swingMode==='dry','premature manual release cannot auto-hit later');
 API.startMatch({mode:'singles',difficulty:1,footwork:'manual',seed:823});m.shuttle.position.set(0,2.5,-3.2);m.launch(1,'clear',false,m.players[1],1,.58,{x:.85,z:4.4,duration:1.88});const pendingEarly=m.state().flight;while(m.state().flightFrom===1&&pendingEarly.plan.t*pendingEarly.duration-m.state().flight.t>.24)m.update(1/60);m.hit('clear',.58);assert(m.players[0].swingMode==='windup'&&m.players[0].swing===0&&m.state().queued==='clear','near-window early input prepares without phantom swing');
 const pending=m.state().flight;m.players[0].x=pending.plan.zone.x;m.players[0].z=pending.plan.zone.z;for(let i=0;i<140&&m.state().flightFrom===1;i++)m.update(1/60);
 assert(m.state().flightFrom===0&&m.players[0].swingMode==='contact'&&m.state().totalHits===1,'queued input produces one actual contact');console.log('QUEUED STROKE PASS: prepare → single physical contact');
+
+// Real key/pointer handlers must preserve a direction until the final source
+// releases it, without doubling speed or keeping stale input after a blur.
+API.startMatch({mode:'singles',target:21,difficulty:1,footwork:'manual',seed:12});
+const key=(type,key,repeat=false)=>document.emit(type,{key,repeat,preventDefault(){}});
+key('keydown','d');key('keydown','ArrowRight');key('keyup','d');
+assert(m.state().moveKeys.includes('right'),'releasing D must not cancel held Right Arrow');
+const xBefore=m.players[0].x;m.update(1/60);assert(m.players[0].x>xBefore,'held alias still drives player');
+const rb=moveButtons.find(b=>b.dataset.move==='right'),pointer=id=>({pointerId:id,preventDefault(){}});
+rb.emit('pointerdown',pointer(1));rb.emit('pointerdown',pointer(2));key('keyup','ArrowRight');
+assert(m.state().moveKeys.includes('right'),'held pointer still controls after keyboard release');
+rb.emit('pointerup',pointer(1));assert(m.state().moveKeys.includes('right'),'second pointer still held');
+rb.emit('lostpointercapture',pointer(2));assert(!m.state().moveKeys.includes('right'),'last source releases movement');
+key('keydown','w');key('keydown','ArrowUp');m.clearMovement();assert(!m.state().moveKeys.length,'clear resets every input source');
+key('keyup','w');key('keyup','ArrowUp');assert(!m.state().moveKeys.length,'late releases cannot resurrect movement');
+console.log('MOVEMENT SOURCE REGRESSION PASS');
+
+// Independent local normal AI matches: the browser module, real key handlers,
+// manual movement and contact timing only; no synthetic point awards, forced
+// player placement or networking. DOM is mocked, so this is engine evidence.
+for(const mode of ['singles','doubles']){
+ API.startMatch({mode,target:21,games:1,difficulty:1,footwork:'manual',camera:'behind',seed:4821});
+ const active=new Set();const applyKeys=keys=>{for(const k of active)if(!keys.includes(k)){key('keyup',k);active.delete(k);}for(const k of keys)if(!active.has(k)){key('keydown',k);active.add(k);}};
+ let alerts=0,commands=0,servePoint=-1,shotToken='',frames=0,sawAI=false;
+ for(;frames<80000;frames++){
+  const snap=API.getSnapshot(),a=snap.actors[0],sum=snap.points[0]+snap.points[1];if(snap.phase==='result')break;
+  if(snap.phase==='ready'&&snap.serverSlot===0&&servePoint!==sum){servePoint=sum;applyKeys([]);key('keydown',' ');key('keyup',' ');}
+  let keys=[];
+  if(snap.phase==='flight'&&snap.flightFrom===1){sawAI=true;if(snap.receiverSlot===0&&snap.marker.visible){
+   const dx=snap.marker.x-a.x,dz=snap.marker.z-a.z;
+   if(Math.abs(dx)>.20)keys.push(dx>0?'d':'a');if(Math.abs(dz)>.20)keys.push(dz>0?'s':'w');
+   if(snap.marker.state==='hit'){alerts++;const token=sum+':'+snap.rally;if(token!==shotToken){shotToken=token;applyKeys([]);key('keydown','e');key('keyup','e');keys=[];commands++;}}
+  }}
+  applyKeys(keys);m.update(1/60);
+ }
+ applyKeys([]);const stats=API.getStats();
+ assert(frames<80000&&stats.phase==='result',mode+' full manual 21-point match finishes');
+ assert(sawAI&&alerts>0&&commands>0&&stats.totalHits>0,mode+' live AI returns and actual local shots');
+ assert(Math.max(...stats.points)>=21&&stats.gamesWon.reduce((a,b)=>a+b,0)===1,mode+' real result reached 21+');
+ if(mode==='doubles')assert(stats.partnerHits>0,'AI partner covers and returns during a real doubles rally');
+ console.log('NORMAL AI 21-POINT ENGINE PASS', {mode,score:stats.points,hits:stats.totalHits,partner:stats.partnerHits,longest:stats.longestRally,commands,frames});
+}
