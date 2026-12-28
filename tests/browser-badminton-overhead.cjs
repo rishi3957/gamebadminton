@@ -1,0 +1,28 @@
+/* Actual WebGL practice regression: verify the optional recorded overhead
+ * resource loaded, different source variants are used across real contacts,
+ * and existing contact IK still places the visible racket on the shuttle.
+ * No external services, authority overrides, or network requests beyond local. */
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
+const root=path.resolve(__dirname,'..'),output=process.env.ARENA_ARTIFACTS;
+(async()=>{let server,browser;try{
+ assert.ok(fs.existsSync(path.join(root,'assets/motion/nthu-badminton-motion.json')),'recorded overhead asset required for this browser regression');
+ server=http.createServer((req,res)=>{const route=new URL(req.url,'http://localhost').pathname,f=path.resolve(root,'.'+(route==='/'?'/index.html':route));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();try{res.setHeader('content-type',({'.js':'application/javascript','.css':'text/css','.html':'text/html','.glb':'model/gltf-binary','.json':'application/json'})[path.extname(f)]||'application/octet-stream');res.end(fs.readFileSync(f));}catch{res.writeHead(404).end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const launch={headless:true,args:['--enable-unsafe-swiftshader','--ignore-gpu-blocklist']};if(process.env.ARENA_CHROMIUM){launch.executablePath=process.env.ARENA_CHROMIUM;launch.args.push('--use-gl=angle','--use-angle=swiftshader','--no-sandbox','--in-process-gpu');}
+ browser=await chromium.launch(launch);const page=await browser.newPage({viewport:{width:960,height:640},deviceScaleFactor:1}),errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.url().endsWith('/nthu-badminton-motion.json'))requests.push(r.status());});
+ await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>Arena?.getGraphics().modelStatus==='ready',null,{timeout:45000});assert.ok(requests.includes(200),'recorded source loaded through actual browser');
+ await page.evaluate(()=>Arena.startMatch({mode:'practice',drill:'smash',guided:false,difficulty:0,graphics:'low',assist:true,seed:42,camera:'action'}));
+ if(process.env.ARENA_RECOVERY_CAPTURE==='1')await page.evaluate(()=>{window.qaStrikeFrames=[];let seq=null,last=-1;const step=()=>{const s=Arena.getSnapshot(),a=s.actors[0],v=Arena.getVisualStats()[0];if(seq===null&&a.stroke==='smash'&&a.swingMode==='contact'&&v.impact?.overheadSource)seq=v.impact.seq;if(seq!==null&&last!==s.tick){last=s.tick;qaStrikeFrames.push({age:a.swingAge,swing:a.swing,root:[a.x,a.z],visual:v,record:Arena.getReplayVisual()});if(a.swing<=0)return;}requestAnimationFrame(step);};requestAnimationFrame(step);});
+ const hits=[],seen=new Set(),sources=new Set();let attempt=-1,holding=false,humanHit=false;const end=Date.now()+90000;
+ while(Date.now()<end){const {s,visual,stats}=await page.evaluate(()=>({s:Arena.getSnapshot(),visual:Arena.getVisualStats(),stats:Arena.getStats()}));
+  for(let i=0;i<2;i++){const v=visual[i]?.impact;if(!v||seen.has(i+':'+v.seq))continue;seen.add(i+':'+v.seq);if(v.overheadSource){sources.add(v.overheadSource);hits.push({actor:i,stroke:v.stroke,clip:v.overheadSource,error:v.error});console.log('ACTUAL OVERHEAD CONTACT',hits.at(-1));if(output&&hits.length<5){fs.mkdirSync(output,{recursive:true});await page.screenshot({path:path.join(output,'overhead-'+hits.length+'.png')});}if(i===0)humanHit=true;}}
+  if(s.phase==='flight'&&s.flightFrom===1&&s.receiverSlot===0){if(attempt!==stats.practiceFeeds&&['wait','move','reach','hit'].includes(s.marker.state)){attempt=stats.practiceFeeds;await page.keyboard.down('5');holding=true;}if(holding&&['hit','late'].includes(s.marker.state)){await page.keyboard.up('5');holding=false;}}
+  else if(holding){await page.keyboard.up('5');holding=false;}
+  if(hits.filter(h=>h.actor===1).length>=3&&humanHit)break;
+  await page.waitForTimeout(25);
+ }
+ if(holding)await page.keyboard.up('5');console.log('ACTUAL RECORDED OVERHEAD QA',JSON.stringify({sources:[...sources],hits,humanHit,stats:await page.evaluate(()=>Arena.getStats())}));
+ assert.ok(hits.filter(h=>h.actor===1).length>=3,'three real AI overhead feeds');assert.ok(sources.size>=2,'multiple actual source variants');assert.ok(humanHit,'at least one genuine human overhead contact');assert.ok(hits.every(h=>Number.isFinite(h.error)&&h.error<.18),'sampled contact IK remains accurate');assert.deepEqual(errors,[]);
+ if(output&&process.env.ARENA_RECOVERY_CAPTURE==='1'){await page.waitForFunction(()=>qaStrikeFrames.length>4&&qaStrikeFrames.at(-1).swing<=0,null,{timeout:10000});if(!await page.evaluate(()=>Arena.isPaused()))await page.locator('#pause').click();const imgs=await page.evaluate(()=>{if(!Arena.isPaused())throw Error('Replay capture needs pause');const targets=[.02,.16,.28,.45],canvas=document.createElement('canvas');canvas.width=960;canvas.height=640;return targets.map(target=>{const f=qaStrikeFrames.reduce((a,b)=>Math.abs(a.age-target)<Math.abs(b.age-target)?a:b);if(!Arena.renderReplayVisual(canvas,f.record,null,0,'courtside'))throw Error('recorded pose render failed');return {target,age:f.age,root:f.root,swing:f.swing,hand:f.visual.hands[1],racket:f.visual.racket,hips:f.visual.hips,image:canvas.toDataURL('image/png')};});});for(const [i,im] of imgs.entries()){fs.writeFileSync(path.join(output,'recovery-'+i+'.png'),Buffer.from(im.image.split(',')[1],'base64'));delete im.image;}console.log('SMASH CONTACT TO RECOVERY',JSON.stringify(imgs));}
+
+ }finally{await browser?.close();server?.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
