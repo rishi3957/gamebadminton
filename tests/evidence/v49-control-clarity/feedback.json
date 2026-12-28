@@ -1,0 +1,482 @@
+{
+  "ready": {
+    "phase": "ready",
+    "from": null,
+    "marker": "hidden",
+    "height": 1.25,
+    "cue": "none",
+    "heading": "CHOOSE SERVE",
+    "stamina": 100,
+    "energy": "100%",
+    "energyZone": "normal",
+    "shots": {
+      "backhand": {
+        "r": {
+          "x": 243,
+          "y": 770,
+          "w": 65,
+          "h": 62,
+          "right": 308,
+          "bottom": 832
+        },
+        "label": "SHORT SERVE",
+        "labelRect": {
+          "x": 247,
+          "y": 784.28125,
+          "w": 57,
+          "h": 21,
+          "right": 304,
+          "bottom": 805.28125
+        },
+        "pressed": false,
+        "border": "rgba(194, 224, 233, 0.74)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "forehand": {
+        "r": {
+          "x": 313,
+          "y": 765,
+          "w": 65,
+          "h": 67,
+          "right": 378,
+          "bottom": 832
+        },
+        "label": "FLICK SERVE",
+        "labelRect": {
+          "x": 317,
+          "y": 781.78125,
+          "w": 57,
+          "h": 21,
+          "right": 374,
+          "bottom": 802.78125
+        },
+        "pressed": false,
+        "border": "rgb(234, 255, 193)",
+        "shadow": "rgba(248, 255, 212, 0.667) 0px 1px 2px 0px inset, rgba(8, 30, 18, 0.4) 0px 3px 8px 0px"
+      },
+      "drop": {
+        "r": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "label": "SHORT SERVE",
+        "labelRect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "pressed": false,
+        "border": "rgba(194, 224, 233, 0.74)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "net": {
+        "r": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "label": "NET",
+        "labelRect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "pressed": false,
+        "border": "rgba(194, 224, 233, 0.74)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "drive": {
+        "r": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "label": "DRIVE",
+        "labelRect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "pressed": false,
+        "border": "rgba(194, 224, 233, 0.74)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "smash": {
+        "r": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "label": "FLICK SERVE",
+        "labelRect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "pressed": false,
+        "border": "rgba(194, 224, 233, 0.74)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      }
+    },
+    "gauge": false
+  },
+  "flight": {
+    "phase": "flight",
+    "from": 0,
+    "marker": "hidden",
+    "height": 1.15,
+    "cue": "none",
+    "heading": "SHOTS",
+    "stamina": 100,
+    "energy": "100%",
+    "energyZone": "normal",
+    "shots": {
+      "backhand": {
+        "r": {
+          "x": 235,
+          "y": 771,
+          "w": 65,
+          "h": 61,
+          "right": 300,
+          "bottom": 832
+        },
+        "label": "BACKHAND",
+        "labelRect": {
+          "x": 238.078125,
+          "y": 789.78125,
+          "w": 58.84375,
+          "h": 11,
+          "right": 296.921875,
+          "bottom": 800.78125
+        },
+        "pressed": false,
+        "border": "rgba(194, 224, 233, 0.74)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "forehand": {
+        "r": {
+          "x": 313,
+          "y": 693,
+          "w": 65,
+          "h": 61,
+          "right": 378,
+          "bottom": 754
+        },
+        "label": "FOREHAND",
+        "labelRect": {
+          "x": 317.09375,
+          "y": 711.78125,
+          "w": 56.796875,
+          "h": 11,
+          "right": 373.890625,
+          "bottom": 722.78125
+        },
+        "pressed": false,
+        "border": "rgba(194, 224, 233, 0.74)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "drop": {
+        "r": {
+          "x": 227,
+          "y": 627,
+          "w": 65,
+          "h": 61,
+          "right": 292,
+          "bottom": 688
+        },
+        "label": "DROP",
+        "labelRect": {
+          "x": 245.3125,
+          "y": 645.78125,
+          "w": 28.375,
+          "h": 11,
+          "right": 273.6875,
+          "bottom": 656.78125
+        },
+        "pressed": false,
+        "border": "rgba(148, 215, 199, 0.66)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "net": {
+        "r": {
+          "x": 305,
+          "y": 627,
+          "w": 65,
+          "h": 61,
+          "right": 370,
+          "bottom": 688
+        },
+        "label": "NET",
+        "labelRect": {
+          "x": 327.15625,
+          "y": 645.78125,
+          "w": 20.671875,
+          "h": 11,
+          "right": 347.828125,
+          "bottom": 656.78125
+        },
+        "pressed": false,
+        "border": "rgba(148, 215, 199, 0.66)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "drive": {
+        "r": {
+          "x": 235,
+          "y": 693,
+          "w": 65,
+          "h": 61,
+          "right": 300,
+          "bottom": 754
+        },
+        "label": "DRIVE",
+        "labelRect": {
+          "x": 252.171875,
+          "y": 711.78125,
+          "w": 30.640625,
+          "h": 11,
+          "right": 282.8125,
+          "bottom": 722.78125
+        },
+        "pressed": false,
+        "border": "rgba(194, 224, 233, 0.74)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "smash": {
+        "r": {
+          "x": 305,
+          "y": 759,
+          "w": 73,
+          "h": 73,
+          "right": 378,
+          "bottom": 832
+        },
+        "label": "SMASH",
+        "labelRect": {
+          "x": 318.921875,
+          "y": 782.6875,
+          "w": 45.140625,
+          "h": 13.1875,
+          "right": 364.0625,
+          "bottom": 795.875
+        },
+        "pressed": false,
+        "border": "rgb(234, 255, 193)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      }
+    },
+    "gauge": false
+  },
+  "jumping": {
+    "phase": "flight",
+    "from": 0,
+    "marker": "other",
+    "height": 3.8761772650938733,
+    "cue": "none",
+    "heading": "SHOTS",
+    "stamina": 92.03333333333333,
+    "energy": "92%",
+    "energyZone": "normal",
+    "shots": {
+      "backhand": {
+        "r": {
+          "x": 235,
+          "y": 771,
+          "w": 65,
+          "h": 61,
+          "right": 300,
+          "bottom": 832
+        },
+        "label": "BACKHAND",
+        "labelRect": {
+          "x": 238.078125,
+          "y": 789.78125,
+          "w": 58.84375,
+          "h": 11,
+          "right": 296.921875,
+          "bottom": 800.78125
+        },
+        "pressed": false,
+        "border": "rgba(194, 224, 233, 0.74)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "forehand": {
+        "r": {
+          "x": 313,
+          "y": 693,
+          "w": 65,
+          "h": 61,
+          "right": 378,
+          "bottom": 754
+        },
+        "label": "FOREHAND",
+        "labelRect": {
+          "x": 317.09375,
+          "y": 711.78125,
+          "w": 56.796875,
+          "h": 11,
+          "right": 373.890625,
+          "bottom": 722.78125
+        },
+        "pressed": false,
+        "border": "rgba(194, 224, 233, 0.74)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "drop": {
+        "r": {
+          "x": 227,
+          "y": 627,
+          "w": 65,
+          "h": 61,
+          "right": 292,
+          "bottom": 688
+        },
+        "label": "DROP",
+        "labelRect": {
+          "x": 245.3125,
+          "y": 645.78125,
+          "w": 28.375,
+          "h": 11,
+          "right": 273.6875,
+          "bottom": 656.78125
+        },
+        "pressed": false,
+        "border": "rgba(148, 215, 199, 0.66)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "net": {
+        "r": {
+          "x": 305,
+          "y": 627,
+          "w": 65,
+          "h": 61,
+          "right": 370,
+          "bottom": 688
+        },
+        "label": "NET",
+        "labelRect": {
+          "x": 327.15625,
+          "y": 645.78125,
+          "w": 20.671875,
+          "h": 11,
+          "right": 347.828125,
+          "bottom": 656.78125
+        },
+        "pressed": false,
+        "border": "rgba(148, 215, 199, 0.66)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "drive": {
+        "r": {
+          "x": 235,
+          "y": 693,
+          "w": 65,
+          "h": 61,
+          "right": 300,
+          "bottom": 754
+        },
+        "label": "DRIVE",
+        "labelRect": {
+          "x": 252.171875,
+          "y": 711.78125,
+          "w": 30.640625,
+          "h": 11,
+          "right": 282.8125,
+          "bottom": 722.78125
+        },
+        "pressed": false,
+        "border": "rgba(194, 224, 233, 0.74)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      },
+      "smash": {
+        "r": {
+          "x": 305,
+          "y": 759,
+          "w": 73,
+          "h": 73,
+          "right": 378,
+          "bottom": 832
+        },
+        "label": "JUMP SMASH",
+        "labelRect": {
+          "x": 309,
+          "y": 776.09375,
+          "w": 65,
+          "h": 26.375,
+          "right": 374,
+          "bottom": 802.46875
+        },
+        "pressed": false,
+        "border": "rgb(234, 255, 193)",
+        "shadow": "rgba(255, 255, 255, 0.133) 0px 1px 1px 0px inset, rgba(3, 18, 29, 0.36) 0px 3px 8px 0px"
+      }
+    },
+    "gauge": false
+  },
+  "rows": {
+    "hit": {
+      "tick": 84,
+      "phase": "flight",
+      "from": 1,
+      "marker": "hit",
+      "height": 1.9284914908302337,
+      "cue": "attack",
+      "heading": "HIT NOW"
+    },
+    "reset": {
+      "tick": 106,
+      "phase": "flight",
+      "from": 1,
+      "marker": "late",
+      "height": 0.5166423658028275,
+      "cue": "none",
+      "heading": "SHOTS"
+    },
+    "wrong": []
+  },
+  "netRows": {
+    "hit": {
+      "tick": 93,
+      "phase": "flight",
+      "from": 1,
+      "marker": "hit",
+      "height": 1.4873057338168978,
+      "cue": "net",
+      "heading": "SOFT NOW"
+    },
+    "reset": {
+      "tick": 110,
+      "phase": "flight",
+      "from": 1,
+      "marker": "reach",
+      "height": 0.3780380202881896,
+      "cue": "none",
+      "heading": "SHOTS"
+    },
+    "wrong": []
+  }
+}

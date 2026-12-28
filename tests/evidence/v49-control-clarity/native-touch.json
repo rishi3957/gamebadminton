@@ -1,0 +1,4102 @@
+{
+  "320": {
+    "ready": {
+      "phase": "ready",
+      "targets": [
+        {
+          "key": "assist",
+          "r": {
+            "x": 121,
+            "y": 509,
+            "w": 54,
+            "h": 42,
+            "right": 175,
+            "bottom": 551
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "joystick",
+          "r": {
+            "x": 18.5,
+            "y": 424,
+            "w": 95,
+            "h": 95,
+            "right": 113.5,
+            "bottom": 519
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "lunge",
+          "r": {
+            "x": 12,
+            "y": 387,
+            "w": 50,
+            "h": 32,
+            "right": 62,
+            "bottom": 419
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "dive",
+          "r": {
+            "x": 70,
+            "y": 387,
+            "w": 50,
+            "h": 32,
+            "right": 120,
+            "bottom": 419
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "sprint",
+          "r": {
+            "x": 12,
+            "y": 524,
+            "w": 50,
+            "h": 32,
+            "right": 62,
+            "bottom": 556
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "split",
+          "r": {
+            "x": 70,
+            "y": 524,
+            "w": 50,
+            "h": 32,
+            "right": 120,
+            "bottom": 556
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "backhand",
+          "r": {
+            "x": 187,
+            "y": 494,
+            "w": 58,
+            "h": 62,
+            "right": 245,
+            "bottom": 556
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "forehand",
+          "r": {
+            "x": 250,
+            "y": 489,
+            "w": 58,
+            "h": 67,
+            "right": 308,
+            "bottom": 556
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        }
+      ],
+      "groups": [
+        {
+          "sel": ".mobile-controls",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 343,
+            "w": 296,
+            "h": 213,
+            "right": 308,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".left-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 375,
+            "w": 108,
+            "h": 181,
+            "right": 120,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".right-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 153,
+            "y": 343,
+            "w": 155,
+            "h": 213,
+            "right": 308,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".mob-actions",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 375,
+            "w": 108,
+            "h": 181,
+            "right": 120,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".touch-shots",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 153,
+            "y": 375,
+            "w": 155,
+            "h": 181,
+            "right": 308,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".shot-heading",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 153,
+            "y": 343,
+            "w": 155,
+            "h": 27,
+            "right": 308,
+            "bottom": 370
+          }
+        },
+        {
+          "sel": ".control-head",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 121,
+            "y": 488.375,
+            "w": 54,
+            "h": 62.625,
+            "right": 175,
+            "bottom": 551
+          }
+        }
+      ],
+      "gapHits": 848,
+      "stage": {
+        "x": 0,
+        "y": 45,
+        "w": 320,
+        "h": 523,
+        "right": 320,
+        "bottom": 568
+      },
+      "heading": {
+        "x": 153,
+        "y": 343,
+        "w": 155,
+        "h": 27,
+        "right": 308,
+        "bottom": 370
+      },
+      "score": {
+        "x": 8,
+        "y": 55,
+        "w": 208.8565673828125,
+        "h": 58.2840576171875,
+        "right": 216.8565673828125,
+        "bottom": 113.2840576171875
+      },
+      "telemetry": {
+        "x": 242.203125,
+        "y": 57,
+        "w": 68.796875,
+        "h": 142,
+        "right": 311,
+        "bottom": 199
+      },
+      "meter": {
+        "x": 8,
+        "y": 131,
+        "w": 224,
+        "h": 63.5,
+        "right": 232,
+        "bottom": 194.5
+      },
+      "callout": {
+        "x": 56.1875,
+        "y": 219,
+        "w": 207.625,
+        "h": 30,
+        "right": 263.8125,
+        "bottom": 249
+      },
+      "marker": null
+    },
+    "charge": {
+      "text": "21%",
+      "power": "21% · LOW POWER",
+      "rect": [
+        277.1484375,
+        282.796875,
+        312.8515625,
+        368.796875
+      ]
+    },
+    "flight": {
+      "phase": "flight",
+      "targets": [
+        {
+          "key": "assist",
+          "r": {
+            "x": 121,
+            "y": 509,
+            "w": 54,
+            "h": 42,
+            "right": 175,
+            "bottom": 551
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "joystick",
+          "r": {
+            "x": 18.5,
+            "y": 424,
+            "w": 95,
+            "h": 95,
+            "right": 113.5,
+            "bottom": 519
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "lunge",
+          "r": {
+            "x": 12,
+            "y": 387,
+            "w": 50,
+            "h": 32,
+            "right": 62,
+            "bottom": 419
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "dive",
+          "r": {
+            "x": 70,
+            "y": 387,
+            "w": 50,
+            "h": 32,
+            "right": 120,
+            "bottom": 419
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "sprint",
+          "r": {
+            "x": 12,
+            "y": 524,
+            "w": 50,
+            "h": 32,
+            "right": 62,
+            "bottom": 556
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "split",
+          "r": {
+            "x": 70,
+            "y": 524,
+            "w": 50,
+            "h": 32,
+            "right": 120,
+            "bottom": 556
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "bhToggle",
+          "r": {
+            "x": 204.5,
+            "y": 331,
+            "w": 50.640625,
+            "h": 27,
+            "right": 255.140625,
+            "bottom": 358
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "jump",
+          "r": {
+            "x": 270.515625,
+            "y": 331,
+            "w": 37.46875,
+            "h": 27,
+            "right": 307.984375,
+            "bottom": 358
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "backhand",
+          "r": {
+            "x": 176,
+            "y": 499,
+            "w": 58,
+            "h": 57,
+            "right": 234,
+            "bottom": 556
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "forehand",
+          "r": {
+            "x": 250,
+            "y": 425,
+            "w": 58,
+            "h": 57,
+            "right": 308,
+            "bottom": 482
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drop",
+          "r": {
+            "x": 175,
+            "y": 363,
+            "w": 58,
+            "h": 57,
+            "right": 233,
+            "bottom": 420
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "net",
+          "r": {
+            "x": 244,
+            "y": 363,
+            "w": 58,
+            "h": 57,
+            "right": 302,
+            "bottom": 420
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drive",
+          "r": {
+            "x": 181,
+            "y": 425,
+            "w": 58,
+            "h": 57,
+            "right": 239,
+            "bottom": 482
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "smash",
+          "r": {
+            "x": 239,
+            "y": 487,
+            "w": 69,
+            "h": 69,
+            "right": 308,
+            "bottom": 556
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        }
+      ],
+      "groups": [
+        {
+          "sel": ".mobile-controls",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 331,
+            "w": 296,
+            "h": 225,
+            "right": 308,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".left-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 375,
+            "w": 108,
+            "h": 181,
+            "right": 120,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".right-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 153,
+            "y": 331,
+            "w": 155,
+            "h": 225,
+            "right": 308,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".mob-actions",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 375,
+            "w": 108,
+            "h": 181,
+            "right": 120,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".touch-shots",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 153,
+            "y": 363,
+            "w": 155,
+            "h": 193,
+            "right": 308,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".shot-heading",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 153,
+            "y": 331,
+            "w": 155,
+            "h": 27,
+            "right": 308,
+            "bottom": 358
+          }
+        },
+        {
+          "sel": ".control-head",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 121,
+            "y": 488.375,
+            "w": 54,
+            "h": 62.625,
+            "right": 175,
+            "bottom": 551
+          }
+        }
+      ],
+      "gapHits": 543,
+      "stage": {
+        "x": 0,
+        "y": 45,
+        "w": 320,
+        "h": 523,
+        "right": 320,
+        "bottom": 568
+      },
+      "heading": {
+        "x": 153,
+        "y": 331,
+        "w": 155,
+        "h": 27,
+        "right": 308,
+        "bottom": 358
+      },
+      "score": {
+        "x": 8,
+        "y": 55,
+        "w": 208.8565673828125,
+        "h": 58.2840576171875,
+        "right": 216.8565673828125,
+        "bottom": 113.2840576171875
+      },
+      "telemetry": {
+        "x": 242.203125,
+        "y": 57,
+        "w": 68.796875,
+        "h": 142,
+        "right": 311,
+        "bottom": 199
+      },
+      "meter": {
+        "x": 8,
+        "y": 131,
+        "w": 224,
+        "h": 63.5,
+        "right": 232,
+        "bottom": 194.5
+      },
+      "callout": {
+        "x": 89.6796875,
+        "y": 219,
+        "w": 140.640625,
+        "h": 30,
+        "right": 230.3203125,
+        "bottom": 249
+      },
+      "marker": [
+        0.45368948698185924,
+        0.5711885113191022,
+        0.981126730336249
+      ]
+    },
+    "incoming": {
+      "phase": "flight",
+      "targets": [
+        {
+          "key": "assist",
+          "r": {
+            "x": 121,
+            "y": 509,
+            "w": 54,
+            "h": 42,
+            "right": 175,
+            "bottom": 551
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "joystick",
+          "r": {
+            "x": 18.5,
+            "y": 424,
+            "w": 95,
+            "h": 95,
+            "right": 113.5,
+            "bottom": 519
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "lunge",
+          "r": {
+            "x": 12,
+            "y": 387,
+            "w": 50,
+            "h": 32,
+            "right": 62,
+            "bottom": 419
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "dive",
+          "r": {
+            "x": 70,
+            "y": 387,
+            "w": 50,
+            "h": 32,
+            "right": 120,
+            "bottom": 419
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "sprint",
+          "r": {
+            "x": 12,
+            "y": 524,
+            "w": 50,
+            "h": 32,
+            "right": 62,
+            "bottom": 556
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "split",
+          "r": {
+            "x": 70,
+            "y": 524,
+            "w": 50,
+            "h": 32,
+            "right": 120,
+            "bottom": 556
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "bhToggle",
+          "r": {
+            "x": 204.5,
+            "y": 331,
+            "w": 50.640625,
+            "h": 27,
+            "right": 255.140625,
+            "bottom": 358
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "jump",
+          "r": {
+            "x": 270.515625,
+            "y": 331,
+            "w": 37.46875,
+            "h": 27,
+            "right": 307.984375,
+            "bottom": 358
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "backhand",
+          "r": {
+            "x": 176,
+            "y": 499,
+            "w": 58,
+            "h": 57,
+            "right": 234,
+            "bottom": 556
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "forehand",
+          "r": {
+            "x": 250,
+            "y": 425,
+            "w": 58,
+            "h": 57,
+            "right": 308,
+            "bottom": 482
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drop",
+          "r": {
+            "x": 175,
+            "y": 363,
+            "w": 58,
+            "h": 57,
+            "right": 233,
+            "bottom": 420
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "net",
+          "r": {
+            "x": 244,
+            "y": 363,
+            "w": 58,
+            "h": 57,
+            "right": 302,
+            "bottom": 420
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drive",
+          "r": {
+            "x": 181,
+            "y": 425,
+            "w": 58,
+            "h": 57,
+            "right": 239,
+            "bottom": 482
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "smash",
+          "r": {
+            "x": 239,
+            "y": 487,
+            "w": 69,
+            "h": 69,
+            "right": 308,
+            "bottom": 556
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        }
+      ],
+      "groups": [
+        {
+          "sel": ".mobile-controls",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 331,
+            "w": 296,
+            "h": 225,
+            "right": 308,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".left-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 375,
+            "w": 108,
+            "h": 181,
+            "right": 120,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".right-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 153,
+            "y": 331,
+            "w": 155,
+            "h": 225,
+            "right": 308,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".mob-actions",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 375,
+            "w": 108,
+            "h": 181,
+            "right": 120,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".touch-shots",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 153,
+            "y": 363,
+            "w": 155,
+            "h": 193,
+            "right": 308,
+            "bottom": 556
+          }
+        },
+        {
+          "sel": ".shot-heading",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 153,
+            "y": 331,
+            "w": 155,
+            "h": 27,
+            "right": 308,
+            "bottom": 358
+          }
+        },
+        {
+          "sel": ".control-head",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 121,
+            "y": 488.375,
+            "w": 54,
+            "h": 62.625,
+            "right": 175,
+            "bottom": 551
+          }
+        }
+      ],
+      "gapHits": 543,
+      "stage": {
+        "x": 0,
+        "y": 45,
+        "w": 320,
+        "h": 523,
+        "right": 320,
+        "bottom": 568
+      },
+      "heading": {
+        "x": 153,
+        "y": 331,
+        "w": 155,
+        "h": 27,
+        "right": 308,
+        "bottom": 358
+      },
+      "score": {
+        "x": 8,
+        "y": 55,
+        "w": 208.8565673828125,
+        "h": 58.2840576171875,
+        "right": 216.8565673828125,
+        "bottom": 113.2840576171875
+      },
+      "telemetry": {
+        "x": 242.203125,
+        "y": 57,
+        "w": 68.796875,
+        "h": 142,
+        "right": 311,
+        "bottom": 199
+      },
+      "meter": {
+        "x": 8,
+        "y": 131,
+        "w": 224,
+        "h": 63.5,
+        "right": 232,
+        "bottom": 194.5
+      },
+      "callout": {
+        "x": 87.921875,
+        "y": 219,
+        "w": 144.15625,
+        "h": 30,
+        "right": 232.078125,
+        "bottom": 249
+      },
+      "marker": [
+        0.2146123160116807,
+        0.5578445446635403,
+        0.9761541685446112
+      ]
+    }
+  },
+  "390": {
+    "ready": {
+      "phase": "ready",
+      "targets": [
+        {
+          "key": "assist",
+          "r": {
+            "x": 168,
+            "y": 785,
+            "w": 54,
+            "h": 42,
+            "right": 222,
+            "bottom": 827
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "joystick",
+          "r": {
+            "x": 18,
+            "y": 689,
+            "w": 104,
+            "h": 104,
+            "right": 122,
+            "bottom": 793
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "lunge",
+          "r": {
+            "x": 12,
+            "y": 650,
+            "w": 53,
+            "h": 34,
+            "right": 65,
+            "bottom": 684
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "dive",
+          "r": {
+            "x": 75,
+            "y": 650,
+            "w": 53,
+            "h": 34,
+            "right": 128,
+            "bottom": 684
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "sprint",
+          "r": {
+            "x": 12,
+            "y": 798,
+            "w": 53,
+            "h": 34,
+            "right": 65,
+            "bottom": 832
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "split",
+          "r": {
+            "x": 75,
+            "y": 798,
+            "w": 53,
+            "h": 34,
+            "right": 128,
+            "bottom": 832
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "backhand",
+          "r": {
+            "x": 243,
+            "y": 770,
+            "w": 65,
+            "h": 62,
+            "right": 308,
+            "bottom": 832
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "forehand",
+          "r": {
+            "x": 313,
+            "y": 765,
+            "w": 65,
+            "h": 67,
+            "right": 378,
+            "bottom": 832
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        }
+      ],
+      "groups": [
+        {
+          "sel": ".mobile-controls",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 607,
+            "w": 366,
+            "h": 225,
+            "right": 378,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".left-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 638,
+            "w": 116,
+            "h": 194,
+            "right": 128,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".right-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 204,
+            "y": 607,
+            "w": 174,
+            "h": 225,
+            "right": 378,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".mob-actions",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 638,
+            "w": 116,
+            "h": 194,
+            "right": 128,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".touch-shots",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 204,
+            "y": 639,
+            "w": 174,
+            "h": 193,
+            "right": 378,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".shot-heading",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 204,
+            "y": 607,
+            "w": 174,
+            "h": 27,
+            "right": 378,
+            "bottom": 634
+          }
+        },
+        {
+          "sel": ".control-head",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 168,
+            "y": 764.375,
+            "w": 54,
+            "h": 62.625,
+            "right": 222,
+            "bottom": 827
+          }
+        }
+      ],
+      "gapHits": 1026,
+      "stage": {
+        "x": 0,
+        "y": 45,
+        "w": 390,
+        "h": 799,
+        "right": 390,
+        "bottom": 844
+      },
+      "heading": {
+        "x": 204,
+        "y": 607,
+        "w": 174,
+        "h": 27,
+        "right": 378,
+        "bottom": 634
+      },
+      "score": {
+        "x": 52.0390625,
+        "y": 55,
+        "w": 254.703125,
+        "h": 71.078125,
+        "right": 306.7421875,
+        "bottom": 126.078125
+      },
+      "telemetry": {
+        "x": 312.203125,
+        "y": 57,
+        "w": 68.796875,
+        "h": 142,
+        "right": 381,
+        "bottom": 199
+      },
+      "meter": {
+        "x": 107.5,
+        "y": 139,
+        "w": 175,
+        "h": 69,
+        "right": 282.5,
+        "bottom": 208
+      },
+      "callout": {
+        "x": 91.1875,
+        "y": 229,
+        "w": 207.625,
+        "h": 30,
+        "right": 298.8125,
+        "bottom": 259
+      },
+      "marker": null
+    },
+    "charge": {
+      "text": "53%",
+      "power": "53% · OPTIMAL",
+      "rect": [
+        347.1484375,
+        430.984375,
+        382.8515625,
+        516.984375
+      ]
+    },
+    "flight": {
+      "phase": "flight",
+      "targets": [
+        {
+          "key": "assist",
+          "r": {
+            "x": 168,
+            "y": 785,
+            "w": 54,
+            "h": 42,
+            "right": 222,
+            "bottom": 827
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "joystick",
+          "r": {
+            "x": 18,
+            "y": 689,
+            "w": 104,
+            "h": 104,
+            "right": 122,
+            "bottom": 793
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "lunge",
+          "r": {
+            "x": 12,
+            "y": 650,
+            "w": 53,
+            "h": 34,
+            "right": 65,
+            "bottom": 684
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "dive",
+          "r": {
+            "x": 75,
+            "y": 650,
+            "w": 53,
+            "h": 34,
+            "right": 128,
+            "bottom": 684
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "sprint",
+          "r": {
+            "x": 12,
+            "y": 798,
+            "w": 53,
+            "h": 34,
+            "right": 65,
+            "bottom": 832
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "split",
+          "r": {
+            "x": 75,
+            "y": 798,
+            "w": 53,
+            "h": 34,
+            "right": 128,
+            "bottom": 832
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "bhToggle",
+          "r": {
+            "x": 265,
+            "y": 595,
+            "w": 50.640625,
+            "h": 27,
+            "right": 315.640625,
+            "bottom": 622
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "jump",
+          "r": {
+            "x": 340.515625,
+            "y": 595,
+            "w": 37.46875,
+            "h": 27,
+            "right": 377.984375,
+            "bottom": 622
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "backhand",
+          "r": {
+            "x": 235,
+            "y": 771,
+            "w": 65,
+            "h": 61,
+            "right": 300,
+            "bottom": 832
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "forehand",
+          "r": {
+            "x": 313,
+            "y": 693,
+            "w": 65,
+            "h": 61,
+            "right": 378,
+            "bottom": 754
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drop",
+          "r": {
+            "x": 227,
+            "y": 627,
+            "w": 65,
+            "h": 61,
+            "right": 292,
+            "bottom": 688
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "net",
+          "r": {
+            "x": 305,
+            "y": 627,
+            "w": 65,
+            "h": 61,
+            "right": 370,
+            "bottom": 688
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drive",
+          "r": {
+            "x": 235,
+            "y": 693,
+            "w": 65,
+            "h": 61,
+            "right": 300,
+            "bottom": 754
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "smash",
+          "r": {
+            "x": 305,
+            "y": 759,
+            "w": 73,
+            "h": 73,
+            "right": 378,
+            "bottom": 832
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        }
+      ],
+      "groups": [
+        {
+          "sel": ".mobile-controls",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 595,
+            "w": 366,
+            "h": 237,
+            "right": 378,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".left-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 638,
+            "w": 116,
+            "h": 194,
+            "right": 128,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".right-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 204,
+            "y": 595,
+            "w": 174,
+            "h": 237,
+            "right": 378,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".mob-actions",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 638,
+            "w": 116,
+            "h": 194,
+            "right": 128,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".touch-shots",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 204,
+            "y": 627,
+            "w": 174,
+            "h": 205,
+            "right": 378,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".shot-heading",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 204,
+            "y": 595,
+            "w": 174,
+            "h": 27,
+            "right": 378,
+            "bottom": 622
+          }
+        },
+        {
+          "sel": ".control-head",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 168,
+            "y": 764.375,
+            "w": 54,
+            "h": 62.625,
+            "right": 222,
+            "bottom": 827
+          }
+        }
+      ],
+      "gapHits": 651,
+      "stage": {
+        "x": 0,
+        "y": 45,
+        "w": 390,
+        "h": 799,
+        "right": 390,
+        "bottom": 844
+      },
+      "heading": {
+        "x": 204,
+        "y": 595,
+        "w": 174,
+        "h": 27,
+        "right": 378,
+        "bottom": 622
+      },
+      "score": {
+        "x": 52.0390625,
+        "y": 55,
+        "w": 254.703125,
+        "h": 71.078125,
+        "right": 306.7421875,
+        "bottom": 126.078125
+      },
+      "telemetry": {
+        "x": 312.203125,
+        "y": 57,
+        "w": 68.796875,
+        "h": 142,
+        "right": 381,
+        "bottom": 199
+      },
+      "meter": {
+        "x": 107.5,
+        "y": 139,
+        "w": 175,
+        "h": 81,
+        "right": 282.5,
+        "bottom": 220
+      },
+      "callout": {
+        "x": 124.6796875,
+        "y": 229,
+        "w": 140.640625,
+        "h": 30,
+        "right": 265.3203125,
+        "bottom": 259
+      },
+      "marker": [
+        0.4419674544434213,
+        0.5591230516365001,
+        0.981126730336249
+      ]
+    },
+    "incoming": {
+      "phase": "flight",
+      "targets": [
+        {
+          "key": "assist",
+          "r": {
+            "x": 168,
+            "y": 785,
+            "w": 54,
+            "h": 42,
+            "right": 222,
+            "bottom": 827
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "joystick",
+          "r": {
+            "x": 18,
+            "y": 689,
+            "w": 104,
+            "h": 104,
+            "right": 122,
+            "bottom": 793
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "lunge",
+          "r": {
+            "x": 12,
+            "y": 650,
+            "w": 53,
+            "h": 34,
+            "right": 65,
+            "bottom": 684
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "dive",
+          "r": {
+            "x": 75,
+            "y": 650,
+            "w": 53,
+            "h": 34,
+            "right": 128,
+            "bottom": 684
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "sprint",
+          "r": {
+            "x": 12,
+            "y": 798,
+            "w": 53,
+            "h": 34,
+            "right": 65,
+            "bottom": 832
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "split",
+          "r": {
+            "x": 75,
+            "y": 798,
+            "w": 53,
+            "h": 34,
+            "right": 128,
+            "bottom": 832
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "bhToggle",
+          "r": {
+            "x": 265,
+            "y": 595,
+            "w": 50.640625,
+            "h": 27,
+            "right": 315.640625,
+            "bottom": 622
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "jump",
+          "r": {
+            "x": 340.515625,
+            "y": 595,
+            "w": 37.46875,
+            "h": 27,
+            "right": 377.984375,
+            "bottom": 622
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "backhand",
+          "r": {
+            "x": 235,
+            "y": 771,
+            "w": 65,
+            "h": 61,
+            "right": 300,
+            "bottom": 832
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "forehand",
+          "r": {
+            "x": 313,
+            "y": 693,
+            "w": 65,
+            "h": 61,
+            "right": 378,
+            "bottom": 754
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drop",
+          "r": {
+            "x": 227,
+            "y": 627,
+            "w": 65,
+            "h": 61,
+            "right": 292,
+            "bottom": 688
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "net",
+          "r": {
+            "x": 305,
+            "y": 627,
+            "w": 65,
+            "h": 61,
+            "right": 370,
+            "bottom": 688
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drive",
+          "r": {
+            "x": 235,
+            "y": 693,
+            "w": 65,
+            "h": 61,
+            "right": 300,
+            "bottom": 754
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "smash",
+          "r": {
+            "x": 305,
+            "y": 759,
+            "w": 73,
+            "h": 73,
+            "right": 378,
+            "bottom": 832
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        }
+      ],
+      "groups": [
+        {
+          "sel": ".mobile-controls",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 595,
+            "w": 366,
+            "h": 237,
+            "right": 378,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".left-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 638,
+            "w": 116,
+            "h": 194,
+            "right": 128,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".right-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 204,
+            "y": 595,
+            "w": 174,
+            "h": 237,
+            "right": 378,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".mob-actions",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 638,
+            "w": 116,
+            "h": 194,
+            "right": 128,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".touch-shots",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 204,
+            "y": 627,
+            "w": 174,
+            "h": 205,
+            "right": 378,
+            "bottom": 832
+          }
+        },
+        {
+          "sel": ".shot-heading",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 204,
+            "y": 595,
+            "w": 174,
+            "h": 27,
+            "right": 378,
+            "bottom": 622
+          }
+        },
+        {
+          "sel": ".control-head",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 168,
+            "y": 764.375,
+            "w": 54,
+            "h": 62.625,
+            "right": 222,
+            "bottom": 827
+          }
+        }
+      ],
+      "gapHits": 651,
+      "stage": {
+        "x": 0,
+        "y": 45,
+        "w": 390,
+        "h": 799,
+        "right": 390,
+        "bottom": 844
+      },
+      "heading": {
+        "x": 204,
+        "y": 595,
+        "w": 174,
+        "h": 27,
+        "right": 378,
+        "bottom": 622
+      },
+      "score": {
+        "x": 52.0390625,
+        "y": 55,
+        "w": 254.703125,
+        "h": 71.078125,
+        "right": 306.7421875,
+        "bottom": 126.078125
+      },
+      "telemetry": {
+        "x": 312.203125,
+        "y": 57,
+        "w": 68.796875,
+        "h": 142,
+        "right": 381,
+        "bottom": 199
+      },
+      "meter": {
+        "x": 107.5,
+        "y": 139,
+        "w": 175,
+        "h": 69,
+        "right": 282.5,
+        "bottom": 208
+      },
+      "callout": {
+        "x": 122.921875,
+        "y": 229,
+        "w": 144.15625,
+        "h": 30,
+        "right": 267.078125,
+        "bottom": 259
+      },
+      "marker": [
+        0.1458946259922338,
+        0.6082023459050196,
+        0.9760575130861828
+      ]
+    }
+  },
+  "568": {
+    "ready": {
+      "phase": "ready",
+      "targets": [
+        {
+          "key": "assist",
+          "r": {
+            "x": 277.5,
+            "y": 283,
+            "w": 79,
+            "h": 33,
+            "right": 356.5,
+            "bottom": 316
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "joystick",
+          "r": {
+            "x": 22,
+            "y": 171,
+            "w": 104,
+            "h": 104,
+            "right": 126,
+            "bottom": 275
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "lunge",
+          "r": {
+            "x": 12,
+            "y": 134,
+            "w": 58,
+            "h": 32,
+            "right": 70,
+            "bottom": 166
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "dive",
+          "r": {
+            "x": 78,
+            "y": 134,
+            "w": 58,
+            "h": 32,
+            "right": 136,
+            "bottom": 166
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "sprint",
+          "r": {
+            "x": 12,
+            "y": 280,
+            "w": 58,
+            "h": 32,
+            "right": 70,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "split",
+          "r": {
+            "x": 78,
+            "y": 280,
+            "w": 58,
+            "h": 32,
+            "right": 136,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "backhand",
+          "r": {
+            "x": 421,
+            "y": 252,
+            "w": 65,
+            "h": 60,
+            "right": 486,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "forehand",
+          "r": {
+            "x": 491,
+            "y": 245,
+            "w": 65,
+            "h": 67,
+            "right": 556,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        }
+      ],
+      "groups": [
+        {
+          "sel": ".mobile-controls",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 122,
+            "w": 544,
+            "h": 190,
+            "right": 556,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".left-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 122,
+            "w": 124,
+            "h": 190,
+            "right": 136,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".right-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 339,
+            "y": 143,
+            "w": 217,
+            "h": 169,
+            "right": 556,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".mob-actions",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 122,
+            "w": 124,
+            "h": 190,
+            "right": 136,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".touch-shots",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 339,
+            "y": 175,
+            "w": 217,
+            "h": 137,
+            "right": 556,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".shot-heading",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 339,
+            "y": 143,
+            "w": 217,
+            "h": 27,
+            "right": 556,
+            "bottom": 170
+          }
+        },
+        {
+          "sel": ".control-head",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 211.5,
+            "y": 283,
+            "w": 145,
+            "h": 33,
+            "right": 356.5,
+            "bottom": 316
+          }
+        }
+      ],
+      "gapHits": 1016,
+      "stage": {
+        "x": 0,
+        "y": 34,
+        "w": 568,
+        "h": 286,
+        "right": 568,
+        "bottom": 320
+      },
+      "heading": {
+        "x": 339,
+        "y": 143,
+        "w": 217,
+        "h": 27,
+        "right": 556,
+        "bottom": 170
+      },
+      "score": {
+        "x": 167.0254669189453,
+        "y": 39,
+        "w": 188.48033142089844,
+        "h": 52.597808837890625,
+        "right": 355.50579833984375,
+        "bottom": 91.59780883789062
+      },
+      "telemetry": {
+        "x": 376.203125,
+        "y": 40,
+        "w": 184.796875,
+        "h": 50,
+        "right": 561,
+        "bottom": 90
+      },
+      "meter": {
+        "x": 373,
+        "y": 92,
+        "w": 186,
+        "h": 46.90625,
+        "right": 559,
+        "bottom": 138.90625
+      },
+      "callout": {
+        "x": 182.1875,
+        "y": 250,
+        "w": 203.625,
+        "h": 28,
+        "right": 385.8125,
+        "bottom": 278
+      },
+      "marker": null
+    },
+    "charge": {
+      "text": "6%",
+      "power": "6% · LOW POWER",
+      "rect": [
+        379.9609375,
+        148.703125,
+        407.9140625,
+        234.703125
+      ]
+    },
+    "flight": {
+      "phase": "flight",
+      "targets": [
+        {
+          "key": "assist",
+          "r": {
+            "x": 277.5,
+            "y": 283,
+            "w": 79,
+            "h": 33,
+            "right": 356.5,
+            "bottom": 316
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "joystick",
+          "r": {
+            "x": 22,
+            "y": 171,
+            "w": 104,
+            "h": 104,
+            "right": 126,
+            "bottom": 275
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "lunge",
+          "r": {
+            "x": 12,
+            "y": 134,
+            "w": 58,
+            "h": 32,
+            "right": 70,
+            "bottom": 166
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "dive",
+          "r": {
+            "x": 78,
+            "y": 134,
+            "w": 58,
+            "h": 32,
+            "right": 136,
+            "bottom": 166
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "sprint",
+          "r": {
+            "x": 12,
+            "y": 280,
+            "w": 58,
+            "h": 32,
+            "right": 70,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "split",
+          "r": {
+            "x": 78,
+            "y": 280,
+            "w": 58,
+            "h": 32,
+            "right": 136,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "bhToggle",
+          "r": {
+            "x": 421.5,
+            "y": 143,
+            "w": 50.640625,
+            "h": 27,
+            "right": 472.140625,
+            "bottom": 170
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "jump",
+          "r": {
+            "x": 518.515625,
+            "y": 143,
+            "w": 37.46875,
+            "h": 27,
+            "right": 555.984375,
+            "bottom": 170
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "backhand",
+          "r": {
+            "x": 359,
+            "y": 252,
+            "w": 60,
+            "h": 60,
+            "right": 419,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "forehand",
+          "r": {
+            "x": 496,
+            "y": 175,
+            "w": 60,
+            "h": 60,
+            "right": 556,
+            "bottom": 235
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drop",
+          "r": {
+            "x": 354,
+            "y": 175,
+            "w": 60,
+            "h": 60,
+            "right": 414,
+            "bottom": 235
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "net",
+          "r": {
+            "x": 419,
+            "y": 175,
+            "w": 60,
+            "h": 60,
+            "right": 479,
+            "bottom": 235
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drive",
+          "r": {
+            "x": 421,
+            "y": 252,
+            "w": 60,
+            "h": 60,
+            "right": 481,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "smash",
+          "r": {
+            "x": 484,
+            "y": 240,
+            "w": 72,
+            "h": 72,
+            "right": 556,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        }
+      ],
+      "groups": [
+        {
+          "sel": ".mobile-controls",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 122,
+            "w": 544,
+            "h": 190,
+            "right": 556,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".left-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 122,
+            "w": 124,
+            "h": 190,
+            "right": 136,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".right-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 339,
+            "y": 143,
+            "w": 217,
+            "h": 169,
+            "right": 556,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".mob-actions",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 122,
+            "w": 124,
+            "h": 190,
+            "right": 136,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".touch-shots",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 339,
+            "y": 175,
+            "w": 217,
+            "h": 137,
+            "right": 556,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".shot-heading",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 339,
+            "y": 143,
+            "w": 217,
+            "h": 27,
+            "right": 556,
+            "bottom": 170
+          }
+        },
+        {
+          "sel": ".control-head",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 211.5,
+            "y": 283,
+            "w": 145,
+            "h": 33,
+            "right": 356.5,
+            "bottom": 316
+          }
+        }
+      ],
+      "gapHits": 618,
+      "stage": {
+        "x": 0,
+        "y": 34,
+        "w": 568,
+        "h": 286,
+        "right": 568,
+        "bottom": 320
+      },
+      "heading": {
+        "x": 339,
+        "y": 143,
+        "w": 217,
+        "h": 27,
+        "right": 556,
+        "bottom": 170
+      },
+      "score": {
+        "x": 167.0254669189453,
+        "y": 39,
+        "w": 188.48033142089844,
+        "h": 52.597808837890625,
+        "right": 355.50579833984375,
+        "bottom": 91.59780883789062
+      },
+      "telemetry": {
+        "x": 376.203125,
+        "y": 40,
+        "w": 184.796875,
+        "h": 50,
+        "right": 561,
+        "bottom": 90
+      },
+      "meter": {
+        "x": 373,
+        "y": 92,
+        "w": 186,
+        "h": 46.90625,
+        "right": 559,
+        "bottom": 138.90625
+      },
+      "callout": {
+        "x": 215.6796875,
+        "y": 250,
+        "w": 136.640625,
+        "h": 28,
+        "right": 352.3203125,
+        "bottom": 278
+      },
+      "marker": [
+        0.4834606003109711,
+        0.5860287549860635,
+        0.9808841692302189
+      ]
+    },
+    "incoming": {
+      "phase": "flight",
+      "targets": [
+        {
+          "key": "assist",
+          "r": {
+            "x": 277.5,
+            "y": 283,
+            "w": 79,
+            "h": 33,
+            "right": 356.5,
+            "bottom": 316
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "joystick",
+          "r": {
+            "x": 22,
+            "y": 171,
+            "w": 104,
+            "h": 104,
+            "right": 126,
+            "bottom": 275
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "lunge",
+          "r": {
+            "x": 12,
+            "y": 134,
+            "w": 58,
+            "h": 32,
+            "right": 70,
+            "bottom": 166
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "dive",
+          "r": {
+            "x": 78,
+            "y": 134,
+            "w": 58,
+            "h": 32,
+            "right": 136,
+            "bottom": 166
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "sprint",
+          "r": {
+            "x": 12,
+            "y": 280,
+            "w": 58,
+            "h": 32,
+            "right": 70,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "split",
+          "r": {
+            "x": 78,
+            "y": 280,
+            "w": 58,
+            "h": 32,
+            "right": 136,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "bhToggle",
+          "r": {
+            "x": 421.5,
+            "y": 143,
+            "w": 50.640625,
+            "h": 27,
+            "right": 472.140625,
+            "bottom": 170
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "jump",
+          "r": {
+            "x": 518.515625,
+            "y": 143,
+            "w": 37.46875,
+            "h": 27,
+            "right": 555.984375,
+            "bottom": 170
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "backhand",
+          "r": {
+            "x": 359,
+            "y": 252,
+            "w": 60,
+            "h": 60,
+            "right": 419,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "forehand",
+          "r": {
+            "x": 496,
+            "y": 175,
+            "w": 60,
+            "h": 60,
+            "right": 556,
+            "bottom": 235
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drop",
+          "r": {
+            "x": 354,
+            "y": 175,
+            "w": 60,
+            "h": 60,
+            "right": 414,
+            "bottom": 235
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "net",
+          "r": {
+            "x": 419,
+            "y": 175,
+            "w": 60,
+            "h": 60,
+            "right": 479,
+            "bottom": 235
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drive",
+          "r": {
+            "x": 421,
+            "y": 252,
+            "w": 60,
+            "h": 60,
+            "right": 481,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "smash",
+          "r": {
+            "x": 484,
+            "y": 240,
+            "w": 72,
+            "h": 72,
+            "right": 556,
+            "bottom": 312
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        }
+      ],
+      "groups": [
+        {
+          "sel": ".mobile-controls",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 122,
+            "w": 544,
+            "h": 190,
+            "right": 556,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".left-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 122,
+            "w": 124,
+            "h": 190,
+            "right": 136,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".right-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 339,
+            "y": 143,
+            "w": 217,
+            "h": 169,
+            "right": 556,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".mob-actions",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 122,
+            "w": 124,
+            "h": 190,
+            "right": 136,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".touch-shots",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 339,
+            "y": 175,
+            "w": 217,
+            "h": 137,
+            "right": 556,
+            "bottom": 312
+          }
+        },
+        {
+          "sel": ".shot-heading",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 339,
+            "y": 143,
+            "w": 217,
+            "h": 27,
+            "right": 556,
+            "bottom": 170
+          }
+        },
+        {
+          "sel": ".control-head",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 211.5,
+            "y": 283,
+            "w": 145,
+            "h": 33,
+            "right": 356.5,
+            "bottom": 316
+          }
+        }
+      ],
+      "gapHits": 618,
+      "stage": {
+        "x": 0,
+        "y": 34,
+        "w": 568,
+        "h": 286,
+        "right": 568,
+        "bottom": 320
+      },
+      "heading": {
+        "x": 339,
+        "y": 143,
+        "w": 217,
+        "h": 27,
+        "right": 556,
+        "bottom": 170
+      },
+      "score": {
+        "x": 167.0254669189453,
+        "y": 39,
+        "w": 188.48033142089844,
+        "h": 52.597808837890625,
+        "right": 355.50579833984375,
+        "bottom": 91.59780883789062
+      },
+      "telemetry": {
+        "x": 376.203125,
+        "y": 40,
+        "w": 184.796875,
+        "h": 50,
+        "right": 561,
+        "bottom": 90
+      },
+      "meter": {
+        "x": 373,
+        "y": 92,
+        "w": 186,
+        "h": 46.90625,
+        "right": 559,
+        "bottom": 138.90625
+      },
+      "callout": {
+        "x": 213.921875,
+        "y": 250,
+        "w": 140.15625,
+        "h": 28,
+        "right": 354.078125,
+        "bottom": 278
+      },
+      "marker": [
+        0.38376146828523816,
+        0.6455762928896971,
+        0.9757408690355958
+      ]
+    }
+  },
+  "844": {
+    "ready": {
+      "phase": "ready",
+      "targets": [
+        {
+          "key": "assist",
+          "r": {
+            "x": 415.5,
+            "y": 353,
+            "w": 79,
+            "h": 33,
+            "right": 494.5,
+            "bottom": 386
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "joystick",
+          "r": {
+            "x": 22,
+            "y": 241,
+            "w": 104,
+            "h": 104,
+            "right": 126,
+            "bottom": 345
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "lunge",
+          "r": {
+            "x": 12,
+            "y": 204,
+            "w": 58,
+            "h": 32,
+            "right": 70,
+            "bottom": 236
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "dive",
+          "r": {
+            "x": 78,
+            "y": 204,
+            "w": 58,
+            "h": 32,
+            "right": 136,
+            "bottom": 236
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "sprint",
+          "r": {
+            "x": 12,
+            "y": 350,
+            "w": 58,
+            "h": 32,
+            "right": 70,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "split",
+          "r": {
+            "x": 78,
+            "y": 350,
+            "w": 58,
+            "h": 32,
+            "right": 136,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "backhand",
+          "r": {
+            "x": 697,
+            "y": 322,
+            "w": 65,
+            "h": 60,
+            "right": 762,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "forehand",
+          "r": {
+            "x": 767,
+            "y": 315,
+            "w": 65,
+            "h": 67,
+            "right": 832,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        }
+      ],
+      "groups": [
+        {
+          "sel": ".mobile-controls",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 192,
+            "w": 820,
+            "h": 190,
+            "right": 832,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".left-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 192,
+            "w": 124,
+            "h": 190,
+            "right": 136,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".right-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 615,
+            "y": 213,
+            "w": 217,
+            "h": 169,
+            "right": 832,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".mob-actions",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 192,
+            "w": 124,
+            "h": 190,
+            "right": 136,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".touch-shots",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 615,
+            "y": 245,
+            "w": 217,
+            "h": 137,
+            "right": 832,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".shot-heading",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 615,
+            "y": 213,
+            "w": 217,
+            "h": 27,
+            "right": 832,
+            "bottom": 240
+          }
+        },
+        {
+          "sel": ".control-head",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 349.5,
+            "y": 353,
+            "w": 145,
+            "h": 33,
+            "right": 494.5,
+            "bottom": 386
+          }
+        }
+      ],
+      "gapHits": 1029,
+      "stage": {
+        "x": 0,
+        "y": 34,
+        "w": 844,
+        "h": 356,
+        "right": 844,
+        "bottom": 390
+      },
+      "heading": {
+        "x": 615,
+        "y": 213,
+        "w": 217,
+        "h": 27,
+        "right": 832,
+        "bottom": 240
+      },
+      "score": {
+        "x": 322.665771484375,
+        "y": 39,
+        "w": 198.66845703125,
+        "h": 55.44093322753906,
+        "right": 521.334228515625,
+        "bottom": 94.44093322753906
+      },
+      "telemetry": {
+        "x": 652.203125,
+        "y": 40,
+        "w": 184.796875,
+        "h": 50,
+        "right": 837,
+        "bottom": 90
+      },
+      "meter": {
+        "x": 690,
+        "y": 96,
+        "w": 145,
+        "h": 79,
+        "right": 835,
+        "bottom": 175
+      },
+      "callout": {
+        "x": 320.1875,
+        "y": 320,
+        "w": 203.625,
+        "h": 28,
+        "right": 523.8125,
+        "bottom": 348
+      },
+      "marker": null
+    },
+    "charge": {
+      "text": "33%",
+      "power": "33% · LOW POWER",
+      "rect": [
+        529.6796875,
+        187.296875,
+        565.3828125,
+        273.296875
+      ]
+    },
+    "flight": {
+      "phase": "flight",
+      "targets": [
+        {
+          "key": "assist",
+          "r": {
+            "x": 415.5,
+            "y": 353,
+            "w": 79,
+            "h": 33,
+            "right": 494.5,
+            "bottom": 386
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "joystick",
+          "r": {
+            "x": 22,
+            "y": 241,
+            "w": 104,
+            "h": 104,
+            "right": 126,
+            "bottom": 345
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "lunge",
+          "r": {
+            "x": 12,
+            "y": 204,
+            "w": 58,
+            "h": 32,
+            "right": 70,
+            "bottom": 236
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "dive",
+          "r": {
+            "x": 78,
+            "y": 204,
+            "w": 58,
+            "h": 32,
+            "right": 136,
+            "bottom": 236
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "sprint",
+          "r": {
+            "x": 12,
+            "y": 350,
+            "w": 58,
+            "h": 32,
+            "right": 70,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "split",
+          "r": {
+            "x": 78,
+            "y": 350,
+            "w": 58,
+            "h": 32,
+            "right": 136,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "bhToggle",
+          "r": {
+            "x": 697.5,
+            "y": 213,
+            "w": 50.640625,
+            "h": 27,
+            "right": 748.140625,
+            "bottom": 240
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "jump",
+          "r": {
+            "x": 794.515625,
+            "y": 213,
+            "w": 37.46875,
+            "h": 27,
+            "right": 831.984375,
+            "bottom": 240
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "backhand",
+          "r": {
+            "x": 635,
+            "y": 322,
+            "w": 60,
+            "h": 60,
+            "right": 695,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "forehand",
+          "r": {
+            "x": 772,
+            "y": 245,
+            "w": 60,
+            "h": 60,
+            "right": 832,
+            "bottom": 305
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drop",
+          "r": {
+            "x": 630,
+            "y": 245,
+            "w": 60,
+            "h": 60,
+            "right": 690,
+            "bottom": 305
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "net",
+          "r": {
+            "x": 695,
+            "y": 245,
+            "w": 60,
+            "h": 60,
+            "right": 755,
+            "bottom": 305
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drive",
+          "r": {
+            "x": 697,
+            "y": 322,
+            "w": 60,
+            "h": 60,
+            "right": 757,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "smash",
+          "r": {
+            "x": 760,
+            "y": 310,
+            "w": 72,
+            "h": 72,
+            "right": 832,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        }
+      ],
+      "groups": [
+        {
+          "sel": ".mobile-controls",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 192,
+            "w": 820,
+            "h": 190,
+            "right": 832,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".left-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 192,
+            "w": 124,
+            "h": 190,
+            "right": 136,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".right-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 615,
+            "y": 213,
+            "w": 217,
+            "h": 169,
+            "right": 832,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".mob-actions",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 192,
+            "w": 124,
+            "h": 190,
+            "right": 136,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".touch-shots",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 615,
+            "y": 245,
+            "w": 217,
+            "h": 137,
+            "right": 832,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".shot-heading",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 615,
+            "y": 213,
+            "w": 217,
+            "h": 27,
+            "right": 832,
+            "bottom": 240
+          }
+        },
+        {
+          "sel": ".control-head",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 349.5,
+            "y": 353,
+            "w": 145,
+            "h": 33,
+            "right": 494.5,
+            "bottom": 386
+          }
+        }
+      ],
+      "gapHits": 631,
+      "stage": {
+        "x": 0,
+        "y": 34,
+        "w": 844,
+        "h": 356,
+        "right": 844,
+        "bottom": 390
+      },
+      "heading": {
+        "x": 615,
+        "y": 213,
+        "w": 217,
+        "h": 27,
+        "right": 832,
+        "bottom": 240
+      },
+      "score": {
+        "x": 322.665771484375,
+        "y": 39,
+        "w": 198.66845703125,
+        "h": 55.44093322753906,
+        "right": 521.334228515625,
+        "bottom": 94.44093322753906
+      },
+      "telemetry": {
+        "x": 652.203125,
+        "y": 40,
+        "w": 184.796875,
+        "h": 50,
+        "right": 837,
+        "bottom": 90
+      },
+      "meter": {
+        "x": 690,
+        "y": 96,
+        "w": 145,
+        "h": 79,
+        "right": 835,
+        "bottom": 175
+      },
+      "callout": {
+        "x": 353.6796875,
+        "y": 320,
+        "w": 136.640625,
+        "h": 28,
+        "right": 490.3203125,
+        "bottom": 348
+      },
+      "marker": [
+        0.48615460423215123,
+        0.5771955869464978,
+        0.9808841692302189
+      ]
+    },
+    "incoming": {
+      "phase": "flight",
+      "targets": [
+        {
+          "key": "assist",
+          "r": {
+            "x": 415.5,
+            "y": 353,
+            "w": 79,
+            "h": 33,
+            "right": 494.5,
+            "bottom": 386
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "joystick",
+          "r": {
+            "x": 22,
+            "y": 241,
+            "w": 104,
+            "h": 104,
+            "right": 126,
+            "bottom": 345
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "lunge",
+          "r": {
+            "x": 12,
+            "y": 204,
+            "w": 58,
+            "h": 32,
+            "right": 70,
+            "bottom": 236
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "dive",
+          "r": {
+            "x": 78,
+            "y": 204,
+            "w": 58,
+            "h": 32,
+            "right": 136,
+            "bottom": 236
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "sprint",
+          "r": {
+            "x": 12,
+            "y": 350,
+            "w": 58,
+            "h": 32,
+            "right": 70,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "split",
+          "r": {
+            "x": 78,
+            "y": 350,
+            "w": 58,
+            "h": 32,
+            "right": 136,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "bhToggle",
+          "r": {
+            "x": 697.5,
+            "y": 213,
+            "w": 50.640625,
+            "h": 27,
+            "right": 748.140625,
+            "bottom": 240
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "jump",
+          "r": {
+            "x": 794.515625,
+            "y": 213,
+            "w": 37.46875,
+            "h": 27,
+            "right": 831.984375,
+            "bottom": 240
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "backhand",
+          "r": {
+            "x": 635,
+            "y": 322,
+            "w": 60,
+            "h": 60,
+            "right": 695,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "forehand",
+          "r": {
+            "x": 772,
+            "y": 245,
+            "w": 60,
+            "h": 60,
+            "right": 832,
+            "bottom": 305
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drop",
+          "r": {
+            "x": 630,
+            "y": 245,
+            "w": 60,
+            "h": 60,
+            "right": 690,
+            "bottom": 305
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "net",
+          "r": {
+            "x": 695,
+            "y": 245,
+            "w": 60,
+            "h": 60,
+            "right": 755,
+            "bottom": 305
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "drive",
+          "r": {
+            "x": 697,
+            "y": 322,
+            "w": 60,
+            "h": 60,
+            "right": 757,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        },
+        {
+          "key": "smash",
+          "r": {
+            "x": 760,
+            "y": 310,
+            "w": 72,
+            "h": 72,
+            "right": 832,
+            "bottom": 382
+          },
+          "hit": true,
+          "disabled": false,
+          "touch": "none",
+          "select": "none"
+        }
+      ],
+      "groups": [
+        {
+          "sel": ".mobile-controls",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 192,
+            "w": 820,
+            "h": 190,
+            "right": 832,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".left-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 192,
+            "w": 124,
+            "h": 190,
+            "right": 136,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".right-thumb",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 615,
+            "y": 213,
+            "w": 217,
+            "h": 169,
+            "right": 832,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".mob-actions",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 12,
+            "y": 192,
+            "w": 124,
+            "h": 190,
+            "right": 136,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".touch-shots",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 615,
+            "y": 245,
+            "w": 217,
+            "h": 137,
+            "right": 832,
+            "bottom": 382
+          }
+        },
+        {
+          "sel": ".shot-heading",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 615,
+            "y": 213,
+            "w": 217,
+            "h": 27,
+            "right": 832,
+            "bottom": 240
+          }
+        },
+        {
+          "sel": ".control-head",
+          "background": "rgba(0, 0, 0, 0)",
+          "shadow": "none",
+          "pointer": "none",
+          "r": {
+            "x": 349.5,
+            "y": 353,
+            "w": 145,
+            "h": 33,
+            "right": 494.5,
+            "bottom": 386
+          }
+        }
+      ],
+      "gapHits": 631,
+      "stage": {
+        "x": 0,
+        "y": 34,
+        "w": 844,
+        "h": 356,
+        "right": 844,
+        "bottom": 390
+      },
+      "heading": {
+        "x": 615,
+        "y": 213,
+        "w": 217,
+        "h": 27,
+        "right": 832,
+        "bottom": 240
+      },
+      "score": {
+        "x": 322.665771484375,
+        "y": 39,
+        "w": 198.66845703125,
+        "h": 55.44093322753906,
+        "right": 521.334228515625,
+        "bottom": 94.44093322753906
+      },
+      "telemetry": {
+        "x": 652.203125,
+        "y": 40,
+        "w": 184.796875,
+        "h": 50,
+        "right": 837,
+        "bottom": 90
+      },
+      "meter": {
+        "x": 690,
+        "y": 96,
+        "w": 145,
+        "h": 67,
+        "right": 835,
+        "bottom": 163
+      },
+      "callout": {
+        "x": 351.921875,
+        "y": 320,
+        "w": 140.15625,
+        "h": 28,
+        "right": 492.078125,
+        "bottom": 348
+      },
+      "marker": [
+        0.4032034082663793,
+        0.6378684526836439,
+        0.975741197398536
+      ]
+    }
+  }
+}
