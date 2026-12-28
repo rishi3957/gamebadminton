@@ -549,6 +549,9 @@ function tacticalShot(actor,from,ball){
  let candidates=[];
  const add=(shot,x,z,T,attack)=>{const a=ball,b=v(x,.035,-side*z),velocity=trajectory(a,b,T);const f={a,b:velocity.landing,...velocity,duration:T};const crossing=netCrossing(f);
   const height=crossing?crossing.p.y:0;
+  // A CPU smash is a downward attack. If this height/depth would require
+  // an initial lift or drive the shuttle into the tape, choose another tactic.
+  if(shot==='smash'&&(velocity.vy>=0||height<1.59))return;
   const nearest=Math.min(...foes.map(p=>Math.hypot(p.x-x,p.z-b.z)));
   // Net clearance and empty court matter more at higher levels.
   const risk=height<1.59?5:height<1.73?.6:0;
@@ -562,8 +565,17 @@ function tacticalShot(actor,from,ball){
   if(ball.y>2.12)add('smash',x*.98,4.7,.90-cfg.aggression*.31,2.1);
  }
  candidates.sort((a,b)=>b.value-a.value);const limit=cfg.aggression>.85?2:cfg.aggression>.7?3:cfg.aggression>.3?4:6;
- const c={...candidates[Math.floor(gameRandom()*Math.min(limit,candidates.length))]};
- actor.tacticalRun=actor.lastTactic&&actor.lastTactic.shot===c.shot&&Math.abs(actor.lastTactic.x-c.x)<.4?(actor.tacticalRun||1)+1:1;actor.lastTactic={shot:c.shot,x:c.x};const error=cfg.precision*(gameRandom()*2-1);c.x+=error;c.z+=error*.72;
+ let c={...candidates[Math.floor(gameRandom()*Math.min(limit,candidates.length))]};
+ const error=cfg.precision*(gameRandom()*2-1);
+ // Recheck a selected smash after ordinary aim error, as the player's
+ // precision changes both flight distance and vertical trajectory. Keep the
+ // same error on the alternate shot instead of retrying until it lands in.
+ if(c.shot==='smash'){
+  const b=v(c.x+error,.035,c.z+error*.72),velocity=trajectory(ball,b,c.duration);
+  const cross=netCrossing({a:ball,b:velocity.landing,...velocity,duration:c.duration});
+  if(velocity.vy>=0||!cross||cross.p.y<=1.55)c={...candidates.find(candidate=>candidate.shot!=='smash')};
+ }
+ actor.tacticalRun=actor.lastTactic&&actor.lastTactic.shot===c.shot&&Math.abs(actor.lastTactic.x-c.x)<.4?(actor.tacticalRun||1)+1:1;actor.lastTactic={shot:c.shot,x:c.x};c.x+=error;c.z+=error*.72;
  return c;
 }
 

@@ -11,7 +11,7 @@ const moveButtons=['up','down','left','right'].map(move=>{const b=new E();b.data
 globalThis.document={...new E(),activeElement:new E(),body:new E(),getElementById:get,createElement:()=>new E(),querySelector:()=>new E(),querySelectorAll:s=>s==='[data-mode]'?modes:s==='[data-move]'?moveButtons:s.includes('mobile')?shots:[],addEventListener:E.prototype.addEventListener,emit:E.prototype.emit};
 globalThis.window={addEventListener(){},devicePixelRatio:1};globalThis.location={search:'?lite=1'};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>1;globalThis.setInterval=()=>1;
 let src=fs.readFileSync(new URL('../game.js',import.meta.url),'utf8').replace("'./three.module.min.js'",JSON.stringify(new URL('../three.module.min.js',import.meta.url).href)).replace("'./assets/athlete-head.js'",JSON.stringify(new URL('../assets/athlete-head.js',import.meta.url).href)).replace("'./assets/athlete-hand.js'",JSON.stringify(new URL('../assets/athlete-hand.js',import.meta.url).href)).replace("'./assets/athlete-limbs.js'",JSON.stringify(new URL('../assets/athlete-limbs.js',import.meta.url).href)).replace("'./server/shuttle-physics.js'",JSON.stringify(new URL('../server/shuttle-physics.js',import.meta.url).href)).replace(/'\.\/server\/match-rules\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/match-rules.js',import.meta.url).href)).replace(/'\.\/server\/footwork-visual\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/footwork-visual.js',import.meta.url).href));
-src += '\nexport {begin,update,hit,launch,setMode,finishPoint,menu,score,players,shuttle,trajectory,sample,netCollision,legalLanding,serverActor,skillFor,formation,interceptPlan,atMarker,inContactWindow,tryHumanHit,clearMovement,arenaSnapshot,arenaStats,launchDrillFeed,alignRacketAtContact,beginStroke,guestTick,refreshContactMarker};export const liveFlight=()=>flight;export function state(){return {moveKeys:[...moveKeys],joyX,joyZ,joystickTouch,joystickPointer,queued,mode,phase,points:[...points],gamesWon:[...gamesWon],server,gameNumber,partnerHits,practiceReturns,practiceFeeds,totalHits,serverActor:serverActor().label,formation,flightFrom:flight?.from,flight:flight?{...flight,receiver:flight.receiver?.label}:null,receiver:flight?.receiver?.label,stamina}}';
+src += '\nexport {begin,update,hit,launch,setMode,finishPoint,menu,score,players,shuttle,trajectory,sample,netCollision,legalLanding,serverActor,skillFor,formation,interceptPlan,atMarker,inContactWindow,tryHumanHit,clearMovement,arenaSnapshot,arenaStats,launchDrillFeed,alignRacketAtContact,beginStroke,guestTick,refreshContactMarker,tacticalShot,netCrossing};export const liveFlight=()=>flight;export function state(){return {moveKeys:[...moveKeys],joyX,joyZ,joystickTouch,joystickPointer,queued,mode,phase,points:[...points],gamesWon:[...gamesWon],server,gameNumber,partnerHits,practiceReturns,practiceFeeds,totalHits,serverActor:serverActor().label,formation,flightFrom:flight?.from,flight:flight?{...flight,receiver:flight.receiver?.label}:null,receiver:flight?.receiver?.label,stamina}}';
 const m=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
 function assert(c,msg){if(!c)throw Error(msg)}
 
@@ -260,3 +260,27 @@ for(const mode of ['singles','doubles']){
  if(mode==='doubles')assert(stats.partnerHits>0,'AI partner covers and returns during a real doubles rally');
  console.log('NORMAL AI 21-POINT ENGINE PASS', {mode,score:stats.points,hits:stats.totalHits,partner:stats.partnerHits,longest:stats.longestRally,commands,frames});
 }
+
+
+// CPU tactical selections must represent their shot names: a smash is a
+// descending attack, not a rising trajectory simply labelled "smash".
+function inspectTactic({mode,difficulty,seed,ball,foeDepth}){
+ API.startMatch({mode,target:21,difficulty,seed});
+ const [human,cpu,partner]=m.players;human.x=1.9;human.z=foeDepth;partner.x=-1.9;partner.z=foeDepth;
+ cpu.x=ball[0];cpu.z=ball[2];
+ const a=m.shuttle.position.set(...ball).clone(),choice=m.tacticalShot(cpu,1,a),b=a.clone().set(choice.x,.035,choice.z);
+ const path=m.trajectory(a,b,choice.duration),f={a,b:path.landing,...path,duration:choice.duration};
+ return {choice,f,cross:m.netCrossing(f)};
+}
+const repro=inspectTactic({mode:'singles',difficulty:0,seed:442,ball:[-2.4,2.15,-1],foeDepth:1.5});
+assert(repro.choice.shot!=='smash'||repro.f.vy<=0&&repro.cross.p.y>1.55,'CPU must not choose an upward or net-blocked smash at low contact');
+const tacticalShots=new Set();let samples=0,smashes=0,ordinaryFaults=0;
+for(const mode of ['singles','doubles'])for(const difficulty of [0,1,2,3])for(const foeDepth of [1.5,5.5])for(const ball of [[-2.4,2.15,-1],[.5,1.1,-1.6],[1.2,1.7,-3.2],[0,2.35,-4.3]])for(const seed of [1,321,442,287341]){
+ const {choice,f,cross}=inspectTactic({mode,difficulty,seed,ball,foeDepth});samples++;tacticalShots.add(choice.shot);
+ if(choice.shot==='smash'){smashes++;assert(f.vy<=0&&cross&&cross.p.y>1.55,'all selected smashes in fixture must descend and clear net');}
+ if(!m.legalLanding(f)||!cross||cross.p.y<=1.55)ordinaryFaults++;
+}
+assert(smashes>0,'preserve viable CPU smashes');
+assert(['net','drop','clear','drive','smash'].every(x=>tacticalShots.has(x)),'CPU still uses all five tactical shot families across court states');
+assert(ordinaryFaults>0,'do not remove ordinary CPU aim error');
+console.log('CPU TACTICAL SHOT PASS',{samples,smashes,shotFamilies:[...tacticalShots].sort(),ordinaryFaults});
