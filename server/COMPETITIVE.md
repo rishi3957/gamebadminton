@@ -16,3 +16,5 @@ Current multiplayer is browser-hosted. Casual match receipts require matching le
 6. Support tournament competition through the same referee when server validation exists. Current private cups remain explicitly casual and unranked.
 
 No paid service is needed for the current casual flow. A deployable long-running authority or server-side replay architecture must be measured against available free-tier limits; do not claim it's enabled merely because deterministic local fixtures pass.
+
+`server/shuttle-physics.js` is the first shared numeric extraction: the actual browser calls these exact flight, sampling, net and landing functions. It has no browser/renderer dependencies and preserves deterministic fixtures. Movement, shot selection/contact, point clock and match rules are still in the core and must also be extracted before an independent server referee exists.

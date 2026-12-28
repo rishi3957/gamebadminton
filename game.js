@@ -1,5 +1,6 @@
 import * as THREE from './three.module.min.js';
 import {athleteHeadGeometry} from './assets/athlete-head.js';
+import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure} from './server/shuttle-physics.js';
 const $=id=>document.getElementById(id);
 let canvas=$('court'); const stage=$('stage');
 const mobileUI=document.body.classList.contains('mobile-ui');
@@ -350,33 +351,7 @@ function endMatch(){phase='result';syncTouchLabels();$('resultTag').textContent=
 // Original quadratic-drag shuttle model. Acceleration is gravity minus
 // k*speed*velocity. A damped inverse solver selects launch velocity for
 // the requested shot type, duration and aim; no trajectory is forced over the net.
-const GRAVITY=9.81, DRAG=.225, PATH_RATE=120;
-function integrate2D(u,w,y0,T,steps,save=false){
- let x=0,y=y0;const dt=T/steps,path=save?new Float32Array((steps+1)*2):null;
- if(path){path[0]=0;path[1]=y;}
- for(let i=1;i<=steps;i++){
-   let speed=Math.hypot(u,w),au=-DRAG*speed*u,aw=-GRAVITY-DRAG*speed*w;
-   let um=u+au*dt*.5,wm=w+aw*dt*.5,sm=Math.hypot(um,wm);
-   x+=um*dt;y+=wm*dt;u-=DRAG*sm*um*dt;w+=(-GRAVITY-DRAG*sm*wm)*dt;
-   if(path){path[i*2]=x;path[i*2+1]=y;}
- }
- return {x,y,path,u,w};
-}
-function trajectory(a,b,duration){
- const dx=b.x-a.x,dz=b.z-a.z,D=Math.max(.002,Math.hypot(dx,dz)),ux=dx/D,uz=dz/D,T=Math.max(.28,duration),steps=Math.max(32,Math.ceil(T*PATH_RATE));
- let u=Math.min(120,Math.expm1(DRAG*D)/(DRAG*T)),w=(b.y-a.y)/T+GRAVITY*T*.5;
- for(let i=0;i<8;i++){
-  const r=integrate2D(u,w,a.y,T,steps),ex=r.x-D,ey=r.y-b.y;
-  if(Math.hypot(ex,ey)<.009)break;
-  const du=Math.max(.07,u*.006),dw=Math.max(.06,Math.abs(w)*.008),rx=integrate2D(u+du,w,a.y,T,steps),ry=integrate2D(u,w+dw,a.y,T,steps);
-  const j00=(rx.x-r.x)/du,j01=(ry.x-r.x)/dw,j10=(rx.y-r.y)/du,j11=(ry.y-r.y)/dw,det=j00*j11-j01*j10;
-  if(!Number.isFinite(det)||Math.abs(det)<1e-5)break;
-  const dU=(ex*j11-ey*j01)/det,dW=(j00*ey-j10*ex)/det;
-  u=clamp(u-clamp(dU,-u*.55,Math.max(2,u*.55)),.1,180);w=clamp(w-clamp(dW,-25,25),-75,100);
- }
- const result=integrate2D(u,w,a.y,T,steps,true);
- return {vx:u*ux,vz:u*uz,vy:w,path:result.path,steps,ux,uz,landing:v(a.x+ux*result.x,result.y,a.z+uz*result.x)};
-}
+function trajectory(a,b,duration){const q=solveTrajectory(a,b,duration);return {...q,landing:v(q.landing.x,q.landing.y,q.landing.z)};}
 function launchDrillFeed(){
  const spread=gameRandom()>.5?1:-1,kind=drillKind;
  let shot='clear',x=spread*(.55+gameRandom()*1.55),z=5.0+gameRandom(),duration=1.80,contact=v(cpu.x,1.75,cpu.z);
@@ -386,25 +361,10 @@ function launchDrillFeed(){
  if(kind==='tutorial'){x=spread*.9;z=4.35;duration=1.9;}
  shuttle.position.copy(contact);practiceFeeds++;launch(1,shot,false,cpu,1,.58,{x,z,duration});arenaEmit('drillUpdate',arenaStats());
 }
-function sample(f,t){
- const q=clamp(t,0,1)*f.steps,i=Math.min(f.steps-1,Math.floor(q)),r=q-i;
- const d=f.path[i*2]+(f.path[(i+1)*2]-f.path[i*2])*r,y=f.path[i*2+1]+(f.path[(i+1)*2+1]-f.path[i*2+1])*r;
- return v(f.a.x+f.ux*d,y,f.a.z+f.uz*d);
-}
-function netCrossing(f){
- if(f.a.z*f.b.z>=0)return null;let lo=0,hi=1;
- for(let i=0;i<18;i++){const mid=(lo+hi)*.5;if(sample(f,mid).z*f.a.z>0)lo=mid;else hi=mid;}
- const t=(lo+hi)*.5;return {t,p:sample(f,t)};
-}
-function tuneTouchDuration(a,b,wanted,min=.52,max=1.50){
- let lo=min,hi=max;
- for(let i=0;i<6;i++){let mid=(lo+hi)*.5,vel=trajectory(a,b,mid),cross=netCrossing({a,b:vel.landing,...vel,duration:mid});if(!cross||cross.p.y<wanted)lo=mid;else hi=mid;}
- return (lo+hi)*.5;
-}
-function legalLanding(f){const x=Math.abs(f.b.x),z=Math.abs(f.b.z),width=mode==='doubles'?3.05:2.59;if(x>width+.022||z>6.70+.022)return false;
- if(f.serve){const serverX=f.a.x,opposite=(serverX>=0&&f.b.x<0)||(serverX<0&&f.b.x>=0);return opposite&&z>=1.98-.022&&z<=(mode==='doubles'?5.94:6.70)+.022;}
- return true;
-}
+function sample(f,t){const p=samplePosition(f,t);return v(p.x,p.y,p.z);}
+function netCrossing(f){const cross=netCrossingPosition(f);return cross?{t:cross.t,p:v(cross.p.x,cross.p.y,cross.p.z)}:null;}
+const tuneTouchDuration=tuneTouchDurationPure;
+function legalLanding(f){return legalLandingPure(f,mode);}
 function netCollision(f,t){if(f.crossedNet)return false;const cross=f.netCross||(f.netCross=netCrossing(f));if(!cross||t<cross.t)return false;f.crossedNet=true;const c=cross.p;
  if(c.y<=1.55&&Math.abs(c.x)<=3.19){shuttle.position.copy(c);shuttle.position.y=Math.max(.08,c.y);return true;}return false;
 }
