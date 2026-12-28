@@ -579,3 +579,21 @@ body.mobile-landscape .touch-shots.serve-state .backhand{right:70px;bottom:0;top
 @media(max-width:660px) and (max-height:360px) and (orientation:landscape){
  body.mobile-landscape .shot-meter{width:186px;top:58px}
 }
+
+/* V50 compact state labels are non-interactive, independently positioned
+   near the real player/landing marker; existing action targets unchanged. */
+.court-chip{position:absolute;z-index:3;pointer-events:none;user-select:none;white-space:nowrap;text-align:center;line-height:1.12;border:1px solid #8dd8e5ba;border-radius:6px;background:#102530e8;color:#d7f8ff;padding:4px 6px;font-weight:850;font-size:11px;box-shadow:0 2px 8px #00111b70}
+.court-chip[hidden],.court-chip [hidden]{display:none!important}
+.athlete-cue small{display:block;font-size:9px;color:#ecf5fa;margin-top:3px}
+.athlete-cue[data-state="AIRBORNE"],.athlete-cue[data-state="JUMP"]{border-color:#a5e8ff;color:#bceefe}
+.athlete-cue[data-state*="RECOVERY"],.athlete-cue[data-state="LOW STAMINA"]{border-color:#ffbf85;color:#ffdbab}
+.athlete-cue #athleteRelease[data-grade="EARLY"],.athlete-cue #athleteRelease[data-grade="LATE"],.athlete-cue #athleteRelease[data-grade="STRETCH"]{color:#ffcf97}
+.athlete-cue #athleteRelease[data-grade="GOOD"],.athlete-cue #athleteRelease[data-grade="PERFECT"]{color:#dcf2b8}
+.landing-tag[data-kind="in"]{border-color:#85dfff;color:#d2f5ff}
+.landing-tag[data-kind="out"]{border-color:#ff8d79;color:#ffb2a4}
+.landing-tag[data-kind="fault"]{border-color:#ffbb78;color:#ffe0b7}
+#callout[data-landing-outcome="in"]{border-color:#85dfff}
+#callout[data-landing-outcome="out"]{border-color:#ff8d79}
+#callout[data-landing-outcome="fault"]{border-color:#ffbb78}
+.mobile-ui .court-chip{font-size:10px;padding:3px 5px}
+.mobile-ui .athlete-cue small{font-size:8px}

@@ -10,7 +10,7 @@ const shots=['backhand','forehand','drop','smash'].map(x=>{let b=new E();b.datas
 const moveButtons=['up','down','left','right'].map(move=>{const b=new E();b.dataset.move=move;return b});
 globalThis.document={...new E(),activeElement:new E(),body:new E(),getElementById:get,createElement:()=>new E(),querySelector:()=>new E(),querySelectorAll:s=>s==='[data-mode]'?modes:s==='[data-move]'?moveButtons:s.includes('mobile')?shots:[],addEventListener:E.prototype.addEventListener,emit:E.prototype.emit};
 globalThis.window={addEventListener(){},devicePixelRatio:1};globalThis.location={search:'?lite=1'};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>1;globalThis.setInterval=()=>1;
-let src=fs.readFileSync(new URL('../game.js',import.meta.url),'utf8').replace("'./three.module.min.js'",JSON.stringify(new URL('../three.module.min.js',import.meta.url).href)).replace("'./assets/athlete-head.js'",JSON.stringify(new URL('../assets/athlete-head.js',import.meta.url).href)).replace("'./assets/athlete-hand.js'",JSON.stringify(new URL('../assets/athlete-hand.js',import.meta.url).href)).replace("'./assets/athlete-limbs.js'",JSON.stringify(new URL('../assets/athlete-limbs.js',import.meta.url).href)).replace(/'\.\/assets\/action-camera\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../assets/action-camera.js',import.meta.url).href)).replace(/'\.\/server\/shuttle-physics\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/shuttle-physics.js',import.meta.url).href)).replace(/'\.\/server\/match-rules\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/match-rules.js',import.meta.url).href)).replace(/'\.\/server\/footwork-visual\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/footwork-visual.js',import.meta.url).href));
+let src=fs.readFileSync(new URL('../game.js',import.meta.url),'utf8').replace("'./three.module.min.js'",JSON.stringify(new URL('../three.module.min.js',import.meta.url).href)).replace("'./assets/athlete-head.js'",JSON.stringify(new URL('../assets/athlete-head.js',import.meta.url).href)).replace("'./assets/athlete-hand.js'",JSON.stringify(new URL('../assets/athlete-hand.js',import.meta.url).href)).replace("'./assets/athlete-limbs.js'",JSON.stringify(new URL('../assets/athlete-limbs.js',import.meta.url).href)).replace(/'\.\/assets\/action-camera\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../assets/action-camera.js',import.meta.url).href)).replace(/'\.\/assets\/court-presentation\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../assets/court-presentation.js',import.meta.url).href)).replace(/'\.\/server\/shuttle-physics\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/shuttle-physics.js',import.meta.url).href)).replace(/'\.\/server\/match-rules\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/match-rules.js',import.meta.url).href)).replace(/'\.\/server\/footwork-visual\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/footwork-visual.js',import.meta.url).href));
 src += '\nexport {jump,lunge,dive,splitStep,togglePause,begin,update,hit,launch,setMode,finishPoint,menu,score,players,shuttle,trajectory,sample,netCollision,legalLanding,serverActor,skillFor,formation,interceptPlan,atMarker,inContactWindow,tryHumanHit,clearMovement,arenaSnapshot,arenaStats,launchDrillFeed,alignRacketAtContact,beginStroke,guestTick,refreshContactMarker,tacticalShot,netCrossing,setStamina};export const liveFlight=()=>flight;export function state(){return {jumpLeft,lungeLeft,diveLeft,lungeCooldown,diveCooldown,moveKeys:[...moveKeys],joyX,joyZ,joystickTouch,joystickPointer,queued,mode,phase,points:[...points],gamesWon:[...gamesWon],server,gameNumber,partnerHits,practiceReturns,practiceFeeds,totalHits,serverActor:serverActor().label,formation,flightFrom:flight?.from,flight:flight?{...flight,receiver:flight.receiver?.label}:null,receiver:flight?.receiver?.label,stamina}}';
 const m=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
 function assert(c,msg){if(!c)throw Error(msg)}
@@ -54,3 +54,55 @@ for(const [name,seed,stroke] of [['jump',321,'jumpSmash'],['lunge',5,'lungeNet']
  assert(returned,'legal '+stroke+' actual return must remain available');
 }
 console.log('OFFLINE NORMAL ACTION EXCLUSIVITY PASS, 24 ordered input/mode combinations plus repeat/pause/point cleanup');
+
+// Natural local doubles service after losing the opening point. A grounded
+// reach must not drag the non-receiving player into their partner's court.
+function partnerServe(seed){
+ A.startMatch({mode:'doubles',target:21,difficulty:2,footwork:'manual',seed});
+ for(let i=0;i<1800;i++){
+  const s=A.getSnapshot();
+  if(s.phase==='flight'&&s.flightFrom===1&&s.serviceReceiverSlot===2){assert(s.marker.state==='other','partner marker');return s;}
+  if(s.phase==='ready'&&s.serverSlot===0)m.hit('clear');
+  m.update(dt);
+ }
+ throw Error('natural partner serve unavailable');
+}
+const actor=s=>s.actors[0];
+for(const seed of [1,5,12,42])for(const name of ['lunge','dive']){
+ const before=partnerServe(seed);action(name);
+ const started=A.getSnapshot();
+ let path=0,prev=actor(started);
+ for(let i=0;i<24;i++){m.update(dt);const next=actor(A.getSnapshot());path+=Math.hypot(next.x-prev.x,next.z-prev.z);prev=next;}
+ const after=A.getSnapshot();
+ console.log('PARTNER RECEIVE REACH',JSON.stringify({seed,name,path,stamina:after.stamina}));
+ assert(path<1e-8,'nonreceiver must not auto-chase partner service');
+ assert(actor(after).hits===actor(before).hits&&JSON.stringify(after.points)===JSON.stringify(before.points),'no phantom contact or fault');
+}
+for(const keys of [['d','w'],['a','s']]){
+ const before=partnerServe(1);action('lunge');
+ for(const key of keys)document.emit('keydown',{key,repeat:false,preventDefault(){}});
+ m.update(dt);const after=A.getSnapshot();
+ for(const key of keys)document.emit('keyup',{key,preventDefault(){}});
+ const moved=Math.hypot(actor(after).x-actor(before).x,actor(after).z-actor(before).z);
+ assert(moved>.14&&moved<=.15,'manual diagonal retains bounded reach speed');
+}
+console.log('LOCAL PARTNER SERVICE REACH PASS, 8 natural cases + 2 manual diagonal controls');
+// Actual doubles rally after the automatic partner return. When the human
+// has a legal contact window, the same reach still returns the shuttle.
+for(const [name,stroke] of [['lunge','lungeNet'],['dive','diveNet']]){
+ let returned=false;
+ for(const seed of [5,1,12,42,321]){
+  A.startMatch({mode:'doubles',target:21,difficulty:1,footwork:'assist',seed});
+  let acted=false,beforeHits=0;
+  for(let i=0;i<1800;i++){
+   m.update(dt);const s=A.getSnapshot();
+   if(s.phase==='ready'&&s.serverSlot===0)m.hit('clear');
+   if(acted&&actor(s).hits>beforeHits){assert(actor(s).stroke===stroke,'doubles legal reach stroke');returned=true;break;}
+   if(!acted&&s.phase==='flight'&&s.flightFrom===1&&s.marker.state==='hit'&&(s.serviceReceiverSlot===null||s.serviceReceiverSlot===0)){acted=true;beforeHits=actor(s).hits;action(name);}
+   if(acted&&(s.phase==='point'||s.phase==='result'))break;
+  }
+  if(returned)break;
+ }
+ assert(returned,'legal doubles '+stroke+' actual return');
+}
+console.log('LOCAL DOUBLES LEGAL REACH PASS');

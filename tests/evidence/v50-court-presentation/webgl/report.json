@@ -1,0 +1,255 @@
+{
+  "serve": {
+    "phase": "ready",
+    "paused": false,
+    "service": {
+      "slot": 0,
+      "zone": [
+        -1.525,
+        -3.96,
+        3.05,
+        3.9600000000000004
+      ],
+      "origin": [
+        1.525,
+        3.96,
+        3.05,
+        3.9600000000000004
+      ],
+      "ring": [
+        1.35,
+        0.058,
+        2.7
+      ],
+      "actor": [
+        1.35,
+        2.7
+      ]
+    },
+    "landing": null,
+    "contactMarker": false,
+    "athleteState": "SERVING",
+    "athleteVisible": true,
+    "release": null
+  },
+  "landed": {
+    "phase": "point",
+    "paused": false,
+    "service": null,
+    "landing": {
+      "kind": "in",
+      "label": "IN",
+      "x": -0.12140334182194956,
+      "z": 4.6125966216824,
+      "ring": [
+        -0.12140334182194956,
+        0.06,
+        4.6125966216824
+      ],
+      "color": "85dfff"
+    },
+    "contactMarker": false,
+    "athleteState": "",
+    "athleteVisible": false,
+    "release": null
+  },
+  "event": {
+    "event": {
+      "reason": "Shuttle lands in",
+      "side": 1
+    },
+    "shuttle": [
+      -0.12140334182194956,
+      0.035042643547058105,
+      4.6125966216824
+    ]
+  },
+  "next": {
+    "phase": "ready",
+    "paused": false,
+    "service": {
+      "slot": 3,
+      "zone": [
+        -1.525,
+        3.96,
+        3.05,
+        3.9600000000000004
+      ],
+      "origin": [
+        1.525,
+        -3.96,
+        3.05,
+        3.9600000000000004
+      ],
+      "ring": [
+        1.35,
+        0.058,
+        -2.7
+      ],
+      "actor": [
+        1.35,
+        -2.7
+      ]
+    },
+    "landing": null,
+    "contactMarker": false,
+    "athleteState": "READY",
+    "athleteVisible": true,
+    "release": null
+  },
+  "jump": {
+    "phase": "flight",
+    "paused": false,
+    "service": null,
+    "landing": null,
+    "contactMarker": true,
+    "athleteState": "AIRBORNE",
+    "athleteVisible": true,
+    "release": null
+  },
+  "wrongSide": {
+    "phase": "ready",
+    "paused": false,
+    "service": {
+      "slot": 0,
+      "zone": [
+        -1.295,
+        -4.34,
+        2.59,
+        4.720000000000001
+      ],
+      "origin": [
+        1.295,
+        4.34,
+        2.59,
+        4.720000000000001
+      ],
+      "ring": [
+        -1.3888859639507514,
+        0.058,
+        3.554058919823281
+      ],
+      "actor": [
+        -1.3888859639507514,
+        3.554058919823281
+      ]
+    },
+    "landing": null,
+    "contactMarker": false,
+    "athleteState": "MOVING",
+    "athleteVisible": true,
+    "release": null
+  },
+  "fault": {
+    "phase": "point",
+    "paused": false,
+    "service": null,
+    "landing": {
+      "kind": "fault",
+      "label": "SERVICE FAULT",
+      "x": 0.7376297339998934,
+      "z": -5.573173459458438,
+      "ring": [
+        0.7376297339998934,
+        0.06,
+        -5.573173459458438
+      ],
+      "color": "ffbb78"
+    },
+    "contactMarker": false,
+    "athleteState": "",
+    "athleteVisible": false,
+    "release": null
+  },
+  "lunge": {
+    "phase": "flight",
+    "paused": false,
+    "service": null,
+    "landing": null,
+    "contactMarker": true,
+    "athleteState": "LUNGE",
+    "athleteVisible": true,
+    "release": {
+      "grade": "PERFECT",
+      "power": 58,
+      "label": "PERFECT RELEASE · 58%",
+      "until": 2.3499999999999996
+    }
+  },
+  "recovery": {
+    "phase": "flight",
+    "paused": false,
+    "service": null,
+    "landing": null,
+    "contactMarker": true,
+    "athleteState": "LUNGE RECOVERY",
+    "athleteVisible": true,
+    "release": {
+      "grade": "PERFECT",
+      "power": 58,
+      "label": "PERFECT RELEASE · 58%",
+      "until": 2.3499999999999996
+    }
+  },
+  "release": {
+    "phase": "flight",
+    "paused": false,
+    "service": null,
+    "landing": null,
+    "contactMarker": true,
+    "athleteState": "READY",
+    "athleteVisible": true,
+    "release": {
+      "grade": "PERFECT",
+      "power": 100,
+      "label": "PERFECT RELEASE · 100%",
+      "until": 2.3999999999999995
+    }
+  },
+  "out": {
+    "phase": "point",
+    "paused": false,
+    "service": null,
+    "landing": {
+      "kind": "out",
+      "label": "OUT",
+      "x": 2.094990663033223,
+      "z": -7.352160174589831,
+      "ring": [
+        2.094990663033223,
+        0.06,
+        -7.352160174589831
+      ],
+      "color": "ff8d79"
+    },
+    "contactMarker": false,
+    "athleteState": "READY",
+    "athleteVisible": true,
+    "release": null
+  },
+  "outEvent": {
+    "event": {
+      "reason": "OUT",
+      "side": 0
+    },
+    "shuttle": [
+      2.094990663033223,
+      0.03018198162317276,
+      -7.352160174589831
+    ]
+  },
+  "shots": [
+    {
+      "kind": "out",
+      "label": "OUT",
+      "x": 2.094990663033223,
+      "z": -7.352160174589831,
+      "ring": [
+        2.094990663033223,
+        0.06,
+        -7.352160174589831
+      ],
+      "color": "ff8d79"
+    }
+  ]
+}

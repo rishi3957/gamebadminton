@@ -1,0 +1,20 @@
+# V50 optional original female athlete
+
+Original derivative visual model, not a BGL asset. Exact base V49 c01ca782137420279d08807d37a19106766284ef (tree 2249657e527b9dc960d3d3fb6690401e6312fa22). Male remains default. Selection in WebGL Locker, local device preference, lazy on demand. No change to engine physics, controls, player skeleton, pose solver, racket contact chain, height, or opponent assets. Female body design is canonical athletic stature, same effective reach, exact shoe/hand geometry retained. Ponytail is original compact rigid-head geometry, not a hair simulation. Lite does not advertise unsupported selectable models.
+
+## Licenses
+
+* Blender Studio Human Base Meshes v1.4.1, official CC0 realistic female head and separate native eyes. Same official bundle already independently verified for V48, SHA256 811f43accbb31a88266d932f8f5563b2d13586fca0ba2693aad1f5fe582b3515. https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip 
+* MakeHuman/CharacterCreator source body morphs, jersey, shorts, native fingers and shoes CC0, pinned e41b9b4368fe923ea2d83e4e635b898ce233d815. Same source and exact asset licenses as V48. https://github.com/kblood/CharacterCreator/tree/e41b9b4368fe923ea2d83e4e635b898ce233d815/output
+* Toigo bronze skin atlas and Mindfront Aksel normal CC0 (as documented V48). Skin coloration adapted to female native face via restrained neutral original vertex coloration; no new copyrighted texture. 
+* Mint/Mesh2Motion CC0 original 17-bone skeleton/16 animation samples reused, inverse bind matrices unchanged. Original procedural ponytail, eyebrow strands, iris, skin pore relief, lace and palm web material derived from V48 original work.
+
+See repository assets/ATHLETE-V48-PROVENANCE.md for exact official links/source archive and earlier verification. Female athlete derivative distributed CC0 1.0. Source build scripts are in tools/athlete-v50: upstream/extract-female.py, build/build-female.py (generated reproducible script), build/merge-rig.py (exact original rig/clip merge), build/freeze-palm.py (restores V48 palm primitive accessors byte for byte), and build/compare.py (GLB verification). Build uses Blender 4.3.2 and Python Pillow/Numpy/SciPy.
+
+## Asset checks
+
+Final candidate `court-athlete-female.glb` SHA256 1ee7dd52e9dfbd83697e35681f33a6348ade64ed8e8d761e7ecfa5b723501824, 4,163,888 bytes, 53,571 triangles, 11 mesh primitives/materials, exact 17 joints and 16 original clips. Node transforms and inverse bind matrices match prior model exactly. Shoes/laces/palm geometry matches exact male source. Native hand positions and full lower-arm/hand and lower-leg weighted vertex positions have 0.0m nearest-point delta. Sole and native grip/pinch are unchanged by design. Actual isolated WebGL gates passed. Default load requested no female GLB; Locker switched male–female–male–female with one in-session lazy download, female persisted on reload. 12 actual poses and three legal contacts: short serve 1.169mm, smash 1.551mm, backhand 1.050mm. No grip penetration, minimum grip clearance 2.470mm; ready sole +1.908/+4.041mm. True sole motion jump 36 samples min +1.224mm, lunge 37 samples min +1.447mm, dive 92 samples min +0.948mm. No page errors. Known visual limitation: stylized eyebrow/hair and angular short sleeve wrinkle in extreme overhead pose; ponytail rigid.
+
+Repository reproduction: `tools/athlete-v50/upstream/extract-female.py` requires original official bundle extracted next to it as in the V48 directions. Run Blender with `tools/athlete-v50/build/build-female.py`, using `ARENA_CC_SOURCE` and `ARENA_MINT` from V48, optional `ARENA_FEMALE_HEAD` pointing to extracted female .blend, and `ARENA_BUILD` destination. Run `merge-rig.py` then `freeze-palm.py` then `compare.py` from the same build scripts directory, setting `ARENA_MALE_ASSET` to exact V48 model if not the current repository model. 
+
+Extracted native female head bundle SHA-256 (this build): `61d0333e716b33a6eb53d16f2d2cfda7e8935a446fa38b688a2884f3dd98783f` (centered multires level-1 Blender .blend). 

@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from '../assets/court-presentation.js';
+assert.deepEqual(landingPresentation(true,'Shuttle lands in',1.2,-2.3),{kind:'in',label:'IN',x:1.2,z:-2.3});
+assert.equal(landingPresentation(false,'OUT',3.3,-7).kind,'out');
+assert.equal(landingPresentation(false,'SERVICE FAULT',.3,-2).label,'SERVICE FAULT');
+assert.equal(landingPresentation(false,'NET FAULT',.3,1).kind,'fault');
+assert.equal(landingPresentation(true,'',NaN,0),null);
+assert.ok(!Object.values(RESULT_COLORS).includes(0xbffd64),'never contact green');
+const s={phase:'flight',paused:false,stamina:100};
+for(const [extra,expected] of [[{},'READY'],[{phase:'ready',serving:true},'SERVING'],[{jump:.2,airborne:.4},'AIRBORNE'],[{jump:.6,airborne:0},'JUMP'],[{dive:.3},'DIVE'],[{lunge:.2},'LUNGE'],[{racketReady:false},'RACKET RECOVERY'],[{diveCooldown:.5},'DIVE RECOVERY'],[{lungeCooldown:.4},'LUNGE RECOVERY'],[{stamina:29},'LOW STAMINA'],[{speed:3},'MOVING'],[{phase:'point'},null],[{paused:true},null],[{connected:false},null]])assert.equal(athleteState({...s,...extra}),expected);
+assert.equal(releasePresentation('HIT NOW',.58),null);
+assert.equal(releasePresentation('READY',.58),null);
+assert.equal(releasePresentation('PERFECT',.581).label,'PERFECT RELEASE · 58%');
+assert.deepEqual(chipPlacement({x:80,y:80,w:40,h:20,width:200,height:150}),{left:92,top:70});
+assert.equal(chipPlacement({x:80,y:80,w:40,h:20,width:200,height:150,obstacles:[{left:0,right:200,top:0,bottom:150}]}),null);
+assert.equal(chipPlacement({x:-1,y:20,w:40,h:20,width:200,height:150}),null);
+console.log('COURT PRESENTATION PURE PASS');
