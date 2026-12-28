@@ -3,8 +3,8 @@ import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
 import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure} from './server/shuttle-physics.js';
-import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,visualGazeAngles,visualServeArm} from './server/footwork-visual.js?v=41';
-import {HIT_ZONE_RADIUS,timingQuality,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer} from './server/match-rules.js?v=41';
+import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,visualGazeAngles,visualServeArm} from './server/footwork-visual.js?v=42';
+import {HIT_ZONE_RADIUS,timingQuality,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer} from './server/match-rules.js?v=42';
 const $=id=>document.getElementById(id);
 let canvas=$('court'); const stage=$('stage');
 const mobileUI=document.body.classList.contains('mobile-ui');
@@ -1272,7 +1272,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 // Full skinned athlete and its motion library must load before WebGL play.
 async function prepareProAthletes(){
  if(!renderer)return;
- try{const {loadProAthlete,makeProAthlete,updateProAthlete}=await import('./assets/pro-athlete.js?v=41');const template=await loadProAthlete();proUpdate=updateProAthlete;
+ try{const {loadProAthlete,makeProAthlete,updateProAthlete}=await import('./assets/pro-athlete.js?v=42');const template=await loadProAthlete();proUpdate=updateProAthlete;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++)players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);
   if(!new URLSearchParams(location.search).has('legacyShadow')){try{groundShadowModule=await import('./assets/player-ground-shadow.js');for(const p of players)p.groundShadow=groundShadowModule.createGroundShadow(THREE,scene);}catch{groundShadowModule=null;}}proModelStatus='ready';applyProAppearance();for(const p of players)if(p.root.visible)animatePlayer(p,0);arenaEmit('modelReady',{status:'ready'});
  }catch(e){proModelStatus='error';for(const p of players){if(p.pro){p.root.remove(p.pro.group,p.pro.racket);p.body.visible=true;p.pro=null;}}console.error('Arena athlete load failed',e);arenaEmit('modelReady',{status:'error'});}
