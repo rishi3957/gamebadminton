@@ -610,6 +610,7 @@ function launch(from,shot,serve=false,hitter=null,quality=1,power=.58,tactical=n
 
  assignReceiver(flight);if(mode==='doubles')flight.sendBase=pairBase(from,shot!=='clear');phase='flight';shuttle.position.copy(start);
  if(mode==='doubles')setFormation(from===0?(shot==='clear'?'SIDE BY SIDE':'FRONT / BACK'):(shot==='clear'?'ATTACK ROTATION':'DEFENSIVE COVER'));
+ arenaEmit('shot',{stroke,speed:Math.round(3.6*Math.hypot(velocity.vx,velocity.vy,velocity.vz)),side:from,serve:!!serve});
  queued=null;queuedTechnique=null;score();message(from===0?(serve?strokeNames[stroke]+' in play':(p===partner?'PARTNER ':'')+strokeNames[stroke]+'!'):(mode==='practice'?'DRILL FEED':(p===cpu2?'Rival 2 ':'Rival ')+strokeNames[stroke]));hud(from===0?'RALLY IN PLAY':flight.receiver===partner?'PARTNER COVERING':'TRACK THE SHUTTLE',from===0?'Watch your rival':flight.receiver===human?'YOUR SHOT • reach the ring':'Partner covers this shot');
 }
 function strokeReady(actor){return actor.swing<=0||actor.swingAge>=(actor.swingMode==='dry'?.28:.14);}
@@ -800,7 +801,7 @@ function update(dt){
  if(netCollision(f,t)){finishPoint(1-f.from,'NET FAULT');meter('NET FAULT',shotPower,null,'Low contact or flat trajectory');return;}
  const inBounds=legalLanding(f);refreshContactMarker(f);
  if(mode==='practice'&&f.from===0){
-   if(t>=1){finishPoint(inBounds?0:1,inBounds?'Drill return':landingFaultReason(f));return;}
+   if(t>=1){const reason=inBounds?'Drill return':landingFaultReason(f);arenaEmit('shuttleLand',{reason,side:f.from});finishPoint(inBounds?0:1,reason);return;}
  }else{
    const receiving=1-f.from,receiver=f.receiver,cfg=skillFor(receiver),contact=f.plan.c;
    if(mode==='doubles'){
@@ -816,7 +817,7 @@ function update(dt){
    }
 
  }
- if(t>=1){const reason=inBounds?'Shuttle lands in':landingFaultReason(f);finishPoint(inBounds?f.from:1-f.from,reason);if(!inBounds)meter(reason,shotPower,null,reason==='NET FAULT'?'Shuttle did not cross the net':'Too much power or missed aim');return;}
+ if(t>=1){const reason=inBounds?'Shuttle lands in':landingFaultReason(f);arenaEmit('shuttleLand',{reason,side:f.from});finishPoint(inBounds?f.from:1-f.from,reason);if(!inBounds)meter(reason,shotPower,null,reason==='NET FAULT'?'Shuttle did not cross the net':'Too much power or missed aim');return;}
  }
  if(phase==='flight'||phase==='ready'){
  let dx=joyX+(moveKeys.has('right')?1:0)-(moveKeys.has('left')?1:0),dz=joyZ+(moveKeys.has('down')?1:0)-(moveKeys.has('up')?1:0);
