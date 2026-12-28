@@ -47,3 +47,20 @@ assert.deepEqual(serve.points,[0,1]);assert.match(serve.message,/SERVICE FOOT FA
 assert.throws(()=>serve.accept(0,{seq,moveX:0,moveZ:0}),/sequence/);
 assert.throws(()=>serve.accept(0,{seq:++seq,moveX:2,moveZ:0}),/bounds/);
 console.log('REFEREE REJECTS WRONG SERVER, WRONG SERVICE COURT, ASSIST, FORGED SLOT, SEQUENCE, MOVEMENT');
+
+// Isolated exhausted-contact fixture for the independent referee prototype.
+// This sets synthetic contact coordinates/energy, not an accepted network event.
+for(const mode of ['singles','doubles'])for(const from of [0,1]){
+ const match=new AuthoritativeMatch({seed:321,mode,target:21,games:1});
+ const athlete=match.actors[from],side=athlete.side;athlete.energy=0;
+ match.shuttle={x:.4*side,y:1.5,z:1.1*side};
+ match.launch(athlete,'net',false,1,.06,'net');
+ assert.equal(match.flight.from,from);
+ assert(match.flight.b.z*side>0,'same-half landing fixture');
+ for(let i=0;i<300&&match.phase==='flight';i++)match.step();
+ assert.equal(match.phase,'point');
+ assert.equal(match.points[from],0);
+ assert.equal(match.points[1-from],1);
+ assert.match(match.message,/NET FAULT/);
+}
+console.log('AUTHORITATIVE OWN HALF NET FAULT PASS: both sides and both formats');

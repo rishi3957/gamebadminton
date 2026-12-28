@@ -42,7 +42,11 @@ export function tuneTouchDurationPure(a,b,wanted,min=.52,max=1.50){
  for(let i=0;i<6;i++){let mid=(lo+hi)*.5,vel=solveTrajectory(a,b,mid),cross=netCrossingPosition({a,b:vel.landing,...vel,duration:mid});if(!cross||cross.p.y<wanted)lo=mid;else hi=mid;}
  return (lo+hi)*.5;
 }
-export function legalLandingPure(f,mode){const x=Math.abs(f.b.x),z=Math.abs(f.b.z),width=mode==='doubles'?3.05:2.59;if(x>width+.022||z>6.70+.022)return false;
+// A playable shot must cross into the opposite half, not merely finish
+// inside the absolute court dimensions. The drag path is straight in X/Z.
+const failedToCrossNet=f=>f.a.z*f.b.z>=0;
+export function landingFaultReason(f){return failedToCrossNet(f)?'NET FAULT':f.serve?'SERVICE FAULT':'OUT';}
+export function legalLandingPure(f,mode){const x=Math.abs(f.b.x),z=Math.abs(f.b.z),width=mode==='doubles'?3.05:2.59;if(failedToCrossNet(f)||x>width+.022||z>6.70+.022)return false;
  if(f.serve){if(f.serviceLegal===false)return false;const serverX=f.a.x,opposite=(serverX>=0&&f.b.x<0)||(serverX<0&&f.b.x>=0);return opposite&&z>=1.98-.022&&z<=(mode==='doubles'?5.94:6.70)+.022;}
  return true;
 }

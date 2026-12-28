@@ -2,7 +2,7 @@ import * as THREE from './three.module.min.js';
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
-import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure} from './server/shuttle-physics.js';
+import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason} from './server/shuttle-physics.js?v=42';
 import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,visualGazeAngles,visualServeArm} from './server/footwork-visual.js?v=42';
 import {HIT_ZONE_RADIUS,timingQuality,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer} from './server/match-rules.js?v=42';
 const $=id=>document.getElementById(id);
@@ -791,7 +791,7 @@ function update(dt){
  if(netCollision(f,t)){finishPoint(1-f.from,'NET FAULT');meter('NET FAULT',shotPower,null,'Low contact or flat trajectory');return;}
  const inBounds=legalLanding(f);refreshContactMarker(f);
  if(mode==='practice'&&f.from===0){
-   if(t>=1){finishPoint(inBounds?0:1,inBounds?'Drill return':'OUT');return;}
+   if(t>=1){finishPoint(inBounds?0:1,inBounds?'Drill return':landingFaultReason(f));return;}
  }else{
    const receiving=1-f.from,receiver=f.receiver,cfg=skillFor(receiver),contact=f.plan.c;
    if(mode==='doubles'){
@@ -807,7 +807,7 @@ function update(dt){
    }
 
  }
- if(t>=1){finishPoint(inBounds?f.from:1-f.from,inBounds?'Shuttle lands in':f.serve?'SERVICE FAULT':'OUT');if(!inBounds)meter('OUT',shotPower,null,'Too much power or missed aim');return;}
+ if(t>=1){const reason=inBounds?'Shuttle lands in':landingFaultReason(f);finishPoint(inBounds?f.from:1-f.from,reason);if(!inBounds)meter(reason,shotPower,null,reason==='NET FAULT'?'Shuttle did not cross the net':'Too much power or missed aim');return;}
  }
  if(phase==='flight'||phase==='ready'){
  let dx=joyX+(moveKeys.has('right')?1:0)-(moveKeys.has('left')?1:0),dz=joyZ+(moveKeys.has('down')?1:0)-(moveKeys.has('up')?1:0);

@@ -2,7 +2,7 @@
  * numeric movement, shot, contact, scoring and shuttle functions.
  * Not deployed; a trusted authenticated gateway must own tick/slot/seed. */
 import {planShot,moveActor,planInterception,contactEligible,contactHeight,GROUND_CONTACT_HEIGHT,timingQuality,servicePositionLegal,isGameWon,atContactMarker} from './match-rules.js';
-import {samplePosition,netCrossingPosition,legalLandingPure} from './shuttle-physics.js';
+import {samplePosition,netCrossingPosition,legalLandingPure,landingFaultReason} from './shuttle-physics.js';
 import {makeReplayHeader,TrustedInputLedger,toEngineInput,replayDigest} from './match-ledger.mjs';
 const DT=1/60,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const vec=(x=0,y=0,z=0)=>({x,y,z});
@@ -136,7 +136,7 @@ export class AuthoritativeMatch{
     }
    }
   }
-  if(t>=1)this.finishPoint(legal?f.from:1-f.from,legal?'Shuttle lands in':f.serve?'SERVICE FAULT':'OUT');
+  if(t>=1)this.finishPoint(legal?f.from:1-f.from,legal?'Shuttle lands in':landingFaultReason(f));
  }
  snapshot(){
   const f=this.flight,p=f?this.actors[f.receiver]:null,mark=f?(legalLandingPure(f,this.mode)?f.plan.zone:f.b):{x:0,z:0};

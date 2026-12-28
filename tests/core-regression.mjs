@@ -10,8 +10,8 @@ const shots=['backhand','forehand','drop','smash'].map(x=>{let b=new E();b.datas
 const moveButtons=['up','down','left','right'].map(move=>{const b=new E();b.dataset.move=move;return b});
 globalThis.document={...new E(),activeElement:new E(),body:new E(),getElementById:get,createElement:()=>new E(),querySelector:()=>new E(),querySelectorAll:s=>s==='[data-mode]'?modes:s==='[data-move]'?moveButtons:s.includes('mobile')?shots:[],addEventListener:E.prototype.addEventListener,emit:E.prototype.emit};
 globalThis.window={addEventListener(){},devicePixelRatio:1};globalThis.location={search:'?lite=1'};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>1;globalThis.setInterval=()=>1;
-let src=fs.readFileSync(new URL('../game.js',import.meta.url),'utf8').replace("'./three.module.min.js'",JSON.stringify(new URL('../three.module.min.js',import.meta.url).href)).replace("'./assets/athlete-head.js'",JSON.stringify(new URL('../assets/athlete-head.js',import.meta.url).href)).replace("'./assets/athlete-hand.js'",JSON.stringify(new URL('../assets/athlete-hand.js',import.meta.url).href)).replace("'./assets/athlete-limbs.js'",JSON.stringify(new URL('../assets/athlete-limbs.js',import.meta.url).href)).replace("'./server/shuttle-physics.js'",JSON.stringify(new URL('../server/shuttle-physics.js',import.meta.url).href)).replace(/'\.\/server\/match-rules\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/match-rules.js',import.meta.url).href)).replace(/'\.\/server\/footwork-visual\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/footwork-visual.js',import.meta.url).href));
-src += '\nexport {begin,update,hit,launch,setMode,finishPoint,menu,score,players,shuttle,trajectory,sample,netCollision,legalLanding,serverActor,skillFor,formation,interceptPlan,atMarker,inContactWindow,tryHumanHit,clearMovement,arenaSnapshot,arenaStats,launchDrillFeed,alignRacketAtContact,beginStroke,guestTick,refreshContactMarker,tacticalShot,netCrossing};export const liveFlight=()=>flight;export function state(){return {moveKeys:[...moveKeys],joyX,joyZ,joystickTouch,joystickPointer,queued,mode,phase,points:[...points],gamesWon:[...gamesWon],server,gameNumber,partnerHits,practiceReturns,practiceFeeds,totalHits,serverActor:serverActor().label,formation,flightFrom:flight?.from,flight:flight?{...flight,receiver:flight.receiver?.label}:null,receiver:flight?.receiver?.label,stamina}}';
+let src=fs.readFileSync(new URL('../game.js',import.meta.url),'utf8').replace("'./three.module.min.js'",JSON.stringify(new URL('../three.module.min.js',import.meta.url).href)).replace("'./assets/athlete-head.js'",JSON.stringify(new URL('../assets/athlete-head.js',import.meta.url).href)).replace("'./assets/athlete-hand.js'",JSON.stringify(new URL('../assets/athlete-hand.js',import.meta.url).href)).replace("'./assets/athlete-limbs.js'",JSON.stringify(new URL('../assets/athlete-limbs.js',import.meta.url).href)).replace(/'\.\/server\/shuttle-physics\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/shuttle-physics.js',import.meta.url).href)).replace(/'\.\/server\/match-rules\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/match-rules.js',import.meta.url).href)).replace(/'\.\/server\/footwork-visual\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/footwork-visual.js',import.meta.url).href));
+src += '\nexport {begin,update,hit,launch,setMode,finishPoint,menu,score,players,shuttle,trajectory,sample,netCollision,legalLanding,serverActor,skillFor,formation,interceptPlan,atMarker,inContactWindow,tryHumanHit,clearMovement,arenaSnapshot,arenaStats,launchDrillFeed,alignRacketAtContact,beginStroke,guestTick,refreshContactMarker,tacticalShot,netCrossing,setStamina};export const liveFlight=()=>flight;export function state(){return {moveKeys:[...moveKeys],joyX,joyZ,joystickTouch,joystickPointer,queued,mode,phase,points:[...points],gamesWon:[...gamesWon],server,gameNumber,partnerHits,practiceReturns,practiceFeeds,totalHits,serverActor:serverActor().label,formation,flightFrom:flight?.from,flight:flight?{...flight,receiver:flight.receiver?.label}:null,receiver:flight?.receiver?.label,stamina}}';
 const m=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
 function assert(c,msg){if(!c)throw Error(msg)}
 
@@ -284,3 +284,22 @@ assert(smashes>0,'preserve viable CPU smashes');
 assert(['net','drop','clear','drive','smash'].every(x=>tacticalShots.has(x)),'CPU still uses all five tactical shot families across court states');
 assert(ordinaryFaults>0,'do not remove ordinary CPU aim error');
 console.log('CPU TACTICAL SHOT PASS',{samples,smashes,shotFamilies:[...tacticalShots].sort(),ordinaryFaults});
+
+// A legal contact on an exhausted, undercharged net shot can land before
+// crossing the net. It must award the OTHER side, not the hitter.
+for(const mode of ['singles','doubles']){
+ API.startMatch({mode,target:21,difficulty:0,footwork:'manual',seed:442});
+ const human=m.players[0],cpu=m.players[1];m.shuttle.position.set(.35,1.85,-1.35);
+ m.launch(1,'net',false,cpu,1,.58,{x:.4,z:1.1,duration:.93},'net');
+ const f=m.state().flight;human.x=f.plan.zone.x;human.z=f.plan.zone.z;
+ let frames=0;while(m.state().phase==='flight'&&m.state().flightFrom===1&&frames<180){
+  m.update(1/60);frames++;
+  if(API.getSnapshot().marker.state==='hit'){m.setStamina(0);m.hit('net',.06);break;}
+ }
+ const returned=m.state().flight;
+ assert(returned?.from===0&&returned.b.z>0,'fixture must make an actual contact and land on own half: '+mode);
+ while(m.state().phase==='flight'&&m.state().flightFrom===0&&frames<300){m.update(1/60);frames++;}
+ assert(m.state().phase==='point'&&m.state().points[0]===0&&m.state().points[1]===1,'same-half return must award opponent: '+mode);
+ assert(get('callout').textContent.includes('NET FAULT'),'same-half landing reports net fault: '+mode);
+ console.log('OWN HALF NET FAULT PASS',{mode,landing:returned.b.toArray(),points:m.state().points});
+}
