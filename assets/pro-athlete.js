@@ -5,6 +5,7 @@ import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {clone} from './vendor/SkeletonUtils.js';
 import {visualPlantCompression} from '../server/footwork-visual.js';
+import {solveVisualContactChain} from './contact-chain.js?v=44';
 import {sampleReachAction,reachActionDirection,shortestActionYaw} from './reach-actions.js';
 import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead} from './badminton-kinetics.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -84,14 +85,10 @@ function aimBone(bone,child,end){const a=world(bone),old=world(child).sub(a).nor
 function twoBone(a,target,upper,lower,hint){let axis=target.clone().sub(a),raw=axis.length();if(raw<.0001)axis.set(0,-1,0),raw=1;axis.normalize();let d=clamp(raw,Math.abs(upper-lower)+.008,upper+lower-.004),hintV=hint.clone().addScaledVector(axis,-hint.dot(axis));if(hintV.lengthSq()<1e-6)hintV=V(0,0,1).addScaledVector(axis,-axis.z);hintV.normalize();const p=(d*d+upper*upper-lower*lower)/(2*d),h=Math.sqrt(Math.max(0,upper*upper-p*p));return [a.clone().addScaledVector(axis,p).addScaledVector(hintV,h),a.clone().addScaledVector(axis,d)];}
 function armTo(viz,side,target,hint){const a=viz.bones[side+'UpperArm'],b=viz.bones[side+'LowerArm'],c=viz.bones[side+'Hand'];const lens=[viz.rest[side+'LowerArm'].position.length()*viz.scale,viz.rest[side+'Hand'].position.length()*viz.scale];const [elbow,wrist]=twoBone(world(a),target,...lens,hint);aimBone(a,b,elbow);aimBone(b,c,wrist);return world(c);}
 function legTo(viz,side,target,hint,footPitch=0){const a=viz.bones[side+'UpperLeg'],b=viz.bones[side+'LowerLeg'],c=viz.bones[side+'Foot'];const [knee,ankle]=twoBone(world(a),target,viz.rest[side+'LowerLeg'].position.length()*viz.scale,viz.rest[side+'Foot'].position.length()*viz.scale,hint);aimBone(a,b,knee);aimBone(b,c,ankle);const worldFacing=viz.group.getWorldQuaternion(Q()).multiply(Q().setFromAxisAngle(V(1,0,0),footPitch));c.quaternion.copy(c.parent.getWorldQuaternion(Q()).invert().multiply(worldFacing));c.updateMatrixWorld(true);}
-function contactChain(viz,target,tipHint,qa=null){const a=viz.bones.RightUpperArm,b=viz.bones.RightLowerArm,c=viz.bones.RightHand,root=world(a),w=world(c),dir=tipHint.clone().sub(w).normalize(),j=[root.clone(),world(b),w,w.clone().addScaledVector(dir,.582)],lens=[viz.rest.RightLowerArm.position.length()*viz.scale,viz.rest.RightHand.position.length()*viz.scale,.582];const reach=lens.reduce((x,y)=>x+y,0),goal=target.clone(),targetDistance=goal.distanceTo(root),reachable=targetDistance<=reach-.004;if(!reachable)goal.copy(root).add(target.clone().sub(root).normalize().multiplyScalar(reach-.004));
- if(qa)qa.chain={lens:[...lens],reach,shoulder:root.toArray(),distanceToTarget:root.distanceTo(target),goal:goal.toArray(),clampDistance:goal.distanceTo(target),reachable,seed:j.map(p=>p.toArray()),seedRacketDir:dir.toArray(),iterations:0};
- // Most contacts stop within the original 24 iterations. Only a truly
- // reachable target whose residual is still >4mm receives additional
- // bounded convergence work. A clamped/unreachable target retains the
- // original solver and cannot be made reachable by extra visual passes.
- const maxPasses=reachable?128:24;
- for(let n=0;n<maxPasses;n++){if(qa)qa.chain.iterations=n+1;j[3]=goal.clone();for(let i=2;i>=0;i--)j[i]=j[i+1].clone().add(j[i].clone().sub(j[i+1]).normalize().multiplyScalar(lens[i]));j[0]=root.clone();for(let i=0;i<3;i++)j[i+1]=j[i].clone().add(j[i+1].clone().sub(j[i]).normalize().multiplyScalar(lens[i]));const residual=j[3].distanceTo(goal);if(residual<.002||(n===23&&residual<=.004))break;}
+function contactChain(viz,target,tipHint,qa=null){
+ const a=viz.bones.RightUpperArm,b=viz.bones.RightLowerArm,c=viz.bones.RightHand,root=world(a),w=world(c),lens=[viz.rest.RightLowerArm.position.length()*viz.scale,viz.rest.RightHand.position.length()*viz.scale,.582];
+ const {j,goal,reach,reachable,targetDistance,iterations,seed,seedRacketDir}=solveVisualContactChain(root,world(b),w,tipHint,target,lens,{capture:!!qa});
+ if(qa)qa.chain={lens:[...lens],reach,shoulder:root.toArray(),distanceToTarget:targetDistance,goal:goal.toArray(),clampDistance:goal.distanceTo(target),reachable,seed,seedRacketDir,iterations};
  aimBone(a,b,j[1]);aimBone(b,c,j[2]);
  if(qa){const actual=[world(a),world(b),world(c)];Object.assign(qa.chain,{solved:j.map(p=>p.toArray()),residualToGoal:j[3].distanceTo(goal),residualToTarget:j[3].distanceTo(target),actualArm:actual.map(p=>p.toArray()),jointMappingErrors:actual.map((p,i)=>p.distanceTo(j[i])),solvedLengths:lens.map((_,i)=>j[i].distanceTo(j[i+1])),actualArmLengths:[actual[0].distanceTo(actual[1]),actual[1].distanceTo(actual[2])]});}
  return j[3];}
