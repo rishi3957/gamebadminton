@@ -563,10 +563,14 @@ function pairBase(side,attacking){
  if(attacking){const ordered=ts.slice().sort((a,b)=>Math.abs(a.z)-Math.abs(b.z));return new Map([[ordered[0],{x:clamp(ordered[0].x*.24,-.65,.65),z:ordered[0].side*1.8}],[ordered[1],{x:clamp(ordered[1].x*.30,-.85,.85),z:ordered[1].side*4.8}]]);}
  const ordered=ts.slice().sort((a,b)=>a.x-b.x);return new Map([[ordered[0],{x:-1.45,z:ordered[0].side*3.65}],[ordered[1],{x:1.45,z:ordered[1].side*3.65}]]);
 }
+function aiCoverSpeed(p){
+ const speed=skillFor(p).speed,teammate=other(p,p.side===human.side?0:1);
+ return Math.min(speed*.72,Math.hypot(p.x-teammate.x,p.z-teammate.z)<.78?Math.max(0,speed-2.4):speed);
+}
 function recoverPair(side,f,dt){
  const attack=f.shot!=='clear'&&!(f.serve&&f.shot==='clear');
  const base=f.sendBase||pairBase(side,attack);
- for(const p of team(side)){if(p===human||isRemoteActor(p))continue;const b=base.get(p);drive(p,b.x,b.z,dt,skillFor(p).speed*.72);}
+ for(const p of team(side)){if(p===human||isRemoteActor(p))continue;const b=base.get(p);drive(p,b.x,b.z,dt,aiCoverSpeed(p));}
  if(side===0)setFormation(attack?'FRONT / BACK':'SIDE BY SIDE');
 }
 function tacticalShot(actor,from,ball){
@@ -831,7 +835,7 @@ function update(dt){
    if(mode==='doubles'){
      recoverPair(f.from,f,dt);
      const cover=other(receiver,receiving),attack=f.shot==='clear';
-     if(cover!==human&&!isRemoteActor(cover)){const b=coverPosition(cover,receiver,contact,attack);drive(cover,b.x,b.z,dt,skillFor(cover).speed*.72);}
+     if(cover!==human&&!isRemoteActor(cover)){const b=coverPosition(cover,receiver,contact,attack);drive(cover,b.x,b.z,dt,aiCoverSpeed(cover));}
      if(receiving===0)setFormation(attack?'ATTACK ROTATION':'SIDE BY SIDE');
    }else if(f.from===1&&!isRemoteActor(cpu)){drive(cpu,clamp(f.a.x*.26,-.70,.70),-3.55,dt,skillFor(cpu).speed*.68);}
    if(receiver!==human&&!isRemoteActor(receiver)&&f.t>=f.reaction&&inBounds)drive(receiver,f.plan.zone.x,f.plan.zone.z,dt,cfg.speed);
@@ -858,7 +862,11 @@ function update(dt){
  if(phase==='flight'&&flight.from===1&&queued){tryHumanHit();}
  }
  if(mode==='doubles'&&phase==='flight'){
- for(const side of [0,1]){const [a,b]=team(side);const d=Math.hypot(a.x-b.x,a.z-b.z);if(d<.78){const p=a===human?b:flight?.receiver===b?a:b,q=p===a?b:a;if(p===flight?.receiver||isRemoteActor(p))continue;const dx=p.x-q.x,dz=p.z-q.z;drive(p,p.x+(Math.abs(dx)<.1?(p===b?1:-1):dx)*1.5,p.z+dz*1.5,dt,2.4);}}
+ for(const side of [0,1]){const [a,b]=team(side);const d=Math.hypot(a.x-b.x,a.z-b.z);if(d<.78){const p=a===human?b:flight?.receiver===b?a:b,q=p===a?b:a;if(p===flight?.receiver||isRemoteActor(p))continue;const dx=p.x-q.x,dz=p.z-q.z;
+  // Cover/recovery already spent part of this tick's AI movement budget.
+  // Separation uses only the remaining distance; velocity is the total move.
+  const vx=p.vx,vz=p.vz,remaining=Math.max(0,skillFor(p).speed-Math.hypot(vx,vz));
+  if(remaining>0){drive(p,p.x+(Math.abs(dx)<.1?(p===b?1:-1):dx)*1.5,p.z+dz*1.5,dt,Math.min(2.4,remaining));p.vx+=vx;p.vz+=vz;}}}
  }
  if(network?.role==='host')stepRemoteActors(dt);if(phase==='flight'&&flight)refreshContactMarker(flight,true);for(const p of players)if(p.root.visible)animatePlayer(p,dt);
 }
