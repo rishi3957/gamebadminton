@@ -6,7 +6,7 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {clone} from './vendor/SkeletonUtils.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=t=>t*t*(3-2*t);
 const tags=['Hips','Spine','Chest','Neck','Head','LeftUpperArm','LeftLowerArm','LeftHand','RightUpperArm','RightLowerArm','RightHand','LeftUpperLeg','LeftLowerLeg','LeftFoot','RightUpperLeg','RightLowerLeg','RightFoot'];
-const idle={hand:[.30,1.05,-.38],tip:[.43,1.60,-.57],off:[-.22,.99,-.23],twist:0,lean:.13};
+const idle={hand:[.30,1.12,-.39],tip:[.43,1.69,-.58],off:[-.40,1.10,-.22],twist:0,lean:.23};
 const service={hand:[.27,.99,-.30],tip:[.12,1.23,-.79],off:[-.10,1.25,-.29],twist:.18,lean:.08};
 // Position targets are metres in player coordinates, not Euler-only canned
 // rotations. Each clip gets independent loading, contact and recovery paths.
@@ -64,6 +64,11 @@ function shotPose(viz,actor,info){let base=info.serving?service:idle;const s=str
  if(actor.swing>0){let t=clamp(actor.swingAge/Math.max(.12,actor.strokeDuration),0,1);if(actor.swingMode==='dry'){if(t<.30)return blendPose(base,loadPose(s),ease(t/.30));if(t<.68)return blendPose(loadPose(s),followPose(s),ease((t-.30)/.38));return blendPose(followPose(s),base,ease((t-.68)/.32));}
   const impact=viz.contactPose&&viz.lastContact===actor.contactPos?viz.contactPose:{...loadPose(s),twist:s.twist*.10,lean:Math.max(.02,s.lean+.07)};if(t<.52)return blendPose(impact,followPose(s),ease(clamp((t-.075)/.445,0,1)));return blendPose(followPose(s),base,ease((t-.52)/.48));}
  if(info.preview&&strokes[info.preview])return blendPose(base,loadPose(strokes[info.preview]),ease(clamp(1-(info.remaining??.5)/.50,0,1)));
+ if(!info.serving){const lunge=actor.motion?.lunge||0,dive=actor.motion?.dive||0,split=actor.motion?.split||0;
+  if(dive>0)return blendPose(base,loadPose(strokes.diveNet),Math.sin(Math.PI*clamp(dive/.72,0,1)));
+  if(lunge>0)return blendPose(base,loadPose(strokes.lungeNet),Math.sin(Math.PI*clamp(lunge/.62,0,1)));
+  if(split>0)return blendPose(base,{...base,off:[-.45,1.01,-.12],lean:.29},Math.sin(Math.PI*clamp(split/.36,0,1)));
+ }
  return base;
 }
 export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
@@ -77,13 +82,13 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  for(const name of tags){const t=motion?.tracks[name];const sample=t?Q().fromArray(t.evaluate(viz.locomotionPhase)):rest[name].rotation.clone();let previous=viz.baseRotations[name];if(!previous)previous=viz.baseRotations[name]=sample.clone();else previous.slerp(sample,1-Math.exp(-Math.max(dt,.016)*16));bones[name].position.copy(rest[name].position);bones[name].quaternion.copy(previous);}
  const target=shotPose(viz,actor,info);viz.pose=viz.pose?blendPose(viz.pose,target,1-Math.exp(-Math.max(dt,.016)*18)):target;
  if(newImpact)viz.pose=target;
- const pose=viz.pose,weight=actor.swing>0||info.preview||info.serving?1:.65;const facingYaw=actor.root.rotation.y,localX=actor.vx*Math.cos(facingYaw)-actor.vz*Math.sin(facingYaw),localForward=-actor.vx*Math.sin(facingYaw)-actor.vz*Math.cos(facingYaw);
+ const pose=viz.pose,weight=actor.swing>0||info.preview||info.serving?1:.65,diveLean=.75*Math.sin(Math.PI*clamp((actor.motion?.dive||0)/.72,0,1));const facingYaw=actor.root.rotation.y,localX=actor.vx*Math.cos(facingYaw)-actor.vz*Math.sin(facingYaw),localForward=-actor.vx*Math.sin(facingYaw)-actor.vz*Math.cos(facingYaw);
  // Core weight shift and upper-body lean are applied from the rest skeleton,
  // never accumulated over previous frames. Player physics supplies root/hip.
  const overhead=(actor.swing>0&&actor.contactPos?.y>1.75)||(['clear','smash','jumpSmash','backhandSmash','drop','backhandDrop'].includes(info.preview));const extension=overhead?.055:info.serving?-.025:-.070;bones.Hips.position.set(rest.Hips.position.x-clamp(localX*.008,-.04,.04),Math.max(.54,actor.body.position.y+extension)/viz.scale,rest.Hips.position.z+clamp(localForward*.007,-.035,.035));
- bones.Hips.quaternion.copy(rest.Hips.rotation).multiply(Q().setFromEuler(new THREE.Euler(-pose.lean*.18-clamp(localForward*.018,-.11,.11),-pose.twist*.18*weight,clamp(localX*.025,-.14,.14))));
- bones.Spine.quaternion.copy(rest.Spine.rotation).multiply(Q().setFromEuler(new THREE.Euler(-pose.lean*.42,-pose.twist*.26*weight,0)));
- bones.Chest.quaternion.copy(rest.Chest.rotation).multiply(Q().setFromEuler(new THREE.Euler(-pose.lean*.58,-pose.twist*.56*weight,0)));
+ bones.Hips.quaternion.copy(rest.Hips.rotation).multiply(Q().setFromEuler(new THREE.Euler(-pose.lean*.18-diveLean*.38-clamp(localForward*.018,-.11,.11),-pose.twist*.18*weight,clamp(localX*.025,-.14,.14))));
+ bones.Spine.quaternion.copy(rest.Spine.rotation).multiply(Q().setFromEuler(new THREE.Euler(-pose.lean*.42-diveLean*.45,-pose.twist*.26*weight,0)));
+ bones.Chest.quaternion.copy(rest.Chest.rotation).multiply(Q().setFromEuler(new THREE.Euler(-pose.lean*.58-diveLean*.55,-pose.twist*.56*weight,0)));
  bones.Neck.quaternion.copy(rest.Neck.rotation).multiply(Q().setFromEuler(new THREE.Euler(0,-(actor.gaze?.yaw||0)*.20,0)));
  bones.Head.quaternion.copy(rest.Head.rotation).multiply(Q().setFromEuler(new THREE.Euler(-(actor.gaze?.pitch||0)*.35,-(actor.gaze?.yaw||0)*.35,0)));
  actor.root.updateMatrixWorld(true);

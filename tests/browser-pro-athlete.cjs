@@ -18,11 +18,11 @@ const root=path.resolve(__dirname,'..');
   assert(vis&&vis.head.every(Number.isFinite)&&vis.feet.flat().every(Number.isFinite),'finite visible model');heightBounds=[Math.min(heightBounds[0],vis.head[1]-vis.hips[1]),Math.max(heightBounds[1],vis.head[1]-vis.hips[1])];
   if(vis.impact&&String(vis.impact.seq)!==lastContact){const impact=vis.impact;lastContact=String(impact.seq);const error=Math.hypot(...impact.racket.map((x,i)=>x-impact.target[i]));assert.equal(impact.age,0,'local impact measured at launch, not follow-through');assert.ok(Math.abs(error-impact.error)<1e-8);contactErrors.push(error);clips.add(impact.stroke);if(contactErrors.length<=3||error>.18){if(error>.18)console.log('CONTACT MISS',impact);await shotImage('contact-'+contactErrors.length);}}
   if(s.phase==='result')break;
-  if(s.phase==='ready'&&s.serverSlot===0&&(serve!==String(sum)||Date.now()-serveAt>1800)){serve=String(sum);serveAt=Date.now();await setKeys([]);await page.keyboard.press(sum%2?'3':'Space');}
+  if(s.phase==='ready'&&s.serverSlot===0&&(serve!==String(sum)||Date.now()-serveAt>1800)){serve=String(sum);serveAt=Date.now();await setKeys([]);await page.keyboard.press(sum%2?'q':'Space');}
   let keys=[];
   if(s.phase==='flight'&&s.flightFrom===1&&s.receiverSlot===0&&s.marker.visible){const state=s.marker.state;if(!colors.has(state)){colors.add(state);console.log('MARKER',state,s.marker.color);await shotImage('marker-'+state);}
    const dx=s.marker.x-a.x,dz=s.marker.z-a.z,dist=Math.hypot(dx,dz);if(Math.abs(dx)>.18)keys.push(dx>0?'d':'a');if(Math.abs(dz)>.18)keys.push(dz>0?'s':'w');if(dist>1.15&&keys.length&&a.energy>35)keys.push('Shift');if(keys.length)moves++;
-   const token=sum+':'+s.rally;if(!colors.has('hit')&&state!=='hit'&&sum<4){/* Observe an unqueued, physically valid contact window. */}else if(shot!==token&&(state==='hit'||dist<.62&&(state==='reach'||state==='wait'||state==='move'))){shot=token;await setKeys([]);await page.keyboard.press(colors.has('hit')?['2','3','6','1','4'][sum%5]:'3');keys=[];}
+   const token=sum+':'+s.rally;if(!colors.has('hit')&&state!=='hit'&&sum<4){/* Observe an unqueued, physically valid contact window. */}else if(shot!==token&&(state==='hit'||dist<.62&&state==='reach')){shot=token;await setKeys([]);await page.keyboard.press(colors.has('hit')?['k','q','6','5','f'][sum%5]:'q');keys=[];}
   }
   await setKeys(keys);await page.waitForTimeout(25);
  }

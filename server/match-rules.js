@@ -6,6 +6,7 @@ export const HIT_ZONE_RADIUS=.60;
 export const GROUND_CONTACT_HEIGHT=2.42;
 export function contactHeight(jumpRemaining=0){return GROUND_CONTACT_HEIGHT+(jumpRemaining>0?Math.sin((1-clamp(jumpRemaining/.62,0,1))*Math.PI)*.57:0);}
 export function withinPhysicalReach(actor,ball,maxY){const lift=Math.max(0,maxY-GROUND_CONTACT_HEIGHT),shoulderY=1.31+lift;return Math.hypot(ball.x-(actor.x+actor.side*.17),ball.y-shoulderY,ball.z-(actor.z-actor.side*.06))<=1.18;}
+export const manualReleaseBuffer=technique=>['lungeNet','diveNet'].includes(technique)?.62:.28;
 export const timingQuality=(t,dist)=>clamp(1-Math.max(0,Math.abs(t-.68)-.14)*1.3-Math.max(0,dist-.58)*.22,0.2,1);
 export function moveActor(p,x,z,dt,speed,mode){
  const dx=x-p.x,dz=z-p.z,dist=Math.hypot(dx,dz),k=dist?Math.min(1,dt*speed/dist):0,ox=p.x,oz=p.z;
@@ -18,9 +19,10 @@ export function contactEligible(actor,f,ball,t,{manual,maxY}){
  return atContactMarker(actor,f)&&delta>=-early&&delta<=late&&ball.z*actor.side>.48&&ball.y>.42&&ball.y<=maxY&&Math.hypot(actor.x-ball.x,actor.z-ball.z)<=1.24&&withinPhysicalReach(actor,ball,maxY);
 }
 // One shared feedback decision. Position alone never claims a valid hit.
-export function markerFeedback({legal=true,incoming=true,selected=true,inside=false,eligible=false,remaining=0,early=.16,late=.24}){
+export function markerFeedback({legal=true,incoming=true,selected=true,inside=false,eligible=false,recovering=false,remaining=0,early=.16,late=.24}){
  if(!legal)return {state:'out',color:0xff6b6b};
  if(!incoming||!selected)return {state:'other',color:0xe19b86};
+ if(recovering)return {state:'recover',color:0xffb347};
  if(eligible)return {state:'hit',color:0x78ff45};
  if(remaining < -late)return {state:'late',color:0xff6b6b};
  if(!inside)return {state:'move',color:0xffd64d};

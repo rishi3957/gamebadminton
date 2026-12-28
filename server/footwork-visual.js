@@ -5,12 +5,24 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>t*t*(3-2*t);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-export function visualFootTarget(previous,{x,z,yaw,vx,vz,side,dt,phase,ground=.075}){
- const speed=Math.hypot(vx,vz),moving=speed>.2,period=1/(1.4+speed*.21);
+// Direction-specific badminton stance and chasse targets are original visual
+// motion only. The body remains facing the net when sidestepping/backpedalling.
+export function athleticStance({x,z,yaw,side,ground=.075,serving=false,split=0,lunge=0}){
+ const spread=serving?.15:.22+Math.min(.064,Math.max(0,split)*.20);
+ const stagger=serving?0:side*.055,rx=Math.cos(yaw),rz=-Math.sin(yaw),fx=-Math.sin(yaw),fz=-Math.cos(yaw);
+ return {x:x+rx*side*spread+fx*stagger,z:z+rz*side*spread+fz*stagger,y:ground};
+}
+export function visualFootTarget(previous,{x,z,yaw,vx,vz,side,dt,phase,ground=.075,athletic=false,serving=false,split=0,lunge=0}){
+ const speed=Math.hypot(vx,vz),moving=speed>.2,lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),along=-vx*Math.sin(yaw)-vz*Math.cos(yaw);
+ const sideShare=speed>.001?Math.abs(lateral)/speed:0,shuffle=athletic&&sideShare>.72;
+ const period=1/(athletic?(shuffle?1.85:1.60)+speed*.25:1.4+speed*.21);
  const spread=.15+(Math.abs(vx)>.65?Math.min(.07,Math.abs(vx)*.012):0);
- const ahead=moving?Math.min(.46,speed*period*.35):0;
  const forward=speed>.001?{x:vx/speed,z:vz/speed}:{x:0,z:0};
- const rest={x:x+Math.cos(yaw)*side*spread,z:z-Math.sin(yaw)*side*spread,y:ground};
+ const rest=athletic?athleticStance({x,z,yaw,side,ground,serving,split,lunge}):{x:x+Math.cos(yaw)*side*spread,z:z-Math.sin(yaw)*side*spread,y:ground};
+ // The leading foot reaches outward on a chasse; the trail follows instead
+ // of taking an equally large crossing stride. Backwards steps stay short.
+ const lead=side*lateral>0,stepFactor=shuffle?(lead?.46:.21):athletic&&along<-.15?.29:.36;
+ const ahead=moving?Math.min(lead&&lunge>0?.52:.46,speed*period*(athletic?stepFactor:.35)):0;
  const goal={x:rest.x+forward.x*ahead,z:rest.z+forward.z*ahead,y:ground};
  const reset=!previous||dist(previous.position,rest)>.66||dist(previous.lastRoot,{x,z})>1.05;
  if(reset)return {phase,position:{...rest},from:{...rest},target:{...goal},lastRoot:{x,z},swing:false};
@@ -23,7 +35,7 @@ export function visualFootTarget(previous,{x,z,yaw,vx,vz,side,dt,phase,ground=.0
  const t=(previous.phase+clamp(dt,0,.05)/period)%1, swing=t>=.48;
  let from=previous.from,target=previous.target,position=previous.position;
  if(swing&&!previous.swing){from={...position};target={...goal};}
- if(swing){const q=(t-.48)/.52,k=smooth(q);position={x:lerp(from.x,target.x,k),z:lerp(from.z,target.z,k),y:ground+Math.sin(Math.PI*q)*Math.min(.19,.065+speed*.018)};}
+ if(swing){const q=(t-.48)/.52,k=smooth(q);position={x:lerp(from.x,target.x,k),z:lerp(from.z,target.z,k),y:ground+Math.sin(Math.PI*q)*(athletic?Math.min(.16,shuffle?.044+speed*.009:.065+speed*.016):Math.min(.19,.065+speed*.018))};}
  else if(previous.swing){position={...target,y:ground};}
  // If a turning sprint outruns the visual foot, gently catch up before the
  // leg reaches its anatomical extension instead of stretching the skeleton.
@@ -48,7 +60,7 @@ export function solveBentLeg(hip,ankle,hint,length=.42){
 // settles down; a moving/overextended athlete resumes ordinary gait.
 export function visualStrokeFootTarget(previous, input){
  const {x,z,yaw,vx,vz,side,dt,phase,ground=.075}=input;
- const rest={x:x+Math.cos(yaw)*side*.15,z:z-Math.sin(yaw)*side*.15,y:ground};
+ const rest=input.athletic?athleticStance(input):{x:x+Math.cos(yaw)*side*.15,z:z-Math.sin(yaw)*side*.15,y:ground};
  if(!previous||Math.hypot(vx,vz)>.65||dist(previous.position,rest)>.47||dist(previous.lastRoot,{x,z})>.55)return visualFootTarget(previous,input);
  const p=previous.position,k=1-Math.exp(-clamp(dt,0,.05)*22);
  const position={x:p.x,z:p.z,y:lerp(p.y,ground,k)};

@@ -27,9 +27,9 @@ if(q.text==='MOVE TO RING'){
  const buf=await page.screenshot();latest=await visiblePositions(buf);
  if(latest){let keys=[];const dx=latest.mx-latest.px,dz=latest.my-latest.py;if(Math.abs(dx)>12)keys.push(dx>0?'d':'a');if(Math.abs(dz)>14)keys.push(dz>0?'s':'w');if(keys.length){moveCount++;console.log('VISIBLE PIXELS',latest,keys);for(const k of keys)await page.keyboard.down(k);await page.waitForTimeout(Math.min(350,Math.max(90,Math.max(Math.abs(dx),Math.abs(dz))*3)));for(const k of keys)await page.keyboard.up(k);}}
 }
-if(q.text==='HIT NOW!'&&!hitTurns.has(turn)&&!success){hitTurns.add(turn);await page.keyboard.press('2');console.log('PRESS 2 FROM VISIBLE HIT NOW',turn,seenWait);await capture(page,'strike-'+turn);}
+if(q.text==='HIT NOW!'&&!hitTurns.has(turn)&&!success){hitTurns.add(turn);await page.keyboard.press('k');console.log('PRESS K FROM VISIBLE HIT NOW',turn,seenWait);await capture(page,'strike-'+turn);}
 if(Number(q.returns)>0)success=true;
-if(q.text==='TOO LATE'&&success&&!latePressed){if(q.meter!=='TOO LATE')throw new Error('Conflicting visible timing meter: '+JSON.stringify(q));latePressed=true;await page.keyboard.press('2');await capture(page,'late');console.log('LATE PRESS FROM VISIBLE TEXT',q);}
+if(q.text==='TOO LATE'&&success&&!latePressed){if(q.meter!=='TOO LATE')throw new Error('Conflicting visible timing meter: '+JSON.stringify(q));latePressed=true;await page.keyboard.press('k');await capture(page,'late');console.log('LATE PRESS FROM VISIBLE TEXT',q);}
 if(success&&latePressed&&moveCount>0&&transitions.includes('IN POSITION')&&q.text==='PRACTICE')break;
 await page.waitForTimeout(25);}
 const final=await state();console.log('CUE ONLY RESULT',JSON.stringify({transitions:[...new Set(transitions)],hitTurns:[...hitTurns],success,latePressed,moveCount,final}));assert.ok(transitions.includes('IN POSITION'),'blue wait was observed');assert.ok(success&&latePressed&&moveCount>0,'visually steered hit and deliberate late press');assert.equal(final.returns,'1','late press must not award return');assert.deepEqual(errors,[]);

@@ -1,4 +1,4 @@
-import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,visualGazeAngles,visualServeArm} from '../server/footwork-visual.js';
+import {athleticStance,visualFootTarget,solveBentLeg,visualStrokeFootTarget,visualGazeAngles,visualServeArm} from '../server/footwork-visual.js';
 import assert from 'node:assert/strict';
 let left=null,right=null,plants=0,lifts=0,phaseDifference=0,previous=null;
 for(let i=0;i<180;i++){const t=i/60,x=t*1.6,z=2,yaw=0,vx=1.6,vz=0,dt=1/60,common={x,z,yaw,vx,vz,dt,ground:.077};
@@ -32,3 +32,14 @@ for(const side of [1,-1]){
  const reach=visualServeArm(shoulder,{x:3,y:2,z:4},{x:-side,y:-.65,z:0});assert(reach.reachLimited);assert(dist(shoulder,reach.wrist)<.55);
 }
 console.log('SERVE HAND PASS: mirrored elbow bend, fixed limb lengths, reachable shuttle and safe reach limit');
+
+const commonAth={x:0,z:3,yaw:0,vx:3,vz:0,dt:1/60,ground:.077,athletic:true};
+const al=athleticStance({...commonAth,side:-1}),ar=athleticStance({...commonAth,side:1});
+assert.ok(Math.abs(ar.x-al.x-.44)<1e-8,'wide athletic ready stance');
+assert.ok(Math.abs(ar.z-al.z)>.09,'staggered ready feet');
+assert.ok(athleticStance({...commonAth,side:1,split:.30}).x>ar.x,'split step widens stance');
+const trail=visualFootTarget(null,{...commonAth,side:-1,phase:0}),lead=visualFootTarget(null,{...commonAth,side:1,phase:.5});
+assert.ok(lead.target.x-lead.position.x>trail.target.x-trail.position.x,'side-step leading foot takes longer reach');
+const reversed=visualFootTarget(null,{...commonAth,vx:-3,side:-1,phase:0}),revTrail=visualFootTarget(null,{...commonAth,vx:-3,side:1,phase:.5});
+assert.ok(reversed.position.x-reversed.target.x>revTrail.position.x-revTrail.target.x,'mirrored leading/trailing foot on reverse');
+console.log('ATHLETIC READY / CHASSE PASS: wide staggered stance, split widening, mirrored lead/trail reach');
