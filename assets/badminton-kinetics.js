@@ -133,3 +133,33 @@ export function sampleBadmintonStroke({type='clear',phase='prep',t=0,base=DEFAUL
  }
  return neutral;
 }
+
+// Only the forehand overhead family can use NTHU's markerless overhead
+// estimates; the researchers did not label smash/clear/drop individually.
+// Preserve authored stroke differences, exact contact endpoints and all
+// planted foot/authoritative physics constraints. Transfer only bounded
+// curvature in wrists, counterbalance and torso from a selected real clip.
+export const isForehandOverhead=type=>['clear','drop','smash','jumpSmash'].includes(type);
+export const recordedOverheadNames=Object.freeze(['overheadControl','overheadFast','overheadLongPrep','overheadHighReach','overheadCompact']);
+const bounded=(v,limit)=>limit*Math.tanh(v/limit);
+function frameAt(clip,index){const f=clip?.frames;if(!Array.isArray(f)||f.length<3)return null;const s=clamp(index,0,f.length-1),i=Math.floor(s),j=Math.min(i+1,f.length-1),k=s-i;if(!f[i]?.slice(0,15).every(Number.isFinite)||f[i].length<15||!f[j]?.slice(0,15).every(Number.isFinite)||f[j].length<15)return null;return f[i].map((n,c)=>n+(f[j][c]-n)*k);}
+export function blendRecordedOverhead(pose,clip,phase,t,gain=1){
+ const o=copy(pose);if(!clip?.phaseLabels?.ready||!clip.phaseLabels.backswing||!clip.phaseLabels.hit||!clip.frames?.length||!Number.isFinite(t)||t<=0||t>=1||!['prep','post'].includes(phase))return o;
+ if(!Number.isFinite(gain))return o;gain=clamp(gain,0,1);
+ const ready=clip.phaseLabels.ready.clipFrame,back=clip.phaseLabels.backswing.clipFrame,contact=clip.phaseLabels.hit.clipFrame,last=clip.frames.length-1;
+ if(![ready,back,contact,last].every(Number.isFinite)||!(ready>=0&&back>ready&&contact>back&&last>contact))return o;
+ const start=phase==='prep'?ready:contact,end=phase==='prep'?contact:last;
+ // Align source labels, rather than treating source frame zero as ready.
+ // The accelerated release maps from source backswing (.51 authored) to hit.
+ const src=phase==='prep'?cubic([0,.51,1],[ready,back,contact],t):start+(end-start)*t;
+ const a=frameAt(clip,start),b=frameAt(clip,end),p=frameAt(clip,src);if(!a||!b||!p)return o;
+ const s=(src-start)/(end-start),d=p.map((x,i)=>x-(a[i]+(b[i]-a[i])*s));
+ const wrist=[.10,.075,.095],off=[.10,.065,.10];
+ for(let i=0;i<3;i++){
+  const shift=bounded(d[6+i]*.56*gain,wrist[i]);o.hand[i]+=shift;o.tip[i]+=shift;
+  o.off[i]+=bounded(d[9+i]*.45*gain,off[i]);
+ }
+ o.twist+=bounded(d[13]*.52*gain,.12);o.lean+=bounded(d[14]*.40*gain,.065);
+ o.hip[1]=clamp(o.hip[1]+bounded(d[12]*.46*gain,.012),-.060,.060);
+ return o;
+}

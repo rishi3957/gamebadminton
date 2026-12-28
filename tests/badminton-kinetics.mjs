@@ -48,3 +48,26 @@ assert.ok(lag.tip[2]>lag.hand[2]+.5&&released.tip[2]<released.hand[2]-.2&&releas
 const bh=sample('backhand','prep',1),fh=sample('forehand','prep',1);assert.ok(bh.hand[0]<-.3&&fh.hand[0]>.3&&bh.roll<0&&fh.roll>0,'independent fore/backhand contact');
 const middle=blendStrokePose(wind,released,.5);assert.ok(dist(middle.hand,middle.tip)>.5,'blend preserves racket guide length');
 console.log('BADMINTON STROKE KINETICS PASS',JSON.stringify({strokes:badmintonStrokeNames.length,samples,minRacket,maxRacket,maxFrameAngle,maxFrameHand}));
+
+// NTHU adapter accepts only optional 15-field clip curvature. The same
+// tests exercise an actual data file when supplied, or a synthetic fallback.
+import fs from 'node:fs';
+import {blendRecordedOverhead,isForehandOverhead,recordedOverheadNames} from '../assets/badminton-kinetics.js';
+const synthetic={phaseLabels:{ready:{clipFrame:0},backswing:{clipFrame:2},hit:{clipFrame:3}},frames:Array.from({length:6},(_,i)=>Array.from({length:15},(_,j)=>j===6?Math.sin(i*Math.PI/3)*.15:j===10?.3*Math.sin(i):0))};
+const file=process.env.ARENA_OVERHEAD_DATA||new URL('../assets/motion/nthu-badminton-motion.json',import.meta.url);
+const real=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')).clips:null;
+if(real)assert.deepEqual(Object.keys(real),recordedOverheadNames);
+let nCurves=0,maxDelta=0,maxSourceVariation=0;
+for(const c of Object.values(real||{synthetic})){
+ for(const type of ['clear','drop','smash','jumpSmash'])for(const phase of ['prep','post'])for(let i=0;i<=60;i++){
+  const t=i/60,p=sample(type,phase,t),q=blendRecordedOverhead(p,c,phase,t);nCurves++;
+  assert.equal(isForehandOverhead(type),true);assert.ok([...fields.flatMap(k=>q[k]),...scalars.map(k=>q[k])].every(Number.isFinite));
+  if(i===0||i===60)assert.deepEqual(q,p,'source blend cannot move exact endpoint');
+  assert.ok(Math.abs(dist(p.hand,p.tip)-dist(q.hand,q.tip))<1e-8,'source blend cannot bend racket');
+  const d=dist(q.hand,p.hand);maxDelta=Math.max(maxDelta,d);assert.ok(d<.16,'bounded recorded wrist curvature');
+ }
+}
+assert.equal(isForehandOverhead('backhandSmash'),false);assert.equal(isForehandOverhead('net'),false);
+assert.ok(maxDelta>.015,'recorded motion actually affects pose');
+if(real){const p=sample('clear','post',.23),a=blendRecordedOverhead(p,real.overheadFast,'post',.23),b=blendRecordedOverhead(p,real.overheadControl,'post',.23);maxSourceVariation=dist(a.hand,b.hand);assert.ok(maxSourceVariation>.01,'recorded variants produce distinct arcs');}
+console.log('OVERHEAD CURVATURE PASS',JSON.stringify({real:!!real,nCurves,maxDelta,maxSourceVariation}));

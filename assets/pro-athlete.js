@@ -4,31 +4,15 @@
 import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {clone} from './vendor/SkeletonUtils.js';
-const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=t=>t*t*(3-2*t);
+import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead} from './badminton-kinetics.js';
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const tags=['Hips','Spine','Chest','Neck','Head','LeftUpperArm','LeftLowerArm','LeftHand','RightUpperArm','RightLowerArm','RightHand','LeftUpperLeg','LeftLowerLeg','LeftFoot','RightUpperLeg','RightLowerLeg','RightFoot'];
 const idle={hand:[.30,1.12,-.39],tip:[.43,1.69,-.58],off:[-.40,1.10,-.22],twist:0,lean:.23};
 const service={hand:[.27,.99,-.30],tip:[.12,1.23,-.79],off:[-.10,1.25,-.29],twist:.18,lean:.08};
-// Position targets are metres in player coordinates, not Euler-only canned
-// rotations. Each clip gets independent loading, contact and recovery paths.
-const strokes={
- clear:{wind:[.37,1.52,.17],tip:[.51,2.12,.43],follow:[.02,1.22,-.44],end:[-.36,1.20,-.74],off:[-.32,1.46,-.22],twist:.65,lean:-.06},
- smash:{wind:[.41,1.55,.23],tip:[.60,2.14,.48],follow:[-.11,.93,-.43],end:[-.50,.73,-.75],off:[-.30,1.54,-.28],twist:.77,lean:-.14},
- jumpSmash:{wind:[.42,1.58,.24],tip:[.63,2.18,.48],follow:[-.10,.94,-.46],end:[-.51,.72,-.76],off:[-.32,1.61,-.29],twist:.85,lean:-.15},
- forehand:{wind:[.43,1.21,.18],tip:[.94,1.39,.30],follow:[.12,1.32,-.42],end:[-.34,1.58,-.64],off:[-.40,1.22,-.15],twist:.52,lean:.06},
- backhand:{wind:[-.10,1.32,.09],tip:[-.58,1.53,.27],follow:[.26,1.39,-.36],end:[.78,1.60,-.55],off:[-.37,1.13,-.08],twist:-.58,lean:.05},
- drive:{wind:[.38,1.23,.08],tip:[.93,1.36,.12],follow:[.12,1.34,-.44],end:[-.36,1.50,-.64],off:[-.35,1.20,-.19],twist:.43,lean:.10},
- drop:{wind:[.37,1.51,.13],tip:[.52,2.03,.41],follow:[.15,1.28,-.37],end:[.06,1.28,-.96],off:[-.27,1.43,-.20],twist:.49,lean:.02},
- backhandSmash:{wind:[-.12,1.55,.12],tip:[-.54,2.00,.20],follow:[.24,1.18,-.38],end:[.72,.96,-.65],off:[-.37,1.20,-.10],twist:-.75,lean:-.04},
- backhandDrop:{wind:[-.12,1.46,.08],tip:[-.54,1.86,.20],follow:[.09,1.31,-.42],end:[.22,1.37,-1.0],off:[-.37,1.12,-.12],twist:-.50,lean:.05},
- net:{wind:[.29,1.08,-.28],tip:[.42,1.38,-.82],follow:[.21,1.15,-.41],end:[.24,1.28,-1.00],off:[-.39,.98,.05],twist:.16,lean:.17},
- lungeNet:{wind:[.31,.99,-.37],tip:[.37,1.25,-.91],follow:[.22,.98,-.47],end:[.25,1.10,-1.08],off:[-.47,1.00,.11],twist:.19,lean:.29},
- diveNet:{wind:[.33,.78,-.45],tip:[.37,1.07,-1.02],follow:[.22,.70,-.52],end:[.26,.83,-1.16],off:[-.39,.80,.20],twist:.23,lean:.38},
- shortServe:{wind:service.hand,tip:service.tip,follow:[.24,1.17,-.39],end:[.08,1.46,-.94],off:service.off,twist:.21,lean:.08},
- flickServe:{wind:service.hand,tip:service.tip,follow:[.27,1.36,-.37],end:[.19,1.80,-.78],off:service.off,twist:.31,lean:.06}
-};
+const supportedStrokes=new Set(badmintonStrokeNames);
 export async function loadProAthlete(){
  const read=async path=>{const r=await fetch(new URL(path,import.meta.url));if(!r.ok)throw Error('Sports motion unavailable');return r.json();};
- const [template,footwork,racket]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/racket-kinetics.json')]);template.sportsMotion={footwork:footwork.clips,racket:racket.clips};return template;
+ const [template,footwork,overhead]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null)]);template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
 }
 function rootless(clip,hips){const q=clip.clone();for(const track of q.tracks){if(track.name==='Hips.position'){for(let i=0;i<track.values.length;i+=3){track.values[i]=hips.x;track.values[i+2]=hips.z;}}}return q;}
 function recolor(mat,color,number){const tint=new THREE.Color(color);const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.clearRect(0,0,128,128);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f4f6e9';x.font='900 67px Arial';x.fillText(number||'07',64,51);x.font='bold 16px Arial';x.fillText('ARENA',64,96);const mark=new THREE.CanvasTexture(c);mark.colorSpace=THREE.SRGBColorSpace;mat=mat.clone();mat.roughness=.83;mat.metalness=0;mat.onBeforeCompile=shader=>{shader.uniforms.arenaKit={value:tint};shader.uniforms.arenaMark={value:mark};shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;').replace('#include <begin_vertex>','#include <begin_vertex>\narenaRest=position;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;uniform vec3 arenaKit;uniform sampler2D arenaMark;').replace('#include <color_fragment>',`#include <color_fragment>
@@ -72,19 +56,6 @@ function contactChain(viz,target,tipHint){const a=viz.bones.RightUpperArm,b=viz.
  for(let n=0;n<24;n++){j[3]=goal.clone();for(let i=2;i>=0;i--)j[i]=j[i+1].clone().add(j[i].clone().sub(j[i+1]).normalize().multiplyScalar(lens[i]));j[0]=root.clone();for(let i=0;i<3;i++)j[i+1]=j[i].clone().add(j[i+1].clone().sub(j[i]).normalize().multiplyScalar(lens[i]));if(j[3].distanceTo(goal)<.002)break;}
  aimBone(a,b,j[1]);aimBone(b,c,j[2]);return j[3];}
 function sampleRecorded(clip,t){if(!clip?.frames?.length)return null;let u=clamp(t,0,1)*(clip.frames.length-1),i=Math.floor(u),j=Math.min(clip.frames.length-1,i+1),k=u-i;return clip.frames[i].map((v,n)=>v+(clip.frames[j][n]-v)*k);}
-function racketClip(viz,type){const clips=viz.sportsMotion?.racket;
- if(['clear','smash','jumpSmash','drop','flickServe'].includes(type))return clips?.overhead;
- if(['backhandSmash','backhand','backhandDrop'].includes(type))return clips?.backhand;
- if(['net','lungeNet','diveNet','shortServe'].includes(type))return clips?.touchFore;return type==='drive'?clips?.touchFore:clips?.forehand;}
-function recordedArc(viz,type,pose,t,section){
- const clip=racketClip(viz,type);if(!clip)return pose;const begin=section==='prep'?0:clip.peak,end=section==='prep'?clip.peak:1;
- const a=sampleRecorded(clip,begin),b=sampleRecorded(clip,end),q=sampleRecorded(clip,begin+(end-begin)*t);
- // Transfer the observed curvature, timing and counterbalance, never the
- // tennis contact point. Authored badminton endpoints and impact IK win.
- const d=q.map((x,i)=>x-(a[i]+(b[i]-a[i])*t)),gain=section==='prep'?.62:.72;
- const h=[6,7,8].map(i=>clamp(d[i]*gain,-.21,.21)),off=[9,10,11].map(i=>clamp(d[i]*.60,-.18,.18));
- return {hand:pose.hand.map((x,i)=>x+h[i]),tip:pose.tip.map((x,i)=>x+h[i]*.86),off:pose.off.map((x,i)=>x+off[i]),twist:pose.twist+clamp(d[13]*.65,-.34,.34),lean:pose.lean+clamp(d[14]*.40,-.18,.18)};
-}
 function sportGait(viz,actor,dt){
  const speed=Math.hypot(actor.vx,actor.vz),yaw=actor.root.rotation.y,lateral=actor.vx*Math.cos(yaw)-actor.vz*Math.sin(yaw),ahead=-actor.vx*Math.sin(yaw)-actor.vz*Math.cos(yaw);
  const name=speed<.25?'ready':Math.abs(lateral)>Math.abs(ahead)*1.08?(lateral<0?'sideLeft':'sideRight'):ahead<0?'backward':'forward',clip=viz.sportsMotion?.footwork?.[name];
@@ -93,19 +64,33 @@ function sportGait(viz,actor,dt){
  const q=sampleRecorded(clip,viz.gaitPhase),alpha=1-Math.exp(-Math.max(.014,dt)*18);
  viz.gaitSample=viz.gaitSample?viz.gaitSample.map((x,i)=>x+(q[i]-x)*alpha):q;return viz.gaitSample;
 }
-function blendPose(a,b,w){const o={};for(const k of ['hand','tip','off'])o[k]=a[k].map((x,i)=>x+(b[k][i]-x)*w);for(const k of ['twist','lean'])o[k]=a[k]+(b[k]-a[k])*w;return o;}
-const loadPose=s=>({hand:s.wind,tip:s.tip,off:s.off,twist:s.twist,lean:s.lean});
-const followPose=s=>({hand:s.follow,tip:s.end,off:[-.35,.98,.06],twist:-s.twist*.46,lean:Math.max(.11,s.lean+.12)});
-function shotPose(viz,actor,info){let base=info.serving?service:idle;const s=strokes[actor.stroke]||strokes.clear;
- if(actor.swing>0){let t=clamp(actor.swingAge/Math.max(.12,actor.strokeDuration),0,1);if(actor.swingMode==='dry'){if(t<.30)return blendPose(base,loadPose(s),ease(t/.30));if(t<.68)return blendPose(loadPose(s),followPose(s),ease((t-.30)/.38));return blendPose(followPose(s),base,ease((t-.68)/.32));}
-  const impact=viz.contactPose&&viz.lastContact===actor.contactPos?viz.contactPose:{...loadPose(s),twist:s.twist*.10,lean:Math.max(.02,s.lean+.07)};if(t<.52){const k=clamp((t-.075)/.445,0,1);return recordedArc(viz,actor.stroke,blendPose(impact,followPose(s),ease(k)),k,'follow');}return blendPose(followPose(s),base,ease((t-.52)/.48));}
- if(info.preview&&strokes[info.preview]){const k=clamp(1-(info.remaining??.5)/.50,0,1);return recordedArc(viz,info.preview,blendPose(base,loadPose(strokes[info.preview]),ease(k)),k,'prep');}
- if(!info.serving){const lunge=actor.motion?.lunge||0,dive=actor.motion?.dive||0,split=actor.motion?.split||0;
-  if(dive>0)return blendPose(base,loadPose(strokes.diveNet),Math.sin(Math.PI*clamp(dive/.72,0,1)));
-  if(lunge>0)return blendPose(base,loadPose(strokes.lungeNet),Math.sin(Math.PI*clamp(lunge/.62,0,1)));
-  if(split>0)return blendPose(base,{...base,off:[-.45,1.01,-.12],lean:.29},Math.sin(Math.PI*clamp(split/.36,0,1)));
+function strokeCurve(viz,type,phase,t,base,impact=null){
+ const p=sampleBadmintonStroke({type,phase,t,base,impact});if(!isForehandOverhead(type)||!viz.overheadClip)return p;
+ const split=.43,section=phase==='dry'?(t<split?'prep':'post'):phase,u=phase==='dry'?(t<split?t/split:(t-split)/(1-split)):t;
+ return blendRecordedOverhead(p,viz.overheadClip,section,u,.85);
+}
+function shotPose(viz,actor,info,newImpact){const base=info.serving?service:idle,type=supportedStrokes.has(actor.stroke)?actor.stroke:'clear';
+ // Cycle real overhead variants only between stroke events; never choose a
+ // different clip in the middle of a swing or assign a source shot label.
+ const overheadActive=(actor.swing>0&&isForehandOverhead(type))||(!info.serving&&isForehandOverhead(info.preview));
+ if(overheadActive&&!viz.overheadActive){const clips=viz.sportsMotion?.overhead;const i=(viz.overheadIndex=(viz.overheadIndex??-1)+1)%recordedOverheadNames.length;viz.overheadSource=recordedOverheadNames[i];viz.overheadClip=clips?.[viz.overheadSource]||null;}
+ viz.overheadActive=overheadActive;
+ if(newImpact)return strokeCurve(viz,type,'prep',1,base);
+ if(actor.swing>0){const t=clamp(actor.swingAge/Math.max(.12,actor.strokeDuration),0,1);
+  if(actor.swingMode==='dry')return strokeCurve(viz,type,'dry',t,base);
+  const impact=viz.contactPose&&viz.lastContact&&actor.contactPos&&viz.lastContact.distanceToSquared(actor.contactPos)<1e-10?viz.contactPose:null;
+  return strokeCurve(viz,type,'post',t,base,impact);
  }
- return base;
+ if(info.preview&&supportedStrokes.has(info.preview)&&!info.serving){
+  const duration=strokePreparationWindow(info.preview),t=clamp(1-(info.remaining??duration)/duration,0,1);
+  return strokeCurve(viz,info.preview,'prep',t,base);
+ }
+ if(!info.serving){const lunge=actor.motion?.lunge||0,dive=actor.motion?.dive||0,split=actor.motion?.split||0;
+  if(dive>0)return blendStrokePose(base,sampleBadmintonStroke({type:'diveNet',phase:'prep',t:.75,base}),Math.sin(Math.PI*clamp(dive/.72,0,1)));
+  if(lunge>0)return blendStrokePose(base,sampleBadmintonStroke({type:'lungeNet',phase:'prep',t:.75,base}),Math.sin(Math.PI*clamp(lunge/.62,0,1)));
+  if(split>0)return blendStrokePose(base,{...base,off:[-.45,1.01,-.12],lean:.29},Math.sin(Math.PI*clamp(split/.36,0,1)));
+ }
+ return strokeBasePose(base);
 }
 export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const newImpact=actor.swing>0&&actor.swingMode==='contact'&&actor.contactPos&&actor.swingAge<.10&&(!viz.lastContact||viz.lastContact.distanceToSquared(actor.contactPos)>1e-10||actor.swingAge<.001&&viz.lastContact!==actor.contactPos);
@@ -116,18 +101,25 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  // Explicit samples keep the visible skeleton stable during idle and motion.
  viz.locomotionPhase=(viz.locomotionPhase+Math.max(0,dt)*(desired==='idle-subtle'?1:clamp(speed/(desired==='walk'?1.5:desired==='jog'?3.4:5.7),.55,1.7)))%(motion?.duration||1);
  for(const name of tags){const t=motion?.tracks[name];const sample=t?Q().fromArray(t.evaluate(viz.locomotionPhase)):rest[name].rotation.clone();let previous=viz.baseRotations[name];if(!previous)previous=viz.baseRotations[name]=sample.clone();else previous.slerp(sample,1-Math.exp(-Math.max(dt,.016)*16));bones[name].position.copy(rest[name].position);bones[name].quaternion.copy(previous);}
- const target=shotPose(viz,actor,info);viz.pose=viz.pose?blendPose(viz.pose,target,1-Math.exp(-Math.max(dt,.016)*18)):target;
+ const target=shotPose(viz,actor,info,newImpact);viz.pose=viz.pose?blendStrokePose(viz.pose,target,1-Math.exp(-Math.max(dt,.016)*(actor.swing>0||info.preview?32:18))):target;
  if(newImpact)viz.pose=target;
  const pose=viz.pose,gait=sportGait(viz,actor,dt),weight=actor.swing>0||info.preview||info.serving?1:.65,diveLean=.75*Math.sin(Math.PI*clamp((actor.motion?.dive||0)/.72,0,1));const facingYaw=actor.root.rotation.y,localX=actor.vx*Math.cos(facingYaw)-actor.vz*Math.sin(facingYaw),localForward=-actor.vx*Math.sin(facingYaw)-actor.vz*Math.cos(facingYaw);
  // Core weight shift and upper-body lean are applied from the rest skeleton,
  // never accumulated over previous frames. Player physics supplies root/hip.
  const overhead=(actor.swing>0&&actor.contactPos?.y>1.75)||(['clear','smash','jumpSmash','backhandSmash','drop','backhandDrop'].includes(info.preview));const extension=overhead?.055:info.serving?-.025:-.070,gaitLift=!newImpact&&actor.swing<=0&&gait?clamp(gait[12]*.60,-.048,.045):0;bones.Hips.position.set(rest.Hips.position.x-clamp(localX*.008,-.04,.04),Math.max(.54,actor.body.position.y+extension+gaitLift)/viz.scale,rest.Hips.position.z+clamp(localForward*.007,-.035,.035));
- bones.Hips.quaternion.copy(rest.Hips.rotation).multiply(Q().setFromEuler(new THREE.Euler(-pose.lean*.18-diveLean*.38-clamp(localForward*.018,-.11,.11)-(actor.swing<=0&&gait?clamp(gait[14]*.22,-.10,.10):0),-pose.twist*.18*weight+(actor.swing<=0&&gait?clamp(gait[13]*.32,-.16,.16):0),clamp(localX*.025,-.14,.14))));
- bones.Spine.quaternion.copy(rest.Spine.rotation).multiply(Q().setFromEuler(new THREE.Euler(-pose.lean*.42-diveLean*.45,-pose.twist*.26*weight,0)));
- bones.Chest.quaternion.copy(rest.Chest.rotation).multiply(Q().setFromEuler(new THREE.Euler(-pose.lean*.58-diveLean*.55,-pose.twist*.56*weight,0)));
+ bones.Hips.quaternion.copy(rest.Hips.rotation).multiply(Q().setFromEuler(new THREE.Euler(-pose.lean*.18-diveLean*.38-clamp(localForward*.018,-.11,.11)-(actor.swing<=0&&gait?clamp(gait[14]*.22,-.10,.10):0),-pose.twist*.18*weight-pose.hipLead+(actor.swing<=0&&gait?clamp(gait[13]*.32,-.16,.16):0),clamp(localX*.025,-.14,.14)+pose.tilt*.22)));
+ bones.Spine.quaternion.copy(rest.Spine.rotation).multiply(Q().setFromEuler(new THREE.Euler(-pose.lean*.42-diveLean*.45,-pose.twist*.26*weight+pose.hipLead*.30,pose.tilt*.28)));
+ bones.Chest.quaternion.copy(rest.Chest.rotation).multiply(Q().setFromEuler(new THREE.Euler(-pose.lean*.58-diveLean*.55,-pose.twist*.56*weight+pose.hipLead*.70,pose.tilt*.50)));
  bones.Neck.quaternion.copy(rest.Neck.rotation).multiply(Q().setFromEuler(new THREE.Euler(0,-(actor.gaze?.yaw||0)*.20,0)));
  bones.Head.quaternion.copy(rest.Head.rotation).multiply(Q().setFromEuler(new THREE.Euler(-(actor.gaze?.pitch||0)*.35,-(actor.gaze?.yaw||0)*.35,0)));
  actor.root.updateMatrixWorld(true);
+ // Visual weight transfer, expressed in actor coordinates and then converted
+ // to the hip parent space. Stay inside the established planted-foot reach;
+ // the existing exact-contact solver owns any additional impact extension.
+ if(!newImpact&&pose.hip.some(n=>Math.abs(n)>.0005)){
+  const parent=bones.Hips.parent,hip=world(bones.Hips),local=actor.root.worldToLocal(hip.clone());local.x+=pose.hip[0]*.52;local.y+=pose.hip[1]*.45;local.z+=pose.hip[2]*.52;
+  bones.Hips.position.copy(parent.worldToLocal(actor.root.localToWorld(local)));actor.root.updateMatrixWorld(true);
+ }
  // At genuine contact, reach through the shoulder and hip instead of
  // stretching the rig. Small weight transfer and extension are bounded;
  // the court-space root and the planted foot targets do not move.
@@ -152,10 +144,18 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const local=a=>actor.root.localToWorld(V(...a));let off=local(pose.off);if(info.serving&&info.shuttle)off=info.shuttle.clone().addScaledVector(forward,-.035);
  const shoulderLeft=world(bones.LeftUpperArm),offHigh=clamp((off.y-shoulderLeft.y+.08)/.38,0,1);armTo(viz,'Left',off,right.clone().multiplyScalar(-(.26+.46*offHigh)).add(V(0,-.95+offHigh*1.14,0)));
  let tip=local(pose.tip),wrist;
- if(newImpact){tip=contactChain(viz,actor.contactPos,tip);wrist=world(bones.RightHand);viz.lastContact=actor.contactPos;viz.contactPose={hand:actor.root.worldToLocal(wrist.clone()).toArray(),tip:actor.root.worldToLocal(tip.clone()).toArray(),off:pose.off.slice(),twist:pose.twist,lean:pose.lean};}
- else{const desiredHand=local(pose.hand),shoulder=world(bones.RightUpperArm),high=clamp((desiredHand.y-shoulder.y+.07)/.38,0,1);wrist=armTo(viz,'Right',desiredHand,right.clone().multiplyScalar(.30+.50*high).add(V(0,-.95+high*1.20,0)));}
- const d=tip.clone().sub(wrist).normalize(),origin=wrist.clone().addScaledVector(d,.04);const origQ=actor.racket.getWorldQuaternion(Q()),origDir=V(0,1,0).applyQuaternion(origQ);const q=Q().setFromUnitVectors(origDir,d).multiply(origQ);viz.racket.position.copy(actor.root.worldToLocal(origin));viz.racket.quaternion.copy(actor.root.getWorldQuaternion(Q()).invert().multiply(q));viz.racket.updateMatrixWorld(true);
- if(newImpact){const tip=viz.racket.localToWorld(V(0,.63,0));viz.impact={seq:(viz.impactSequence=(viz.impactSequence||0)+1),age:actor.swingAge,error:tip.distanceTo(actor.contactPos),target:actor.contactPos.toArray(),racket:tip.toArray(),shoulder:world(bones.RightUpperArm).toArray(),feet:[world(bones.LeftFoot).toArray(),world(bones.RightFoot).toArray()],stroke:actor.stroke};}
+ const desiredHand=local(pose.hand),shoulder=world(bones.RightUpperArm),high=clamp((desiredHand.y-shoulder.y+.07)/.38,0,1);
+ const anatomicalHint=right.clone().multiplyScalar(.30+.50*high).add(V(0,-.95+high*1.20,0));
+ const strokeHint=right.clone().multiplyScalar(pose.elbow[0]).add(V(0,pose.elbow[1],0)).addScaledVector(forward,-pose.elbow[2]);
+ const hint=anatomicalHint.lerp(strokeHint,(actor.swing>0||!!info.preview)?.64:.22);
+ if(newImpact){
+  // Seed the arm with the actual stroke family before the authoritative
+  // contact IK. The solver retains the same lengths and exact ball target.
+  armTo(viz,'Right',desiredHand,hint);tip=contactChain(viz,actor.contactPos,tip);wrist=world(bones.RightHand);viz.lastContact=actor.contactPos;
+  viz.contactPose={...strokeBasePose(pose),hand:actor.root.worldToLocal(wrist.clone()).toArray(),tip:actor.root.worldToLocal(tip.clone()).toArray()};viz.pose=viz.contactPose;
+ }else wrist=armTo(viz,'Right',desiredHand,hint);
+ const d=tip.clone().sub(wrist).normalize(),origin=wrist.clone().addScaledVector(d,.04);const origQ=actor.racket.getWorldQuaternion(Q()),origDir=V(0,1,0).applyQuaternion(origQ);const q=Q().setFromUnitVectors(origDir,d).multiply(origQ).multiply(Q().setFromAxisAngle(V(0,1,0),pose.roll));viz.racket.position.copy(actor.root.worldToLocal(origin));viz.racket.quaternion.copy(actor.root.getWorldQuaternion(Q()).invert().multiply(q));viz.racket.updateMatrixWorld(true);
+ if(newImpact){const tip=viz.racket.localToWorld(V(0,.63,0));viz.impact={seq:(viz.impactSequence=(viz.impactSequence||0)+1),age:actor.swingAge,error:tip.distanceTo(actor.contactPos),target:actor.contactPos.toArray(),racket:tip.toArray(),shoulder:world(bones.RightUpperArm).toArray(),feet:[world(bones.LeftFoot).toArray(),world(bones.RightFoot).toArray()],stroke:actor.stroke,overheadSource:isForehandOverhead(actor.stroke)&&viz.overheadClip?viz.overheadSource:null};}
  // Local contact pose remains attached to the athlete after impact. Never
  // drag the racket toward the old shuttle world position during follow-through.
  if(actor.contactPos&&viz.lastContact&&viz.lastContact.distanceToSquared(actor.contactPos)<1e-10)viz.lastContact=actor.contactPos;
