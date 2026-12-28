@@ -68,7 +68,7 @@ const server=http.createServer((req,res)=>{
   const actual=await page.evaluate(()=>({points:Arena.getStats().points,cues:cueStarts}));assert.equal(actual.cues[0].frequency,420);assert.equal(actual.cues[1].frequency,actual.points[1]>0?220:640);console.log('Actual local match audio API scheduling:',JSON.stringify(actual));
   await page.locator('#pause').tap();await page.locator('#quit').tap();
   await settings();await action('reset-prefs');assert.deepEqual(await state(),prior);
-  assert.equal(await page.locator('[data-pref="cueSound"]').inputValue(),'off');
+  assert.equal(await page.locator('[data-pref="cueSound"]').inputValue(),'on');
   assert.equal(await page.locator('[data-pref="graphics"]').inputValue(),'auto');
   await nav('profile');assert.equal(await page.locator('[data-pref="historyFilter"]').inputValue(),'all');assert.equal(await rows.count(),4);
   assert.deepEqual(errors,[]);

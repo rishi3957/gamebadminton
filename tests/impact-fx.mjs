@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {impactSpec,renderImpactNoise,scheduleImpact} from '../arena-impact-fx.mjs';
+import {impactSpec,renderImpactNoise,scheduleImpact,renderArenaAir} from '../arena-impact-fx.mjs';
 const drop={stroke:'net',speed:55,side:0,serve:false},smash={stroke:'smash',speed:340,side:1,serve:false},floor={reason:'IN',side:1};
 const d=impactSpec('shot',drop,50),s=impactSpec('shot',smash,50),f=impactSpec('land',floor,50);
 assert.ok(s.gain>d.gain&&d.gain>f.gain);
@@ -11,6 +11,12 @@ for(const p of [d,s,f]){
  assert.equal(a.length,Math.ceil(p.duration*48000));assert.equal(Math.abs(a[0]),0);assert.equal(Math.abs(a.at(-1)),0);
  assert.ok(a.some(x=>Math.abs(x)>.1));assert.ok(a.every(x=>Math.abs(x)<=.9&&Number.isFinite(x)));
 }
+const softStep=impactSpec('step',{kind:'step',speed:1,side:0},50),hardStep=impactSpec('step',{kind:'lunge',speed:6,side:0},50);
+assert.ok(hardStep.gain>softStep.gain&&hardStep.duration>softStep.duration&&hardStep.squeak>softStep.squeak);
+assert.equal(impactSpec('step',{kind:'fake',speed:2},50),null);
+assert.ok(impactSpec('shot',{...smash,side:0},50).gain>s.gain);
+const air=renderArenaAir(48000,9);assert.equal(air.length,115200);assert.equal(Math.abs(air[0]),0);assert.ok(Math.abs(air.at(-1))===0&&air.some(x=>Math.abs(x)>.1)&&air.every(x=>Math.abs(x)<=.65));
+assert.deepEqual(air,renderArenaAir(48000,9));
 assert.equal(impactSpec('shot',drop,0),null);
 assert.equal(impactSpec('shot',{stroke:'smash',speed:NaN},100),null);
 assert.equal(impactSpec('land',{},100),null);

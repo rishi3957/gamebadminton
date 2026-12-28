@@ -206,3 +206,36 @@ export function visualServeArm(shoulder,shuttle,hint,upper=.29,lower=.26,hand=.0
  const a=(upper*upper-lower*lower+d*d)/(2*d),b=Math.sqrt(Math.max(0,upper*upper-a*a));
  return {elbow:{x:shoulder.x+dx*a+hx*b,y:shoulder.y+dy*a+hy*b,z:shoulder.z+dz*a+hz*b},wrist:{x:shoulder.x+dx*d,y:shoulder.y+dy*d,z:shoulder.z+dz*d},reachLimited:raw-hand>d+.001};
 }
+
+// A stationary badminton split step is an intentional two-foot takeoff,
+// distinct from the normal single-support chassé. This renderer-only sample
+// leaves the actor's physical root and any return/contact rules untouched.
+export function sampleVisualSplit(remaining){
+ const t=clamp(1-remaining/.36,0,1),takeoff=.18,landing=.70;
+ const air=t>takeoff&&t<landing,u=clamp((t-takeoff)/(landing-takeoff),0,1);
+ const hop=air?.064*Math.sin(Math.PI*u):0;
+ const pre=t<takeoff?.055*Math.sin(Math.PI*t/takeoff):0;
+ const post=t>landing?.055*Math.sin(Math.PI*(t-landing)/(1-landing)):0;
+ return {t,air,spread:smooth(u),hop,body:hop-pre-post};
+}
+export function visualSplitTargets(previous,state,input){
+ const {remaining,x,z,yaw,speed,ground,serving,swinging}=input;
+ const s=sampleVisualSplit(remaining),eligible=remaining>0&&!serving&&!swinging&&speed<.20;
+ if(!state&&eligible&&s.t<.20&&previous?.every(f=>f&&!f.swing)){
+  const from=previous.map(f=>({...f.position})),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+  const target=from.map((p,i)=>{const side=i===0?-1:1,rest=athleticStance({x,z,yaw,side,ground});return {...rest,x:rest.x+rx*side*.084,z:rest.z+rz*side*.084};});
+  state={from,target};
+ }
+ if(!state)return {state:null,targets:null,body:0};
+ // On a directional step or shot during the hop, re-establish support at
+ // the CURRENT foot locations; never reset/snap x/z to a new stance.
+ if(!eligible||remaining<=0){
+  const targets=previous.map(f=>{const p={...f.position,y:ground};return {...f,position:p,from:p,target:p,lastRoot:{x,z},swing:false,plantAge:0,swingAge:0};});
+  return {state:null,targets,body:0};
+ }
+ const targets=previous.map((f,i)=>{
+  const a=state.from[i],b=state.target[i],p={x:lerp(a.x,b.x,s.spread),z:lerp(a.z,b.z,s.spread),y:ground+s.hop};
+  return {...f,position:p,from:a,target:b,lastRoot:{x,z},swing:s.air,plantAge:0,swingAge:s.air?(s.t-.18)*.36:0,swingDuration:.52*.36};
+ });
+ return {state,targets,body:s.body};
+}

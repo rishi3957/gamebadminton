@@ -409,3 +409,114 @@ html,body{width:100%;height:100%;max-width:100%;overflow:hidden;overscroll-behav
 @media(min-width:721px) and (pointer:fine){
  .desktop-immersive .desktop-key-legend>span{display:inline-flex;align-items:center;white-space:nowrap;line-height:1.3}
 }
+
+/* V48 mobile thumb layout: independent court-overlay targets, not control
+   panels. Keep every existing action id/handler and allow open gaps to
+   reach the court camera; only the individual buttons/stick accept input.
+   Portrait: lower primary pair and staggered touch/attack pads.
+   Landscape: separate two-row shot fan, leaving middle court open. */
+body.mobile-ui .mobile-controls,
+body.mobile-ui .left-thumb,body.mobile-ui .right-thumb,
+body.mobile-ui .mob-actions,body.mobile-ui .touch-shots,
+body.mobile-ui .shot-heading,body.mobile-ui .control-head{
+ pointer-events:none;background:transparent;border:0;box-shadow:none
+}
+body.mobile-ui .mobile-controls button,body.mobile-ui #joystick,
+body.mobile-ui .control-head #assist{pointer-events:auto;touch-action:none}
+body.mobile-ui .mobile-controls{align-items:flex-end;justify-content:space-between}
+body.mobile-ui .left-thumb{
+ --joy-size:104px;--act-w:53px;--act-h:34px;--act-gap:5px;
+ position:relative;width:116px;flex:none;height:calc(12px + 2 * var(--act-h) + 2 * var(--act-gap) + var(--joy-size));
+ display:block;padding:0
+}
+body.mobile-ui .left-thumb>.touch-label{position:absolute;top:0;left:0;right:0;margin:0}
+body.mobile-ui .left-thumb #joystick{
+ position:absolute;left:50%;top:calc(12px + var(--act-h) + var(--act-gap));transform:translateX(-50%);
+ width:var(--joy-size);height:var(--joy-size)
+}
+body.mobile-ui .mob-actions{position:absolute;inset:0;display:block;margin:0;width:100%}
+body.mobile-ui .mob-actions .action-touch{
+ position:absolute;width:var(--act-w);min-width:var(--act-w);height:var(--act-h);padding:3px;
+ border-radius:999px;font-size:9px;border:1px solid #acc9d2c4;background:#152d3dbf
+}
+body.mobile-ui #lunge{left:0;top:12px}
+body.mobile-ui #dive{right:0;top:12px}
+body.mobile-ui #sprint{left:0;bottom:0}
+body.mobile-ui #split{right:0;bottom:0}
+body.mobile-ui .right-thumb{
+ --shot-w:65px;--shot-h:61px;--shot-gap:5px;--fan:8px;
+ position:relative;flex:none;width:174px;padding:0
+}
+body.mobile-ui .shot-heading{height:27px;min-height:27px;margin:0 0 5px;display:flex;align-items:center;justify-content:space-between}
+body.mobile-ui .shot-heading .touch-label{color:#e3f3ef;font-size:9px}
+body.mobile-ui .shot-heading .combo-toggle,body.mobile-ui .shot-heading .jump-key{
+ border-radius:999px!important;position:relative;background:#152d3dbf;border:1px solid #acc9d2c4
+}
+body.mobile-ui .shot-heading .combo-toggle[aria-pressed="true"]{background:#b9ed71;color:#172b18}
+body.mobile-ui .touch-shots,body.mobile-ui .touch-shots.serve-state{
+ position:relative;display:block;width:100%;height:calc(3 * var(--shot-h) + 2 * var(--shot-gap));padding:0!important;margin:0
+}
+body.mobile-ui .touch-shots .touch-shot,body.mobile-ui .touch-shots.serve-state .touch-shot{
+ position:absolute;width:var(--shot-w);height:var(--shot-h);border-radius:50%;min-width:0;margin:0;gap:3px;
+ border:1px solid #c2e0e9bd;box-shadow:0 3px 8px #03121d5c;background:radial-gradient(circle at 40% 25%,#315b70d5,#122c3ebd);
+}
+body.mobile-ui .touch-shots .touch-shot strong{font-size:9px;letter-spacing:.1px}
+body.mobile-ui .touch-shots .touch-shot small{font-size:8px;color:#d2e4ea}
+body.mobile-ui .touch-shots .drop,body.mobile-ui .touch-shots .net{background:radial-gradient(circle at 40% 25%,#396f65d9,#153c3bbf);border-color:#a7d9cdbb}
+body.mobile-ui .touch-shots .smash,body.mobile-ui .touch-shots.serve-state .touch-shot:nth-child(2){background:radial-gradient(circle at 40% 25%,#dfff9eed,#83bb48cd);border-color:#dbf5af;color:#182f1a}
+body.mobile-ui .touch-shots .smash small,body.mobile-ui .touch-shots.serve-state .touch-shot:nth-child(2) small{color:#244725}
+body.mobile-ui .touch-shots .touch-shot.chosen,body.mobile-ui .touch-shots .touch-shot:active,body.mobile-ui .mob-actions .action-touch:active{box-shadow:inset 0 0 0 3px #ccff86,0 3px 8px #03121d66}
+body.mobile-ui .touch-shots .drop{right:calc(var(--shot-w) + var(--shot-gap) + 2 * var(--fan));top:0}
+body.mobile-ui .touch-shots .net{right:var(--fan);top:0}
+body.mobile-ui .touch-shots .drive{right:calc(var(--shot-w) + var(--shot-gap) + var(--fan));top:calc(var(--shot-h) + var(--shot-gap))}
+body.mobile-ui .touch-shots .smash{right:0;top:calc(var(--shot-h) + var(--shot-gap))}
+body.mobile-ui .touch-shots .backhand{right:calc(var(--shot-w) + var(--shot-gap));bottom:0;top:auto}
+body.mobile-ui .touch-shots .forehand{right:0;bottom:0;top:auto}
+body.mobile-ui .touch-shots.serve-state .touch-shot:nth-child(n+3){display:none}
+body.mobile-ui .control-head{
+ padding:0;width:54px;max-width:54px;bottom:calc(10px + env(safe-area-inset-bottom));gap:4px
+}
+body.mobile-ui .control-head .statusline{max-width:54px;text-shadow:0 1px 3px #000}
+body.mobile-ui .control-head .assist{
+ min-height:32px;border-radius:999px;background:#132d3bbb;border:1px solid #acc9d2ac;padding:4px 2px;font-size:8px;width:100%
+}
+@media(max-width:360px) and (orientation:portrait){
+ body.mobile-ui .left-thumb{--joy-size:95px;--act-w:50px;--act-h:32px;width:108px}
+ body.mobile-ui .right-thumb{--shot-w:58px;--shot-h:57px;--fan:6px;width:155px}
+}
+body.mobile-landscape .left-thumb{--joy-size:104px;--act-w:53px;--act-h:32px;width:120px}
+body.mobile-landscape .right-thumb{--shot-w:60px;--shot-h:60px;--shot-gap:5px;--fan:5px;width:205px}
+body.mobile-landscape .touch-shots,body.mobile-landscape .touch-shots.serve-state{height:calc(2 * var(--shot-h) + var(--shot-gap))}
+body.mobile-landscape .touch-shots .drop{right:calc(2 * (var(--shot-w) + var(--shot-gap)) + var(--fan));top:0}
+body.mobile-landscape .touch-shots .net{right:calc(var(--shot-w) + var(--shot-gap) + var(--fan));top:0}
+body.mobile-landscape .touch-shots .drive{right:var(--fan);top:0}
+body.mobile-landscape .touch-shots .backhand{right:calc(2 * (var(--shot-w) + var(--shot-gap)));bottom:0;top:auto}
+body.mobile-landscape .touch-shots .forehand{right:calc(var(--shot-w) + var(--shot-gap));bottom:0;top:auto}
+body.mobile-landscape .touch-shots .smash{right:0;bottom:0;top:auto}
+body.mobile-landscape .touch-shots.serve-state .backhand{right:calc(var(--shot-w) + var(--shot-gap))}
+body.mobile-landscape .touch-shots.serve-state .forehand{right:0}
+body.mobile-landscape .control-head{width:130px;max-width:130px;bottom:4px}
+body.mobile-landscape .control-head .statusline{max-width:64px}
+body.mobile-landscape .control-head .assist{width:62px;min-width:62px}
+@media(max-width:660px) and (max-height:360px) and (orientation:landscape){
+ body.mobile-landscape .left-thumb{--joy-size:95px;--act-h:30px;--act-w:51px;width:110px}
+ body.mobile-landscape .right-thumb{--shot-w:60px;--shot-h:60px}
+}
+/* Preserve latched action feedback (including split-step) after touch-up. */
+body.mobile-ui .mob-actions .action-touch.active{
+ background:#b4f476;color:#10201a;border-color:#d7f6ab;box-shadow:0 0 0 2px #d9ff9b66
+}
+/* Keep the earlier portrait paint rules from reinstating a shared panel. */
+body.mobile-ui:not(.mobile-landscape) .control-head{background:transparent;border:0;box-shadow:none;pointer-events:none}
+body.mobile-ui:not(.mobile-landscape) .control-head .assist{min-height:42px}
+body.mobile-ui .right-thumb:has(.serve-state) .shot-heading .touch-label{visibility:hidden}
+body.mobile-landscape .left-thumb{--joy-size:104px;--act-w:58px;--act-h:32px;width:124px}
+body.mobile-landscape .control-head{width:140px;max-width:140px}
+body.mobile-landscape .control-head .assist{width:75px;min-width:75px;min-height:33px}
+/* Serve targets keep their previous larger touch dimensions. */
+body.mobile-ui .touch-shots.serve-state .backhand{height:max(62px,var(--shot-h))}
+body.mobile-ui .touch-shots.serve-state .forehand{height:max(67px,var(--shot-h))}
+body.mobile-landscape .touch-shots.serve-state .backhand{width:65px;height:60px;right:70px}
+body.mobile-landscape .touch-shots.serve-state .forehand{width:65px;height:67px;right:0}
+body.mobile-landscape .control-head{width:145px;max-width:145px}
+body.mobile-landscape .control-head .assist{width:79px;min-width:79px}

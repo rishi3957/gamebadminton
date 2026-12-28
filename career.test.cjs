@@ -131,9 +131,10 @@ assert.equal(e.restorePrefs(storage).cueSound,'on');
 assert.equal(e.restorePrefs(storage).cueVolume,75);
 assert.equal(e.restorePrefs(storage).historyFilter,'cup');
 storage[e.PREF_KEY]=JSON.stringify({cueSound:'invalid',cueVolume:900,historyFilter:'ranked'});
-assert.equal(e.restorePrefs(storage).cueSound,'off');
+assert.equal(e.restorePrefs(storage).cueSound,'on');
 assert.equal(e.restorePrefs(storage).cueVolume,50);
 assert.equal(e.restorePrefs(storage).historyFilter,'all');
+e.savePrefs({...prefs,cueSound:'off',cueVolume:25},storage);assert.equal(e.restorePrefs(storage).cueSound,'off');assert.equal(e.restorePrefs(storage).cueVolume,25);
 console.log('SETTINGS PASS: validated device prefs, exclusive history filters, actual FPS parsing, original cue envelope');
 
 // Pixel clarity must not confuse 100% CSS scale with native Retina density.

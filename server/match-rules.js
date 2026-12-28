@@ -8,6 +8,18 @@ export function contactHeight(jumpRemaining=0){return GROUND_CONTACT_HEIGHT+(jum
 export function withinPhysicalReach(actor,ball,maxY){const lift=Math.max(0,maxY-GROUND_CONTACT_HEIGHT),shoulderY=1.31+lift;return Math.hypot(ball.x-(actor.x+actor.side*.17),ball.y-shoulderY,ball.z-(actor.z-actor.side*.06))<=1.18;}
 export const manualReleaseBuffer=technique=>['lungeNet','diveNet'].includes(technique)?.62:.28;
 export const timingQuality=(t,dist)=>clamp(1-Math.max(0,Math.abs(t-.68)-.14)*1.3-Math.max(0,dist-.58)*.22,0.2,1);
+// Feedback is relative to the actual planned interception, not a universal
+// fraction of a varying flight. A buffered early release is legal but not
+// perfect. Preserve timingQuality/trajectory and contact eligibility.
+export function contactTimingGrade({releaseDelta,contactDelta,markerDistance}){
+ if(![releaseDelta,contactDelta,markerDistance].every(Number.isFinite)||markerDistance<0)return 'GOOD';
+ if(releaseDelta<-.115)return 'EARLY';
+ if(releaseDelta>.115)return 'LATE';
+ if(markerDistance>.46||Math.abs(contactDelta)>.165)return 'STRETCH';
+ if(Math.abs(releaseDelta)<=.055&&Math.abs(contactDelta)<=.075&&markerDistance<=.25)return 'PERFECT';
+ return 'GOOD';
+}
+
 export function moveActor(p,x,z,dt,speed,mode){
  const dx=x-p.x,dz=z-p.z,dist=Math.hypot(dx,dz),k=dist?Math.min(1,dt*speed/dist):0,ox=p.x,oz=p.z;
  p.x=clamp(p.x+dx*k,mode==='doubles'?-3:-2.75,mode==='doubles'?3:2.75);p.z=p.side>0?clamp(p.z+dz*k,.85,6.55):clamp(p.z+dz*k,-6.55,-.85);p.vx=(p.x-ox)/Math.max(dt,.001);p.vz=(p.z-oz)/Math.max(dt,.001);
