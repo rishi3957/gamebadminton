@@ -247,7 +247,7 @@ function click(e){const b=e.target.closest('button');if(!b||b.disabled)return;to
  case 'cup-reset':confirmWithdraw=true;render();root.querySelector('[data-action="cup-cancel"]')?.focus();break;
  case 'cup-cancel':confirmWithdraw=false;render();root.querySelector('[data-action="cup-reset"]')?.focus();break;
  case 'cup-confirm':if(confirmWithdraw&&data.cup?.status==='active'){confirmWithdraw=false;data.cup.status='out';data.cup.abandoned=true;archiveCup(data);persist();notify('Cup abandoned. You can enter a new one.');}break;
- case 'cup-match':if(data.cup?.status==='active'&&!confirmWithdraw){const c=data.cup,m=c.rounds[c.round].find(m=>m.a==='You'||m.b==='You');start({...prefs,mode:'singles',target:c.target||7,games:c.games||1,difficulty:Math.min(3,c.base+c.round),source:'cup',opponent:m.a==='You'?m.b:m.a});}break;
+ case 'cup-match':if(data.cup?.status==='active'&&!confirmWithdraw){const c=data.cup,m=c.rounds[c.round].find(m=>m.a==='You'||m.b==='You');start({...prefs,mode:'singles',target:c.target||7,games:c.games||1,difficulty:Math.min(3,c.base+c.round),source:'cup',venue:c.venue,opponent:m.a==='You'?m.b:m.a});}break;
  }
 }
 function attach(){

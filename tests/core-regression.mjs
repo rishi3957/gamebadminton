@@ -303,3 +303,23 @@ for(const mode of ['singles','doubles']){
  assert(get('callout').textContent.includes('NET FAULT'),'same-half landing reports net fault: '+mode);
  console.log('OWN HALF NET FAULT PASS',{mode,landing:returned.b.toArray(),points:m.state().points});
 }
+
+// City selection is local visual metadata. With identical inputs and seed,
+// all venue choices must produce an identical fixed-step match trajectory.
+function cityTrace(venue,source='cup'){
+ API.startMatch({mode:'singles',target:21,games:3,difficulty:0,footwork:'manual',seed:442,source,venue});
+ const id=API.getVenue().id; m.hit('clear',.58);const trace=[];
+ for(let i=0;i<480;i++){
+  m.update(1/60);
+  if(i%4===0){const s=API.getSnapshot();trace.push([s.tick,s.phase,s.points,s.gamesWon,s.elapsedGame,s.shuttle.position,s.marker,s.actors.map(a=>[a.x,a.z,a.vx,a.vz,a.stroke])]);}
+ }
+ return {id,trace};
+}
+const neutralTrace=cityTrace('centre','quick');
+for(const venue of ['delhi','jakarta','seoul','tokyo']){
+ const themed=cityTrace(venue);assert(themed.id===venue,'local cup city applied');
+ assert(JSON.stringify(themed.trace)===JSON.stringify(neutralTrace.trace),'venue must not alter deterministic play: '+venue);
+}
+assert(cityTrace('tokyo','quick').id==='centre','quick ignores prior cup venue');
+assert(cityTrace('invalid').id==='centre','unknown venue falls back to centre');
+console.log('CITY VENUE PHYSICS INVARIANCE PASS: four city traces, Quick and unknown reset');

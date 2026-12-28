@@ -125,12 +125,28 @@ box(0,2.05,-12.33,21.5,.15,.1,blueLED,endShell);box(0,5.25,-12.29,21.5,.055,.1,l
 box(0,1.04,-12.38,4.5,2.02,.16,M.black,endShell);box(-2.27,1.15,-12.2,.07,2.3,.12,railMat,endShell);box(2.27,1.15,-12.2,.07,2.3,.12,railMat,endShell);
 for(let z of [-8.7,8.7]){box(0,.15,z,8.8,.30,.15,trimMat);box(0,.32,z,8.8,.04,.04,blueLED);}
 // LED panel with original branding
-const sign=document.createElement('canvas');sign.width=1024;sign.height=160;const sx=sign.getContext('2d');sx.fillStyle='#071929';sx.fillRect(0,0,1024,160);sx.fillStyle='#65d9c4';sx.fillRect(0,0,1024,4);sx.fillStyle='#b8f677';sx.font='bold 58px Arial';sx.textAlign='center';sx.fillText('ONLYBADMINTON ARENA',512,79);sx.fillStyle='#bed9e1';sx.font='24px Arial';sx.fillText('CENTRE COURT   •   EVERY RALLY. EVERY RIVAL.',512,125);
+// Only decorative surfaces change. The green playing mat, white lines, net,
+// shuttle, athletes and contact marker keep their original materials.
+const cityVenues={
+ delhi:{city:'Delhi',name:'Riverfront Open',accent:'#f4bc70',secondary:'#65c6bd',sign:'#241e28',colors:[0x263237,0x38566a,0x695545,0x443a32,0x75675d,0x534943,0x5e6771,0x856b50,0xf2bb76,0x4aa8a3,0x394b58,0x6a4b37,0x2c5861,0x535057]},
+ jakarta:{city:'Jakarta',name:'Equator Classic',accent:'#84e5b3',secondary:'#ecaa68',sign:'#112e29',colors:[0x1a342f,0x255b59,0x415b4a,0x213d38,0x4a6256,0x4f6552,0x54746c,0x60776a,0x86e7b0,0xd49654,0x20554b,0x315a56,0x486b46,0x685940]},
+ seoul:{city:'Seoul',name:'Skyline Invitational',accent:'#9eeaff',secondary:'#9a8de2',sign:'#19273d',colors:[0x222e49,0x364c76,0x44516d,0x323d59,0x586784,0x48516b,0x8395a6,0x6b7892,0x8cdef0,0x9f8de3,0x324e6b,0x3a4a76,0x4b5075,0x464568]},
+ tokyo:{city:'Tokyo',name:'Pacific Rally Masters',accent:'#ffc7bb',secondary:'#c96572',sign:'#282035',colors:[0x292b3d,0x493c5d,0x594552,0x3b2c3e,0x544d62,0x765f66,0x88808a,0x887b83,0xeeb4a7,0xc76576,0x4b3349,0x57405c,0x783f50,0x4b4d68]}
+};
+let activeVenue='centre',venueTheme=null,fasciaContext=null,fasciaTexture=null;
+const sign=document.createElement('canvas');sign.width=1024;sign.height=160;const sx=sign.getContext('2d');
+function paintVenueSign(){
+ const t=venueTheme;sx.fillStyle=t?.sign||'#071929';sx.fillRect(0,0,1024,160);sx.fillStyle=t?.secondary||'#65d9c4';sx.fillRect(0,0,1024,4);
+ sx.fillStyle=t?.accent||'#b8f677';sx.font='bold 58px Arial';sx.textAlign='center';
+ if(t)sx.fillText((t.city+' · '+t.name).toUpperCase(),512,79,960);else sx.fillText('ONLYBADMINTON ARENA',512,79);
+ sx.fillStyle='#bed9e1';sx.font='24px Arial';sx.fillText(t?'ONLYBADMINTON ARENA   •   LOCAL CIRCUIT':'CENTRE COURT   •   EVERY RALLY. EVERY RIVAL.',512,125);
+}
+paintVenueSign();
 const tex=new THREE.CanvasTexture(sign);tex.colorSpace=THREE.SRGBColorSpace;mesh(new THREE.PlaneGeometry(10.5,1.64),new THREE.MeshBasicMaterial({map:tex}),0,3.8,-12.13);
 let boardContext=null,boardTexture=null,boardMesh=null,boardKey='';
 if(renderer){const board=document.createElement('canvas');board.width=768;board.height=216;boardContext=board.getContext('2d');boardTexture=new THREE.CanvasTexture(board);boardTexture.colorSpace=THREE.SRGBColorSpace;boardMesh=mesh(new THREE.PlaneGeometry(6,1.69),new THREE.MeshBasicMaterial({map:boardTexture}),0,5.78,-12.10);}
-function paintArenaBoard(){if(!boardContext)return;const k=(mode==='practice'?[practiceReturns,practiceFeeds]:points).join('-')+'-'+gameNumber+'-'+mode;if(k===boardKey)return;boardKey=k;
- const c=boardContext;c.fillStyle='#091c28';c.fillRect(0,0,768,216);c.fillStyle='#7af4bf';c.fillRect(0,0,768,5);c.fillStyle='#3c646e';c.fillRect(368,47,4,130);c.font='800 29px Arial';c.textAlign='center';c.fillStyle='#c6e8df';c.fillText(mode==='practice'?'TRAINING':'CENTRE COURT  /  GAME '+gameNumber,384,34);c.font='800 24px Arial';c.fillStyle='#bff781';c.fillText(mode==='practice'?'RETURNS':'HOME',194,68);c.fillStyle='#f6a988';c.fillText(mode==='practice'?'FEEDS':'AWAY',574,68);c.fillStyle='#f7fbff';c.font='900 104px Arial';c.fillText(mode==='practice'?practiceReturns:points[0],194,173);c.fillText(mode==='practice'?practiceFeeds:points[1],574,173);boardTexture.needsUpdate=true;
+function paintArenaBoard(){if(!boardContext)return;const k=activeVenue+'-'+(mode==='practice'?[practiceReturns,practiceFeeds]:points).join('-')+'-'+gameNumber+'-'+mode;if(k===boardKey)return;boardKey=k;
+ const c=boardContext;c.fillStyle='#091c28';c.fillRect(0,0,768,216);c.fillStyle=venueTheme?.accent||'#7af4bf';c.fillRect(0,0,768,5);c.fillStyle='#3c646e';c.fillRect(368,47,4,130);c.font='800 29px Arial';c.textAlign='center';c.fillStyle='#c6e8df';c.fillText(mode==='practice'?'TRAINING':(venueTheme?.city.toUpperCase()||'CENTRE COURT')+'  /  GAME '+gameNumber,384,34);c.font='800 24px Arial';c.fillStyle='#bff781';c.fillText(mode==='practice'?'RETURNS':'HOME',194,68);c.fillStyle='#f6a988';c.fillText(mode==='practice'?'FEEDS':'AWAY',574,68);c.fillStyle='#f7fbff';c.font='900 104px Arial';c.fillText(mode==='practice'?practiceReturns:points[0],194,173);c.fillText(mode==='practice'?practiceFeeds:points[1],574,173);boardTexture.needsUpdate=true;
 }
 
 // Fine woven mesh: transparent, correctly scaled cord spacing and no bulky
@@ -168,10 +184,8 @@ function batchStatic(parent){
 // a neutral umpire stand. No third-party brand or venue art.
 if(renderer){
  const fascia=document.createElement('canvas');fascia.width=1024;fascia.height=128;
- const context=fascia.getContext('2d');const colors=['#13354b','#0a2630','#163d42','#17232f'];
- const words=['CENTRE COURT','EVERY RALLY','RIVALRY SERIES','MATCH POINT'];
- for(let i=0;i<4;i++){context.fillStyle=colors[i];context.fillRect(i*256,0,256,128);context.fillStyle='#c4e6e9';context.textAlign='center';context.font='bold 25px Arial';context.fillText(words[i],i*256+128,57);context.font='16px Arial';context.fillStyle='#bce86d';context.fillText('ONLYBADMINTON',i*256+128,86);}
- const banner=new THREE.CanvasTexture(fascia);banner.colorSpace=THREE.SRGBColorSpace;const bm=new THREE.MeshBasicMaterial({map:banner});
+ fasciaContext=fascia.getContext('2d');paintVenueFascia();
+ const banner=fasciaTexture=new THREE.CanvasTexture(fascia);banner.colorSpace=THREE.SRGBColorSpace;const bm=new THREE.MeshBasicMaterial({map:banner});
  for(const side of [-1,1]){
   const panel=mesh(new THREE.PlaneGeometry(14.0,.64),bm,4.49*side,.40,0);panel.rotation.y=-side*Math.PI/2;
  }
@@ -199,10 +213,37 @@ batchStatic(scene);
 // Venue geometry is diffuse and stationary. Use the lighter diffuse lighting
 // path for the venue only; the skinned athletes, racket, shuttle and all contact
 // markers retain their exact original materials and physical behavior.
+const venueMaterials=new Map();
 if(renderer&&!new URLSearchParams(location.search).has('legacyLighting')){
- const venueMaterials=new Map();
  scene.traverse(o=>{if(!o.isMesh||!o.material?.isMeshStandardMaterial)return;const src=o.material;let dst=venueMaterials.get(src);if(!dst){dst=new THREE.MeshLambertMaterial({name:src.name,color:src.color.clone(),map:src.map,vertexColors:src.vertexColors,side:src.side,transparent:src.transparent,opacity:src.opacity,depthWrite:src.depthWrite,alphaTest:src.alphaTest,fog:src.fog});venueMaterials.set(src,dst);}o.material=dst;});
 }
+// Reuse material instances already assigned to the batched meshes. No extra
+// meshes, textures, draw calls, lights or shaders are created for a city.
+const decorativeMaterials=[M.floor,M.outer,M.stand,trimMat,acoustic,concrete,railMat,plaster,led,blueLED,...seatColors].map(m=>venueMaterials.get(m)||m);
+const centreColors=decorativeMaterials.map(m=>m.color.getHex());venueMaterials.clear();
+function paintVenueFascia(){
+ const c=fasciaContext;if(!c)return;const t=venueTheme;
+ const colors=t?[t.sign,t.sign,t.sign,t.sign]:['#13354b','#0a2630','#163d42','#17232f'];
+ const words=t?[t.city.toUpperCase(),t.name.toUpperCase(),'LOCAL CIRCUIT','MATCH POINT']:['CENTRE COURT','EVERY RALLY','RIVALRY SERIES','MATCH POINT'];
+ for(let i=0;i<4;i++){const x=i*256;c.fillStyle=colors[i];c.fillRect(x,0,256,128);
+  if(t){c.fillStyle=t.secondary;c.fillRect(x,0,256,5);c.fillRect(x+4,108,248,3);c.fillStyle=t.accent;c.fillRect(x+12,18,30,3);c.fillRect(x+214,18,30,3);}
+  c.fillStyle=t?.accent||'#c4e6e9';c.textAlign='center';c.font='bold 25px Arial';if(t)c.fillText(words[i],x+128,57,232);else c.fillText(words[i],x+128,57);c.font='16px Arial';c.fillStyle=t?'#f0f0ea':'#bce86d';c.fillText('ONLYBADMINTON',x+128,86);
+ }
+}
+function setVenue(id){
+ const next=Object.hasOwn(cityVenues,id)?id:'centre';if(next===activeVenue)return;
+ activeVenue=next;venueTheme=cityVenues[next]||null;
+ if(renderer){
+  decorativeMaterials.forEach((m,i)=>m.color.setHex(venueTheme?.colors[i]??centreColors[i]));
+  paintVenueSign();tex.needsUpdate=true;paintVenueFascia();if(fasciaTexture)fasciaTexture.needsUpdate=true;
+ }
+ // Lite keeps the original simplified court and explicitly labels the city;
+ // changing the selection invalidates the cached backdrop.
+ backgroundKey='';
+ canvas.setAttribute('aria-label',venueTheme?(renderer?'3D':'Lite')+' badminton court • '+venueTheme.city+', '+venueTheme.name:'3D badminton court');
+ boardKey='';
+}
+function venueInfo(){return {id:activeVenue,city:venueTheme?.city||null,name:venueTheme?.name||'Centre Court',visual:renderer?'3d':'lite'};}
 function flatDisc(r,m){const ob=mesh(new THREE.CircleGeometry(r,32),m,0,.055,0);ob.rotation.x=-Math.PI/2;return ob;}
 function segment(p,a,b,ra,rb,m){let len=a.distanceTo(b);let ob=mesh(new THREE.CylinderGeometry(rb,ra,len,10),m,0,0,0,p);ob.position.copy(a).add(b).multiplyScalar(.5);ob.quaternion.setFromUnitVectors(v(0,1,0),b.clone().sub(a).normalize());return ob;}
 // Original parametric athlete anatomy. Elliptical cross sections with
@@ -477,7 +518,7 @@ $('lessonSkip').onclick=()=>{stopLesson();pointTimer=.6;};
 $('lessonFinish').onclick=()=>{stopLesson();menu();};
 function ready(){phase='ready';flight=null;$('flightMetrics').textContent='SHUTTLE —';activeCharge=null;meter('READY',.58,null,'Reach the ring • time your hit');queued=null;rally=0;if(mode==='practice')server=1;pointTimer=humanServing()?0:.95;resetPositions();if(bhMode)setBackhandMode(false);positionBird();score();message(humanServing()?(mobileUI?'Your serve • choose Short or Flick':'Your serve • left click short / right click long'):server===0&&mode==='doubles'?'Partner is serving…':mode==='practice'?'New feed • get ready':'Rival is serving…');hud(humanServing()?'YOUR SERVE':server===0?'PARTNER SERVE':'RECEIVE','Get ready');setFormation('SERVICE POSITION');}
 function begin(){if(renderer&&proModelStatus!=='ready'){message(proModelStatus==='error'?'Athlete model unavailable • retry':'Loading athlete model…');return;}guidedLesson=guidedRequested&&selectedMode==='practice'?{step:0,distance:0,key:''}:null;guidedRequested=false;paintLesson(true);$('onlineResultStatus').hidden=true;elapsedGame=0;lastMotionPaint=-1;simulationAccumulator=0;simulationTick=0;clock=0;manualUntil=0;sprintCooldown=splitCooldown=lungeCooldown=diveCooldown=0;gameRngState=requestedSeed==null?0:(requestedSeed>>>0)||0x9e3779b9;matchStartedAt=Date.now();matchId=String(matchStartedAt)+'-'+Math.random().toString(36).slice(2,8);drillStreak=drillBest=drillFaults=0;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;rightServer=[human,cpu];lastTeamReceiver=null;server=0;best=longest=rally=totalHits=partnerHits=practiceReturns=practiceFeeds=0;paused=false;clearMovement();target=+$('target').value;difficulty=+$('difficulty').value;gamesMax=+$('games').value;cameraMode=$('cameraMode').value;viewYaw=0;viewTilt=0;cameraZoom=1;setMode(selectedMode);setStamina(100);for(const c of remoteControls.values()){c.energy=100;c.hits=0;c.topSmash=0;c.shot=null;c.x=c.z=0;c.at=-Infinity;c.boostUntil=c.boostCooldown=c.jumpUntil=c.lungeUntil=c.lungeCooldown=c.manualUntil=0;}resize();$('setup').classList.add('hidden');$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');ready();arenaEmit('matchStart',arenaStats());}
-function menu(){stopLesson();if(network){window.ArenaMultiplayer?.leave();disconnectNetwork();}clearMovement();paused=false;phase='menu';flight=null;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;rightServer=[human,cpu];lastTeamReceiver=null;server=0;best=rally=0;setStamina(100);setMode(selectedMode);resetPositions();positionBird();score();$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');$('setup').classList.remove('hidden');hud('WAITING TO START','Choose a mode to begin');message('Ready to play?');arenaEmit('menu',arenaStats());}
+function menu(){setVenue('centre');stopLesson();if(network){window.ArenaMultiplayer?.leave();disconnectNetwork();}clearMovement();paused=false;phase='menu';flight=null;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;rightServer=[human,cpu];lastTeamReceiver=null;server=0;best=rally=0;setStamina(100);setMode(selectedMode);resetPositions();positionBird();score();$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');$('setup').classList.remove('hidden');hud('WAITING TO START','Choose a mode to begin');message('Ready to play?');arenaEmit('menu',arenaStats());}
 function finishPoint(winner,reason){
  if(phase!=='flight')return;clearMovement();longest=Math.max(longest,rally);flight=null;queued=null;marker.visible=markerFill.visible=false;phase='point';pointTimer=1.25;
  if(mode==='practice'){if(winner===0){practiceReturns++;lessonReturn();drillStreak++;drillBest=Math.max(drillBest,drillStreak);}else{drillFaults++;drillStreak=0;}document.querySelectorAll('.shot,.touch-shot').forEach(b=>b.classList.remove('chosen'));message(winner===0?'DRILL • successful return':'DRILL • next feed');hud('PRACTICE','Returns '+practiceReturns+' / '+practiceFeeds);server=1;score();arenaEmit('drillUpdate',arenaStats());return;}
@@ -901,8 +942,8 @@ function drawSoftware(){
   for(let i=0;i<5;i++){let x=-1.8+i*.9;line([x,0,-12.52],[x,1.95,-12.52],'#203d49',1);}
   let signPts=[[-5.7,4.35,-12.5],[5.7,4.35,-12.5],[5.7,2.60,-12.5],[-5.7,2.60,-12.5]].map(P);poly(signPts,'#081a29','#6b9aa9',1.4);
   line([-5.6,4.27,-12.49],[5.6,4.27,-12.49],'#aaf17a',2);
-  let center=project(0,3.55,-12.45),sp=Math.max(9,scaleAt(0,3,-12.5)*.51);ctx.fillStyle='#c9fc8b';ctx.font='900 '+sp+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('ONLYBADMINTON ARENA',center[0],center[1]);
-  const sub=project(0,2.95,-12.45);ctx.fillStyle='#a5d0da';ctx.font='700 '+Math.max(7,sp*.37)+'px system-ui';ctx.fillText('CENTRE COURT  /  NIGHT SESSION',sub[0],sub[1]);
+  let center=project(0,3.55,-12.45),sp=Math.max(9,scaleAt(0,3,-12.5)*.51);ctx.fillStyle='#c9fc8b';ctx.font='900 '+sp+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(venueTheme?venueTheme.city.toUpperCase()+' • LITE':'ONLYBADMINTON ARENA',center[0],center[1]);
+  const sub=project(0,2.95,-12.45);ctx.fillStyle='#a5d0da';ctx.font='700 '+Math.max(venueTheme?9:7,sp*.37)+'px system-ui';ctx.fillText(venueTheme?(venueTheme.city+' · '+venueTheme.name).toUpperCase():'CENTRE COURT  /  NIGHT SESSION',sub[0],sub[1]);
   // Stadium lights: soft light spill plus bright fixtures, baked into backdrop.
   for(let side of [-1,1])for(let n=0;n<5;n++){
    const lp=project(side*5.2,6.6,-10+n*4.4);const radius=Math.max(12,scaleAt(side*5.2,6.6,-10+n*4.4)*1.1);const glow=ctx.createRadialGradient(lp[0],lp[1],1,lp[0],lp[1],radius);glow.addColorStop(0,'#e7ffff80');glow.addColorStop(.32,'#b3efff3b');glow.addColorStop(1,'#94d9ff00');ctx.fillStyle=glow;ctx.fillRect(lp[0]-radius,lp[1]-radius,radius*2,radius*2);
@@ -1230,6 +1271,7 @@ inputResetters.add(()=>{cameraTouch=null;cameraPointer=null;mouseGesture=null;})
 function arenaStats(){return {matchId,mode,difficulty,target,games:gamesMax,gameNumber,points:[...points],gamesWon:[...gamesWon],gameScores:gameScores.map(x=>[...x]),courtEnd,won:gamesWon[0]>gamesWon[1],totalHits,partnerHits,longestRally:longest,topSmash:Math.round(best),practiceFeeds,practiceReturns,drill:drillKind,drillStreak,drillBest,drillFaults,durationMs:Math.max(0,Date.now()-matchStartedAt),phase};}
 function startExternalMatch(o={}){
  if(renderer&&proModelStatus!=='ready'){message(proModelStatus==='error'?'Athlete model did not load • retry':'Loading athlete model…');return false;}
+ setVenue(o.source==='cup'&&!o.multiplayer&&!network&&o.mode==='singles'?o.venue:'centre');
  guidedRequested=o.guided===true&&o.mode==='practice'&&!o.multiplayer;
  if(o.graphics)setGraphicsQuality(o.graphics);
  requestedSeed=Number.isSafeInteger(o.seed)&&o.seed>=0&&o.seed<=0xffffffff?o.seed>>>0:null;
@@ -1356,7 +1398,7 @@ function setCosmetics(o={}){
  if(cosmeticHex(human.cosmeticRacket))human.racketMaterial.color.set(human.cosmeticRacket);
  applyProAppearance();return true;
 }
-const ArenaAPI={version:1,getGaitQA:()=>gaitQAEnabled?{ticks:gaitQATicks.slice(),renders:gaitQARenders.slice()}:null,setGaitQAStage:stage=>{if(gaitQAEnabled)gaitQAStage=String(stage);},resetGaitQA:()=>{if(gaitQAEnabled){gaitQAStage='idle';gaitQALastTick=-1;gaitQATicks.length=gaitQARenders.length=0;}},getGroundShadowProfile:()=>profileEnabled?players.map(p=>({visible:!!p.groundShadow?.plane.visible,stats:p.groundShadow?.stats??null})):null,drawLiteDiagnostic:()=>{if(profileEnabled&&!renderer){drawSoftware();return true;}return false;},getCameraProfile:()=>{if(!profileEnabled)return null;const rect=stage.getBoundingClientRect(),proj=o=>{const p=o.project(camera);return [(rect.left+(p.x+1)*rect.width/2)/innerWidth,(rect.top+(1-p.y)*rect.height/2)/innerHeight,p.z];};return {viewport:[innerWidth,innerHeight],stage:[rect.left,rect.top,rect.width,rect.height],mode:cameraMode,position:camera.position.toArray(),look:cameraLook.toArray(),fov:camera.fov,compactMarkerPitch,head:human.pro?proj(human.pro.bones.Head.getWorldPosition(v())):null,feet:human.pro?['LeftFoot','RightFoot'].map(n=>proj(human.pro.bones[n].getWorldPosition(v()))):null,net:proj(v(0,1.53,0)),shuttle:proj(shuttle.position.clone()),shuttleWorld:shuttle.position.toArray(),marker:marker.visible?proj(marker.position.clone()):null,markerState:markerFeedbackState,nearCorners:[proj(v(-3.05,0,6.7)),proj(v(3.05,0,6.7))]};},getRenderProfile:()=>profileEnabled?frameProfiles.slice():null,resetRenderProfile:()=>{if(profileEnabled)frameProfiles.length=0;},getTutorial:()=>guidedLesson?{step:guidedLesson.step,distance:guidedLesson.distance,returns:practiceReturns}:null,getGraphics:()=>({mode:qualityMode,scale:renderScale,webgl:!!renderer,modelStatus:proModelStatus,cameraZoom,trailPoints:shuttleTrail.length,fallbackReason:renderer?null:useLite?'selected':'unavailable'}),setGraphicsQuality,startMatch:startExternalMatch,on(name,fn){if(typeof fn!=='function')return()=>{};if(!arenaListeners.has(name))arenaListeners.set(name,new Set());arenaListeners.get(name).add(fn);return()=>arenaListeners.get(name)?.delete(fn);},getStats:arenaStats,getVisualStats:()=>players.map(p=>p.pro?{label:p.label,head:p.pro.bones.Head.getWorldPosition(v()).toArray(),hips:p.pro.bones.Hips.getWorldPosition(v()).toArray(),shoulder:p.pro.bones.RightUpperArm.getWorldPosition(v()).toArray(),legRoots:['LeftUpperLeg','RightUpperLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),knees:['LeftLowerLeg','RightLowerLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),hands:['LeftHand','RightHand'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),elbows:['LeftLowerArm','RightLowerArm'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),feet:['LeftFoot','RightFoot'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),footTargets:p.footTargets?.map(f=>f?{swing:f.swing,position:[f.position.x,f.position.y,f.position.z]}:null)??null,racket:p.pro.racket.localToWorld(v(0,.63,0)).toArray(),contact:p.contactPos?.toArray()??null,stroke:p.stroke,swing:p.swing,swingAge:p.swingAge,swingMode:p.swingMode,impact:p.pro.impact??null,reach:p.pro.reachVisual??null}:null),getCosmeticCapabilities,getSnapshot:arenaSnapshot,isPaused:()=>paused,getReplayVisual,renderReplayVisual,setCosmetics,drawAvatarPreview,openMenu:menu,connectNetwork,receiveInput,applySnapshot,disconnectNetwork,setNetworkConnected};
+const ArenaAPI={version:1,getVenue:venueInfo,getGaitQA:()=>gaitQAEnabled?{ticks:gaitQATicks.slice(),renders:gaitQARenders.slice()}:null,setGaitQAStage:stage=>{if(gaitQAEnabled)gaitQAStage=String(stage);},resetGaitQA:()=>{if(gaitQAEnabled){gaitQAStage='idle';gaitQALastTick=-1;gaitQATicks.length=gaitQARenders.length=0;}},getGroundShadowProfile:()=>profileEnabled?players.map(p=>({visible:!!p.groundShadow?.plane.visible,stats:p.groundShadow?.stats??null})):null,drawLiteDiagnostic:()=>{if(profileEnabled&&!renderer){drawSoftware();return true;}return false;},getCameraProfile:()=>{if(!profileEnabled)return null;const rect=stage.getBoundingClientRect(),proj=o=>{const p=o.project(camera);return [(rect.left+(p.x+1)*rect.width/2)/innerWidth,(rect.top+(1-p.y)*rect.height/2)/innerHeight,p.z];};return {viewport:[innerWidth,innerHeight],stage:[rect.left,rect.top,rect.width,rect.height],mode:cameraMode,position:camera.position.toArray(),look:cameraLook.toArray(),fov:camera.fov,compactMarkerPitch,head:human.pro?proj(human.pro.bones.Head.getWorldPosition(v())):null,feet:human.pro?['LeftFoot','RightFoot'].map(n=>proj(human.pro.bones[n].getWorldPosition(v()))):null,net:proj(v(0,1.53,0)),shuttle:proj(shuttle.position.clone()),shuttleWorld:shuttle.position.toArray(),marker:marker.visible?proj(marker.position.clone()):null,markerState:markerFeedbackState,nearCorners:[proj(v(-3.05,0,6.7)),proj(v(3.05,0,6.7))]};},getRenderProfile:()=>profileEnabled?frameProfiles.slice():null,resetRenderProfile:()=>{if(profileEnabled)frameProfiles.length=0;},getTutorial:()=>guidedLesson?{step:guidedLesson.step,distance:guidedLesson.distance,returns:practiceReturns}:null,getGraphics:()=>({mode:qualityMode,scale:renderScale,webgl:!!renderer,modelStatus:proModelStatus,cameraZoom,trailPoints:shuttleTrail.length,fallbackReason:renderer?null:useLite?'selected':'unavailable'}),setGraphicsQuality,startMatch:startExternalMatch,on(name,fn){if(typeof fn!=='function')return()=>{};if(!arenaListeners.has(name))arenaListeners.set(name,new Set());arenaListeners.get(name).add(fn);return()=>arenaListeners.get(name)?.delete(fn);},getStats:arenaStats,getVisualStats:()=>players.map(p=>p.pro?{label:p.label,head:p.pro.bones.Head.getWorldPosition(v()).toArray(),hips:p.pro.bones.Hips.getWorldPosition(v()).toArray(),shoulder:p.pro.bones.RightUpperArm.getWorldPosition(v()).toArray(),legRoots:['LeftUpperLeg','RightUpperLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),knees:['LeftLowerLeg','RightLowerLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),hands:['LeftHand','RightHand'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),elbows:['LeftLowerArm','RightLowerArm'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),feet:['LeftFoot','RightFoot'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),footTargets:p.footTargets?.map(f=>f?{swing:f.swing,position:[f.position.x,f.position.y,f.position.z]}:null)??null,racket:p.pro.racket.localToWorld(v(0,.63,0)).toArray(),contact:p.contactPos?.toArray()??null,stroke:p.stroke,swing:p.swing,swingAge:p.swingAge,swingMode:p.swingMode,impact:p.pro.impact??null,reach:p.pro.reachVisual??null}:null),getCosmeticCapabilities,getSnapshot:arenaSnapshot,isPaused:()=>paused,getReplayVisual,renderReplayVisual,setCosmetics,drawAvatarPreview,openMenu:menu,connectNetwork,receiveInput,applySnapshot,disconnectNetwork,setNetworkConnected};
 if(typeof window!=='undefined'){window.Arena=ArenaAPI;try{window.dispatchEvent(new CustomEvent('arena-ready',{detail:ArenaAPI}));}catch{}}
 
 menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimationFrame(tick);
