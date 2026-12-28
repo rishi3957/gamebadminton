@@ -1,0 +1,132 @@
+/* Original Arena V52 performance-kit and human material shading.
+ * All rest positions, vertex weights, original CC0 skin/cloth textures and
+ * skeletal clips stay intact. No external art, geometric changes, or pose
+ * logic; shaders are shared per material class across both athletes. */
+import * as THREE from '../three.module.min.js';
+let irisTexture=null;
+function originalIris(){
+ if(irisTexture)return irisTexture;
+ const N=256,pixels=new Uint8Array(N*N*4);
+ const sat=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=sat(x);return x*x*(3-2*x);};
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+  const x=(i+.5-N*.5)/(N*.5),y=(j+.5-N*.5)/(N*.5),r=Math.hypot(x,y),a=Math.atan2(y,x);
+  const fibers=.5+.23*Math.sin(a*43+r*19+Math.sin(a*9)*1.4)+.14*Math.sin(a*79-r*11)+.08*Math.sin(a*131+r*43);
+  const rings=.5+.5*Math.sin(r*41+Math.sin(a*13)*1.2),pupil=smooth((r-.255)/.065),limb=.32+.68*smooth((1-r)/.16),collarette=.7+.3*Math.sin((r-.28)*8.7);
+  const f=sat(fibers)*.76+rings*.24,lum=(.35+.65*f)*limb*collarette,k=(j*N+i)*4;
+  pixels[k]=Math.round((8+(142*lum-8)*pupil));pixels[k+1]=Math.round(5+(91*lum-5)*pupil);pixels[k+2]=Math.round(4+(46*lum-4)*pupil);pixels[k+3]=255;
+ }
+ irisTexture=new THREE.DataTexture(pixels,N,N,THREE.RGBAFormat);irisTexture.colorSpace=THREE.SRGBColorSpace;irisTexture.wrapS=irisTexture.wrapT=THREE.ClampToEdgeWrapping;irisTexture.magFilter=THREE.LinearFilter;irisTexture.minFilter=THREE.LinearMipmapLinearFilter;irisTexture.generateMipmaps=true;irisTexture.needsUpdate=true;return irisTexture;
+}
+function wordmark(number){
+ const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.clearRect(0,0,512,512);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f1f6ec';x.font='900 284px Arial';x.fillText(number||'07',256,211);x.font='bold 59px Arial';x.letterSpacing='4px';x.fillText('ARENA',256,423);
+ const mark=new THREE.CanvasTexture(c);mark.colorSpace=THREE.SRGBColorSpace;mark.anisotropy=4;return mark;
+}
+const skinKinds=new Set(['ArenaSkin','ArenaSkinHead','ArenaSkinPalm']);
+const bodyFor=(kind)=>kind==='ArenaJersey'?`
+  // Tailored, independently authored moisture-wicking kit. Preserve the
+  // original normal map and seam shading but neutralize source chest mark.
+  float lum=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+  float front=smoothstep(.025,.065,arenaRest.z);
+  float chest=front*(1.-smoothstep(.121,.159,abs(arenaRest.x)))*smoothstep(1.02,1.075,arenaRest.y)*(1.-smoothstep(1.39,1.44,arenaRest.y));
+  lum=mix(lum,.58,chest);
+  vec3 kit=arenaKit*(.58+.42*clamp(lum*1.45,0.,1.));
+  float edge=abs(arenaRest.x),side=smoothstep(.125,.205,edge)*(1.-smoothstep(1.34,1.43,arenaRest.y));
+  float yokeLine=1.42-edge*.35;
+  float yoke=smoothstep(yokeLine-.005,yokeLine+.015,arenaRest.y)*smoothstep(.035,.11,edge);
+  float seam=(1.-smoothstep(.002,.006,abs(arenaRest.y-yokeLine)))*smoothstep(.055,.11,edge);
+  float sideLine=(1.-smoothstep(.0025,.007,abs(edge-(.145+.018*(arenaRest.y-1.10)))))*(1.-smoothstep(1.33,1.43,arenaRest.y));
+  float ribDist=length(vec2(arenaRest.x,(arenaRest.y-1.488)*.60));
+  float neckRib=(1.-smoothstep(.070,.085,ribDist))*smoothstep(1.39,1.47,arenaRest.y);
+  float weave=arenaWeave(arenaRest.xy+arenaRest.zy*.23,780.);
+  vec3 dark=kit*.57+vec3(.012,.018,.019);
+  kit=mix(kit,dark,clamp(side*.72+yoke*.51+neckRib*.65,0.,.84));
+  kit*=1.+weave*.050;
+  kit=mix(kit,kit*.35+vec3(.040,.060,.061),clamp(seam*.67+sideLine*.47,0.,.80));
+  // Small original chest mark, plus full-size separate back number.
+  float chestBar=(1.-smoothstep(.002,.004,abs(arenaRest.y-1.332)))*smoothstep(.055,.060,arenaRest.x)*(1.-smoothstep(.096,.101,arenaRest.x))*front;
+  kit=mix(kit,vec3(.83,.91,.89),chestBar*.82);
+  vec2 markUV=vec2(.5-arenaRest.x/.25,(arenaRest.y-1.06)/.32);
+  if(arenaRest.z<-.035&&markUV.x>=0.&&markUV.x<=1.&&markUV.y>=0.&&markUV.y<=1.){vec4 logo=texture2D(arenaMark,markUV);kit=mix(kit,logo.rgb,logo.a*.93);}
+  diffuseColor.rgb=kit;
+ `:skinKinds.has(kind)?`
+  vec3 base=diffuseColor.rgb*arenaOriginal;
+  float shade=dot(base,vec3(.2126,.7152,.0722));
+  // Rebalance atlas warmth, especially orange knee joints, while retaining
+  // the licensed texture's native pigmentation and actual face vertex colors.
+  float knee=smoothstep(.48,.59,arenaRest.y)*(1.-smoothstep(.75,.83,arenaRest.y));
+  base=mix(base,vec3(shade),.075+knee*.105)*vec3(1.04,1.095,1.12);
+  // The native pore normal is already present. Avoid a regular checker
+  // or noise overlay on human skin; use only licensed/anatomical color.
+  float chin=smoothstep(.035,.080,arenaRest.z)*(1.-smoothstep(.024,.043,abs(arenaRest.x)))*smoothstep(1.505,1.520,arenaRest.y)*(1.-smoothstep(1.527,1.536,arenaRest.y));
+  base=mix(base,vec3(dot(base,vec3(.2126,.7152,.0722))),chin*.20);
+  vec3 selected=clamp(base*arenaAppearance.rgb/vec3(.59,.36,.27),0.,1.);
+  diffuseColor.rgb=mix(base,selected,arenaAppearance.a);
+ `:kind==='ArenaHair'?`
+  vec3 base=diffuseColor.rgb*arenaOriginal;
+  float strand=arenaWeave(vec2(arenaRest.x+arenaRest.z*.61,arenaRest.y*.8),430.);
+  base*=1.+strand*.105;
+  vec3 selected=diffuseColor.rgb*arenaAppearance.rgb;
+  diffuseColor.rgb=mix(base,selected,arenaAppearance.a);
+ `:kind==='ArenaShorts'?`
+  vec3 base=diffuseColor.rgb*arenaOriginal;
+  float side=smoothstep(.11,.18,abs(arenaRest.x));
+  float hem=(1.-smoothstep(.004,.011,abs(arenaRest.y-.645)));
+  float seam=(1.-smoothstep(.003,.008,abs(abs(arenaRest.x)-.144)))*smoothstep(.65,.72,arenaRest.y)*(1.-smoothstep(.92,.98,arenaRest.y));
+  float weave=arenaWeave(arenaRest.xy+arenaRest.zy*.17,730.);
+  vec3 selected=diffuseColor.rgb*arenaAppearance.rgb;
+  vec3 cloth=mix(base,selected,arenaAppearance.a);
+  cloth*=1.+weave*.055;cloth=mix(cloth,cloth*.52+vec3(.008),clamp(side*.40+hem*.22+seam*.44,0.,.78));
+  diffuseColor.rgb=cloth;
+ `:`
+  vec3 base=diffuseColor.rgb*arenaOriginal,selected=diffuseColor.rgb*arenaAppearance.rgb;
+  diffuseColor.rgb=mix(base,selected,arenaAppearance.a);
+ `;
+export function makeArenaMaterial(mat,color,number){
+ const tint=new THREE.Color(color),appearance=Object.fromEntries(['skinColor','hairColor','shoeColor','shortsColor'].map(k=>[k,new THREE.Vector4(0,0,0,0)]));
+ const kind=mat.name,slot={ArenaSkin:'skinColor',ArenaSkinHead:'skinColor',ArenaSkinPalm:'skinColor',ArenaHair:'hairColor',ArenaShoes:'shoeColor',ArenaShorts:'shortsColor'}[kind];
+ mat=mat.clone();const original=mat.color?.clone()||new THREE.Color(0xffffff);
+ mat.metalness=0;
+ if(skinKinds.has(kind)){
+  mat.roughness=kind==='ArenaSkinHead'?.65:.72;
+  if(mat.normalScale)mat.normalScale.multiplyScalar(kind==='ArenaSkinHead'?1.35:.74);
+  if('specularIntensity' in mat)mat.specularIntensity=.31;
+  // Tiny diffuse warm fill for human skin under overhead light, not a
+  // painted glow. Physically shaded direct and ambient terms remain.
+  mat.emissive?.setRGB(.012,.006,.003);mat.emissiveIntensity=.42;
+ }else if(kind==='ArenaHair'){
+  original.setRGB(.037,.025,.018);mat.roughness=.54;
+  if('specularIntensity' in mat)mat.specularIntensity=.30;
+  if('sheen' in mat){mat.sheen=.45;mat.sheenColor.setRGB(.18,.11,.065);mat.sheenRoughness=.70;}
+ }else if(kind==='Eye'){
+  mat.color.setRGB(.73,.76,.71);mat.roughness=.30;if('specularIntensity' in mat)mat.specularIntensity=.52;
+ }else if(kind==='Iris'){
+  mat.map=originalIris();mat.color.setRGB(1,1,1);mat.roughness=.34;if('specularIntensity' in mat)mat.specularIntensity=.58;
+ }else if(kind==='Eyebrow'){
+  mat.color.setRGB(.080,.049,.031);mat.roughness=.83;if('specularIntensity' in mat)mat.specularIntensity=.12;
+ }else if(kind==='ArenaJersey'||kind==='ArenaShorts'){
+  mat.roughness=kind==='ArenaJersey'?.83:.87;
+  if(mat.normalScale)mat.normalScale.multiplyScalar(.90);
+  if('sheen' in mat){mat.sheen=.25;mat.sheenColor.setRGB(.15,.15,.15);mat.sheenRoughness=.88;}
+ }else if(kind==='ArenaShoes'){
+  mat.roughness=.68;
+ }
+ if(kind==='ArenaJersey'||slot){
+  mat.color.setRGB(1,1,1);
+  const uniform=slot?appearance[slot]:new THREE.Vector4(),mark=kind==='ArenaJersey'?wordmark(number):null;
+  mat.onBeforeCompile=shader=>{
+   shader.uniforms.arenaKit={value:tint};shader.uniforms.arenaOriginal={value:original};shader.uniforms.arenaAppearance={value:uniform};
+   if(mark)shader.uniforms.arenaMark={value:mark};
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;').replace('#include <begin_vertex>','#include <begin_vertex>\narenaRest=position;');
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
+ varying vec3 arenaRest;uniform vec3 arenaKit,arenaOriginal;uniform vec4 arenaAppearance;uniform sampler2D arenaMark;
+ float arenaWeave(vec2 p,float f){
+   vec2 t=p*f;float footprint=max(fwidth(t.x),fwidth(t.y));
+   return sin(t.x)*sin(t.y)*(1.-smoothstep(.55,2.2,footprint));
+ }
+ `).replace('#include <color_fragment>','#include <color_fragment>\n'+bodyFor(kind));
+   if(kind==='ArenaJersey')shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,.78*chest));');
+  };
+  mat.customProgramCacheKey=()=> 'arena-v52-athlete-material-'+kind;
+ }
+ return {mat,tint,appearance};
+}

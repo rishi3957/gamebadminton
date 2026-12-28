@@ -2,15 +2,16 @@
  * original badminton-specific world-space contact/pose choreography.
  * Renderer only: the established game engine remains authoritative. */
 import * as THREE from '../three.module.min.js';
+import {makeArenaMaterial} from './athlete-materials.js?v=52';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {clone} from './vendor/SkeletonUtils.js';
-import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=51';
-import {solveVisualContactChain,anatomicalGripChain} from './contact-chain.js?v=51';
-import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=51';
-import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=51';
-import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms} from './body-balance.js?v=51';
-import {sampleGaitDynamics} from './gait-dynamics.js?v=51';
-import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance} from './badminton-kinetics.js?v=51';
+import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=52';
+import {solveVisualContactChain,anatomicalGripChain} from './contact-chain.js?v=52';
+import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=52';
+import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=52';
+import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms} from './body-balance.js?v=52';
+import {sampleGaitDynamics} from './gait-dynamics.js?v=52';
+import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance} from './badminton-kinetics.js?v=52';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Query-only impact instrumentation. No normal-play allocations or solver changes.
 const CONTACT_QA=typeof location!=='undefined'&&new URLSearchParams(location.search).has('contactqa');
@@ -20,43 +21,12 @@ const service={hand:[.25,.76,.055],tip:[.16,1.08,-.42],off:[-.10,1.25,-.29],twis
 const supportedStrokes=new Set(badmintonStrokeNames);
 export async function loadProAthlete(){
  const read=async path=>{const r=await fetch(new URL(path,import.meta.url));if(!r.ok)throw Error('Sports motion unavailable');return r.json();};
- const [template,footwork,overhead]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb?v=51',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null)]);template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
+ const [template,footwork,overhead]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb?v=52',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null)]);template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
 }
 function rootless(clip,hips){const q=clip.clone();for(const track of q.tracks){if(track.name==='Hips.position'){for(let i=0;i<track.values.length;i+=3){track.values[i]=hips.x;track.values[i+2]=hips.z;}}}return q;}
 // v2 athlete uses actual independently skinned kit, skin and hair materials.
 // Match-specific colors are uniforms so existing cosmetic API stays intact.
-function recolorSeparateMaterial(mat,color,number){
- const tint=new THREE.Color(color),appearance=Object.fromEntries(['skinColor','hairColor','shoeColor','shortsColor'].map(k=>[k,new THREE.Vector4(0,0,0,0)]));
- const kind=mat.name,slot={ArenaSkin:'skinColor',ArenaSkinHead:'skinColor',ArenaSkinPalm:'skinColor',ArenaHair:'hairColor',ArenaShoes:'shoeColor',ArenaShorts:'shortsColor'}[kind];
- mat=mat.clone();const original=mat.color?.clone()||new THREE.Color(0xffffff);
- if(kind==='ArenaJersey'||slot){
-  mat.color.set(0xffffff);mat.metalness=0;
-  const uniform=slot?appearance[slot]:new THREE.Vector4();
-  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.clearRect(0,0,128,128);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f4f6e9';x.font='900 67px Arial';x.fillText(number||'07',64,51);x.font='bold 16px Arial';x.fillText('ARENA',64,96);const mark=new THREE.CanvasTexture(c);mark.colorSpace=THREE.SRGBColorSpace;
-  mat.onBeforeCompile=shader=>{
-   shader.uniforms.arenaKit={value:tint};shader.uniforms.arenaOriginal={value:original};shader.uniforms.arenaAppearance={value:uniform};shader.uniforms.arenaMark={value:mark};
-   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;').replace('#include <begin_vertex>','#include <begin_vertex>\narenaRest=position;');
-   const body=kind==='ArenaJersey'?`
-    // The skin and sewn shirt are distinct geometry. Preserve the real cloth
-    // albedo/normal detail and apply team color only to the jersey surface.
-    diffuseColor.rgb*=arenaKit;
-    vec2 markUV=vec2(.5-arenaRest.x/.25,(arenaRest.y-1.06)/.32);
-    if(arenaRest.z<-.035&&markUV.x>=0.&&markUV.x<=1.&&markUV.y>=0.&&markUV.y<=1.){vec4 logo=texture2D(arenaMark,markUV);diffuseColor.rgb=mix(diffuseColor.rgb,logo.rgb,logo.a*.92);}
-    `:(kind==='ArenaSkin'||kind==='ArenaSkinHead'||kind==='ArenaSkinPalm')?`
-    // Tint by chroma rather than replacing real facial and skin variation.
-    vec3 base=diffuseColor.rgb*arenaOriginal;
-    vec3 selected=clamp(base*arenaAppearance.rgb/vec3(.59,.36,.27),0.,1.);
-    diffuseColor.rgb=mix(base,selected,arenaAppearance.a);
-    `:`
-    vec3 base=diffuseColor.rgb*arenaOriginal;
-    vec3 selected=diffuseColor.rgb*arenaAppearance.rgb;
-    diffuseColor.rgb=mix(base,selected,arenaAppearance.a);
-    `;
-   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;uniform vec3 arenaKit,arenaOriginal;uniform vec4 arenaAppearance;uniform sampler2D arenaMark;').replace('#include <color_fragment>','#include <color_fragment>\n'+body);
-  };mat.customProgramCacheKey=()=> 'arena-separate-athlete-v2-'+kind;
- }
- return {mat,tint,appearance};
-}
+function recolorSeparateMaterial(mat,color,number){return makeArenaMaterial(mat,color,number);}
 function recolor(mat,color,number){if(mat.name?.startsWith('Arena')||['Eye','Eyebrow','Eyelash','Iris','Cornea'].includes(mat.name))return recolorSeparateMaterial(mat,color,number);const tint=new THREE.Color(color),appearance=Object.fromEntries(['skinColor','hairColor','shoeColor','shortsColor'].map(k=>[k,new THREE.Vector4(0,0,0,0)]));const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.clearRect(0,0,128,128);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f4f6e9';x.font='900 67px Arial';x.fillText(number||'07',64,51);x.font='bold 16px Arial';x.fillText('ARENA',64,96);const mark=new THREE.CanvasTexture(c);mark.colorSpace=THREE.SRGBColorSpace;mat=mat.clone();mat.roughness=.83;mat.metalness=0;mat.onBeforeCompile=shader=>{shader.uniforms.arenaKit={value:tint};shader.uniforms.arenaMark={value:mark};shader.uniforms.arenaSkin={value:appearance.skinColor};shader.uniforms.arenaHair={value:appearance.hairColor};shader.uniforms.arenaShoe={value:appearance.shoeColor};shader.uniforms.arenaShorts={value:appearance.shortsColor};shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;').replace('#include <begin_vertex>','#include <begin_vertex>\narenaRest=position;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;uniform vec3 arenaKit;uniform sampler2D arenaMark;uniform vec4 arenaSkin,arenaHair,arenaShoe,arenaShorts;').replace('#include <color_fragment>',`#include <color_fragment>
  vec3 c=diffuseColor.rgb;float maxc=max(c.r,max(c.g,c.b));float minc=min(c.r,min(c.g,c.b));float clothHue=smoothstep(.015,.075,c.b-c.r)*smoothstep(.005,.045,c.g-c.r);
  // Original short-sleeve performance jersey: a continuous rest-space
