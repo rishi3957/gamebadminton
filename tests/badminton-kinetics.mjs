@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke} from '../assets/badminton-kinetics.js';
+const neutral=strokeBasePose(),dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
+const fields=['hand','tip','off','hip','elbow'];const scalars=['twist','lean','roll','hipLead','tilt'];
+const sample=(type,phase,t,other={})=>sampleBadmintonStroke({type,phase,t,...other});
+const dir=p=>{const x=p.tip.map((x,i)=>x-p.hand[i]),l=Math.hypot(...x);return x.map(v=>v/l);};
+const angle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,a.reduce((n,x,i)=>n+x*b[i],0))));
+let samples=0,maxFrameAngle=0,minRacket=Infinity,maxRacket=0,maxFrameHand=0;
+for(const type of badmintonStrokeNames){
+ assert.deepEqual(sample(type,'prep',0),neutral,type+' prep starts at ready');
+ assert.deepEqual(sample(type,'post',1),neutral,type+' recovery finishes ready');
+ const impact=sample(type,'prep',1);
+ assert.deepEqual(sample(type,'post',0),impact,type+' prep/post share impact');
+ assert.deepEqual(sample(type,'dry',0),neutral,type+' dry start');assert.deepEqual(sample(type,'dry',1),neutral,type+' dry end');
+ // Captured contact endpoint must be held exactly at post start, and the
+ // module may not mutate the physical/specific contact pose supplied by IK.
+ const captured={...impact,hand:[.13,1.61,-.44],tip:[.64,1.76,-.65],off:[-.34,1.09,.01]};const pre=structuredClone(captured);
+ assert.deepEqual(sample(type,'post',0,{impact:captured}),captured,type+' contact override');
+ let prev=null;
+ for(const phase of ['prep','post','dry']){
+  prev=null;
+  for(let i=0;i<=240;i++){
+   const p=sample(type,phase,i/240,phase==='post'?{impact:captured}:{});samples++;
+   assert.ok([...scalars.map(k=>p[k]),...fields.flatMap(k=>p[k])].every(Number.isFinite),`${type} ${phase} finite`);
+   assert.ok(p.hand[1]>.6&&p.hand[1]<2&&Math.abs(p.hand[0])<.65&&Math.abs(p.hand[2])<.7,`${type} wrist bounded`);
+   assert.ok(Math.abs(p.hip[0])<=.07&&Math.abs(p.hip[1])<=.06&&Math.abs(p.hip[2])<=.081,`${type} bounded centre shift`);
+   assert.ok(Math.abs(p.roll)<=1.5&&Math.abs(p.tilt)<=.23&&Math.abs(p.hipLead)<=.23,`${type} bounded joint offsets`);
+   const l=dist(p.hand,p.tip);minRacket=Math.min(minRacket,l);maxRacket=Math.max(maxRacket,l);
+   assert.ok(l>.49&&l<.68,`${type} racket guide non-collapsing ${l}`);
+   if(prev){const del=angle(dir(prev),dir(p)),dh=dist(prev.hand,p.hand);maxFrameAngle=Math.max(maxFrameAngle,del);maxFrameHand=Math.max(maxFrameHand,dh);assert.ok(del<.20&&dh<.08,`${type} ${phase} continuous ${i} angle ${del} hand ${dh}`);}
+   prev=p;
+  }
+ }
+ assert.deepEqual(captured,pre,type+' caller contact immutable');
+ assert.deepEqual(sample(type,'post',1,{impact:captured}),neutral,type+' custom impact recovers');
+}
+assert.equal(badmintonStrokeNames.length,14);
+// Clear and drop share a late-reading overhead load; drop finishes checked
+// rather than sweeping through the torso like a power stroke.
+for(let i=0;i<=50;i++)assert.ok(dist(sample('clear','prep',i/100).hand,sample('drop','prep',i/100).hand)<.001);
+const clearFinish=sample('clear','post',.41),smashFinish=sample('smash','post',.41),dropFinish=sample('drop','post',.41),flickFinish=sample('flickServe','post',.33),shortFinish=sample('shortServe','post',.33);
+assert.ok(smashFinish.tip[1]+.7<dropFinish.tip[1]);assert.ok(clearFinish.hand[0]<0&&dropFinish.hand[0]>0,'checked drop does not cross chest');
+assert.ok(flickFinish.tip[1]>shortFinish.tip[1]+.5,'flick serve has distinct upward finish');
+assert.ok(strokePreparationWindow('net')<strokePreparationWindow('clear')*.5&&strokePreparationWindow('drive')<strokePreparationWindow('smash')*.55);
+const wind=sample('clear','prep',.51),lag=sample('clear','prep',.79),released=sample('clear','prep',1);
+assert.ok(wind.twist>.65&&lag.twist<wind.twist&&lag.hipLead<-.2&&released.twist<0,'hip lead and torso uncoil precede contact');
+assert.ok(lag.tip[2]>lag.hand[2]+.5&&released.tip[2]<released.hand[2]-.2&&released.roll-lag.roll>1.2,'racket lags then pronates through release');
+const bh=sample('backhand','prep',1),fh=sample('forehand','prep',1);assert.ok(bh.hand[0]<-.3&&fh.hand[0]>.3&&bh.roll<0&&fh.roll>0,'independent fore/backhand contact');
+const middle=blendStrokePose(wind,released,.5);assert.ok(dist(middle.hand,middle.tip)>.5,'blend preserves racket guide length');
+console.log('BADMINTON STROKE KINETICS PASS',JSON.stringify({strokes:badmintonStrokeNames.length,samples,minRacket,maxRacket,maxFrameAngle,maxFrameHand}));
