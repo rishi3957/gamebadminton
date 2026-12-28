@@ -12,6 +12,22 @@ export function athleticStance({x,z,yaw,side,ground=.075,serving=false,split=0,l
  const stagger=serving?0:side*.055,rx=Math.cos(yaw),rz=-Math.sin(yaw),fx=-Math.sin(yaw),fz=-Math.cos(yaw);
  return {x:x+rx*side*spread+fx*stagger,z:z+rz*side*spread+fz*stagger,y:ground};
 }
+// The shipped athlete's exact armature link lengths are supplied by the
+// renderer. Keep at most 9cm visual crouch reserve to preserve planted shoes
+// without changing the lead/trail schedule or root movement.
+export const MAX_PLANT_COMPRESSION=.09;
+// Exact visible-leg compression uses actual upper-leg joints and fixed bone
+// lengths. Lowering the pelvis into knee flexion preserves both sole targets
+// instead of silently accepting an IK-clamped raised/sliding planted shoe.
+export function visualPlantCompression(plants,{max=MAX_PLANT_COMPRESSION,margin=.008}={}){
+ let needed=0;
+ for(const {hip,ankle,length} of plants){if(!hip||!ankle||!Number.isFinite(length)||length<=margin)continue;
+  const horizontal=Math.hypot(ankle.x-hip.x,ankle.z-hip.z),vertical=Math.max(0,hip.y-ankle.y);
+  const maxVertical=Math.sqrt(Math.max(0,(length-margin)**2-horizontal*horizontal));
+  needed=Math.max(needed,vertical-maxVertical);
+ }
+ return clamp(needed,0,max);
+}
 // Athletic locomotion: a visible stance shoe is immutable in world space.
 // At running speed, shorten the weight-bearing interval and begin toe-off
 // before reach is exhausted. Only a lifted foot may chase a new target.

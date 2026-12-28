@@ -4,6 +4,7 @@
 import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {clone} from './vendor/SkeletonUtils.js';
+import {visualPlantCompression} from '../server/footwork-visual.js';
 import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead} from './badminton-kinetics.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const tags=['Hips','Spine','Chest','Neck','Head','LeftUpperArm','LeftLowerArm','LeftHand','RightUpperArm','RightLowerArm','RightHand','LeftUpperLeg','LeftLowerLeg','LeftFoot','RightUpperLeg','RightLowerLeg','RightFoot'];
@@ -151,8 +152,15 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
   }
  }
  const yaw=actor.root.rotation.y,forward=V(-Math.sin(yaw),0,-Math.cos(yaw)),right=V(Math.cos(yaw),0,-Math.sin(yaw));
+ // Use actual fixed lock targets, not the proxy leg's potentially clamped
+ // endpoint. Lower the pelvis for attainable but long planted steps; a
+ // small spring releases the compression after both feet are in reach.
+ const planted=actor.footTargets?['Left','Right'].flatMap((side,i)=>{const f=actor.footTargets[i];return f&&!f.swing?[{hip:world(bones[side+'UpperLeg']),ankle:f.position,length:(rest[side+'LowerLeg'].position.length()+rest[side+'Foot'].position.length())*viz.scale}]:[]}):[];
+ if(!newImpact&&planted.length){const need=visualPlantCompression(planted),compression=Math.max(need,(viz.plantCompression||0)*Math.exp(-Math.max(dt,.016)*16));viz.plantCompression=compression;
+  if(compression>.0001){const parent=bones.Hips.parent,hip=world(bones.Hips);hip.y-=compression;bones.Hips.position.copy(parent.worldToLocal(hip));actor.root.updateMatrixWorld(true);}
+ }else viz.plantCompression=0;
  // Use authoritative visual foot-lock targets, with anatomical geared legs.
- for(const [i,side] of ['Left','Right'].entries()){const foot=actor.legs[i].foot.getWorldPosition(V());
+ for(const [i,side] of ['Left','Right'].entries()){const lock=actor.footTargets?.[i];const foot=lock&&!lock.swing?V(lock.position.x,lock.position.y,lock.position.z):actor.legs[i].foot.getWorldPosition(V());
   // Real captured swing-foot arc and knee timing modulate the synthetic
   // stance target. Weight-bearing planted feet remain locked in world space.
   if(gait&&actor.footTargets?.[i]?.swing&&actor.swing<=0){const n=i*3,target=actor.root.localToWorld(V(gait[n],.077+gait[n+1],gait[n+2]));const delta=target.sub(foot);delta.y=clamp(delta.y,-.07,.11);const horizontal=Math.hypot(delta.x,delta.z);if(horizontal>.16){delta.x*=.16/horizontal;delta.z*=.16/horizontal;}foot.addScaledVector(delta,.58);}
