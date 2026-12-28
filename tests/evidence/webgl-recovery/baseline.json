@@ -1,0 +1,430 @@
+{
+  "before": {
+    "tick": 103,
+    "points": [
+      0,
+      0
+    ],
+    "phase": "flight",
+    "matchId": "1798468757979-0cw7wp",
+    "elapsed": 1.7166666666666655,
+    "shuttle": {
+      "position": [
+        -1.0593943220478081,
+        2.609408887733814,
+        -3.1509391457540725
+      ],
+      "quaternion": [
+        -0.6328198727011831,
+        0,
+        -0.14795455256292156,
+        -0.7600318803118482
+      ]
+    },
+    "marker": {
+      "visible": true,
+      "x": -2.096445088116881,
+      "z": 0.9863671920769842,
+      "color": "#ffd64d",
+      "state": "move"
+    },
+    "actors": [
+      [
+        1.4098203333333332,
+        3.5,
+        "flickServe",
+        0,
+        5.597386666666662,
+        0
+      ],
+      [
+        -0.4795795058210963,
+        -4.64643356908833,
+        "drop",
+        0.23333333333333336,
+        0.7406239531446801,
+        2.5110555868057283
+      ],
+      [
+        0,
+        3.45,
+        "ready",
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        -3.45,
+        "ready",
+        0,
+        0,
+        0
+      ]
+    ],
+    "paused": false,
+    "graphics": {
+      "mode": "low",
+      "scale": 0.7,
+      "webgl": true,
+      "modelStatus": "ready",
+      "cameraZoom": 1,
+      "trailPoints": 11,
+      "fallbackReason": null
+    },
+    "athlete": [
+      0.5647468682923189,
+      0.5550150626190985,
+      0.948745524665447
+    ],
+    "projectedMarker": [
+      0.31915991397685506,
+      0.6126002332415477,
+      0.9648714875267366
+    ],
+    "charge": true,
+    "loss": 0,
+    "restored": 0
+  },
+  "lost": {
+    "tick": 103,
+    "points": [
+      0,
+      0
+    ],
+    "phase": "flight",
+    "matchId": "1798468757979-0cw7wp",
+    "elapsed": 1.7166666666666655,
+    "shuttle": {
+      "position": [
+        -1.0593943220478081,
+        2.609408887733814,
+        -3.1509391457540725
+      ],
+      "quaternion": [
+        -0.6328198727011831,
+        0,
+        -0.14795455256292156,
+        -0.7600318803118482
+      ]
+    },
+    "marker": {
+      "visible": true,
+      "x": -2.096445088116881,
+      "z": 0.9863671920769842,
+      "color": "#ffd64d",
+      "state": "move"
+    },
+    "actors": [
+      [
+        1.4098203333333332,
+        3.5,
+        "flickServe",
+        0,
+        5.597386666666662,
+        0
+      ],
+      [
+        -0.4795795058210963,
+        -4.64643356908833,
+        "drop",
+        0.23333333333333336,
+        0.7406239531446801,
+        2.5110555868057283
+      ],
+      [
+        0,
+        3.45,
+        "ready",
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        -3.45,
+        "ready",
+        0,
+        0,
+        0
+      ]
+    ],
+    "paused": false,
+    "graphics": {
+      "mode": "low",
+      "scale": 0.7,
+      "webgl": true,
+      "modelStatus": "ready",
+      "cameraZoom": 1,
+      "trailPoints": 11,
+      "fallbackReason": null
+    },
+    "athlete": [
+      0.5647468682923189,
+      0.5550150626190985,
+      0.948745524665447
+    ],
+    "projectedMarker": [
+      0.31915991397685506,
+      0.6126002332415477,
+      0.9648714875267366
+    ],
+    "charge": true,
+    "loss": 1,
+    "restored": 0
+  },
+  "during": {
+    "tick": 260,
+    "points": [
+      0,
+      1
+    ],
+    "phase": "ready",
+    "matchId": "1798468757979-0cw7wp",
+    "elapsed": 4.333333333333323,
+    "shuttle": {
+      "position": [
+        1,
+        1.25,
+        -3.17
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "marker": {
+      "visible": false,
+      "x": -2.096445088116881,
+      "z": 0.9863671920769842,
+      "color": "#ffd64d",
+      "state": "hidden"
+    },
+    "actors": [
+      [
+        -0.4,
+        3.85,
+        "ready",
+        0,
+        0,
+        0
+      ],
+      [
+        0.85,
+        -3.5,
+        "ready",
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        3.45,
+        "ready",
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        -3.45,
+        "ready",
+        0,
+        0,
+        0
+      ]
+    ],
+    "paused": false,
+    "graphics": {
+      "mode": "low",
+      "scale": 0.7,
+      "webgl": true,
+      "modelStatus": "ready",
+      "cameraZoom": 1,
+      "trailPoints": 0,
+      "fallbackReason": null
+    },
+    "athlete": [
+      0.46622110897155405,
+      0.5495388283045785,
+      0.9488580786693991
+    ],
+    "projectedMarker": null,
+    "charge": false,
+    "loss": 1,
+    "restored": 0
+  },
+  "restored": {
+    "tick": 287,
+    "points": [
+      0,
+      1
+    ],
+    "phase": "ready",
+    "matchId": "1798468757979-0cw7wp",
+    "elapsed": 4.783333333333322,
+    "shuttle": {
+      "position": [
+        1,
+        1.25,
+        -3.17
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "marker": {
+      "visible": false,
+      "x": -2.096445088116881,
+      "z": 0.9863671920769842,
+      "color": "#ffd64d",
+      "state": "hidden"
+    },
+    "actors": [
+      [
+        -0.4,
+        3.85,
+        "ready",
+        0,
+        0,
+        0
+      ],
+      [
+        0.85,
+        -3.5,
+        "ready",
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        3.45,
+        "ready",
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        -3.45,
+        "ready",
+        0,
+        0,
+        0
+      ]
+    ],
+    "paused": false,
+    "graphics": {
+      "mode": "low",
+      "scale": 0.7,
+      "webgl": true,
+      "modelStatus": "ready",
+      "cameraZoom": 1,
+      "trailPoints": 0,
+      "fallbackReason": null
+    },
+    "athlete": [
+      0.4942812762149776,
+      0.5481856641654609,
+      0.9491613501535232
+    ],
+    "projectedMarker": null,
+    "charge": false,
+    "loss": 1,
+    "restored": 1
+  },
+  "after": {
+    "tick": 351,
+    "points": [
+      0,
+      1
+    ],
+    "phase": "flight",
+    "matchId": "1798468757979-0cw7wp",
+    "elapsed": 5.8499999999999845,
+    "shuttle": {
+      "position": [
+        -0.9863967419519479,
+        0.0911404323475061,
+        2.3581277889625465
+      ],
+      "quaternion": [
+        0.8885078829262107,
+        0,
+        0.31673350078534934,
+        0.33201450489133744
+      ]
+    },
+    "marker": {
+      "visible": true,
+      "x": -0.4561278885032871,
+      "z": 1.0006057706375016,
+      "color": "#ff6b6b",
+      "state": "late"
+    },
+    "actors": [
+      [
+        -0.4,
+        3.85,
+        "ready",
+        0,
+        0,
+        0
+      ],
+      [
+        0.2522,
+        -3.55,
+        "shortServe",
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        3.45,
+        "ready",
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        -3.45,
+        "ready",
+        0,
+        0,
+        0
+      ]
+    ],
+    "paused": false,
+    "graphics": {
+      "mode": "low",
+      "scale": 0.7,
+      "webgl": true,
+      "modelStatus": "ready",
+      "cameraZoom": 1,
+      "trailPoints": 12,
+      "fallbackReason": null
+    },
+    "athlete": [
+      0.4968935919368957,
+      0.5458802546854573,
+      0.9491705755379092
+    ],
+    "projectedMarker": [
+      0.4944023765477875,
+      0.5989721668815509,
+      0.9661973024112912
+    ],
+    "charge": false,
+    "loss": 1,
+    "restored": 1
+  },
+  "errors": []
+}
