@@ -224,15 +224,24 @@ function perfLabel(){
 }
 function clarityFeedback(){
  const g=arena?.getGraphics?.(),c=$('court'),rect=c?.getBoundingClientRect();
- if(!g||!c||!rect)return {buffer:'Waiting for renderer',target:'—',density:'—',detail:'Render clarity is not available yet.'};
- const m=clarityMetrics({width:c.width,height:c.height,cssWidth:rect.width,cssHeight:rect.height,dpr:window.devicePixelRatio||1});
- if(!m)return {buffer:'Waiting for renderer',target:'—',density:'—',detail:'Render clarity is not available yet.'};
+ const empty={buffer:'Waiting for renderer',target:'—',density:'—',limits:'—',scene:'—',detail:'Render clarity is not available yet.'};
+ if(!g||!c||!rect)return empty;
+ // Candidate renderer owns backing dimensions and native DPR; older builds fall
+ // back to canvas/DOM measurements without inventing unsupported renderer limits.
+ const positive=(v,fallback)=>Number.isFinite(v)&&v>0?v:fallback;
+ const dpr=positive(g.nativeDpr,window.devicePixelRatio||1);
+ const m=clarityMetrics({width:positive(g.backingWidth,c.width),height:positive(g.backingHeight,c.height),cssWidth:positive(g.cssWidth,rect.width),cssHeight:positive(g.cssHeight,rect.height),dpr});
+ if(!m)return empty;
  const buffer=m.width+' × '+m.height+' px',target=m.nativeWidth+' × '+m.nativeHeight+' px';
- return {buffer,target,density:m.percent+'% of display density',detail:g.webgl===false?'Lite uses simpler 2D graphics. 3D quality applies when full 3D is available.':m.native?'Court buffer meets display density (texture and motion quality may still differ).':'Court buffer is below display density, so fine details may appear softer. '+(g.mode==='high'?'High is active; the renderer may still limit resolution.':'Choose High / sharper for the renderer’s highest available detail.')};
+ const scale=v=>Number.isFinite(v)&&v>0?Number(v.toFixed(2))+'×':null;
+ const max=scale(g.maxScale),floor=scale(g.clarityFloor),device=scale(dpr);
+ const limits=g.webgl===false?'Not applicable (Lite)':[device+' display',max&&max+' High cap',floor&&floor+' Auto floor'].filter(Boolean).join(' · ');
+ const scene=g.webgl===false?'Lite / 2D':typeof g.detail==='string'&&g.detail?g.detail.replace(/[-_]/g,' '):'Not reported';
+ return {buffer,target,density:m.percent+'% of display density',limits,scene,detail:g.webgl===false?'Lite uses simpler 2D graphics. 3D quality applies when full 3D is available.':m.native?'Court buffer meets display density (texture and motion quality may still differ).':'Court buffer is below display density, so fine details may appear softer. '+(g.mode==='high'?'High is active; the renderer may still limit resolution.':'Choose High / sharper for the renderer’s highest available detail.')};
 }
 function clarityPanel(){
  const c=clarityFeedback();
- return '<div class="ac-clarity"><dl><dt>Court render</dt><dd data-clarity="buffer">'+E(c.buffer)+'</dd><dt>Display target</dt><dd data-clarity="target">'+E(c.target)+'</dd><dt>Pixel density</dt><dd data-clarity="density">'+E(c.density)+'</dd></dl><p data-clarity="detail">'+E(c.detail)+'</p></div>';
+ return '<div class="ac-clarity"><dl><dt>Court render</dt><dd data-clarity="buffer">'+E(c.buffer)+'</dd><dt>Display target</dt><dd data-clarity="target">'+E(c.target)+'</dd><dt>Pixel density</dt><dd data-clarity="density">'+E(c.density)+'</dd><dt>CSS scale limits</dt><dd data-clarity="limits">'+E(c.limits)+'</dd><dt>Scene detail</dt><dd data-clarity="scene">'+E(c.scene)+'</dd></dl><p data-clarity="detail">'+E(c.detail)+'</p></div>';
 }
 function settings(){
  const g=arena?.getGraphics?.(),audioAvailable=!!audioCtor();

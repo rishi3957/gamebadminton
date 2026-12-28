@@ -18,11 +18,18 @@ const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL
   const sample=async(name)=>{
    // Independent calculation from native canvas properties and browser devicePixelRatio.
    await page.waitForFunction(()=>{const c=document.querySelector('#court'),r=c.getBoundingClientRect(),d=devicePixelRatio,w=Math.round(r.width*d),h=Math.round(r.height*d);return document.querySelector('[data-clarity=buffer]')?.textContent===c.width+' × '+c.height+' px'&&document.querySelector('[data-clarity=target]')?.textContent===w+' × '+h+' px'&&document.querySelector('[data-clarity=density]')?.textContent===Math.round(Math.min(c.width/w,c.height/h)*100)+'% of display density';},null,{timeout:15000});
-   const s=await page.evaluate(()=>{const c=document.querySelector('#court'),r=c.getBoundingClientRect();return {mode:Arena.getGraphics().mode,webgl:Arena.getGraphics().webgl,actual:[c.width,c.height],target:[Math.round(r.width*devicePixelRatio),Math.round(r.height*devicePixelRatio)],dpr:devicePixelRatio,labels:Object.fromEntries([...document.querySelectorAll('[data-clarity]')].map(e=>[e.dataset.clarity,e.textContent])),fps:document.querySelector('[data-performance]').textContent};});
+   const s=await page.evaluate(()=>{const c=document.querySelector('#court'),r=c.getBoundingClientRect();return {mode:Arena.getGraphics().mode,webgl:Arena.getGraphics().webgl,graphics:Arena.getGraphics(),actual:[c.width,c.height],target:[Math.round(r.width*devicePixelRatio),Math.round(r.height*devicePixelRatio)],dpr:devicePixelRatio,labels:Object.fromEntries([...document.querySelectorAll('[data-clarity]')].map(e=>[e.dataset.clarity,e.textContent])),fps:document.querySelector('[data-performance]').textContent};});
    assert.equal(s.dpr,2);assert.equal(s.labels.buffer,s.actual.join(' × ')+' px');assert.equal(s.labels.target,s.target.join(' × ')+' px');
    const ratio=Math.min(s.actual[0]/s.target[0],s.actual[1]/s.target[1]);assert.equal(s.labels.density,Math.round(ratio*100)+'% of display density');
    if(s.webgl&&s.actual[0]<s.target[0]-1)assert.match(s.labels.detail,/softer/);
-   if(!s.webgl)assert.match(s.labels.detail,/Lite uses simpler 2D/);
+   if(!s.webgl){assert.match(s.labels.detail,/Lite uses simpler 2D/);assert.match(s.labels.limits,/Not applicable/);assert.equal(s.labels.scene,'Lite / 2D');}
+   else if(Number.isFinite(s.graphics.nativeDpr)){
+    const g=s.graphics,scale=n=>Number(n.toFixed(2))+'×';
+    assert.equal(g.nativeDpr,s.dpr);assert.deepEqual([g.backingWidth,g.backingHeight],s.actual);
+    assert.deepEqual([Math.round(g.cssWidth*g.nativeDpr),Math.round(g.cssHeight*g.nativeDpr)],s.target);
+    assert.match(s.labels.limits,new RegExp(scale(g.maxScale)+' High cap'));assert.match(s.labels.limits,new RegExp(scale(g.clarityFloor)+' Auto floor'));
+    assert.ok(typeof g.detail==='string'&&g.detail.length);assert.equal(s.labels.scene,g.detail.replace(/[-_]/g,' '));
+   }else if(process.env.ARENA_REQUIRE_CLARITY_API)throw Error('V46 renderer clarity API unavailable');
    if(out){fs.mkdirSync(out,{recursive:true});await page.locator('.ac-clarity').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,name+'.png')});}
    report[name]=s;return s;
   };

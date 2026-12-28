@@ -19,3 +19,21 @@ Real local Chromium, DPR 2, synthetic mobile viewport (software WebGL):
   independently improve render density. Screenshots and report in
   `tests/evidence/v46-clarity/` are V45 baseline plus this UI, NOT V46 renderer proof.
 - `npm test` passed. `node tests/graphics-clarity-browser.cjs` passed.
+
+## Follow-up: actual candidate fields and laptop HUD
+Candidate `getGraphics()` fields are read when available: nativeDpr, maxScale,
+clarityFloor, backingWidth/Height, cssWidth/Height, detail. Older versions
+fall back to canvas/DOM only and report unavailable limits/detail honestly.
+`ARENA_REQUIRE_CLARITY_API=1 node tests/graphics-clarity-browser.cjs`
+requires candidate fields and checks them against the actual visible canvas,
+not just the labels. No renderer mutation.
+
+Desktop Chromium WebGL at 1067×720 reproduced a real V45 visible-KEYS HUD
+collision: central scoreboard obscured stamina/rally telemetry. Compact
+desktop CSS now reserves distinct left and right columns; immersive mode
+retains its court HUD and legend badges get actual line-box space.
+`node tests/desktop-hud-browser.cjs` passed all four ready/flight × immersive/
+clickable-keys stages. Scoreboard and telemetry overlap area = 0; all stage HUD
+bounds and 4 or 15 actual clickable button hit tests passed; all 8 immersive
+key badges within footer. Evidence: `tests/evidence/v46-desktop-hud/`.
+No claims about Mac hardware or V46 renderer until integrated check.
