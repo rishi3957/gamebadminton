@@ -46,8 +46,9 @@ export function sampleLocomotionArms(feet,{speed=0,localForward=0,localSide=0}={
  const reverse=localForward<-.25?-1:1,lateral=clamp(localSide/5.6,-1,1);
  // Opposite arm/leg, off-arm can counterbalance more than racket arm.
  // Keep racket reasonably ready rather than swinging it like a runner.
- return {off:[-.047*lateral*amp,.034*amp,-side*reverse*.115*amp+localForward*.005*amp],
-  hand:[-.024*lateral*amp,-.018*amp,side*reverse*.057*amp],tip:[-.035*lateral*amp,-.018*amp,side*reverse*.075*amp]};
+ const rear=clamp((-localForward-.2)/3,0,1),runway=clamp((f.swingDuration-.045)/.10,0,1),extra=runway*runway*(3-2*runway),rearSweep=side*rear*.036*amp*extra;
+ return {off:[-(.047+.013*extra)*lateral*amp+rearSweep,(.034+.009*extra)*amp,-side*reverse*(.115+(.015+.025*rear)*extra)*amp+localForward*.005*amp],
+  hand:[-.026*lateral*amp,-.018*amp,side*reverse*.057*amp],tip:[-.037*lateral*amp,-.018*amp,side*reverse*.075*amp]};
 }
 // Angles in the corrected athlete's +Z forward chest frame. A bounded neck
 // and head share the gaze, without aiming the spine or altering contact.
