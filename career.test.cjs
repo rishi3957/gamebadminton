@@ -135,3 +135,10 @@ assert.equal(e.restorePrefs(storage).cueSound,'off');
 assert.equal(e.restorePrefs(storage).cueVolume,50);
 assert.equal(e.restorePrefs(storage).historyFilter,'all');
 console.log('SETTINGS PASS: validated device prefs, exclusive history filters, actual FPS parsing, original cue envelope');
+
+// Pixel clarity must not confuse 100% CSS scale with native Retina density.
+assert.deepEqual(e.clarityMetrics({width:390,height:700,cssWidth:390,cssHeight:700,dpr:2}),{width:390,height:700,nativeWidth:780,nativeHeight:1400,percent:50,native:false});
+assert.equal(e.clarityMetrics({width:779,height:1399,cssWidth:390,cssHeight:700,dpr:2}).native,true);
+assert.equal(e.clarityMetrics({width:780,height:1050,cssWidth:390,cssHeight:700,dpr:2}).percent,75);
+assert.equal(e.clarityMetrics({width:0,height:700,cssWidth:390,cssHeight:700,dpr:2}),null);
+assert.equal(e.clarityMetrics({width:390,height:700,cssWidth:390,cssHeight:700,dpr:NaN}),null);
