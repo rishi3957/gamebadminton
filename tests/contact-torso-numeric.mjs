@@ -1,4 +1,4 @@
-/* Bob recorded these two actual V43 impact rows on adaptive revision 3b168a5.
+/* Three actual launch rows: Bob V43 adaptive 3b168a5, Arrow V44 b851c02.
  * Reconstruct the authored no-action torso from recorded actor/hip state and
  * shipped rest GLB. First assert the reconstructed shoulder matches observed
  * shoulder; then test the proposed rotation against that real world target.
@@ -9,7 +9,7 @@ import {solveVisualContactChain} from '../assets/contact-chain.js';
 const V=(...x)=>new THREE.Vector3(...x),Q=()=>new THREE.Quaternion(),rot=(x,y,z)=>Q().setFromEuler(new THREE.Euler(x,y,z)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const glb=fs.readFileSync(new URL('../assets/court-athlete.glb',import.meta.url)),asset=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12))),offset=name=>V(...asset.nodes.find(x=>x.name===name).translation).multiplyScalar(.98);
 function seedArm(shoulder,desired,lens,hint){let axis=desired.clone().sub(shoulder),raw=axis.length();if(raw<.0001)axis.set(0,-1,0),raw=1;axis.normalize();let d=clamp(raw,Math.abs(lens[0]-lens[1])+.008,lens[0]+lens[1]-.004),h=hint.clone().addScaledVector(axis,-hint.dot(axis));if(h.lengthSq()<1e-6)h=V(0,0,1).addScaledVector(axis,-axis.z);h.normalize();const p=(d*d+lens[0]**2-lens[1]**2)/(2*d),r=Math.sqrt(Math.max(0,lens[0]**2-p*p));return [shoulder.clone().addScaledVector(axis,p).addScaledVector(h,r),shoulder.clone().addScaledVector(axis,d)];}
-const rows=JSON.parse(fs.readFileSync(process.argv[2]??new URL('./fixtures/bob-v43-contact-edge.json',import.meta.url))).rows;
+const rows=JSON.parse(fs.readFileSync(process.argv[2]??new URL('./fixtures/actual-contact-edge-rows.json',import.meta.url))).rows;
 for(const row of rows){const d=row.diagnostics,pose=sampleBadmintonStroke({type:d.stroke,phase:'prep',t:1}),[vx,vz]=d.velocity,yaw=d.yaw,localX=vx*Math.cos(yaw)-vz*Math.sin(yaw),localForward=-vx*Math.sin(yaw)-vz*Math.cos(yaw),hip=V(...d.shoulderShift.hipAfter),hipQ=rot(0,Math.PI+yaw,0).multiply(rot(-pose.lean*.18-clamp(localForward*.018,-.11,.11),-pose.twist*.18-pose.hipLead,clamp(localX*.025,-.14,.14)+pose.tilt*.22));
  const spine=hip.clone().add(offset('Spine').applyQuaternion(hipQ)),spineQ=hipQ.clone().multiply(rot(-pose.lean*.42,-pose.twist*.26+pose.hipLead*.30,pose.tilt*.28));
  let chest=spine.clone().add(offset('Chest').applyQuaternion(spineQ)),chestQ=spineQ.clone().multiply(rot(-pose.lean*.58,-pose.twist*.56+pose.hipLead*.70,pose.tilt*.50));
