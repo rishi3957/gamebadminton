@@ -59,6 +59,8 @@ const stripe=(x,z,w,d)=>box(x,.035,z,w,.012,d,M.line);
 [-3.05,-2.59,2.59,3.05].forEach(x=>stripe(x,0,.043,13.4));
 [-6.7,-5.94,-1.98,1.98,5.94,6.7].forEach(z=>stripe(0,z,6.1,.043));
 stripe(0,-4.34,.043,4.72);stripe(0,4.34,.043,4.72);
+// Keep the outer shell separate from the court for elevated/side-camera cutaways.
+const sideShells=[new THREE.Group(),new THREE.Group()],endShell=new THREE.Group(),roofShell=new THREE.Group();scene.add(...sideShells,endShell,roofShell);
 // Broadcast-style arena, tiered seating, spectator silhouettes and illuminated rails.
 for(let s of [-1,1]){
  box(s*4.37,.13,0,.24,.25,16.3,trimMat);box(s*4.36,.265,0,.06,.035,16.3,led);
@@ -91,13 +93,13 @@ for(let s of [-1,1]){
  }
  for(let z=-8;z<9;z+=2.6){box(s*4.90,.96,z,.045,1.2,.045,railMat);box(s*9.67,4.35,z,.05,1.1,.05,railMat);}
  box(s*4.9,1.48,0,.06,.055,18,railMat);box(s*9.67,4.88,0,.07,.07,18,railMat);
- box(s*10.0,4.4,0,.42,8.8,24,M.black);box(s*9.75,4.75,0,.06,.12,22,blueLED);
+ const shell=sideShells[s>0?1:0];box(s*10.0,4.4,0,.42,8.8,24,M.black,shell);box(s*9.75,4.75,0,.06,.12,22,blueLED,shell);
  for(let j=0;j<6;j++){let lamp=box(s*5.5,7.15,-11+j*4.4,1.85,.10,.46,lightLED);lamp.rotation.z=s*.16;box(s*5.5,7.34,-11+j*4.4,2.0,.13,.61,trimMat);}
 }
-box(0,4.0,-12.7,22,8,.45,M.stand);
-for(let i=0;i<8;i++){box(-10+i*2.85,4,-12.41,.10,8,.12,trimMat);box(-10+i*2.85,6.65,-12.29,1.35,.105,.1,lightLED);}
-box(0,2.05,-12.33,21.5,.15,.1,blueLED);box(0,5.25,-12.29,21.5,.055,.1,led);
-box(0,1.04,-12.38,4.5,2.02,.16,M.black);box(-2.27,1.15,-12.2,.07,2.3,.12,railMat);box(2.27,1.15,-12.2,.07,2.3,.12,railMat);
+box(0,4.0,-12.7,22,8,.45,M.stand,endShell);
+for(let i=0;i<8;i++){box(-10+i*2.85,4,-12.41,.10,8,.12,trimMat,endShell);box(-10+i*2.85,6.65,-12.29,1.35,.105,.1,lightLED,endShell);}
+box(0,2.05,-12.33,21.5,.15,.1,blueLED,endShell);box(0,5.25,-12.29,21.5,.055,.1,led,endShell);
+box(0,1.04,-12.38,4.5,2.02,.16,M.black,endShell);box(-2.27,1.15,-12.2,.07,2.3,.12,railMat,endShell);box(2.27,1.15,-12.2,.07,2.3,.12,railMat,endShell);
 for(let z of [-8.7,8.7]){box(0,.15,z,8.8,.30,.15,trimMat);box(0,.32,z,8.8,.04,.04,blueLED);}
 // LED panel with original branding
 const sign=document.createElement('canvas');sign.width=1024;sign.height=160;const sx=sign.getContext('2d');sx.fillStyle='#071929';sx.fillRect(0,0,1024,160);sx.fillStyle='#65d9c4';sx.fillRect(0,0,1024,4);sx.fillStyle='#b8f677';sx.font='bold 58px Arial';sx.textAlign='center';sx.fillText('ONLYBADMINTON ARENA',512,79);sx.fillStyle='#bed9e1';sx.font='24px Arial';sx.fillText('CENTRE COURT   •   EVERY RALLY. EVERY RIVAL.',512,125);
@@ -152,9 +154,9 @@ if(renderer){
  }
  mesh(new THREE.PlaneGeometry(8.5,.64),bm,0,.48,-8.77);
  const steel=mat(0x17212b,.62),roof=mat(0x080f17,.94);
- box(0,9.3,0,22,.20,27,roof);box(0,8.3,12.15,22,2.15,.28,roof);
- for(const side of [-1,1]){box(side*6,8.8,0,.16,.21,25,steel);box(side*1.9,8.8,0,.13,.18,25,steel);}
- for(let z=-10;z<=10;z+=4){box(0,8.4,z,20,.17,.19,steel);for(const side of [-1,1]){box(side*3.5,8.21,z,2.2,.065,.48,lightLED);box(side*8.75,5.8,z,.14,5.0,.14,steel);segment(scene,v(side*8.7,8.42,z),v(side*5.4,9.05,z),.045,.045,steel);segment(scene,v(side*5.4,9.05,z),v(side*1.85,8.42,z),.045,.045,steel);}}
+ box(0,9.3,0,22,.20,27,roof,roofShell);box(0,8.3,12.15,22,2.15,.28,roof,roofShell);
+ for(const side of [-1,1]){box(side*6,8.8,0,.16,.21,25,steel,roofShell);box(side*1.9,8.8,0,.13,.18,25,steel,roofShell);}
+ for(let z=-10;z<=10;z+=4){box(0,8.4,z,20,.17,.19,steel,roofShell);for(const side of [-1,1]){box(side*3.5,8.21,z,2.2,.065,.48,lightLED,roofShell);box(side*8.75,5.8,z,.14,5.0,.14,steel,sideShells[side>0?1:0]);segment(roofShell,v(side*8.7,8.42,z),v(side*5.4,9.05,z),.045,.045,steel);segment(roofShell,v(side*5.4,9.05,z),v(side*1.85,8.42,z),.045,.045,steel);}}
 
  // Off-court neutral umpire chair: always outside playing bounds.
  const chairX=3.77,chairMat=mat(0x1a2e3c,.55),suitMat=mat(0x202b34,.8);
@@ -169,6 +171,7 @@ if(renderer){
  for(const k of [-1,1]){segment(official,v(k*.17,.44,0),v(k*.20,.23,-.12),.058,.045,suitMat);sphere(k*.20,.22,-.13,.044,M.skin2,official);segment(official,v(k*.10,.13,0),v(k*.10,.07,-.31),.082,.070,suitMat);segment(official,v(k*.10,.07,-.31),v(k*.10,-.25,-.34),.07,.044,suitMat);let foot=sphere(k*.10,-.27,-.40,.077,M.black,official);foot.scale.set(.65,.52,1.17);}
  batchStatic(official);
 }
+for(const shell of [...sideShells,endShell,roofShell])batchStatic(shell);
 batchStatic(scene);
 function flatDisc(r,m){const ob=mesh(new THREE.CircleGeometry(r,32),m,0,.055,0);ob.rotation.x=-Math.PI/2;return ob;}
 function segment(p,a,b,ra,rb,m){let len=a.distanceTo(b);let ob=mesh(new THREE.CylinderGeometry(rb,ra,len,10),m,0,0,0,p);ob.position.copy(a).add(b).multiplyScalar(.5);ob.quaternion.setFromUnitVectors(v(0,1,0),b.clone().sub(a).normalize());return ob;}
@@ -385,8 +388,9 @@ function humanServing(){if(network?.role==='guest')return guestServerSlot===netw
 function setFormation(v){if(v!==formation){formation=v;$('formationLabel').textContent=v;} $('formationHud').hidden=mode!=='doubles';}
 
 let last=performance.now(),smoothed=60;
-function message(t){$('callout').textContent=t;}
-function hud(t,h){$('timing').textContent=t;$('help').textContent=h||'';}
+function setText(id,value){const el=$(id);if(el.textContent!==value)el.textContent=value;}
+function message(t){setText('callout',t);}
+function hud(t,h){setText('timing',t);setText('help',h||'');}
 function setBackhandMode(on){bhMode=on;$('bhToggle').setAttribute('aria-pressed',String(on));$('bhToggle').textContent=on?'BH ON':'BH MOD';syncTouchLabels();}
 function syncTouchLabels(){
  const serveNow=phase==='ready'&&humanServing()&&!paused;
@@ -414,7 +418,7 @@ function paintLesson(force=false){
  const key=step+':'+Math.floor(progress*20);if(!force&&key===l.key)return;l.key=key;
  $('lessonStep').textContent=step===3?'LESSON COMPLETE':'LESSON '+(step+1)+' / 3';
  $('lessonTitle').textContent=['Move on court','Time your swing','Land three returns','You are ready'][step];
- $('lessonHint').textContent=step===0?(mobileUI?'Move the joystick to take a few steps.':'Hold W A S D to take a few steps.'):step===1?(mobileUI?'Move to the yellow ring and tap FOREHAND.':'Move to the yellow ring and press 2 or right click.'):step===2?'Send three shuttles inside the court. '+Math.min(3,practiceReturns)+' / 3':'You moved, made contact and landed three real returns. Try a match or keep practicing.';
+ $('lessonHint').textContent=step===0?(mobileUI?'Move the joystick to take a few steps.':'Hold W A S D to take a few steps.'):step===1?(mobileUI?'Move into the ring. Wait for HIT NOW, then tap FOREHAND.':'Move into the ring. Wait for HIT NOW, then press 2 or right click.'):step===2?'Send three shuttles inside the court. '+Math.min(3,practiceReturns)+' / 3':'You moved, made contact and landed three real returns. Try a match or keep practicing.';
  $('lessonProgress').style.width=Math.round(progress*100)+'%';$('lessonFinish').hidden=step!==3;$('lessonSkip').hidden=step===3;
 }
 function stopLesson(){guidedLesson=null;guidedRequested=false;paintLesson(true);}
@@ -462,7 +466,7 @@ function netCollision(f,t){if(f.crossedNet)return false;const cross=f.netCross||
 }
 function chargePower(ms){const ceiling=stamina>=60?1:.56+.44*stamina/60;if(ms<82)return Math.min(.58,ceiling);const rate=650+(100-stamina)*3.2;return clamp((ms-65)/rate,.06,ceiling);}
 function powerZone(power){return power<.35?'LOW POWER':power>.80?'OVERCHARGED':power>=.54&&power<=.76?'PERFECT POWER':'OPTIMAL';}
-function meter(grade,power,height,hint){$('shotGrade').textContent=grade;$('heightLabel').textContent=height==null?'Contact —':'Contact '+height.toFixed(2)+'m';$('powerFill').style.width=Math.round(power*100)+'%';$('meterHint').textContent=hint;}
+function meter(grade,power,height,hint){setText('shotGrade',grade);setText('heightLabel',height==null?'Contact —':'Contact '+height.toFixed(2)+'m');const fill=$('powerFill'),width=Math.round(power*100)+'%';if(fill.style.width!==width)fill.style.width=width;setText('meterHint',hint);}
 const qualityFor=timingQuality,atMarker=atContactMarker;
 function inContactWindow(actor,f,ball,t){const remote=remoteControls.get(players.indexOf(actor)),manual=controlledActor(actor);const maxY=manual?contactHeight(actor===human?jumpLeft:Math.max(0,(remote?.jumpUntil||0)-clock)):skillFor(actor).contact;return contactEligible(actor,f,ball,t,{manual,maxY});}
 function interceptPlan(actor,f){const cfg=skillFor(actor);return planInterception(actor,f,{mode,cfg,manual:controlledActor(actor),reaction:actor===human?([0,.07,.19,.24][difficulty]||0):cfg.reaction});}
@@ -716,7 +720,14 @@ function refreshContactMarker(f,paint=false){
  marker.visible=markerFill.visible=true;marker.position.set(valid?zone.x:f.b.x,.053,valid?zone.z:f.b.z);markerFill.position.set(marker.position.x,.051,marker.position.z);
  // Subtle visual pulse on the actual contact window, without changing ring radius.
  marker.material.opacity=feedback.state==='hit'?.90+.10*Math.sin(clock*25):.86;markerFill.material.opacity=feedback.state==='hit'?.24:.14;
- if(paint&&f.from===1){const name=feedback.state;if(name==='other'){hud('PARTNER COVERING','Cover the open half');if(!queued)message('PARTNER • cover the open court');}else if(name==='out'){hud('OUT • LEAVE IT','Do not hit');if(!queued)message('OUT • leave the shuttle');}else if(name==='move'){hud('MOVE TO RING','Reach the yellow contact zone');if(!queued)message('Move to the yellow ring');}else if(name==='wait'){hud('IN POSITION','Blue ring • wait for the shuttle');if(!queued)message('Inside the blue ring • wait');}else if(name==='late'){hud('TOO LATE','Red ring • recover');if(!queued)message('Red ring • missed contact');}else if(name==='reach'){hud('ADJUST REACH','Wait until the ring turns green');if(!queued)message('Adjust your reach • wait for green');}else if(name==='hit'){hud('HIT NOW!','Green ring • valid contact');if(!queued){message(shuttle.position.y<1.8?'LOW SHUTTLE • clear or drop':'GREEN • HIT NOW');if(!activeCharge)meter('HIT NOW',shotPower,shuttle.position.y,shuttle.position.y<1.8?'Low shuttle: lift or clear':'High contact: smash opportunity');}}}
+ if(paint&&f.from===1){const name=feedback.state;
+  // The shot meter must never retain a previous green HIT NOW cue after
+  // the contact window has closed. Active power charging keeps its own meter.
+  if(!activeCharge&&(!queued||name==='late'||name==='out')){
+   const status={other:['COVER','Partner covers the shuttle'],out:['OUT','Leave the shuttle'],move:['MOVE','Reach the contact ring'],wait:['WAIT','Hold position until HIT NOW'],reach:['ADJUST REACH','Wait for a reachable contact'],late:['TOO LATE','Recover for the next shot']}[name];
+   if(status)meter(status[0],shotPower,shuttle.position.y,status[1]);
+  }
+  if(name==='other'){hud('PARTNER COVERING','Cover the open half');if(!queued)message('PARTNER • cover the open court');}else if(name==='out'){hud('OUT • LEAVE IT','Do not hit');if(!queued)message('OUT • leave the shuttle');}else if(name==='move'){hud('MOVE TO RING','Reach the yellow contact zone');if(!queued)message('MOVE • reach the ring');}else if(name==='wait'){hud('IN POSITION','Blue ring • wait for the shuttle');if(!queued)message('WAIT • inside the ring');}else if(name==='late'){hud('TOO LATE','Red ring • recover');if(!queued)message('TOO LATE • recover');}else if(name==='reach'){hud('ADJUST REACH','Wait until the ring turns green');if(!queued)message('ADJUST REACH • wait for HIT NOW');}else if(name==='hit'){hud('HIT NOW!','Green ring • valid contact');if(!queued){message(shuttle.position.y<1.8?'HIT NOW • clear or drop':'HIT NOW • contact in reach');if(!activeCharge)meter('HIT NOW',shotPower,shuttle.position.y,shuttle.position.y<1.8?'Low shuttle: lift or clear':'High contact: smash opportunity');}}}
 }
 function update(dt){
  if(network?.role==='host'&&!networkConnected)return;
@@ -882,7 +893,7 @@ function updateCamera(dt,snap=false){
  camAccumulator+=dt;if(!renderer&&!snap&&camAccumulator<.085)return;
  const elapsed=snap?.16:Math.max(.016,camAccumulator);camAccumulator=0;
  const narrow=camera.aspect<.95,wide=mobileUI&&camera.aspect>1.3,d=(narrow?Math.max(1.02,(mode==='doubles'?.84:.75)/camera.aspect):1)*(wide?1.10:1);
- const presets={behind:{y:3.75,z:9.65,yaw:0,follow:.78,look:1.35},action:{y:2.28,z:8.38,yaw:0,follow:.88,look:1.16},tv:{y:8.6,z:15.1,yaw:Math.PI/2,follow:0},high:{y:13.4,z:12.4,yaw:0,follow:0},free:{y:8.5,z:14.5,yaw:0,follow:.15}};
+ const presets={behind:{y:3.75,z:9.65,yaw:0,follow:.78,look:1.35},action:{y:2.28,z:8.38,yaw:0,follow:.88,look:1.16},tv:{y:9.8,z:15.1,yaw:-Math.PI/2,follow:0},high:{y:13.4,z:12.4,yaw:0,follow:0},free:{y:8.5,z:14.5,yaw:0,follow:.15}};
  const preset=presets[cameraMode]||presets.behind,theta=preset.yaw+viewYaw;
  const follow=phase==='menu'?0:mode==='doubles'&&cameraMode==='action'?preset.follow*.47:(narrow&&mode==='doubles'?preset.follow*.56:preset.follow);
  const tx=human.x*follow,baseZ=(mobileUI?-.25:-.65),tz=baseZ+(human.z-3.65)*follow*.35;
@@ -891,6 +902,9 @@ function updateCamera(dt,snap=false){
  const target=new THREE.Vector3(tx,(preset.look??.35)-viewTilt*.32+actionLift,tz);
  const desiredFov=(narrow?50:43)+(cameraMode==='action'?(narrow?2:3):0)+(cameraMode==='action'?actionLift*2:0);if(Math.abs(camera.fov-desiredFov)>.06){camera.fov=THREE.MathUtils.lerp(camera.fov,desiredFov,snap?1:1-Math.exp(-elapsed*6));camera.updateProjectionMatrix();}
  const a=snap?1:1-Math.exp(-elapsed*5.8);camera.position.lerp(desired,a);cameraLook.lerp(target,a);actualYaw=Math.atan2(camera.position.x-cameraLook.x,camera.position.z-cameraLook.z);camera.lookAt(cameraLook);camera.updateMatrixWorld();
+ // Elevated/framing presets can sit outside the hall. Cut away only the shell
+ // facing the camera, never the court, net, players or other arena details.
+ roofShell.visible=camera.position.y<7.8&&!(Math.abs(camera.position.x)>9.6&&camera.position.y>6.0);sideShells[0].visible=camera.position.x>-9.6;sideShells[1].visible=camera.position.x<9.6;endShell.visible=camera.position.z>-12.2;
 }
 function resize(){syncOrientation();const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;if(renderer)renderer.setSize(w,h,false);else{canvas.width=w;canvas.height=h;}camera.aspect=w/h;camera.fov=camera.aspect<.95?50:43;camera.updateProjectionMatrix();updateCamera(0,true);}
 new ResizeObserver(resize).observe(stage);window.addEventListener('resize',resize);window.addEventListener('orientationchange',()=>{clearMovement();resize();setTimeout(resize,160);setTimeout(resize,420);});window.visualViewport?.addEventListener('resize',resize);resize();
