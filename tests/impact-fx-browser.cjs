@@ -4,8 +4,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'),real=process.env.ARENA_REAL==='1';
 const fixture=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="career.css"></head><body>
-<script>const callbacks=new Map();let n=0,stats={phase:'menu'};window.fxFixture={emit(k,v){for(const fn of callbacks.get(k)||[])fn(v);},getStats:()=>stats};
-window.Arena={getGraphics:()=>({mode:'auto',webgl:false,modelStatus:'ready'}),setGraphicsQuality(){},setCosmetics(){},getStats:()=>stats,startMatch(o){stats={...o,matchId:'fx-'+(++n),phase:'ready'};fxFixture.emit('matchStart',stats);},on(k,f){if(!callbacks.has(k))callbacks.set(k,[]);callbacks.get(k).push(f);},openMenu(){stats.phase='menu';fxFixture.emit('menu',stats);}};
+<script>const callbacks=new Map();let n=0,paused=false,stats={phase:'menu'};window.fxFixture={emit(k,v){for(const fn of callbacks.get(k)||[])fn(v);},getStats:()=>stats,setPaused:v=>paused=v};
+window.Arena={getGraphics:()=>({mode:'auto',webgl:false,modelStatus:'ready'}),setGraphicsQuality(){},setCosmetics(){},getStats:()=>stats,isPaused:()=>paused,startMatch(o){stats={...o,matchId:'fx-'+(++n),phase:'ready'};fxFixture.emit('matchStart',stats);},on(k,f){if(!callbacks.has(k))callbacks.set(k,[]);callbacks.get(k).push(f);},openMenu(){stats.phase='menu';fxFixture.emit('menu',stats);}};
 </script><script src="career.js?v=fx-test"></script></body></html>`;
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary','.png':'image/png','.jpg':'image/jpeg'};
 const server=http.createServer((req,res)=>{
@@ -69,7 +69,7 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>fxStarts.length===6);const quarter=await page.evaluate(()=>fxStarts.slice(3));
   for(let i=0;i<3;i++)assert.ok(Math.abs(quarter[i].gain-r[i].gain*.25)<1e-8);
   r=r.concat(quarter);
-  const beforeMute=r.length,created=await page.evaluate(()=>contexts);
+  const beforeMute=r.length,created=await page.evaluate(()=>contexts);await page.evaluate(()=>fxFixture.setPaused(true));await events();assert.equal(await page.evaluate(()=>fxStarts.length),beforeMute);await page.evaluate(()=>fxFixture.setPaused(false));
   // Bad/stale and post-menu events don't render.
   await page.evaluate(()=>{fxFixture.emit('shot',{matchId:'old',stroke:'smash',speed:300});fxFixture.emit('shot',{stroke:'smash',speed:NaN});Arena.openMenu();});
   await events();assert.equal(await page.evaluate(()=>fxStarts.length),beforeMute);

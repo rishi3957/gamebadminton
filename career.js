@@ -187,7 +187,7 @@ function loadImpactFX(){
  return impactLoading;
 }
 function playImpact(kind,r){
- if(!pending||prefs.cueSound!=='on'||!prefs.cueVolume||cueContext?.state!=='running'||!impactFX||(pendingMatchId&&r?.matchId&&r.matchId!==pendingMatchId))return false;
+ if(!pending||arena?.isPaused?.()||prefs.cueSound!=='on'||!prefs.cueVolume||cueContext?.state!=='running'||!impactFX||(pendingMatchId&&r?.matchId&&r.matchId!==pendingMatchId))return false;
  return impactFX.scheduleImpact(cueContext,kind,r,prefs.cueVolume);
 }
 let cueContext=null,lastCue=0,lastDrillFaults=0,lastDrillReturns=0,lastPointScore=[0,0],lastPointGame=1;
