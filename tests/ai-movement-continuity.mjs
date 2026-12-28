@@ -25,7 +25,7 @@ const API=window.Arena,observe=process.argv.includes('--observe-baseline'),rows=
 assert(Number.isFinite(dt)&&dt>0&&dt<=.04,'valid test step');
 for(const mode of ['singles','doubles'])for(const difficulty of [0,1,2])for(const seed of [1,321,442]){
  API.startMatch({mode,target:7,difficulty,seed,assist:true});let max=[0,0,0,0],over=0,pathOver=0,velMismatch=0,overlap=0,overlapDeep=0,overlapTicks=0,eligibleFlights=0,eligibleReturns=0,example=null,contacts=0,shots={},min=Infinity,lastHit={},repeated=0,lastShot={},run={},frame=0,served=-1,seenFlights=new Set();
- for(;frame<15000;frame++){
+ for(;frame<Math.ceil(375/dt);frame++){
  const snap=API.getSnapshot(),sum=snap.points[0]+snap.points[1];
  if(snap.phase==='result')break;
  if(snap.phase==='ready'&&snap.serverSlot===0&&served!==sum){served=sum;m.hit('clear')}
