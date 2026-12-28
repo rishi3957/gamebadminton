@@ -3,13 +3,14 @@
  * Planar support uses measured hip coordinates from each recorded pose;
  * visible IK and contact accuracy require separate real WebGL regression. */
 import fs from 'node:fs';
+import {visualFootTarget as v48Foot,visualStrokeFootTarget as v48Stroke,athleticFootOrder as v48Order} from './fixtures/footwork-v48-reference.mjs';
 import assert from 'node:assert/strict';
 import {visualFootTarget,visualStrokeFootTarget,athleticFootOrder,visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js';
 const source=JSON.parse(fs.readFileSync(new URL('./fixtures/rear-stroke-recovery.json',import.meta.url)));
 const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
 function replay(rows,recovering){let feet=rows[0].targets.map((f,i)=>{const p={x:f.position[0],y:f.position[1],z:f.position[2]};return {phase:i*.5,position:p,from:{...p},target:{...p},lastRoot:{x:rows[0].root[0],z:rows[0].root[1]},swing:false};}),maxPlanar=0,overlap=0,mismatch=0,maxErr=0,maxFootSpeed=0,plantDrift=0;
- for(const r of rows.slice(1)){if(r.dt<=0)continue;const [x,z]=r.root,[vx,vz]=r.velocity,yaw=r.yaw,support=recovering&&r.swing>0,order=athleticFootOrder({vx,vz,yaw,targets:feet,recovering:support});
-  for(const i of order){const prior=feet[i],input={x,z,yaw,vx,vz,dt:r.dt,side:i===0?-1:1,phase:i*.5,ground:.077,athletic:true,otherFoot:feet[1-i],recovering:support};feet[i]=(r.swing>0?visualStrokeFootTarget:visualFootTarget)(feet[i],input);
+ for(const r of rows.slice(1)){if(r.dt<=0)continue;const [x,z]=r.root,[vx,vz]=r.velocity,yaw=r.yaw,support=recovering&&r.swing>0,order=(recovering?athleticFootOrder:v48Order)({vx,vz,yaw,targets:feet,recovering:support});
+  for(const i of order){const prior=feet[i],input={x,z,yaw,vx,vz,dt:r.dt,side:i===0?-1:1,phase:i*.5,ground:.077,athletic:true,otherFoot:feet[1-i],recovering:support};feet[i]=(recovering?(r.swing>0?visualStrokeFootTarget:visualFootTarget):(r.swing>0?v48Stroke:v48Foot))(feet[i],input);
    const d=Math.hypot(...['x','y','z'].map(k=>feet[i].position[k]-prior.position[k]));maxFootSpeed=Math.max(maxFootSpeed,d/r.dt);if(!prior.swing&&!feet[i].swing)plantDrift=Math.max(plantDrift,d);
    const raw=r.targets[i];if(raw){const err=dist(Object.values({x:feet[i].position.x,y:feet[i].position.y,z:feet[i].position.z}),raw.position);if(err>1e-6||feet[i].swing!==raw.swing)mismatch++;maxErr=Math.max(maxErr,err);}
    if(!feet[i].swing){const h=r.hips[i];maxPlanar=Math.max(maxPlanar,Math.hypot(feet[i].position.x-h[0],feet[i].position.z-h[2]));}

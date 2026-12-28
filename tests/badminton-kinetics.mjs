@@ -98,3 +98,16 @@ for(const type of ['forehandLift','backhandLift']){
  assert.ok(sample(type,'post',.33).tip[1]>sample(type,'prep',1).tip[1]+.45,'upward lift followthrough');
 }
 console.log('VISUAL TECHNIQUE VARIANTS PASS',visualStrokeVariants);
+
+import {sampleJumpSmashFeet,jumpSmashCounterbalance} from '../assets/badminton-kinetics.js';
+// Distinct functional counterbalance: overhead free hand points above the
+// shoulders before contact, then drops as the striking arm extends; compact
+// front-court returns use the opposite arm as a lateral/back support.
+for(const type of ['clear','drop','smash','jumpSmash']){const load=sample(type,'prep',.51),lag=sample(type,'prep',.79),impact=sample(type,'prep',1);assert.ok(load.off[1]>1.78&&lag.off[1]>1.73,'overhead pointing arm genuinely high');assert.ok(load.off[1]-impact.off[1]>.60,'non-racket arm rapidly counterbalances release');}
+for(const type of ['rearBackhand','rearBackhandSmash','rearBackhandDrop']){const load=sample(type,'prep',.51);assert.ok(load.off[2]>.28&&load.twist>1.6,'rear backhand turns trunk and counterbalances behind');}
+for(const type of ['forehandLift','backhandLift','net']){const impact=sample(type,'prep',1);assert.ok(impact.off[0]<-.49&&impact.off[2]>.20,'forecourt action opposite arm visibly extended');}
+const airborne=t=>sampleJumpSmashFeet(.62*(1-t)),load=airborne(.39),strike=airborne(.62);assert.ok(load.feet[1][2]-load.feet[0][2]>.65,'racket-side heel kicked behind on load');assert.ok(strike.feet[0][2]-strike.feet[1][2]>.55,'scissor reverses stance through strike');assert.ok(load.feet[1][1]>.30&&load.feet[0][1]>.20,'both feet visibly flex airborne');assert.ok(load.pitch[1]>.35&&strike.pitch[0]>.25,'airborne ankles extend with heel kick and scissor');assert.equal(airborne(0).weight,0);assert.equal(airborne(1),null);let prevJump=null,maxStep=0;
+for(let i=0;i<500;i++){const q=airborne(i/500);assert.ok(q.weight>=0&&q.weight<=1&&q.pitch.every(p=>p>=0&&p<=.42));for(let j=0;j<2;j++){assert.ok(q.feet[j][1]>=.077&&Math.abs(q.feet[j][2])<=.44);const hip=[j===0?-.10:.10,.78,0],ankle=[q.feet[j][0],q.feet[j][1]+.053,q.feet[j][2]];assert.ok(dist(hip,ankle)<.78,'airborne guide reachable by fixed visible leg lengths');if(prevJump)maxStep=Math.max(maxStep,dist(q.feet[j],prevJump.feet[j]));}prevJump=q;}
+assert.ok(maxStep<.02,'scissor ankle guide continuous');console.log('FULL BODY STROKE ACCENTS PASS',{load:load.feet,strike:strike.feet,maxStep});
+
+assert.equal(jumpSmashCounterbalance(.62).weight,1);assert.ok(jumpSmashCounterbalance(.62*.70).off[1]>1.8);assert.equal(jumpSmashCounterbalance(.62*.20).weight,0);assert.equal(jumpSmashCounterbalance(0),null);
