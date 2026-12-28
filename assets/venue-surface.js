@@ -33,14 +33,5 @@ export function stadiumSurfaces(){
   ctx.strokeStyle=i%3?'rgba(30,30,30,0.023)':'rgba(255,255,255,0.026)';
   ctx.lineWidth=.5+r()*.8;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+dx*.5,y+dy*.8,x+dx,y+dy);ctx.stroke();
  }
- const [surround]=field(256,512,937,(u,v,n,x,y)=>192+n*7+4*Math.sin(v*37)+4*Math.cos(u*11)-10*Math.pow(Math.abs(u-.50)*2,5)+(x%4===0&&y%4===0?3:0));
- const [rubber]=field(128,128,52,(u,v,n,x,y)=>178+n*10+8*Math.sin(x*1.53)*Math.sin(y*1.4));
- // Stippled wall and felt acoustic panel textures. Fine seams and matte
- // variation react to the existing venue diffuse pass rather than glowing.
- const [concrete]=field(256,256,19,(u,v,n)=>205+n*9+4*Math.sin(u*31+v*23)+6*Math.cos(v*53)-19*Math.pow(Math.abs(v-.5)*2,5));
- const [plaster]=field(256,256,291,(u,v,n)=>222+n*4+3*Math.sin(u*61+v*51)-14*Math.pow(Math.abs(v-.5)*2,4));
- const [acoustic]=field(128,128,333,(u,v,n,x,y)=>{
-   const hole=(x%8-4)**2+(y%8-4)**2<3.4?-29:0;return 203+n*6+hole-13*Math.pow(Math.abs(v-.5)*2,4);
- });
- return {court:texture(court),surround:texture(surround),rubber:texture(rubber),concrete:texture(concrete),plaster:texture(plaster),acoustic:texture(acoustic)};
+ return {court:texture(court)};
 }

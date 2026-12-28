@@ -40,7 +40,7 @@ const seatColors=[mat(0x264954),mat(0x2a515e),mat(0x305562),mat(0x28434e)];
 const concrete=mat(0x414c50,.93), railMat=mat(0x647c84,.48), trimMat=mat(0x243d47,.60), acoustic=mat(0x344b54,.93), plaster=mat(0x70848a,.91), doorMat=mat(0x2a3e48,.75);
 const legacyVenue=new URLSearchParams(location.search).has('legacyVenue');
 if(renderer&&!legacyVenue){
- const surfaces=stadiumSurfaces();M.court.map=surfaces.court;M.outer.map=surfaces.surround;M.floor.map=surfaces.rubber;concrete.map=surfaces.concrete;plaster.map=surfaces.plaster;acoustic.map=surfaces.acoustic;
+ M.court.map=stadiumSurfaces().court;
 }else if(renderer){
  // Fine, generated court-surface texture; graphics never change court dimensions.
  const c=document.createElement('canvas');c.width=512;c.height=1024;const x=c.getContext('2d');
