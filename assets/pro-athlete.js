@@ -31,7 +31,19 @@ function recolor(mat,color,number){const tint=new THREE.Color(color),appearance=
  float cuff=smoothstep(.132,.147,along)*(1.-smoothstep(.159,.172,along))*sleeve;
  float sidePanel=smoothstep(.158,.208,abs(arenaRest.x))*(1.-smoothstep(1.25,1.39,arenaRest.y))*torso;
  float shoulderStripe=smoothstep(1.395,1.415,arenaRest.y)*(1.-smoothstep(1.455,1.48,arenaRest.y))*smoothstep(.10,.16,abs(arenaRest.x))*max(torso,sleeve);
- vec3 cloth=arenaKit*(.49+.40*luminance)*weave;cloth=mix(cloth,arenaKit*.30,clamp(cuff*.8+sidePanel*.40+shoulderStripe*.42,0.,.88));
+ // Original tailored match kit: rib-knit neckline, angular ventilated
+ // shoulder yoke, fine contrast piping and side mesh. All details modulate
+ // the chosen kit colour and use the existing garment mask/rig.
+ float yokeLine=1.385-abs(arenaRest.x)*.48;
+ float yoke=smoothstep(yokeLine-.014,yokeLine+.008,arenaRest.y)*torso;
+ float piping=(1.-smoothstep(.005,.011,abs(arenaRest.y-yokeLine)))*torso;
+ float collarDist=length(vec2(arenaRest.x,(arenaRest.y-1.49)*.72));
+ float collar=(1.-smoothstep(.064,.079,collarDist))*smoothstep(1.395,1.47,arenaRest.y)*torso;
+ float sideSeam=(1.-smoothstep(.005,.013,abs(abs(arenaRest.x)-(.169-.025*(arenaRest.y-1.05)))))*torso;
+ float meshPanel=sidePanel*(.88+.12*sin(arenaRest.y*180.)*sin(arenaRest.z*180.));
+ vec3 cloth=arenaKit*(.46+.46*luminance)*weave;
+ cloth=mix(cloth,arenaKit*(.27+.12*luminance),clamp(cuff*.82+meshPanel*.52+shoulderStripe*.28+yoke*.32+collar*.83,0.,.90));
+ cloth=mix(cloth,arenaKit*.83,clamp(piping*.29+sideSeam*.34,0.,.47));
  diffuseColor.rgb=mix(c,cloth,smoothstep(.10,.93,fabricMask));
  // Independent cosmetic masks use the actual baked diffuse colors and rest
  // coordinates. The skin/face detail, hair strands, shoes' dark sole, shirt
@@ -50,7 +62,7 @@ function recolor(mat,color,number){const tint=new THREE.Color(color),appearance=
  diffuseColor.rgb=mix(diffuseColor.rgb,shoeTint,arenaShoe.a*shoeMask);
  diffuseColor.rgb=mix(diffuseColor.rgb,shortsTint,arenaShorts.a*shortsMask);
  vec2 markUV=vec2(.5-arenaRest.x/.24,(arenaRest.y-1.06)/.32);if(arenaRest.z<-.075&&markUV.x>=0.&&markUV.x<=1.&&markUV.y>=0.&&markUV.y<=1.){vec4 logo=texture2D(arenaMark,markUV);diffuseColor.rgb=mix(diffuseColor.rgb,logo.rgb,logo.a*fabricMask*.86);}
- `);};mat.customProgramCacheKey=()=> 'arena-court-kit-v4';return {mat,tint,appearance};}
+ `);};mat.customProgramCacheKey=()=> 'arena-court-kit-v5';return {mat,tint,appearance};}
 export function makeProAthlete(template,actor,color,scale=.98,number='07'){
  const group=new THREE.Group();group.name='ArenaProAthlete';actor.root.add(group);group.rotation.y=Math.PI;group.scale.setScalar(scale);
  const rig=clone(template.scene);group.add(rig);const bones={},tints=[],appearanceTints=[];
