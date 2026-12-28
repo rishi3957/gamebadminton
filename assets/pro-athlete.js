@@ -7,7 +7,7 @@ import {clone} from './vendor/SkeletonUtils.js';
 import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=47';
 import {solveVisualContactChain} from './contact-chain.js?v=47';
 import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=47';
-import {sampleReachAction,reachActionDirection,shortestActionYaw} from './reach-actions.js';
+import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=47';
 import {sampleBodyBalance,chestGazeAngles} from './body-balance.js?v=47';
 import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise} from './badminton-kinetics.js?v=47';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -283,6 +283,15 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
    if(diagnostics){diagnostics.after=world(bones.RightUpperArm).toArray();impactQA.torsoReach=diagnostics;}
   }
  }
+ // Calibrated lunge lead support: once planted, never drag its x/z.
+ // If the moving pelvis passes that shoe, a small anatomical vertical
+ // reserve avoids an over-compressed knee as weight transfers into
+ // recovery. Actual impact and court-space motion remain unchanged.
+ if(reach?.sample.name==='lunge'&&!newImpact){
+  let needed=0;if(reach.sample.plantLead&&viz.actionLeadAnchor&&!viz.actionLeadReleased){const hip=world(bones.RightUpperLeg),ankle=viz.actionLeadAnchor.clone();ankle.y+=.053;needed=lungeLeadReserve(hip,ankle,rest.RightLowerLeg.position.length()*viz.scale,rest.RightFoot.position.length()*viz.scale);}
+  const lift=Math.max(needed,(viz.lungeLeadLift||0)*Math.exp(-Math.max(dt,.016)*20));viz.lungeLeadLift=lift;
+  if(lift>.0001){const hip=world(bones.Hips);hip.y+=lift;bones.Hips.position.copy(bones.Hips.parent.worldToLocal(hip));actor.root.updateMatrixWorld(true);}
+ }else viz.lungeLeadLift=0;
  const yaw=actor.root.rotation.y,forward=V(-Math.sin(yaw),0,-Math.cos(yaw)),right=V(Math.cos(yaw),0,-Math.sin(yaw));
  // Use actual fixed lock targets, not the proxy leg's potentially clamped
  // endpoint. Lower the pelvis for attainable but long planted steps; a
