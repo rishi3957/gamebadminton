@@ -6,6 +6,7 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {clone} from './vendor/SkeletonUtils.js';
 import {visualPlantCompression} from '../server/footwork-visual.js';
 import {solveVisualContactChain} from './contact-chain.js?v=44';
+import {torsoReachTurn,torsoReachLimits} from './contact-torso.js';
 import {sampleReachAction,reachActionDirection,shortestActionYaw} from './reach-actions.js';
 import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead} from './badminton-kinetics.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -171,6 +172,10 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  bones.Chest.quaternion.copy(rest.Chest.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(-pose.lean*.58,reachPitch*.08),turn(-pose.twist*.56*weight+pose.hipLead*.70,0),turn(pose.tilt*.50,0))));
  bones.Neck.quaternion.copy(rest.Neck.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(0,-.055),turn(-(actor.gaze?.yaw||0)*.20,0),0)));
  bones.Head.quaternion.copy(rest.Head.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(-(actor.gaze?.pitch||0)*.35,-.12),turn(-(actor.gaze?.yaw||0)*.35,0),0)));
+ if(newImpact)viz.contactTorso=null;
+ else if(viz.contactTorso&&actor.swing>0&&actor.swingMode==='contact') {
+  const k=clamp(1-actor.swingAge/.18,0,1);for(const [name,q] of Object.entries(viz.contactTorso))bones[name].quaternion.multiply(Q().slerp(q,k*k));
+ }else viz.contactTorso=null;
  actor.root.updateMatrixWorld(true);
  if(reach){const parent=bones.Hips.parent,hip=world(bones.Hips);
   // The hidden legacy dive proxy also depresses its pelvis. At a genuine
@@ -202,6 +207,21 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
    actor.root.updateMatrixWorld(true);
   }
   if(impactQA){impactQA.shoulderShift.after=world(bones.RightUpperArm).toArray();impactQA.shoulderShift.hipAfter=world(bones.Hips).toArray();}
+  // If geometry still misses, rotate existing spinal links toward contact.
+  // A modest 11.5° lower / 14.3° upper torso budget limits extra tilt;
+  // leave hip joints, shoes and anatomical segment lengths untouched.
+  const chainReach=reach+.014,desired=chainReach-.020;
+  if(world(bones.RightUpperArm).distanceTo(actor.contactPos)>chainReach-.004+.006){
+   const diagnostics=impactQA?{before:world(bones.RightUpperArm).toArray(),turns:[]}:null;
+   for(const [name,limit] of Object.entries(torsoReachLimits)){
+    const bone=bones[name],pivot=world(bone),shoulder=world(bones.RightUpperArm),turn=torsoReachTurn(pivot,shoulder,actor.contactPos,desired,limit);if(!turn)continue;
+    const prior=bone.quaternion.clone(),worldQ=turn.rotation.clone().multiply(bone.getWorldQuaternion(Q()));
+    bone.quaternion.copy(bone.parent.getWorldQuaternion(Q()).invert().multiply(worldQ));
+    (viz.contactTorso??={})[name]=prior.invert().multiply(bone.quaternion);actor.root.updateMatrixWorld(true);
+    if(diagnostics)diagnostics.turns.push({name,pivot:pivot.toArray(),shoulderBefore:shoulder.toArray(),angle:turn.angle,distance:world(bones.RightUpperArm).distanceTo(actor.contactPos)});
+   }
+   if(diagnostics){diagnostics.after=world(bones.RightUpperArm).toArray();impactQA.torsoReach=diagnostics;}
+  }
  }
  const yaw=actor.root.rotation.y,forward=V(-Math.sin(yaw),0,-Math.cos(yaw)),right=V(Math.cos(yaw),0,-Math.sin(yaw));
  // Use actual fixed lock targets, not the proxy leg's potentially clamped
