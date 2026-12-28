@@ -368,13 +368,23 @@ human.label='YOU';cpu.label='RIVAL 1';partner.label='PARTNER';cpu2.label='RIVAL 
 partner.root.visible=partner.shadow.visible=cpu2.root.visible=cpu2.shadow.visible=false;
 function nameTag(p,label){if(!renderer)return;const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 29px Arial';g.fillStyle='#e5ecec';g.strokeStyle='#08121b';g.lineWidth=5;g.textAlign='center';g.textBaseline='middle';g.strokeText(label,128,32);g.fillText(label,128,32);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));sp.scale.set(.65,.163,1);sp.position.y=2.05;p.root.add(sp);p.nameTag=sp;}
 for(const p of players)nameTag(p,p.label);
-const shuttle=new THREE.Group();shuttle.scale.setScalar(.65);scene.add(shuttle);
-const cap=sphere(0,.025,0,.052,M.cork,shuttle);cap.scale.y=.87;
-const featherMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.65,side:THREE.DoubleSide});
-const skirt=mesh(new THREE.CylinderGeometry(.035,.114,.19,14,1,true),featherMat,0,-.097,0,shuttle);
-for(let j=0;j<14;j++){let a=j/14*Math.PI*2;segment(shuttle,v(.027*Math.cos(a),-.02,.027*Math.sin(a)),v(.112*Math.cos(a),-.19,.112*Math.sin(a)),.004,.005,M.metal);}
-const tail=mesh(new THREE.TorusGeometry(.109,.006,6,24),M.white,0,-.19,0,shuttle);tail.rotation.x=Math.PI/2;
-const birdShadow=flatDisc(.10,new THREE.MeshBasicMaterial({color:0x172522,transparent:true,opacity:.6,depthWrite:false}));
+const shuttle=new THREE.Group();shuttle.scale.setScalar(.56);scene.add(shuttle);
+// Individually shaped, overlapped feather blades and pale quills. The visible
+// bird is modestly enlarged for a moving game, but the authoritative center,
+// drag, contact and landing are untouched. One feather mesh + batched quills.
+const cap=sphere(0,.024,0,.041,M.cork,shuttle);cap.scale.y=.97;
+const featherPositions=[],featherColors=[],featherIndices=[];const featherColor=new THREE.Color();
+for(let j=0;j<16;j++){
+ const a=j/16*Math.PI*2,k=featherPositions.length/3;for(const [r,y,width]of [[.030,-.015,.085],[.074,-.112,.171],[.113,-.184,.185]])for(const sign of [-1,1]){const ang=a+sign*width;featherPositions.push(r*Math.cos(ang),y+(r>.10?.003*sign:0),r*Math.sin(ang));featherColor.setHex(j%2?0xf8f8ee:0xfffff7).multiplyScalar(r<.05?.94:1);featherColors.push(featherColor.r,featherColor.g,featherColor.b);}
+ for(let t=0;t<2;t++){const n=k+t*2;featherIndices.push(n,n+2,n+1,n+1,n+2,n+3);}
+}
+const featherGeo=new THREE.BufferGeometry();featherGeo.setAttribute('position',new THREE.Float32BufferAttribute(featherPositions,3));featherGeo.setAttribute('color',new THREE.Float32BufferAttribute(featherColors,3));featherGeo.setIndex(featherIndices);featherGeo.computeVertexNormals();
+const featherMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.78,side:THREE.DoubleSide,vertexColors:true});mesh(featherGeo,featherMat,0,0,0,shuttle);
+const quillMat=mat(0xcbd1c6,.86);
+for(let j=0;j<16;j++){let a=j/16*Math.PI*2;segment(shuttle,v(.026*Math.cos(a),-.014,.026*Math.sin(a)),v(.108*Math.cos(a),-.185,.108*Math.sin(a)),.003,.004,quillMat);}
+for(const [r,y]of [[.042,-.043],[.060,-.074]]){const tie=mesh(new THREE.TorusGeometry(r,.0031,5,24),M.white,0,y,0,shuttle);tie.rotation.x=Math.PI/2;}
+batchStatic(shuttle);
+const birdShadow=flatDisc(.080,new THREE.MeshBasicMaterial({color:0x172522,transparent:true,opacity:.6,depthWrite:false}));
 const shuttleTrail=[],trailVertices=new Float32Array(12*3),trailColors=new Float32Array(12*3);
 let trailLine=null;if(renderer){const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(trailVertices,3));geometry.setAttribute('color',new THREE.BufferAttribute(trailColors,3));geometry.setDrawRange(0,0);trailLine=new THREE.Line(geometry,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.72,depthWrite:false}));trailLine.frustumCulled=false;trailLine.visible=false;scene.add(trailLine);}
 function resetTrail(){shuttleTrail.length=0;if(trailLine)trailLine.visible=false;}
