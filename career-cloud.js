@@ -77,7 +77,9 @@ if(typeof module!=='undefined'&&module.exports)module.exports=engine;
 if(typeof document==='undefined')return;
 window.ArenaCloudEngine=engine;
 const dialog=document.createElement('dialog');dialog.className='ac-cloud';dialog.setAttribute('aria-label','Cloud career backup');
-const mailNote=window.ARENA_SUPABASE_CONFIG?.accountMailPublic===true?'':' Email delivery is limited during the private account pilot.';
+const mailPublic=window.ARENA_SUPABASE_CONFIG?.accountMailPublic===true;
+const directSignup=window.ARENA_SUPABASE_CONFIG?.accountConfirmEmail===false;
+const mailNote=(directSignup?' Create an account and play immediately; email ownership is not verified.':'')+(mailPublic?'':' Password recovery email is not available yet. Keep your password safe.');
 dialog.innerHTML='<div class="ac-cloud-body"><header><div><small>OPTIONAL ACCOUNT</small><h2>Cloud locker</h2></div><button type="button" data-do="close" aria-label="Close cloud locker">×</button></header><p>Play offline without signing in. Sign in only to back up or transfer your local progress.'+mailNote+'</p><p class="ac-cloud-status" role="status" aria-live="polite">Ready.</p><div class="ac-cloud-main"></div><small class="ac-cloud-note">Private backup only. Client-recorded stats are not verified rankings. Guest multiplayer remains separate.</small></div>';
 document.body.append(dialog);
 const main=dialog.querySelector('.ac-cloud-main');const status=dialog.querySelector('.ac-cloud-status');let model=null,busy=false,confirm=null,resetMode=false;
@@ -122,7 +124,7 @@ dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
 dialog.addEventListener('submit',e=>{
  e.preventDefault();if(busy||!model)return;let action=e.submitter?.dataset.do||'login';const fields=new FormData(e.target);const email=String(fields.get('email')||'').trim();let password=String(fields.get('password')||'');e.target.reset();
  if(action==='reset'){run(async()=>{await model.requestReset(email);resetMode=false;say('If this account exists and email delivery is available, a recovery link will arrive. Check your inbox.');},'Could not request a recovery link. Try again later.');return;}
- run(async()=>{if(action==='signup'){const signed=await model.signup(email,password);say(signed?'Account created. Your local progress is unchanged.':'Check your email to confirm the account, then sign in.');}else{await model.login(email,password);say('Signed in. Your local progress is unchanged.');}password='';},action==='signup'?'Account could not be created. Check details or try again.':'Could not sign in. Check your email, password and confirmation status.');
+ run(async()=>{if(action==='signup'){const signed=await model.signup(email,password);say(signed?'Account created and signed in. Your local progress is unchanged.':'Check your email to confirm the account, then sign in.');}else{await model.login(email,password);say('Signed in. Your local progress is unchanged.');}password='';},action==='signup'?'Account could not be created. Check details or try again.':'Could not sign in. Check your email, password and confirmation status.');
 });
 dialog.addEventListener('click',e=>{const action=e.target.closest('button')?.dataset.do;if(!action||busy)return;if(action==='close'||action==='guest'){close();return;}
  if(action==='retry'){run(async()=>{await connect();say('Ready.');});return;}
@@ -130,7 +132,7 @@ dialog.addEventListener('click',e=>{const action=e.target.closest('button')?.dat
  if(action==='cancel'){confirm=null;say('Canceled. No changes made.');render();return;}
  if(action==='confirm'&&confirm?.action==='undo'){const chosen=confirm;confirm=null;if(!same(chosen.local,window.ArenaCareer.getState())||!same(chosen.prior,window.ArenaCareer.previousBackup())||!window.ArenaCareer.replaceState(chosen.prior)){say('Local copy changed or recovery failed. No recovery performed.');}else say('Previous device progress recovered.');render();return;}
  if(!model)return;
- if(action==='forgot'&&!model.user){resetMode=true;confirm=null;say('Enter your account email to request a password reset.');render();return;}
+ if(action==='forgot'&&!model.user){if(!mailPublic){say('Password recovery email is not available yet. Guest play is still available.');return;}resetMode=true;confirm=null;say('Enter your account email to request a password reset.');render();return;}
  if(action==='back-login'){resetMode=false;say('Sign in or create an account.');render();return;}
  if(action==='read'){confirm=null;run(inspect,'Cloud backup could not be checked. Local progress is unchanged.');return;}
  if(action==='logout'){confirm=null;run(async()=>{await model.logout();say('Signed out. Local progress stays on this device.');},'Could not sign out. Try again.');return;}

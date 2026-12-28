@@ -1,11 +1,18 @@
 -- STAGED ONLY. Verify actual trusted hosted transport and account identity
--- before enabling. No rating is granted by consensus or by casual play.
+-- before enabling. Direct signup auto-confirms Auth.email_confirmed_at; it is
+-- NOT proof of mailbox ownership. An independent server-only identity
+-- attestation is mandatory. No rating from consensus or casual play.
 -- Policy rows default false; only the project operator can enable. Authenticated
 -- players must explicitly consent to a rated pilot before the referee starts.
 create table if not exists public.arena_ranked_policy(
  mode text primary key check(mode in('singles','doubles')),enabled boolean not null default false
 );
 insert into public.arena_ranked_policy(mode,enabled) values('singles',false),('doubles',false) on conflict do nothing;
+create table if not exists public.arena_ranked_identities(
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ verified_email text not null,method text not null check(method in('mailbox_challenge','operator_verified')),
+ verified_at timestamptz not null default now(),revoked_at timestamptz
+);
 create table if not exists public.arena_ranked_consents(
  code text not null references public.arena_rooms(code) on delete cascade,
  user_id uuid not null references auth.users(id) on delete cascade,slot integer not null,
@@ -26,15 +33,36 @@ create table if not exists public.arena_ranked_applied(
  applied_at timestamptz not null default now()
 );
 alter table public.arena_ranked_policy enable row level security;
+alter table public.arena_ranked_identities enable row level security;
 alter table public.arena_ranked_consents enable row level security;
 alter table public.arena_ranked_admissions enable row level security;
 alter table public.arena_ranked_ratings enable row level security;
 alter table public.arena_ranked_applied enable row level security;
-revoke all on public.arena_ranked_policy,public.arena_ranked_consents,public.arena_ranked_admissions,public.arena_ranked_ratings,public.arena_ranked_applied from public,anon,authenticated;
--- Only durable, confirmed accounts can enter rated pilot.
+revoke all on public.arena_ranked_policy,public.arena_ranked_identities,public.arena_ranked_consents,public.arena_ranked_admissions,public.arena_ranked_ratings,public.arena_ranked_applied from public,anon,authenticated;
+-- A service operator may attest only AFTER separately verifying ownership of
+-- this exact current mailbox (e.g. a genuine challenge). The Auth confirmation
+-- timestamp is auto-populated with confirmation disabled and is not sufficient.
+-- No user-accessible endpoint can grant this attestation.
+create or replace function public.arena_ranked_attest_identity(p_user uuid,p_email text,p_method text) returns boolean
+language plpgsql security definer set search_path='' as $$
+begin
+ if p_method not in('mailbox_challenge','operator_verified') or p_method is null or p_email is null or nullif(trim(p_email),'') is null then return false;end if;
+ if not exists(select 1 from auth.users u where u.id=p_user and coalesce(u.is_anonymous,true)=false and u.email_confirmed_at is not null and lower(trim(u.email))=lower(trim(p_email))) then return false;end if;
+ insert into public.arena_ranked_identities(user_id,verified_email,method) values(p_user,lower(trim(p_email)),p_method)
+ on conflict(user_id) do update set verified_email=excluded.verified_email,method=excluded.method,verified_at=now(),revoked_at=null;
+ return true;
+end $$;
+create or replace function public.arena_ranked_revoke_identity(p_user uuid) returns boolean
+language plpgsql security definer set search_path='' as $$
+begin
+ update public.arena_ranked_identities set revoked_at=now() where user_id=p_user and revoked_at is null;
+ return found;
+end $$;
 create or replace function public.arena_ranked_identity(p_user uuid) returns boolean
 language sql stable security definer set search_path='' as $$
- select exists(select 1 from auth.users u where u.id=p_user and coalesce(u.is_anonymous,true)=false and u.email_confirmed_at is not null)
+ select exists(select 1 from auth.users u join public.arena_ranked_identities i on i.user_id=u.id
+ where u.id=p_user and coalesce(u.is_anonymous,true)=false and u.email_confirmed_at is not null
+ and i.revoked_at is null and i.verified_email=lower(trim(u.email)))
 $$;
 create or replace function public.arena_ranked_consent(p_code text,p_accept boolean) returns boolean
 language plpgsql security definer set search_path='' as $$
@@ -119,6 +147,6 @@ language sql stable security definer set search_path='' as $$
  from public.arena_ranked_ratings r where r.user_id=auth.uid() and r.mode=p_mode
  and exists(select 1 from public.arena_ranked_policy p where p.mode=p_mode and p.enabled)
 $$;
-revoke execute on function public.arena_ranked_identity(uuid),public.arena_ranked_consent(text,boolean),public.arena_ranked_admit(text),public.arena_ranked_apply(text,text),public.arena_ranked_leaderboard(text,integer),public.arena_ranked_mine(text) from public,anon,authenticated;
+revoke execute on function public.arena_ranked_attest_identity(uuid,text,text),public.arena_ranked_revoke_identity(uuid),public.arena_ranked_identity(uuid),public.arena_ranked_consent(text,boolean),public.arena_ranked_admit(text),public.arena_ranked_apply(text,text),public.arena_ranked_leaderboard(text,integer),public.arena_ranked_mine(text) from public,anon,authenticated;
 grant execute on function public.arena_ranked_consent(text,boolean),public.arena_ranked_leaderboard(text,integer),public.arena_ranked_mine(text) to authenticated;
-grant execute on function public.arena_ranked_admit(text),public.arena_ranked_apply(text,text) to service_role;
+grant execute on function public.arena_ranked_attest_identity(uuid,text,text),public.arena_ranked_revoke_identity(uuid),public.arena_ranked_admit(text),public.arena_ranked_apply(text,text) to service_role;
