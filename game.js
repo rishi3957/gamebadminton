@@ -1188,19 +1188,18 @@ function drawAvatarPreview(target,options={}){
   const rim=new THREE.DirectionalLight(0x89d4ef,2);rim.position.set(2,3,2);avatarScene.add(rim);
   const disc=mesh(new THREE.CylinderGeometry(.83,.87,.06,48),mat(0x193e49,.72),0,-.04,0,avatarScene);
  }
- const p=human,cam=new THREE.PerspectiveCamera(35,canvas.width/canvas.height,.1,65);
+ const desired=target.width/target.height,sz=renderer.getSize(new THREE.Vector2()),vw=Math.min(sz.x,sz.y*desired),vh=vw/desired,vx=(sz.x-vw)/2,vy=(sz.y-vh)/2,ratio=renderer.getPixelRatio();
+ const p=human,cam=new THREE.PerspectiveCamera(35,desired,.1,65);
  const wide=target.width>target.height;
  cam.position.set(.55,wide?1.52:1.65,wide?-3.15:-3.72);cam.lookAt(0,wide?1.24:1.01,0);const zoom=Number.isFinite(options?.zoom)?clamp(options.zoom,.8,1.4):1,yaw=Number.isFinite(options?.yawDegrees)?clamp(options.yawDegrees,-180,180):0;cam.zoom=zoom;cam.updateProjectionMatrix();
- const parent=p.root.parent,originalPosition=p.root.position.clone(),originalRotation=p.root.quaternion.clone(),tag=p.nameTag?.visible;
+ const parent=p.root.parent,originalPosition=p.root.position.clone(),originalRotation=p.root.quaternion.clone(),tag=p.nameTag?.visible,oldViewport=renderer.getViewport(new THREE.Vector4());
  try{
   avatarScene.add(p.root);p.root.position.set(0,0,0);p.root.rotation.set(0,.20+yaw*Math.PI/180,0);if(p.nameTag)p.nameTag.visible=false;
-  renderer.render(avatarScene,cam);
-  const desired=target.width/target.height,source=canvas.width/canvas.height;
-  const sw=source>desired?canvas.height*desired:canvas.width,sh=source>desired?canvas.height:canvas.width/desired;
+  renderer.setViewport(vx,vy,vw,vh);renderer.render(avatarScene,cam);
   ctx.clearRect(0,0,target.width,target.height);
-  ctx.drawImage(canvas,(canvas.width-sw)/2,(canvas.height-sh)/2,sw,sh,0,0,target.width,target.height);
+  ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);
   return true;
- }catch{return false;}finally{parent.add(p.root);p.root.position.copy(originalPosition);p.root.quaternion.copy(originalRotation);if(p.nameTag)p.nameTag.visible=tag;}
+ }catch{return false;}finally{renderer.setViewport(oldViewport);parent.add(p.root);p.root.position.copy(originalPosition);p.root.quaternion.copy(originalRotation);if(p.nameTag)p.nameTag.visible=tag;}
 }
 // Recorded, renderer-only replay frames. Never mutate the authoritative x/z,
 // flight, points, stamina, clocks, input state or animation counters.
