@@ -284,3 +284,111 @@ html,body{width:100%;height:100%;max-width:100%;overflow:hidden;overscroll-behav
  body.mobile-landscape .shot-meter small{font-size:8px;line-height:1.15}
  body.mobile-landscape .shot-meter .flight-metrics{margin-top:1px;letter-spacing:0}
 }
+
+/* Portrait sports HUD skin. Pure paint: no changed positions, sizing,
+   touch hit boxes, typography metrics, control visibility or camera bounds. */
+@media (orientation:portrait){
+ body.mobile-ui:not(.mobile-landscape) .scoreboard{
+  background:linear-gradient(125deg,#102a38ed 0%,#0b1826ef 51%,#20202eed 100%);
+  border-color:#537789a6;border-radius:12px;
+  box-shadow:0 7px 18px #020a1266,inset 0 1px #c0edff15
+ }
+ body.mobile-ui:not(.mobile-landscape) .scoreboard .side{
+  background:linear-gradient(180deg,#bafa6812,transparent 45%);
+  border-top-color:#c4f878
+ }
+ body.mobile-ui:not(.mobile-landscape) .scoreboard .side.rival{
+  background:linear-gradient(180deg,#ffb39d14,transparent 45%);
+  border-top-color:#ffac91
+ }
+ body.mobile-ui:not(.mobile-landscape) .scoreboard .side span{
+  font-variant-numeric:tabular-nums;text-shadow:0 1px 5px #0007
+ }
+ body.mobile-ui:not(.mobile-landscape) .scoremiddle{
+  color:#b8d8e8;background:linear-gradient(155deg,#294555c2,#152834e8);
+  box-shadow:inset 1px 0 #9ad9ef16,inset -1px 0 #9ad9ef16
+ }
+ body.mobile-ui:not(.mobile-landscape) .scoremiddle strong{color:#f4fbff}
+ body.mobile-ui:not(.mobile-landscape) .side em{color:#d1e3ea}
+ /* One compact broadcast stats strip rather than three disconnected boxes. */
+ body.mobile-ui:not(.mobile-landscape) .telemetry{
+  background:linear-gradient(160deg,#142c38d9,#0b1926d9);
+  border-radius:10px;box-shadow:inset 0 0 0 1px #7ab6c44d,0 5px 14px #0004
+ }
+ body.mobile-ui:not(.mobile-landscape) .telemetry div{
+  background:transparent;border-color:transparent;box-shadow:none;border-radius:0
+ }
+ body.mobile-ui:not(.mobile-landscape) .telemetry div:nth-child(2),
+ body.mobile-ui:not(.mobile-landscape) .telemetry div:nth-child(3){border-top-color:#8dbfd03d}
+ body.mobile-ui:not(.mobile-landscape) .telemetry small{color:#bfdae5}
+ body.mobile-ui:not(.mobile-landscape) .telemetry b{
+  color:#f2fbff;font-variant-numeric:tabular-nums
+ }
+ body.mobile-ui:not(.mobile-landscape) .telemetry #stamina{color:#c4f878}
+ body.mobile-ui:not(.mobile-landscape) .energy i{background:#34505e}
+ body.mobile-ui:not(.mobile-landscape) .energy i span{background:linear-gradient(90deg,#70c99a,#c4f878)}
+ /* Match timing reads like a shot instrument; all live values remain. */
+ body.mobile-ui:not(.mobile-landscape) .shot-meter{
+  background:linear-gradient(150deg,#112b3bdc,#0d1c2bd7);
+  border-color:#608e9da8;border-radius:12px;
+  box-shadow:inset 2px 0 #bafa6899,0 5px 16px #0004
+ }
+ body.mobile-ui:not(.mobile-landscape) .shot-meter #shotGrade{color:#d3ff91}
+ body.mobile-ui:not(.mobile-landscape) .shot-meter #heightLabel{color:#d3e9ef}
+ body.mobile-ui:not(.mobile-landscape) .shot-meter small{color:#c8dfe9}
+ body.mobile-ui:not(.mobile-landscape) .shot-meter #powerValue{font-variant-numeric:tabular-nums}
+ body.mobile-ui:not(.mobile-landscape) .shot-meter .flight-metrics{
+  color:#9ef0d7!important;text-shadow:0 1px 2px #0007
+ }
+ body.mobile-ui:not(.mobile-landscape) .callout{
+  background:#102d3de0;border-color:#6eabb4a3;color:#eefaff;
+  box-shadow:0 3px 11px #0004
+ }
+ body.mobile-ui:not(.mobile-landscape) .formation-hud{
+  background:#102838d8;border-color:#71a9b46b;border-radius:10px
+ }
+ body.mobile-ui:not(.mobile-landscape) .formation-hud b{color:#d5ff99}
+ body.mobile-ui:not(.mobile-landscape) .control-head{
+  background:#0e2535c9;border-color:#6797a661;box-shadow:0 2px 8px #0004
+ }
+ /* Distinguishable tactile pads, with identical geometry and touch states. */
+ body.mobile-ui:not(.mobile-landscape) .touch-shot{
+  background:radial-gradient(circle at 42% 24%,#31586ce3,#152b3be1 78%);
+  border-color:#b7dce5a8;color:#f4fbff;
+  box-shadow:inset 0 1px 1px #e1faff2b,0 3px 8px #020b1566
+ }
+ body.mobile-ui:not(.mobile-landscape) .touch-shot small{color:#c2dce8}
+ body.mobile-ui:not(.mobile-landscape) .touch-shot.net,
+ body.mobile-ui:not(.mobile-landscape) .touch-shot.drop{
+  background:radial-gradient(circle at 42% 24%,#376b65de,#173c3ce3 78%);
+  border-color:#94d7c7a8
+ }
+ body.mobile-ui:not(.mobile-landscape) .touch-shot.smash,
+ body.mobile-ui:not(.mobile-landscape) .touch-shots.serve-state .touch-shot:nth-child(2){
+  background:radial-gradient(circle at 42% 24%,#e6ffa4f4,#9bdc55e8 72%,#6eab39ed);
+  border-color:#eaffc1;color:#172c16;
+  box-shadow:inset 0 1px 2px #f8ffd4aa,0 3px 8px #081e1266
+ }
+ body.mobile-ui:not(.mobile-landscape) .touch-shot.smash small,
+ body.mobile-ui:not(.mobile-landscape) .touch-shots.serve-state .touch-shot:nth-child(2) small{color:#31572a}
+ body.mobile-ui:not(.mobile-landscape) .action-touch,
+ body.mobile-ui:not(.mobile-landscape) .combo-toggle{
+  background:linear-gradient(150deg,#29495de8,#132d3ee5);border-color:#88b5c3a6;color:#eefaff
+ }
+ body.mobile-ui:not(.mobile-landscape) .combo-toggle[aria-pressed="true"]{
+  background:#b9ed71;color:#172b18;border-color:#d7ffac
+ }
+ body.mobile-ui:not(.mobile-landscape) .touch-shot.chosen,
+ body.mobile-ui:not(.mobile-landscape) .touch-shot:active,
+ body.mobile-ui:not(.mobile-landscape) .action-touch:active{
+  box-shadow:inset 0 0 0 3px #caff84,0 2px 8px #081f1266
+ }
+ body.mobile-ui:not(.mobile-landscape) .joystick{
+  background:radial-gradient(circle,#31556799 0%,#233c4baa 49%,#12293b99 50%,#1d394aa8 76%,#0c2233aa 77%);
+  border-color:#9ac7d29e;box-shadow:inset 0 0 15px #0005
+ }
+ body.mobile-ui:not(.mobile-landscape) .joy-knob{
+  background:radial-gradient(circle at 36% 26%,#d2ff91e8,#76b347e0);
+  border-color:#deffabe8
+ }
+}
