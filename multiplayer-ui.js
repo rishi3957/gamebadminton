@@ -62,7 +62,7 @@
   q('.arena-online-close').onclick=()=>overlay.close();
   window.ArenaMultiplayer={
     open(options={}){
-      matchOptions=options;try{if(!q('[name=code]').value)q('[name=code]').value=sessionStorage.getItem('arena-last-room')||'';}catch{} if(options.mode==='singles'||options.mode==='doubles')q('[name=mode]').value=options.mode;
+      const {graphics,...rules}=options;matchOptions=rules;try{if(!q('[name=code]').value)q('[name=code]').value=sessionStorage.getItem('arena-last-room')||'';}catch{} if(options.mode==='singles'||options.mode==='doubles')q('[name=mode]').value=options.mode;
       if(!overlay.open)overlay.showModal();
       if(network?.room)renderRoom(network.room,network.member,network.role);
     },

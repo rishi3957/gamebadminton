@@ -25,7 +25,7 @@ export function createRefereeHttp({authenticate,rpc,randomSeed=()=>crypto.getRan
    for(let attempt=0;attempt<4;attempt++){
     const a=await access();
     if(!a)return json(403,{error:'Not a match member'});
-    if(a.roomStatus!=='playing'||a.options?.refereeExperimental!==true)return json(409,{error:'Experimental referee not enabled for this room'});
+    if(a.roomStatus!=='playing'||a.options?.refereeExperimental!==true||a.options?.refereeTransport==='push')return json(409,{error:'Experimental referee not enabled for this room'});
     if(!a.session){
      const sim=new AuthoritativeMatch({seed:randomSeed(),mode:a.mode,target:rule(a.options,'target',[7,15,21],21),games:rule(a.options,'games',[1,3],1),matchId:'referee-'+code});
      await rpc('arena_referee_init',{p_code:code,p_checkpoint:sim.checkpoint()});continue;
