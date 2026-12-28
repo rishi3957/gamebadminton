@@ -1,0 +1,112 @@
+{
+  "320": {
+    "panelWidth": 266,
+    "rows": [
+      {
+        "label": "Court render",
+        "labelWidth": 91.1875,
+        "labelHeight": 15,
+        "value": "480 × 784 px",
+        "valueWidth": 136.796875,
+        "valueHeight": 15,
+        "inside": true,
+        "overflow": false
+      },
+      {
+        "label": "Display target",
+        "labelWidth": 91.1875,
+        "labelHeight": 15,
+        "value": "640 × 1046 px",
+        "valueWidth": 136.796875,
+        "valueHeight": 15,
+        "inside": true,
+        "overflow": false
+      },
+      {
+        "label": "Pixel density",
+        "labelWidth": 91.1875,
+        "labelHeight": 15,
+        "value": "75% of display density",
+        "valueWidth": 136.796875,
+        "valueHeight": 30,
+        "inside": true,
+        "overflow": false
+      },
+      {
+        "label": "CSS scale limits",
+        "labelWidth": 91.1875,
+        "labelHeight": 30,
+        "value": "2× display · 2× High cap · 1.2× Auto floor",
+        "valueWidth": 136.796875,
+        "valueHeight": 30,
+        "inside": true,
+        "overflow": false
+      },
+      {
+        "label": "Scene detail",
+        "labelWidth": 91.1875,
+        "labelHeight": 15,
+        "value": "performance",
+        "valueWidth": 136.796875,
+        "valueHeight": 15,
+        "inside": true,
+        "overflow": false
+      }
+    ]
+  },
+  "390": {
+    "panelWidth": 336,
+    "rows": [
+      {
+        "label": "Court render",
+        "labelWidth": 119.1875,
+        "labelHeight": 15,
+        "value": "585 × 1198 px",
+        "valueWidth": 178.796875,
+        "valueHeight": 15,
+        "inside": true,
+        "overflow": false
+      },
+      {
+        "label": "Display target",
+        "labelWidth": 119.1875,
+        "labelHeight": 15,
+        "value": "780 × 1598 px",
+        "valueWidth": 178.796875,
+        "valueHeight": 15,
+        "inside": true,
+        "overflow": false
+      },
+      {
+        "label": "Pixel density",
+        "labelWidth": 119.1875,
+        "labelHeight": 15,
+        "value": "75% of display density",
+        "valueWidth": 178.796875,
+        "valueHeight": 15,
+        "inside": true,
+        "overflow": false
+      },
+      {
+        "label": "CSS scale limits",
+        "labelWidth": 119.1875,
+        "labelHeight": 15,
+        "value": "2× display · 2× High cap · 1.2× Auto floor",
+        "valueWidth": 178.796875,
+        "valueHeight": 30,
+        "inside": true,
+        "overflow": false
+      },
+      {
+        "label": "Scene detail",
+        "labelWidth": 119.1875,
+        "labelHeight": 15,
+        "value": "performance",
+        "valueWidth": 178.796875,
+        "valueHeight": 15,
+        "inside": true,
+        "overflow": false
+      }
+    ]
+  }
+}

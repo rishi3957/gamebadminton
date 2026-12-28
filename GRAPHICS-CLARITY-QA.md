@@ -37,3 +37,25 @@ clickable-keys stages. Scoreboard and telemetry overlap area = 0; all stage HUD
 bounds and 4 or 15 actual clickable button hit tests passed; all 8 immersive
 key badges within footer. Evidence: `tests/evidence/v46-desktop-hud/`.
 No claims about Mac hardware or V46 renderer until integrated check.
+
+## Arrow's exact candidate validation (local only)
+Combined River UI/HUD commit `01ac9cf` with Arrow's Slack patch exactly.
+Patch SHA-256 `242c214a81d94ef60c5073d132a65a1e8f2e4715e78e3d5a4188b8d7e08a57e5`;
+resulting game.js git blob `312099bfc48672575fe36f30870b23ae268689e4`.
+No Arrow source is included in this PR; QA used a detached local worktree.
+Strict renderer API gate PASS:
+- DPR2, Auto settings sample 585×1198 vs 780×1598 (75%, performance detail),
+  High 780×1598 (100%, full detail), Low 273×559 (35%, performance).
+- High persists reload, portrait→landscape target 1688×712 equals actual
+  High buffer (100%); Lite reports its actual 844×356 and 50% separate from
+  saved High, reset returns auto. Native DPR 2, maxScale 2, clarityFloor 1.2
+  matched API and UI; no page errors. Auto is a settings sample, not sustained
+  in-match floor proof.
+- 1067×720 actual WebGL, immersive/KEYS ready/flight all PASS; zero overlap,
+  all 4/15 visible buttons hit, 8 legend badges within footer.
+- Evidence in `tests/evidence/v46-exact-candidate/`; no main changes.
+- Final CSS column refinement verified independently on the same candidate
+  at 390×844 and resized 320×568 DPR2: all five pairs remain inside the card,
+  labels at least 91 CSS px, no horizontal overflow and actual buffer/target
+  reflow updates. `node tests/graphics-clarity-compact.cjs` PASS. At 320 client
+  court 320×523, actual auto 480×784 versus display target 640×1046.

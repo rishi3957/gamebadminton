@@ -1,0 +1,236 @@
+{
+  "auto": {
+    "mode": "auto",
+    "webgl": true,
+    "graphics": {
+      "mode": "auto",
+      "scale": 1.5,
+      "webgl": true,
+      "modelStatus": "ready",
+      "cameraZoom": 1,
+      "trailPoints": 0,
+      "fallbackReason": null,
+      "nativeDpr": 2,
+      "maxScale": 2,
+      "clarityFloor": 1.2,
+      "backingWidth": 585,
+      "backingHeight": 1198,
+      "cssWidth": 390,
+      "cssHeight": 799,
+      "detail": "performance"
+    },
+    "actual": [
+      585,
+      1198
+    ],
+    "target": [
+      780,
+      1598
+    ],
+    "dpr": 2,
+    "labels": {
+      "buffer": "585 × 1198 px",
+      "target": "780 × 1598 px",
+      "density": "75% of display density",
+      "limits": "2× display · 2× High cap · 1.2× Auto floor",
+      "scene": "performance",
+      "detail": "Court buffer is below display density, so fine details may appear softer. Choose High / sharper for the renderer’s highest available detail."
+    },
+    "fps": "51 FPS · 150% CSS scale · WebGL"
+  },
+  "low": {
+    "mode": "low",
+    "webgl": true,
+    "graphics": {
+      "mode": "low",
+      "scale": 0.7,
+      "webgl": true,
+      "modelStatus": "ready",
+      "cameraZoom": 1,
+      "trailPoints": 0,
+      "fallbackReason": null,
+      "nativeDpr": 2,
+      "maxScale": 2,
+      "clarityFloor": 1.2,
+      "backingWidth": 273,
+      "backingHeight": 559,
+      "cssWidth": 390,
+      "cssHeight": 799,
+      "detail": "performance"
+    },
+    "actual": [
+      273,
+      559
+    ],
+    "target": [
+      780,
+      1598
+    ],
+    "dpr": 2,
+    "labels": {
+      "buffer": "273 × 559 px",
+      "target": "780 × 1598 px",
+      "density": "35% of display density",
+      "limits": "2× display · 2× High cap · 1.2× Auto floor",
+      "scene": "performance",
+      "detail": "Court buffer is below display density, so fine details may appear softer. Choose High / sharper for the renderer’s highest available detail."
+    },
+    "fps": "45 FPS · 70% CSS scale · WebGL"
+  },
+  "high": {
+    "mode": "high",
+    "webgl": true,
+    "graphics": {
+      "mode": "high",
+      "scale": 2,
+      "webgl": true,
+      "modelStatus": "ready",
+      "cameraZoom": 1,
+      "trailPoints": 0,
+      "fallbackReason": null,
+      "nativeDpr": 2,
+      "maxScale": 2,
+      "clarityFloor": 1.2,
+      "backingWidth": 780,
+      "backingHeight": 1598,
+      "cssWidth": 390,
+      "cssHeight": 799,
+      "detail": "full"
+    },
+    "actual": [
+      780,
+      1598
+    ],
+    "target": [
+      780,
+      1598
+    ],
+    "dpr": 2,
+    "labels": {
+      "buffer": "780 × 1598 px",
+      "target": "780 × 1598 px",
+      "density": "100% of display density",
+      "limits": "2× display · 2× High cap · 1.2× Auto floor",
+      "scene": "full",
+      "detail": "Court buffer meets display density (texture and motion quality may still differ)."
+    },
+    "fps": "47 FPS · 200% CSS scale · WebGL"
+  },
+  "high-reload": {
+    "mode": "high",
+    "webgl": true,
+    "graphics": {
+      "mode": "high",
+      "scale": 2,
+      "webgl": true,
+      "modelStatus": "ready",
+      "cameraZoom": 1,
+      "trailPoints": 0,
+      "fallbackReason": null,
+      "nativeDpr": 2,
+      "maxScale": 2,
+      "clarityFloor": 1.2,
+      "backingWidth": 780,
+      "backingHeight": 1598,
+      "cssWidth": 390,
+      "cssHeight": 799,
+      "detail": "full"
+    },
+    "actual": [
+      780,
+      1598
+    ],
+    "target": [
+      780,
+      1598
+    ],
+    "dpr": 2,
+    "labels": {
+      "buffer": "780 × 1598 px",
+      "target": "780 × 1598 px",
+      "density": "100% of display density",
+      "limits": "2× display · 2× High cap · 1.2× Auto floor",
+      "scene": "full",
+      "detail": "Court buffer meets display density (texture and motion quality may still differ)."
+    },
+    "fps": "51 FPS · 200% CSS scale · WebGL"
+  },
+  "high-landscape": {
+    "mode": "high",
+    "webgl": true,
+    "graphics": {
+      "mode": "high",
+      "scale": 2,
+      "webgl": true,
+      "modelStatus": "ready",
+      "cameraZoom": 1,
+      "trailPoints": 0,
+      "fallbackReason": null,
+      "nativeDpr": 2,
+      "maxScale": 2,
+      "clarityFloor": 1.2,
+      "backingWidth": 1688,
+      "backingHeight": 712,
+      "cssWidth": 844,
+      "cssHeight": 356,
+      "detail": "full"
+    },
+    "actual": [
+      1688,
+      712
+    ],
+    "target": [
+      1688,
+      712
+    ],
+    "dpr": 2,
+    "labels": {
+      "buffer": "1688 × 712 px",
+      "target": "1688 × 712 px",
+      "density": "100% of display density",
+      "limits": "2× display · 2× High cap · 1.2× Auto floor",
+      "scene": "full",
+      "detail": "Court buffer meets display density (texture and motion quality may still differ)."
+    },
+    "fps": "45 FPS · 200% CSS scale · WebGL"
+  },
+  "lite": {
+    "mode": "high",
+    "webgl": false,
+    "graphics": {
+      "mode": "high",
+      "scale": 2,
+      "webgl": false,
+      "modelStatus": "lite",
+      "cameraZoom": 1,
+      "trailPoints": 0,
+      "fallbackReason": "selected",
+      "nativeDpr": 2,
+      "maxScale": 2,
+      "clarityFloor": 1.2,
+      "backingWidth": 844,
+      "backingHeight": 356,
+      "cssWidth": 844,
+      "cssHeight": 356,
+      "detail": "full"
+    },
+    "actual": [
+      844,
+      356
+    ],
+    "target": [
+      1688,
+      712
+    ],
+    "dpr": 2,
+    "labels": {
+      "buffer": "844 × 356 px",
+      "target": "1688 × 712 px",
+      "density": "50% of display density",
+      "limits": "Not applicable (Lite)",
+      "scene": "Lite / 2D",
+      "detail": "Lite uses simpler 2D graphics. 3D quality applies when full 3D is available."
+    },
+    "fps": "Waiting for measured FPS · Compatibility graphics"
+  }
+}
