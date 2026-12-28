@@ -284,3 +284,6 @@ html,body{width:100%;height:100%;max-width:100%;overflow:hidden;overscroll-behav
  body.mobile-landscape .shot-meter small{font-size:8px;line-height:1.15}
  body.mobile-landscape .shot-meter .flight-metrics{margin-top:1px;letter-spacing:0}
 }
+
+/* Disabled controls must read as unavailable while offline graphics recover. */
+#pauseOverlay #resume:disabled,#pauseOverlay #restart:disabled{opacity:.45;cursor:not-allowed}
