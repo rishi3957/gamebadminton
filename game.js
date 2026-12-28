@@ -945,7 +945,9 @@ function updateCamera(dt,snap=false){
  const presets={behind:{y:3.75,z:9.65,yaw:0,follow:.78,look:1.35},action:{y:3.94,z:12.60,yaw:0,follow:.90,look:.89},tv:{y:9.8,z:15.1,yaw:-Math.PI/2,follow:0},high:{y:13.4,z:12.4,yaw:0,follow:0},free:{y:8.5,z:14.5,yaw:0,follow:.15}};
  const preset=presets[cameraMode]||presets.behind,theta=preset.yaw+viewYaw;
  const follow=phase==='menu'?0:mode==='doubles'&&cameraMode==='action'?preset.follow*.47:(narrow&&mode==='doubles'?preset.follow*.56:preset.follow);
- const tx=human.x*follow,baseZ=(mobileUI?-.25:-.65),tz=baseZ+(human.z-3.65)*follow*.35;
+ const trackIncoming=phase==='flight'&&flight?.from===1&&marker.visible&&cameraMode==='action'&&cameraZoom<=1.02;
+ const ringBias=trackIncoming?clamp((marker.position.x-human.x)*(narrow?.26:.10),narrow?-.82:-.40,narrow?.82:.40):0;
+ const tx=human.x*follow+ringBias,baseZ=(mobileUI?-.25:-.65),tz=baseZ+(human.z-3.65)*follow*.35;
  const actionDepth=cameraMode==='action'&&phase!=='menu'?clamp((human.z-3.65)*(mode==='doubles'?.47:.70),-1.7,2.0):0;const refNarrow=cameraMode==='action'&&narrow,portraitSingles=refNarrow&&mode!=='doubles'&&phase!=='menu',desktopSingles=cameraMode==='action'&&!narrow&&!wide&&mode!=='doubles'&&phase!=='menu',frameScale=refNarrow?Math.min(d,1.12):d;
  // Portrait singles use a closer shoulder-follow camera with a lower eye line.
  // Keeping the feet near 2/3 of the viewport while enlarging the athlete
@@ -959,6 +961,7 @@ function updateCamera(dt,snap=false){
  // high clear lifts the look target. Respect explicitly requested zoom.
  if(phase!=='menu'&&['action','behind'].includes(cameraMode)&&cameraZoom<=1.02){
   const feet=camera.worldToLocal(v(human.x,.02,human.z+.20));if(feet.z<-.25){const required=Math.atan(Math.abs(feet.y)/(-feet.z*.86))*360/Math.PI;desiredFov=Math.min(narrow?60:58,Math.max(desiredFov,required));}
+  if(trackIncoming){const ring=camera.worldToLocal(v(marker.position.x,.04,marker.position.z+.18));if(ring.z<-.25){const vertical=(Math.abs(ring.y)+.14)/(-ring.z*.86),horizontal=(Math.abs(ring.x)+.19)/(-ring.z*camera.aspect*.88);const required=Math.atan(Math.max(vertical,horizontal))*360/Math.PI;desiredFov=Math.min(narrow?64:58,Math.max(desiredFov,required));}}
  }
  if(Math.abs(camera.fov-desiredFov)>.06){camera.fov=THREE.MathUtils.lerp(camera.fov,desiredFov,snap?1:1-Math.exp(-elapsed*6));camera.updateProjectionMatrix();}
  // Elevated/framing presets can sit outside the hall. Cut away only the shell
