@@ -98,6 +98,15 @@ for(let s of [-1,1]){
   lowHeads.instanceMatrix=heads.instanceMatrix;lowHeads.instanceColor=heads.instanceColor;
   lowBodies.instanceMatrix=bodies.instanceMatrix;lowBodies.instanceColor=bodies.instanceColor;
   scene.add(lowHeads,lowBodies);crowdPerformance.push(lowHeads,lowBodies);
+  // Keep recognisable seated silhouettes in the two nearest spectator rows
+  // even at performance detail; far rows retain the inexpensive head/torso LOD.
+  // Copy the actual seated instance transforms, not another animated skin.
+  if(!new URLSearchParams(location.search).has('legacyCrowd')){
+   const near=fans.filter(([row])=>row<2).length,im=new THREE.Matrix4(),ic=new THREE.Color();
+   const nearHair=new THREE.InstancedMesh(new THREE.SphereGeometry(.101,5,3),hairCaps.material,near),nearLegs=new THREE.InstancedMesh(new THREE.CylinderGeometry(.052,.072,.27,4,1),legs.material,near*2),nearArms=new THREE.InstancedMesh(new THREE.CylinderGeometry(.038,.051,.24,4,1),arms.material,near*2);
+   for(let i=0;i<near;i++){hairCaps.getMatrixAt(i,im);nearHair.setMatrixAt(i,im);for(let j=0;j<2;j++){const n=i*2+j;legs.getMatrixAt(n,im);nearLegs.setMatrixAt(n,im);arms.getMatrixAt(n,im);nearArms.setMatrixAt(n,im);arms.getColorAt(n,ic);nearArms.setColorAt(n,ic);}}
+   scene.add(nearHair,nearLegs,nearArms);crowdPerformance.push(nearHair,nearLegs,nearArms);
+  }
  }
  for(let z=-8;z<9;z+=2.6){box(s*4.90,.96,z,.045,1.2,.045,railMat);box(s*9.67,4.35,z,.05,1.1,.05,railMat);}
  box(s*4.9,1.48,0,.06,.055,18,railMat);box(s*9.67,4.88,0,.07,.07,18,railMat);
