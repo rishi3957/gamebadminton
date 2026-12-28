@@ -204,3 +204,29 @@
 }
 #arena-career .ac-locker-avatar{width:200px;height:auto;aspect-ratio:8/11;object-fit:contain}
 @media(max-height:520px) and (orientation:landscape){#arena-career .ac-locker-avatar{width:142px}}
+
+/* Device settings and recent local sessions. */
+#arena-career .ac-header-actions{display:flex;gap:8px;align-items:center}
+#arena-career .ac-settings-button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;border:1px solid var(--ac-border);border-radius:10px;background:#142434;color:#c2d4dd;font-size:1.15rem;font-weight:800}
+#arena-career .ac-settings-button span{font-size:.72rem}
+#arena-career .ac-settings-button[aria-current]{background:var(--ac-accent);color:#172b16}
+#arena-career .ac-perf{display:grid;gap:5px;padding:12px;background:#0b1720;border:1px solid var(--ac-border);border-radius:10px}
+#arena-career .ac-perf output{color:var(--ac-accent);font-weight:850;font-variant-numeric:tabular-nums}
+#arena-career .ac-perf small{color:var(--ac-muted);font-size:.72rem}
+#arena-career .ac-help{border:1px solid var(--ac-border);padding:12px;border-radius:10px;background:#0b1720}
+#arena-career .ac-help summary{cursor:pointer;color:#dce8ed;font-weight:800;min-height:36px;display:list-item;padding:6px 0}
+#arena-career .ac-help dl{display:grid;grid-template-columns:minmax(80px,auto) 1fr;gap:12px 8px;margin:10px 0 0}
+#arena-career .ac-help dt{font-size:.76rem;font-weight:850;color:var(--ac-accent)}
+#arena-career .ac-help dd{margin:0;font-size:.76rem;line-height:1.45;color:var(--ac-muted)}
+#arena-career .ac-profile-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#arena-career .ac-profile-totals div{display:grid;gap:6px;text-align:center;padding:10px;background:#0c1822;border-radius:9px}
+#arena-career .ac-profile-totals small{font-size:.64rem;color:var(--ac-muted);font-weight:750}
+#arena-career .ac-profile-totals b{color:var(--ac-accent)}
+#arena-career .ac-history-date{margin-top:4px;display:block;font-size:.66rem;color:#a2b5c2}
+@media(max-width:560px){
+ #arena-career .ac-settings-button span{display:none}
+ #arena-career .ac-wallet{min-width:54px;padding:9px 8px}
+ #arena-career .ac-header-actions{gap:6px}
+ #arena-career .ac-brand{font-size:.72rem;gap:6px}
+ #arena-career .ac-brand .ac-emblem{height:34px;width:34px}
+}
