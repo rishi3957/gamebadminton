@@ -3,8 +3,8 @@ import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
 import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure} from './server/shuttle-physics.js';
-import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,visualGazeAngles} from './server/footwork-visual.js';
-import {HIT_ZONE_RADIUS,timingQuality,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,isGameWon,planShot} from './server/match-rules.js';
+import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,visualGazeAngles,visualServeArm} from './server/footwork-visual.js?v=36';
+import {HIT_ZONE_RADIUS,timingQuality,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,isGameWon,planShot} from './server/match-rules.js?v=36';
 const $=id=>document.getElementById(id);
 let canvas=$('court'); const stage=$('stage');
 const mobileUI=document.body.classList.contains('mobile-ui');
@@ -22,7 +22,7 @@ renderer.setClearColor(0x080f17);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=.98;}
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x0b1420,24,58);
-const camera=new THREE.PerspectiveCamera(43,1,0.1,100);let viewYaw=0,viewTilt=0,actualYaw=0,cameraLook=new THREE.Vector3(0,.35,-.65),camAccumulator=0;
+const camera=new THREE.PerspectiveCamera(43,1,0.20,80);let viewYaw=0,viewTilt=0,actualYaw=0,cameraLook=new THREE.Vector3(0,.35,-.65),camAccumulator=0;
 const v=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const mat=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness});
 const M={floor:mat(0x162738,.59),court:mat(0x176e50,.74),outer:mat(0x184c70,.69),line:mat(0xe4f6e5),rim:mat(0x2b4051,.60),black:mat(0x101c27),stand:mat(0x0c1926,.83),metal:mat(0x9caab1),net:mat(0xbbd8dc),skin:mat(0xbe8966),skin2:mat(0x9a654b),hair:mat(0x201e1e),shoe:mat(0xe6edf2),player:mat(0xb7ec55),rival:mat(0xee795b),short:mat(0x18272e),white:mat(0xfafde9),cork:mat(0xf2e5b7)};
@@ -49,7 +49,8 @@ if(renderer){
 }
 
 box(0,-.17,0,31,.3,37,M.floor);
-box(0,-.087,0,8.6,.18,15.95,trimMat);box(0,-.037,0,8.4,.12,15.8,M.outer);
+// Separate the layered court surfaces to prevent flickering at shallow camera angles.
+box(0,-.098,0,8.6,.18,15.95,trimMat);box(0,-.048,0,8.4,.12,15.8,M.outer);
 box(0,.01,0,6.1,.035,13.4,M.court);
 const stripe=(x,z,w,d)=>box(x,.035,z,w,.012,d,M.line);
 [-3.05,-2.59,2.59,3.05].forEach(x=>stripe(x,0,.043,13.4));
@@ -104,9 +105,11 @@ function paintArenaBoard(){if(!boardContext)return;const k=(mode==='practice'?[p
  const c=boardContext;c.fillStyle='#091c28';c.fillRect(0,0,768,216);c.fillStyle='#7af4bf';c.fillRect(0,0,768,5);c.fillStyle='#3c646e';c.fillRect(368,47,4,130);c.font='800 29px Arial';c.textAlign='center';c.fillStyle='#c6e8df';c.fillText(mode==='practice'?'TRAINING':'CENTRE COURT  /  GAME '+gameNumber,384,34);c.font='800 24px Arial';c.fillStyle='#bff781';c.fillText(mode==='practice'?'RETURNS':'HOME',194,68);c.fillStyle='#f6a988';c.fillText(mode==='practice'?'FEEDS':'AWAY',574,68);c.fillStyle='#f7fbff';c.font='900 104px Arial';c.fillText(mode==='practice'?practiceReturns:points[0],194,173);c.fillText(mode==='practice'?practiceFeeds:points[1],574,173);boardTexture.needsUpdate=true;
 }
 
-// Net mesh: real geometric strands, white tape.
-if(renderer){const strandPositions=[];for(let x=-3.10;x<=3.11;x+=.115)strandPositions.push(x);const vertical=new THREE.InstancedMesh(new THREE.BoxGeometry(.009,.74,.012),M.net,strandPositions.length),horizontal=new THREE.InstancedMesh(new THREE.BoxGeometry(6.22,.008,.012),M.net,11),tmp=new THREE.Object3D();strandPositions.forEach((x,i)=>{tmp.position.set(x,1.10,0);tmp.updateMatrix();vertical.setMatrixAt(i,tmp.matrix);});for(let i=0;i<11;i++){tmp.position.set(0,.74+i*.075,0);tmp.updateMatrix();horizontal.setMatrixAt(i,tmp.matrix);}scene.add(vertical,horizontal);}
-box(0,1.53,0,6.28,.074,.04,M.white);
+// Fine woven mesh: transparent, correctly scaled cord spacing and no bulky
+// centimetre-thick bars. The visual tape stays at the physics net height.
+if(renderer){const c=document.createElement('canvas');c.width=2048;c.height=256;const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.strokeStyle='#8fa6acb5';g.lineWidth=1.55;g.beginPath();for(let i=0;i<=256;i++){let x=i*8;g.moveTo(x,0);g.lineTo(x,256);}for(let i=0;i<=32;i++){let y=i*8;g.moveTo(0,y);g.lineTo(2048,y);}g.stroke();const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;const netMaterial=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,side:THREE.DoubleSide});mesh(new THREE.PlaneGeometry(6.22,.76),netMaterial,0,1.095,0);}
+box(0,1.53,0,6.28,.052,.034,M.white);
+for(let x of [-3.10,3.10])box(x,1.10,0,.032,.76,.021,M.net);
 for(let s of [-1,1]){cyl(s*3.19,.8,0,.046,.066,1.6,M.metal);box(s*3.19,.045,0,.42,.09,.55,M.black);}
 const shadowMat=new THREE.MeshBasicMaterial({color:0x0a1a1f,transparent:true,opacity:.40,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
 if(renderer){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,1,32,32,31);r.addColorStop(0,'#000000cc');r.addColorStop(.55,'#00000088');r.addColorStop(1,'#00000000');g.fillStyle=r;g.fillRect(0,0,64,64);shadowMat.map=new THREE.CanvasTexture(c);shadowMat.color.setHex(0xffffff);shadowMat.opacity=.85;}
@@ -601,7 +604,7 @@ function alignRacketAtContact(p,contact){
  const a=upper.getWorldPosition(v()),b=lower.getWorldPosition(v()),c=racket.getWorldPosition(v()),d=racket.localToWorld(v(0,.63,0)),j=[a.clone(),b,c,d],lengths=[.29,.275,.63],root=a.clone();
  const target=contact.clone();const reach=lengths.reduce((x,y)=>x+y,0);
  if(root.distanceTo(target)>reach-.008)target.copy(root).add(contact.clone().sub(root).normalize().multiplyScalar(reach-.008));
- for(let n=0;n<7;n++){j[3]=target.clone();for(let i=2;i>=0;i--)j[i]=j[i+1].clone().add(j[i].clone().sub(j[i+1]).normalize().multiplyScalar(lengths[i]));j[0]=root.clone();for(let i=0;i<3;i++)j[i+1]=j[i].clone().add(j[i+1].clone().sub(j[i]).normalize().multiplyScalar(lengths[i]));}
+ for(let n=0;n<24;n++){j[3]=target.clone();for(let i=2;i>=0;i--)j[i]=j[i+1].clone().add(j[i].clone().sub(j[i+1]).normalize().multiplyScalar(lengths[i]));j[0]=root.clone();for(let i=0;i<3;i++)j[i+1]=j[i].clone().add(j[i+1].clone().sub(j[i]).normalize().multiplyScalar(lengths[i]));if(j[3].distanceTo(target)<.002)break;}
  function align(obj,a,b,axis){const world=new THREE.Quaternion().setFromUnitVectors(axis,b.clone().sub(a).normalize()),parentQ=obj.parent.getWorldQuaternion(new THREE.Quaternion()).invert();obj.quaternion.copy(parentQ.multiply(world));obj.updateMatrixWorld(true);}
  align(upper,j[0],j[1],v(0,-1,0));align(lower,j[1],j[2],v(0,-1,0));align(racket,j[2],j[3],v(0,1,0));
 }
@@ -658,7 +661,10 @@ function poseFor(p,dt){let mph=Math.hypot(p.vx,p.vz);p.walk+=dt*(3.8+mph*2.7);le
  if(split>0)p.body.position.y-=.095*Math.sin(Math.PI*split/.36);
  if(lunge>0)p.body.position.y-=.07*Math.sin(Math.PI*clamp(lunge/.62,0,1));
  p.shadow.position.set(p.root.position.x,.052,p.root.position.z);p.shadow.scale.set(1.18-airborne*.16,.85-airborne*.12,1);
- let stand=[-.32-step*stride*.57,.42,0,-.65,0,2.65,0,-localX*.20,-.075+Math.min(mph,3)*.045,localX*.06,-.36+step*stride*.55,.22,.22];
+ // Athletic ready position: keep the racket ahead at waist/chest level,
+ // with forearm flexed rather than dragging it behind the moving player.
+ const serving=phase==='ready'&&serverActor()===p;
+ let stand=serving?[-.32-step*stride*.57,.42,0,-.65,0,2.65,0,-localX*.20,-.075+Math.min(mph,3)*.045,localX*.06,-.36+step*stride*.55,.22,.22]:[.40-step*stride*.20,.30,-.10,1.10,-.08,2.95,.10,-localX*.20,-.105+Math.min(mph,3)*.045,localX*.06,-.20+step*stride*.45,.29,.29];
  let pose=stand;
  if(p.swing>0){const clip=STROKES[p.stroke]||STROKES.clear;
   if(p.swingMode==='dry'&&p.swingAge<.15){const q=p.swingAge/.15;pose=q<.55?lerpPose(p.windFrom||stand,clip[1],smooth(q/.55)):lerpPose(clip[1],clip[2],smooth((q-.55)/.45));}
@@ -681,7 +687,15 @@ function poseFor(p,dt){let mph=Math.hypot(p.vx,p.vz);p.walk+=dt*(3.8+mph*2.7);le
  if(p.swing>0&&p.swingMode==='contact'&&p.swingAge<.045&&p.contactPos)alignRacketAtContact(p,p.contactPos);
  if(dive>0){const k=Math.sin((1-dive/.72)*Math.PI);p.body.rotation.x=Math.max(p.body.rotation.x,.95*k);p.body.position.y-=.38*k;}
 }
-function animatePlayer(p,dt){poseFor(p,dt);}
+function poseServeHand(p){
+ if(phase!=='ready'||serverActor()!==p||p.swing>0)return;
+ p.root.updateMatrixWorld(true);const arm=p.arms[0],a=arm.g.getWorldPosition(v());const yaw=p.root.rotation.y;
+ const q=visualServeArm(a,shuttle.position,{x:-Math.cos(yaw),y:-.65,z:Math.sin(yaw)});if(!q)return;
+ const b=v(q.elbow.x,q.elbow.y,q.elbow.z),c=v(q.wrist.x,q.wrist.y,q.wrist.z);
+ const align=(obj,start,end)=>{const world=new THREE.Quaternion().setFromUnitVectors(v(0,-1,0),end.clone().sub(start).normalize());obj.quaternion.copy(obj.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));obj.updateMatrixWorld(true);};
+ align(arm.g,a,b);align(arm.elbow,b,c);
+}
+function animatePlayer(p,dt){poseFor(p,dt);poseServeHand(p);}
 function update(dt){
  if(network?.role==='host'&&!networkConnected)return;
  sprintLeft=Math.max(0,sprintLeft-dt);sprintCooldown=Math.max(0,sprintCooldown-dt);splitLeft=Math.max(0,splitLeft-dt);splitCooldown=Math.max(0,splitCooldown-dt);$('sprint').classList.toggle('active',sprintLeft>0);$('split').classList.toggle('active',splitLeft>0);
@@ -856,11 +870,11 @@ function updateCamera(dt,snap=false){
  camAccumulator+=dt;if(!renderer&&!snap&&camAccumulator<.085)return;
  const elapsed=snap?.16:Math.max(.016,camAccumulator);camAccumulator=0;
  const narrow=camera.aspect<.95,wide=mobileUI&&camera.aspect>1.3,d=(narrow?Math.max(1.02,(mode==='doubles'?.84:.75)/camera.aspect):1)*(wide?1.10:1);
- const presets={behind:{y:3.75,z:9.65,yaw:0,follow:.78,look:1.35},action:{y:1.94,z:7.55,yaw:0,follow:.91,look:1.41},tv:{y:8.6,z:15.1,yaw:Math.PI/2,follow:0},high:{y:13.4,z:12.4,yaw:0,follow:0},free:{y:8.5,z:14.5,yaw:0,follow:.15}};
+ const presets={behind:{y:3.75,z:9.65,yaw:0,follow:.78,look:1.35},action:{y:2.28,z:8.38,yaw:0,follow:.88,look:1.16},tv:{y:8.6,z:15.1,yaw:Math.PI/2,follow:0},high:{y:13.4,z:12.4,yaw:0,follow:0},free:{y:8.5,z:14.5,yaw:0,follow:.15}};
  const preset=presets[cameraMode]||presets.behind,theta=preset.yaw+viewYaw;
- const follow=phase==='menu'?0:(narrow&&mode==='doubles'?preset.follow*.56:preset.follow);
+ const follow=phase==='menu'?0:mode==='doubles'&&cameraMode==='action'?preset.follow*.47:(narrow&&mode==='doubles'?preset.follow*.56:preset.follow);
  const tx=human.x*follow,baseZ=(mobileUI?-.25:-.65),tz=baseZ+(human.z-3.65)*follow*.35;
- const rr=preset.z*d,desired=new THREE.Vector3(tx+Math.sin(theta)*rr,(preset.y+viewTilt+(narrow?1.15:0))*d,tz+Math.cos(theta)*rr);
+ const rr=preset.z*d*(mode==='doubles'&&cameraMode==='action'?1.12:1),desired=new THREE.Vector3(tx+Math.sin(theta)*rr,(preset.y+viewTilt+(narrow?1.15:0))*d,tz+Math.cos(theta)*rr);
  const actionLift=cameraMode==='action'&&phase==='flight'?clamp((shuttle.position.y-2.15)*.32,0,.82):0;
  const target=new THREE.Vector3(tx,(preset.look??.35)-viewTilt*.32+actionLift,tz);
  const desiredFov=(narrow?50:43)+(cameraMode==='action'?(narrow?2:3):0)+(cameraMode==='action'?actionLift*2:0);if(Math.abs(camera.fov-desiredFov)>.06){camera.fov=THREE.MathUtils.lerp(camera.fov,desiredFov,snap?1:1-Math.exp(-elapsed*6));camera.updateProjectionMatrix();}

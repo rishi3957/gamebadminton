@@ -63,3 +63,14 @@ export function visualGazeAngles(target, previous={yaw:0,pitch:0},dt=1/60){
  const alpha=1-Math.exp(-clamp(dt,0,.05)*11);
  return {yaw:lerp(previous.yaw,wantedYaw,alpha),pitch:lerp(previous.pitch,wantedPitch,alpha)};
 }
+
+// Unequal-length visual arm IK for the free hand holding the shuttle before
+// service. The canonical serve point and game physics do not depend on this.
+export function visualServeArm(shoulder,shuttle,hint,upper=.29,lower=.26,hand=.075){
+ const vx=shuttle.x-shoulder.x,vy=shuttle.y-shoulder.y,vz=shuttle.z-shoulder.z,raw=Math.hypot(vx,vy,vz);if(raw<.0001)return null;
+ const dx=vx/raw,dy=vy/raw,dz=vz/raw,d=clamp(raw-hand,Math.abs(upper-lower)+.008,upper+lower-.006);
+ const projected=hint.x*dx+hint.y*dy+hint.z*dz;let hx=hint.x-dx*projected,hy=hint.y-dy*projected,hz=hint.z-dz*projected;
+ const n=Math.hypot(hx,hy,hz);if(n<.0001)return null;hx/=n;hy/=n;hz/=n;
+ const a=(upper*upper-lower*lower+d*d)/(2*d),b=Math.sqrt(Math.max(0,upper*upper-a*a));
+ return {elbow:{x:shoulder.x+dx*a+hx*b,y:shoulder.y+dy*a+hy*b,z:shoulder.z+dz*a+hz*b},wrist:{x:shoulder.x+dx*d,y:shoulder.y+dy*d,z:shoulder.z+dz*d},reachLimited:raw-hand>d+.001};
+}

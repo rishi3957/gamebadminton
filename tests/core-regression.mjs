@@ -9,7 +9,7 @@ const modes=['singles','doubles','practice'].map(x=>{let b=new E();b.dataset.mod
 const shots=['backhand','forehand','drop','smash'].map(x=>{let b=new E();b.dataset.mobileShot=x;return b});
 globalThis.document={...new E(),body:new E(),getElementById:get,createElement:()=>new E(),querySelector:()=>new E(),querySelectorAll:s=>s==='[data-mode]'?modes:s.includes('mobile')?shots:[],addEventListener:E.prototype.addEventListener,emit:E.prototype.emit};
 globalThis.window={addEventListener(){},devicePixelRatio:1};globalThis.location={search:'?lite=1'};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>1;globalThis.setInterval=()=>1;
-let src=fs.readFileSync(new URL('../game.js',import.meta.url),'utf8').replace("'./three.module.min.js'",JSON.stringify(new URL('../three.module.min.js',import.meta.url).href)).replace("'./assets/athlete-head.js'",JSON.stringify(new URL('../assets/athlete-head.js',import.meta.url).href)).replace("'./assets/athlete-hand.js'",JSON.stringify(new URL('../assets/athlete-hand.js',import.meta.url).href)).replace("'./assets/athlete-limbs.js'",JSON.stringify(new URL('../assets/athlete-limbs.js',import.meta.url).href)).replace("'./server/shuttle-physics.js'",JSON.stringify(new URL('../server/shuttle-physics.js',import.meta.url).href)).replace("'./server/match-rules.js'",JSON.stringify(new URL('../server/match-rules.js',import.meta.url).href)).replace("'./server/footwork-visual.js'",JSON.stringify(new URL('../server/footwork-visual.js',import.meta.url).href));
+let src=fs.readFileSync(new URL('../game.js',import.meta.url),'utf8').replace("'./three.module.min.js'",JSON.stringify(new URL('../three.module.min.js',import.meta.url).href)).replace("'./assets/athlete-head.js'",JSON.stringify(new URL('../assets/athlete-head.js',import.meta.url).href)).replace("'./assets/athlete-hand.js'",JSON.stringify(new URL('../assets/athlete-hand.js',import.meta.url).href)).replace("'./assets/athlete-limbs.js'",JSON.stringify(new URL('../assets/athlete-limbs.js',import.meta.url).href)).replace("'./server/shuttle-physics.js'",JSON.stringify(new URL('../server/shuttle-physics.js',import.meta.url).href)).replace(/'\.\/server\/match-rules\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/match-rules.js',import.meta.url).href)).replace(/'\.\/server\/footwork-visual\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/footwork-visual.js',import.meta.url).href));
 src += '\nexport {begin,update,hit,launch,setMode,finishPoint,menu,score,players,shuttle,trajectory,sample,netCollision,legalLanding,serverActor,skillFor,formation,interceptPlan,atMarker,inContactWindow,tryHumanHit,clearMovement,arenaSnapshot,arenaStats,launchDrillFeed,alignRacketAtContact,beginStroke,guestTick};export function state(){return {joyX,joyZ,joystickTouch,joystickPointer,queued,mode,phase,points:[...points],gamesWon:[...gamesWon],server,gameNumber,partnerHits,practiceReturns,practiceFeeds,totalHits,serverActor:serverActor().label,formation,flightFrom:flight?.from,flight:flight?{...flight,receiver:flight.receiver?.label}:null,receiver:flight?.receiver?.label,stamina}}';
 const m=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
 function assert(c,msg){if(!c)throw Error(msg)}
@@ -95,7 +95,7 @@ console.log('FOOTWORK AND NETWORK PAUSE PASS');
 API.startMatch({mode:'singles',target:21,games:3,difficulty:0});
 let intervalCount=0;
 function award(side){
- const st=API.getStats();if(['interval','nextgame','point'].includes(st.phase)){for(let i=0;i<110;i++)m.update(.03);}
+ const st=API.getStats();if(['interval','nextgame','point'].includes(st.phase)){for(let i=0;i<110&&API.getStats().phase!=='ready';i++)m.update(.03);}
  const ready=m.state();assert(!['result','ending'].includes(ready.phase),'match unfinished before awarded point');
  m.shuttle.position.set(0,2.0,3.2);
  m.launch(0,'clear',false,m.players[0]);
@@ -154,3 +154,15 @@ get('lessonFinish').onclick();assert(API.getTutorial()===null&&m.state().phase==
 API.startMatch({mode:'practice',drill:'tutorial',guided:true,difficulty:0});get('lessonSkip').onclick();assert(API.getTutorial()===null,'skip dismisses guide without ending practice');
 for(let i=0;i<60;i++)m.update(1/60);assert(API.getStats().practiceFeeds>0,'skipping resumes ordinary practice');
 console.log('GUIDED LESSON PASS: movement gate, contact, three legal returns, menu and skip');
+
+// Exercise every authored shot clip through the actual animated rig, at a
+// reachable contact position. Rendering is tested separately in Chromium.
+const clips=['clear','forehand','backhand','drive','drop','net','smash','jumpSmash','backhandSmash','backhandDrop','shortServe','flickServe','lungeNet','diveNet'];
+let worstContact=0;
+for(const clip of clips){
+ API.startMatch({mode:'singles',difficulty:1,footwork:'manual',seed:12});const p=m.players[0],v=m.shuttle.position.clone();p.root.updateMatrixWorld(true);const shoulder=p.arms[1].g.getWorldPosition(v.clone().set(0,0,0));const contact=shoulder.clone().add(v.set(.22,.21,-.62));
+ m.beginStroke(p,clip,contact);p.root.updateMatrixWorld(true);const actual=p.racket.localToWorld(v.set(0,.63,0));const miss=actual.distanceTo(contact),posedShoulder=p.arms[1].g.getWorldPosition(v.clone()),limit=Math.max(0,posedShoulder.distanceTo(contact)-1.187);assert(miss<limit+.025,clip+' contact clamp error '+miss);const reachable=posedShoulder.clone().add(v.set(.22,.21,-.62));m.alignRacketAtContact(p,reachable);const reachableError=p.racket.localToWorld(v.set(0,.63,0)).distanceTo(reachable);worstContact=Math.max(worstContact,reachableError);assert(reachableError<.025,clip+' reachable contact error '+reachableError);
+ let frames=0;for(;frames<80&&p.swing>0;frames++){m.update(1/60);for(const joint of [p.root,p.body,p.arms[1].g,p.arms[1].elbow,p.racket])assert(joint.quaternion.toArray().every(Number.isFinite),clip+' finite animation joints');}
+ assert(p.swing===0&&frames>10,clip+' completes follow-through');
+}
+console.log('SHOT ANIMATION RIG PASS',{clips:clips.length,worstContact});

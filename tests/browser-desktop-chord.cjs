@@ -25,6 +25,8 @@ const root=path.resolve(__dirname,'..');
   const box=await page.locator('#court').boundingBox(),x=box.x+box.width*.55,y=box.y+box.height*.63;
   await page.mouse.click(x,y,{button:'left'});await page.waitForFunction(()=>Arena.getSnapshot().phase==='flight');
   assert.match(await page.locator('#callout').innerText(),/SHORT SERVE/);
+  const crossing=await page.evaluate(async()=>{let previous=null;const start=performance.now();while(performance.now()-start<15000){const snap=Arena.getSnapshot();if(snap.phase!=='flight'||snap.flightFrom!==0)return null;const [,y,z]=snap.shuttle.position;if(previous&&previous.z>0&&z<=0)return previous.y+(y-previous.y)*previous.z/(previous.z-z);previous={y,z};await new Promise(requestAnimationFrame);}return null;});
+  assert.ok(crossing>=1.55&&crossing<=1.73, 'actual short serve clears net narrowly: '+crossing);
   await page.evaluate(()=>Arena.startMatch({mode:'practice',drill:'tutorial',difficulty:0}));
   await page.waitForFunction(()=>{const s=Arena.getSnapshot();return s.phase==='flight'&&s.flightFrom===1});
   const cdp=await page.context().newCDPSession(page);

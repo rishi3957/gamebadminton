@@ -43,6 +43,9 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  else if(shot==='drive'){tx=aim*choose(1.05,1.95);tz=-side*choose(3.7,5.4);duration=.94;}
  else {tx=aim*choose(.65,1.9);tz=-side*choose(5.1,5.75);duration=1.84;}
  if(tactical){tx=tactical.x;tz=tactical.z;duration=tactical.duration;}else if(mode==='doubles'&&!serve)tx*=1.22;
+ // Low serve should skim the tape rather than float a metre above it.
+ // Solve the real drag trajectory against the low net-clearance target.
+ if(serve&&shot==='drop'&&!tactical)duration=tuneTouchDurationPure(start,{x:tx,y:.035,z:tz},1.64,.48,1.70);
  if(stroke==='forehand'&&power<.70&&start.y>1.2){tz*=.82;duration*=.92;}if(stroke==='backhand'){tz*=power<.70?.82:.94;duration*=1.04;}
  if(stroke==='backhandSmash'){duration*=1.14;tz*=.94;}
  if(stroke==='backhandDrop'){duration*=1.07;tx*=.91;}
