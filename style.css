@@ -195,7 +195,7 @@ html,body{width:100%;height:100%;max-width:100%;overflow:hidden;overscroll-behav
 @media (min-width:701px) and (pointer:fine){
  body:not(.mobile-ui) .shot-meter{left:16px;bottom:38px;transform:none;width:215px}
  body:not(.mobile-ui) .callout{bottom:auto;top:132px;left:50%;font-size:12px;padding:7px 13px;pointer-events:none;max-width:70%}
- body:not(.mobile-ui) .formation-hud{top:18px;left:16px}
+ body:not(.mobile-ui) .formation-hud{top:112px;left:16px}
 }
 
 /* Desktop immersive play: the game remains operable with the mouse/keyboard.
