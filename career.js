@@ -56,7 +56,7 @@ if(typeof window==='undefined'||typeof document==='undefined')return;
 window.ArenaCareerEngine=engine;
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
-let data=restore(), view='home', prefs={mode:'singles',difficulty:1,target:21,games:1,camera:'behind',footwork:'manual',graphics:'auto'}, pending=null,drillProgress=0,last=null, toast='', root, arena, bound=false;
+let data=restore(), view='home', prefs={mode:'singles',difficulty:1,target:21,games:1,camera:document.body.classList.contains('mobile-ui')?'behind':'action',footwork:'manual',graphics:'auto'}, pending=null,drillProgress=0,last=null, toast='', root, arena, bound=false;
 const tabs=[['home','Quick Play'],['online','Online'],['practice','Training'],['cup','Circuit'],['locker','Locker'],['profile','Profile']];
 const names=['Easy','Normal','Hard','Expert'];
 const roundNames=['Quarterfinal','Semifinal','Final'];

@@ -42,3 +42,24 @@ export function solveBentLeg(hip,ankle,hint,length=.42){
  const h=Math.sqrt(Math.max(0,length*length-(distance/2)**2));
  return {knee:{x:hip.x+dx*distance/2+px*h,y:hip.y+dy*distance/2+py*h,z:hip.z+dz*distance/2+pz*h},ankle:{x:hip.x+dx*distance,y:hip.y+dy*distance,z:hip.z+dz*distance}};
 }
+
+// Grounded strokes preserve the previous stance instead of resetting both
+// feet to a canned animation each time contact starts. A lifted lead foot
+// settles down; a moving/overextended athlete resumes ordinary gait.
+export function visualStrokeFootTarget(previous, input){
+ const {x,z,yaw,vx,vz,side,dt,phase,ground=.075}=input;
+ const rest={x:x+Math.cos(yaw)*side*.15,z:z-Math.sin(yaw)*side*.15,y:ground};
+ if(!previous||Math.hypot(vx,vz)>.65||dist(previous.position,rest)>.47||dist(previous.lastRoot,{x,z})>.55)return visualFootTarget(previous,input);
+ const p=previous.position,k=1-Math.exp(-clamp(dt,0,.05)*22);
+ const position={x:p.x,z:p.z,y:lerp(p.y,ground,k)};
+ return {phase:previous.phase??phase,position,from:{...position},target:{...position},lastRoot:{x,z},swing:false};
+}
+// Relative attention target in the athlete's own body frame. Bounded head
+// motion avoids 180-degree flips when the shuttle passes behind the player.
+export function visualGazeAngles(target, previous={yaw:0,pitch:0},dt=1/60){
+ const horizontal=Math.max(.08,Math.hypot(target.x,target.z));
+ const wantedYaw=clamp(-Math.atan2(target.x,-Math.min(-.08,target.z)), -.62,.62);
+ const wantedPitch=clamp(Math.atan2(target.y,horizontal),-.30,.52);
+ const alpha=1-Math.exp(-clamp(dt,0,.05)*11);
+ return {yaw:lerp(previous.yaw,wantedYaw,alpha),pitch:lerp(previous.pitch,wantedPitch,alpha)};
+}
