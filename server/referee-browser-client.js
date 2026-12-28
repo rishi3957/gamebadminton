@@ -35,6 +35,9 @@ export class LocalRefereeClient{
  sendInput(input){
   if(this.socket?.readyState!==WebSocket.OPEN||!this.started)return false;
   const payload={...input,seq:++this.seq};
+  // Browser hotkeys emit null when no special technique was chosen. The
+  // referee accepts an omitted optional technique, never an invalid value.
+  if(payload.technique==null)delete payload.technique;
   if(payload.assist===true)payload.assist=false; // server has manual-only rules.
   this.socket.send(JSON.stringify({kind:'input',input:payload}));return true;
  }

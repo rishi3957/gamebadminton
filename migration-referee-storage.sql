@@ -26,8 +26,9 @@ revoke all on public.arena_referee_sessions,public.arena_referee_events,public.a
 create or replace function public.arena_referee_access(p_code text,p_user uuid) returns jsonb
 language sql stable security definer set search_path='' as $$
  select jsonb_build_object('code',r.code,'slot',m.slot,'mode',r.mode,'options',r.options,'roomStatus',r.status,'serverTime',clock_timestamp(),
+ 'verifiedResult',case when v.code is null then null else jsonb_build_object('digest',v.digest,'gameScores',v.game_scores,'winningSide',v.winning_side,'ranked',v.ranked) end,
  'session',case when s.code is null then null else jsonb_build_object('version',s.version,'tick',s.tick,'checkpoint',s.checkpoint,'eventCount',s.event_count,'status',s.status,'createdAt',s.created_at,'updatedAt',s.updated_at) end)
- from public.arena_rooms r join public.arena_members m on m.code=r.code and m.user_id=p_user left join public.arena_referee_sessions s on s.code=r.code where r.code=p_code
+ from public.arena_rooms r join public.arena_members m on m.code=r.code and m.user_id=p_user left join public.arena_referee_sessions s on s.code=r.code left join public.arena_referee_verified v on v.code=r.code where r.code=p_code
 $$;
 create or replace function public.arena_referee_init(p_code text,p_checkpoint jsonb) returns bigint
 language plpgsql security definer set search_path='' as $$
