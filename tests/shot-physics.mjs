@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {planShot} from '../server/match-rules.js';
+import {planShot,contactHeight,withinPhysicalReach,contactEligible,GROUND_CONTACT_HEIGHT} from '../server/match-rules.js';
 import {samplePosition,netCrossingPosition,legalLandingPure} from '../server/shuttle-physics.js';
 const profiles=[['shortServe','drop',true,1.15,2.2],['flickServe','clear',true,1.15,2.2],['clear','clear',false,2.1,3.5],['forehand','clear',false,2.1,3.5],['backhand','clear',false,2.1,3.5],['drop','drop',false,2.55,3.1],['net','net',false,1.55,1.4],['drive','drive',false,1.85,2.4],['smash','smash',false,2.9,3.5],['jumpSmash','smash',false,3.1,3.5],['backhandSmash','smash',false,2.9,3.5],['backhandDrop','drop',false,2.55,3.1],['lungeNet','net',false,1.4,1.4],['diveNet','net',false,1.15,1.1]];
 let maximumError=0,total=0,netFaults=0,out=0;const base={};
@@ -18,3 +18,11 @@ assert(base.smash.duration<base.clear.duration&&base.smash.speed>base.clear.spee
 assert(base.net.depth<base.drop.depth&&base.net.speed<base.drive.speed);
 assert(netFaults>0&&out>0,'mistimed/overpowered shots are not artificially legalized');
 console.log('SHOT PHYSICS PASS',{total,maxLandingError:maximumError,netFaults,out,shortServeNet:base.shortServe.cross,clearApex:base.clear.peak,driveApex:base.drive.peak,smashKmh:base.smash.speed,jumpSmashKmh:base.jumpSmash.speed});
+
+const actor={x:0,z:3,side:1},f={duration:1.5,plan:{t:.70,zone:{x:0,z:3}}};
+assert.equal(contactHeight(0),GROUND_CONTACT_HEIGHT);assert(contactHeight(.31)>2.98&&contactHeight(.62)===GROUND_CONTACT_HEIGHT);
+assert(contactEligible(actor,f,{x:.17,y:2.35,z:2.9},.70,{manual:true,maxY:contactHeight(0)}),'reachable overhead');
+assert(!contactEligible(actor,f,{x:.17,y:3.03,z:2.9},.70,{manual:true,maxY:contactHeight(0)}),'grounded athlete cannot hit three-metre shuttle');
+assert(contactEligible(actor,f,{x:.17,y:2.82,z:2.9},.70,{manual:true,maxY:contactHeight(.31)}),'jump apex can reach elevated shuttle');
+assert(!withinPhysicalReach(actor,{x:1.16,y:2.42,z:2.9},contactHeight(0)),'combined horizontal and vertical reach matters');
+console.log('ANATOMICAL CONTACT PASS: grounded high-shot rejection, jump-height-dependent reach');

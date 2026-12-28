@@ -3,6 +3,9 @@
 import {solveTrajectory,samplePosition,tuneTouchDurationPure} from './shuttle-physics.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const HIT_ZONE_RADIUS=.60;
+export const GROUND_CONTACT_HEIGHT=2.42;
+export function contactHeight(jumpRemaining=0){return GROUND_CONTACT_HEIGHT+(jumpRemaining>0?Math.sin((1-clamp(jumpRemaining/.62,0,1))*Math.PI)*.57:0);}
+export function withinPhysicalReach(actor,ball,maxY){const lift=Math.max(0,maxY-GROUND_CONTACT_HEIGHT),shoulderY=1.31+lift;return Math.hypot(ball.x-(actor.x+actor.side*.17),ball.y-shoulderY,ball.z-(actor.z-actor.side*.06))<=1.18;}
 export const timingQuality=(t,dist)=>clamp(1-Math.max(0,Math.abs(t-.68)-.14)*1.3-Math.max(0,dist-.58)*.22,0.2,1);
 export function moveActor(p,x,z,dt,speed,mode){
  const dx=x-p.x,dz=z-p.z,dist=Math.hypot(dx,dz),k=dist?Math.min(1,dt*speed/dist):0,ox=p.x,oz=p.z;
@@ -12,13 +15,23 @@ export function zoneForPosition(c,actor,mode){const width=mode==='doubles'?3:2.7
 export function atContactMarker(actor,f){return Math.hypot(actor.x-f.plan.zone.x,actor.z-f.plan.zone.z)<=HIT_ZONE_RADIUS;}
 export function contactEligible(actor,f,ball,t,{manual,maxY}){
  const delta=(t-f.plan.t)*f.duration,early=manual?.16:.09,late=manual?.24:.15;
- return atContactMarker(actor,f)&&delta>=-early&&delta<=late&&ball.z*actor.side>.48&&ball.y>.42&&ball.y<=maxY&&Math.hypot(actor.x-ball.x,actor.z-ball.z)<=1.24;
+ return atContactMarker(actor,f)&&delta>=-early&&delta<=late&&ball.z*actor.side>.48&&ball.y>.42&&ball.y<=maxY&&Math.hypot(actor.x-ball.x,actor.z-ball.z)<=1.24&&withinPhysicalReach(actor,ball,maxY);
+}
+// One shared feedback decision. Position alone never claims a valid hit.
+export function markerFeedback({legal=true,incoming=true,selected=true,inside=false,eligible=false,remaining=0,early=.16,late=.24}){
+ if(!legal)return {state:'out',color:0xff6b6b};
+ if(!incoming||!selected)return {state:'other',color:0xe19b86};
+ if(eligible)return {state:'hit',color:0x78ff45};
+ if(remaining < -late)return {state:'late',color:0xff6b6b};
+ if(!inside)return {state:'move',color:0xffd64d};
+ if(remaining>early)return {state:'wait',color:0x4acfff};
+ return {state:'reach',color:0xffb347};
 }
 export function planInterception(actor,f,{mode,cfg,manual,reaction}){
  let best=null;
  for(let t=Math.max(manual?.55:.40,(f.t||0)/f.duration+.015);t<=.94;t+=.02){const c=samplePosition(f,t),seconds=t*f.duration;
   if(c.z*actor.side<.82||c.y<.48||c.y>cfg.contact||Math.abs(c.x)>3.15)continue;
-  const zone=zoneForPosition(c,actor,mode),d=Math.hypot(actor.x-zone.x,actor.z-zone.z);
+  const zone=zoneForPosition(c,actor,mode);if(!withinPhysicalReach({...actor,x:zone.x,z:zone.z},c,cfg.contact))continue;const d=Math.hypot(actor.x-zone.x,actor.z-zone.z);
   const delay=(f.t||0)>0?0:reaction;
   const slack=Math.max(0,seconds-(f.t||0)-delay)*cfg.speed+HIT_ZONE_RADIUS*.8-d;
   const cost=t*1.65+Math.max(0,-slack)*4.5-Math.min(2.9,c.y)*.105+d*.06;

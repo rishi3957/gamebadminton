@@ -15,7 +15,7 @@ const root=path.resolve(__dirname,'..');
   assert.deepEqual(await page.evaluate(()=>Arena.getGraphics().fallbackReason),'selected');
   assert.ok(await page.getByText('Lite mode is selected.',{exact:false}).isVisible());
   assert.match(await page.locator('.ac-hero-caption').innerText(),/LITE GRAPHICS/);
-  await page.getByRole('button',{name:'TRY FULL 3D'}).click();await page.waitForURL(url+'/');await page.waitForFunction(()=>!!window.ArenaCareer);
+  await page.getByRole('button',{name:'TRY FULL 3D'}).click();await page.waitForURL(url+'/');await page.waitForFunction(()=>window.ArenaCareer&&window.Arena?.getGraphics().modelStatus==='ready');
   assert.equal(await page.evaluate(()=>Arena.getGraphics().webgl),true);
   assert.equal(await page.locator('.ac-graphics-notice').count(),0);assert.match(await page.locator('.ac-hero-caption').innerText(),/REAL 3D/);assert.deepEqual(errors,[]);
   await browser.close();

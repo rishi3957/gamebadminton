@@ -18,7 +18,7 @@ const root=path.resolve(__dirname,'..');
   browser=await chromium.launch(launch);
   const page=await browser.newPage({viewport:{width:1200,height:800}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>!!window.Arena);
+  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.Arena?.getGraphics().modelStatus==='ready');
   assert.equal(await page.locator('#lite').innerText(),'LITE MODE');
   await page.evaluate(()=>Arena.startMatch({mode:'singles',target:7,difficulty:0}));
   await page.waitForTimeout(750);

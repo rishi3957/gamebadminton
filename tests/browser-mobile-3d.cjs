@@ -20,7 +20,7 @@ const root=path.resolve(__dirname,'..');
    const ctx=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:1});
    const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:'+server.address().port);
-   await page.waitForFunction(()=>!!window.Arena);
+   await page.waitForFunction(()=>window.Arena?.getGraphics().modelStatus==='ready',null,{timeout:45000});
    await page.locator('[data-pref="mode"]').selectOption('doubles');
    await page.locator('[data-pref="target"]').selectOption('7');
    await page.locator('.ac-primary[data-action="start"]').tap();

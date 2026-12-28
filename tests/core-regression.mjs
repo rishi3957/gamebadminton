@@ -166,3 +166,14 @@ for(const clip of clips){
  assert(p.swing===0&&frames>10,clip+' completes follow-through');
 }
 console.log('SHOT ANIMATION RIG PASS',{clips:clips.length,worstContact});
+
+// Feedback is based on contact eligibility, not merely standing in a circle.
+API.startMatch({mode:'singles',difficulty:1,footwork:'manual',seed:338});m.shuttle.position.set(0,2.5,-3.2);m.launch(1,'clear',false,m.players[1],1,.58,{x:.85,z:4.4,duration:1.88});
+const markerFlight=m.state().flight;const h=m.players[0];h.x=-2.5;h.z=1.1;m.update(1/60);assert(API.getSnapshot().marker.state==='move','outside ring must be yellow');
+h.x=markerFlight.plan.zone.x;h.z=markerFlight.plan.zone.z;m.update(1/60);assert(API.getSnapshot().marker.state==='wait','inside early must not be green');
+let green=false,late=false;
+for(let i=0;i<160&&m.state().phase==='flight';i++){m.update(1/60);const s=API.getSnapshot();if(s.marker.state==='hit'){green=true;assert(s.marker.color==='#78ff45','green only in actionable contact window');}if(s.marker.state==='late')late=true;}
+assert(green&&late,'true contact window changes to green and missed window to red');console.log('MARKER TIMING PASS: yellow move, cyan wait, green contact, red late');
+API.startMatch({mode:'singles',difficulty:1,footwork:'manual',seed:823});m.shuttle.position.set(0,2.5,-3.2);m.launch(1,'clear',false,m.players[1],1,.58,{x:.85,z:4.4,duration:1.88});m.hit('clear',.58);assert(m.players[0].swingMode==='windup'&&m.players[0].swing===0&&m.state().queued==='clear','early input prepares without phantom swing');
+const pending=m.state().flight;m.players[0].x=pending.plan.zone.x;m.players[0].z=pending.plan.zone.z;for(let i=0;i<140&&m.state().flightFrom===1;i++)m.update(1/60);
+assert(m.state().flightFrom===0&&m.players[0].swingMode==='contact'&&m.state().totalHits===1,'queued input produces one actual contact');console.log('QUEUED STROKE PASS: prepare → single physical contact');

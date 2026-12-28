@@ -1,7 +1,7 @@
 /* Renderer-free authoritative simulator prototype, sharing the browser's
  * numeric movement, shot, contact, scoring and shuttle functions.
  * Not deployed; a trusted authenticated gateway must own tick/slot/seed. */
-import {planShot,moveActor,planInterception,contactEligible,timingQuality,servicePositionLegal,isGameWon,atContactMarker} from './match-rules.js';
+import {planShot,moveActor,planInterception,contactEligible,contactHeight,GROUND_CONTACT_HEIGHT,timingQuality,servicePositionLegal,isGameWon,atContactMarker} from './match-rules.js';
 import {samplePosition,netCrossingPosition,legalLandingPure} from './shuttle-physics.js';
 import {makeReplayHeader,TrustedInputLedger,toEngineInput,replayDigest} from './match-ledger.mjs';
 const DT=1/60,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -67,7 +67,7 @@ export class AuthoritativeMatch{
   const technique=allowed?input.technique:['forehand','backhand'].includes(input.shot)?input.shot:shot;
   p.queued={shot,technique,power:input.power,time:this.flight.t/this.flight.duration,flight:this.flight};
  }
- cfg(p){return {speed:5.6,reaction:.10,contact:3.1,reach:1.04};}
+ cfg(p){return {speed:5.6,reaction:.10,contact:GROUND_CONTACT_HEIGHT,reach:1.04};}
  makePlan(p,f){const cfg=this.cfg(p);return planInterception(p,f,{mode:this.mode,cfg,manual:true,reaction:cfg.reaction});}
  launch(p,shot,serve,quality,power,technique=null){
   const from=teamOf(p.slot),side=p.side,opponent=this.team(1-from)[0],jumping=p.jumpUntil>this.clock;
@@ -131,7 +131,7 @@ export class AuthoritativeMatch{
     // In doubles, a partner may claim a reachable late interception.
     let plan=f.plan;if(p.slot!==f.receiver){plan=this.makePlan(p,f);if(plan.slack<-.18)continue;}
     const test={...f,plan};
-    if(contactEligible(p,test,this.shuttle,t,{manual:true,maxY:p.jumpUntil>now?3.7:3.1})){
+    if(contactEligible(p,test,this.shuttle,t,{manual:true,maxY:contactHeight(Math.max(0,p.jumpUntil-now))})){
      const q=p.queued;p.queued=null;this.launch(p,q.shot,false,timingQuality(q.time,Math.hypot(p.x-this.shuttle.x,p.z-this.shuttle.z)),q.power,q.technique);return;
     }
    }
