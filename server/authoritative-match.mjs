@@ -1,7 +1,7 @@
 /* Renderer-free authoritative simulator prototype, sharing the browser's
  * numeric movement, shot, contact, scoring and shuttle functions.
  * Not deployed; a trusted authenticated gateway must own tick/slot/seed. */
-import {planShot,moveActor,planInterception,contactEligible,contactHeight,GROUND_CONTACT_HEIGHT,timingQuality,servicePositionLegal,isGameWon,atContactMarker} from './match-rules.js';
+import {planShot,moveActor,planInterception,contactEligible,contactHeight,GROUND_CONTACT_HEIGHT,timingQuality,servicePositionLegal,doublesServiceCourtActor,isGameWon,atContactMarker} from './match-rules.js';
 import {samplePosition,netCrossingPosition,legalLandingPure,landingFaultReason} from './shuttle-physics.js';
 import {makeReplayHeader,TrustedInputLedger,toEngineInput,replayDigest} from './match-ledger.mjs';
 const DT=1/60,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -27,6 +27,7 @@ export class AuthoritativeMatch{
  get clock(){return this.tick*DT;}
  team(side){return this.actors.filter(p=>p.visible&&teamOf(p.slot)===side);}
  serverSlot(){return this.mode==='singles'?this.server:(this.points[this.server]%2===0?this.rightServer[this.server]:partnerOf(this.rightServer[this.server]));}
+ designatedServiceReceiver(from){const right=this.rightServer[1-from];return doublesServiceCourtActor(right,partnerOf(right),this.points[from]);}
  ready(){
   this.phase='ready';this.flight=null;this.rally=0;this.readyAt=this.tick;this.timer=0;
   const [a,b]=this.actors;a.x=this.server===0?(this.points[0]%2===0?.85:-.85):-.4;a.z=this.server===0?3.5:3.85;
@@ -34,7 +35,7 @@ export class AuthoritativeMatch{
   if(this.mode==='doubles'){
    for(let side=0;side<2;side++){const right=this.actors[this.rightServer[side]],left=this.actors[partnerOf(right.slot)],sign=right.side;right.x=sign*1.35;left.x=-right.x;right.z=left.z=sign*3.65;}
    const p=this.actors[this.serverSlot()],mate=this.actors[partnerOf(p.slot)];p.z=p.side*2.7;mate.z=p.side*4.55;
-   const receiving=this.team(1-this.server).find(x=>Math.sign(x.x)!==Math.sign(p.x));if(receiving){receiving.z=receiving.side*3.05;this.actors[partnerOf(receiving.slot)].z=receiving.side*4.45;}
+   const receiving=this.actors[this.designatedServiceReceiver(this.server)];if(receiving){receiving.z=receiving.side*3.05;this.actors[partnerOf(receiving.slot)].z=receiving.side*4.45;}
   }
   for(const p of this.actors){p.vx=p.vz=p.moveX=p.moveZ=0;p.queued=null;p.lastMove=-10000;p.boostUntil=p.jumpUntil=p.lungeUntil=p.diveUntil=0;p.stroke='ready';p.swingAge=p.strokeDuration=0;p.contact=null;}
   this.positionBird();this.message='Ready to serve';
@@ -71,6 +72,8 @@ export class AuthoritativeMatch{
  makePlan(p,f){const cfg=this.cfg(p);return planInterception(p,f,{mode:this.mode,cfg,manual:true,reaction:cfg.reaction});}
  launch(p,shot,serve,quality,power,technique=null){
   const from=teamOf(p.slot),side=p.side,opponent=this.team(1-from)[0],jumping=p.jumpUntil>this.clock;
+  // launch is reached only after a real eligible contact for returns.
+  if(!serve&&this.flight&&this.flight.from!==from&&this.flight.serviceReceiverSlot!=null&&this.flight.serviceReceiverSlot!==p.slot){this.finishPoint(this.flight.from,'WRONG SERVICE RECEIVER');return;}
   const start=serve?vec(p.x+.12,1.15,p.z-side*.37):{...this.shuttle};start.y=Math.max(start.y,.45);
   if(serve&&!servicePositionLegal(p,this.points[from],this.mode)){this.finishPoint(1-from,'SERVICE FOOT FAULT');return;}
   const stroke=serve?(shot==='drop'?'shortServe':'flickServe'):shot==='smash'&&jumping?'jumpSmash':technique||(shot==='drop'&&Math.abs(start.z)<2.5?'net':shot);
@@ -80,8 +83,9 @@ export class AuthoritativeMatch{
   p.energy=q.nextEnergy;if(!serve){p.hits++;this.rally++;}
   if(shot==='smash'&&!serve){p.topSmash=Math.max(p.topSmash,Math.round(3.6*Math.hypot(q.velocity.vx,q.velocity.vz,q.velocity.vy)));this.best=Math.max(this.best,p.topSmash);}
   p.stroke=stroke;p.swingMode='contact';p.swingAge=0;p.strokeDuration=strokeLen[stroke]||.5;p.contact=[start.x,start.y,start.z];
-  const f={a:start,b:q.velocity.landing,...q.velocity,duration:q.duration,t:0,from,shot,serve,serviceLegal:true,crossedNet:false,sender:p.slot,receiver:null,plan:null};
-  const ranked=this.team(1-from).map(actor=>({actor,plan:this.makePlan(actor,f)})).sort((a,b)=>a.plan.cost-b.plan.cost||a.actor.slot-b.actor.slot);
+  const f={a:start,b:q.velocity.landing,...q.velocity,duration:q.duration,t:0,from,shot,serve,serviceLegal:true,serviceReceiverSlot:serve&&this.mode==='doubles'?this.designatedServiceReceiver(from):null,crossedNet:false,sender:p.slot,receiver:null,plan:null};
+  const available=f.serviceReceiverSlot!=null?[this.actors[f.serviceReceiverSlot]]:this.team(1-from);
+  const ranked=available.map(actor=>({actor,plan:this.makePlan(actor,f)})).sort((a,b)=>a.plan.cost-b.plan.cost||a.actor.slot-b.actor.slot);
   f.receiver=ranked[0].actor.slot;f.plan=ranked[0].plan;this.flight=f;this.phase='flight';this.shuttle={...start};this.message=strokeNames[stroke]||stroke;
   for(const a of this.actors)a.queued=null;
  }
@@ -129,7 +133,7 @@ export class AuthoritativeMatch{
    for(const p of this.team(1-f.from)){
     if(!p.queued||p.queued.flight!==f)continue;
     // In doubles, a partner may claim a reachable late interception.
-    let plan=f.plan;if(p.slot!==f.receiver){plan=this.makePlan(p,f);if(plan.slack<-.18)continue;}
+    let plan=f.plan;if(f.serviceReceiverSlot==null&&p.slot!==f.receiver){plan=this.makePlan(p,f);if(plan.slack<-.18)continue;}
     const test={...f,plan};
     if(contactEligible(p,test,this.shuttle,t,{manual:true,maxY:contactHeight(Math.max(0,p.jumpUntil-now))})){
      const q=p.queued;p.queued=null;this.launch(p,q.shot,false,timingQuality(q.time,Math.hypot(p.x-this.shuttle.x,p.z-this.shuttle.z)),q.power,q.technique);return;
@@ -140,7 +144,7 @@ export class AuthoritativeMatch{
  }
  snapshot(){
   const f=this.flight,p=f?this.actors[f.receiver]:null,mark=f?(legalLandingPure(f,this.mode)?f.plan.zone:f.b):{x:0,z:0};
-  return {seq:++this.seq,tick:this.tick,mode:this.mode,phase:this.phase,points:[...this.points],gamesWon:[...this.gamesWon],gameNumber:this.gameNumber,target:this.target,difficulty:1,matchId:this.matchId,gamesMax:this.gamesMax,gameScores:this.gameScores.map(x=>[...x]),courtEnd:this.courtEnd,longest:this.longest,elapsedGame:this.clock,flightFrom:f?.from??null,receiverSlot:f?.receiver??null,contactWindow:f?{remaining:Math.round((f.plan.t*f.duration-f.t)*1000)/1000,early:.16,late:.24}:null,server:this.server,serverSlot:this.serverSlot(),stamina:this.actors[0].energy,rally:this.rally,best:this.best,formation:this.mode==='doubles'?'DOUBLES COVER':'READY',shuttle:{position:[this.shuttle.x,this.shuttle.y,this.shuttle.z],quaternion:[...this.lastQuat]},marker:{visible:!!f,x:mark.x,z:mark.z,color:!f?'#bffd64':legalLandingPure(f,this.mode)?(atContactMarker(p,f)?'#bffd64':'#f9d05d'):'#ff8167'},actors:this.actors.map(a=>({x:a.x,z:a.z,vx:a.vx,vz:a.vz,energy:a.energy,hits:a.hits,topSmash:a.topSmash,stroke:a.stroke,swing:Math.max(0,a.strokeDuration-a.swingAge),swingAge:a.swingAge,strokeDuration:a.strokeDuration,swingMode:a.swingMode,contact:a.contact,preview:this.phase==='ready'&&a.slot===this.serverSlot()?{stroke:'shortServe',remaining:0}:f&&a.queued?{stroke:a.queued.technique,remaining:Math.max(0,f.plan.t*f.duration-f.t)}:null,visible:a.visible,motion:{jump:Math.max(0,a.jumpUntil-this.clock),lunge:Math.max(0,a.lungeUntil-this.clock),dive:Math.max(0,a.diveUntil-this.clock),split:0,yaw:0}})),message:this.message};
+  return {seq:++this.seq,tick:this.tick,mode:this.mode,phase:this.phase,points:[...this.points],gamesWon:[...this.gamesWon],gameNumber:this.gameNumber,target:this.target,difficulty:1,matchId:this.matchId,gamesMax:this.gamesMax,gameScores:this.gameScores.map(x=>[...x]),courtEnd:this.courtEnd,longest:this.longest,elapsedGame:this.clock,flightFrom:f?.from??null,receiverSlot:f?.receiver??null,serviceReceiverSlot:f?.serviceReceiverSlot??null,contactWindow:f?{remaining:Math.round((f.plan.t*f.duration-f.t)*1000)/1000,early:.16,late:.24}:null,server:this.server,serverSlot:this.serverSlot(),stamina:this.actors[0].energy,rally:this.rally,best:this.best,formation:this.mode==='doubles'?'DOUBLES COVER':'READY',shuttle:{position:[this.shuttle.x,this.shuttle.y,this.shuttle.z],quaternion:[...this.lastQuat]},marker:{visible:!!f,x:mark.x,z:mark.z,color:!f?'#bffd64':legalLandingPure(f,this.mode)?(atContactMarker(p,f)?'#bffd64':'#f9d05d'):'#ff8167'},actors:this.actors.map(a=>({x:a.x,z:a.z,vx:a.vx,vz:a.vz,energy:a.energy,hits:a.hits,topSmash:a.topSmash,stroke:a.stroke,swing:Math.max(0,a.strokeDuration-a.swingAge),swingAge:a.swingAge,strokeDuration:a.strokeDuration,swingMode:a.swingMode,contact:a.contact,preview:this.phase==='ready'&&a.slot===this.serverSlot()?{stroke:'shortServe',remaining:0}:f&&a.queued?{stroke:a.queued.technique,remaining:Math.max(0,f.plan.t*f.duration-f.t)}:null,visible:a.visible,motion:{jump:Math.max(0,a.jumpUntil-this.clock),lunge:Math.max(0,a.lungeUntil-this.clock),dive:Math.max(0,a.diveUntil-this.clock),split:0,yaw:0}})),message:this.message};
  }
  checkpoint(){
   const actors=this.actors.map(a=>{const {queued,...rest}=a;return {...rest,queued:queued?{...queued,flight:undefined,activeFlight:queued.flight===this.flight}:null};});

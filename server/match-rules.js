@@ -42,6 +42,9 @@ export function planInterception(actor,f,{mode,cfg,manual,reaction}){
  if(best)return best;const c=samplePosition(f,.86);return {t:.86,c,zone:zoneForPosition(c,actor,mode),slack:-10,cost:10+Math.hypot(actor.x-c.x,actor.z-c.z)};
 }
 export function serviceSign(side,score){return side*(score%2===0?1:-1);}
+// In doubles the receiver is the player in the diagonally opposite service
+// court: receiving team's right player at an even SERVING score, left at odd.
+export function doublesServiceCourtActor(right,left,servingScore){return servingScore%2===0?right:left;}
 export function servicePositionLegal(actor,score,mode){
  const z=actor.z*actor.side,x=actor.x*serviceSign(actor.side,score),width=mode==='doubles'?3.05:2.59;
  return x>.02&&x<=width+.022&&z>=1.98-.022&&z<=(mode==='doubles'?5.94:6.70)+.022;
