@@ -4,19 +4,20 @@ const {CloudCareer,validState,same,registered}=require('./career-cloud.js');
 const base=()=>({xp:0,coins:0,claims:0,lastClaim:null,streak:0,wins:0,losses:0,practice:0,titles:0,history:[],owned:['shirt-lime'],cosmetics:{shirtColor:'#befa68',shoeColor:'#e4e8ec',racketColor:'#2c3742'},cup:null});
 (async()=>{
 const user={id:'owner',email:'fixture@example.invalid'};
-let session=null,remote=null,local=base(),calls=0,backup=null;
+let session=null,remote=null,local=base(),calls=0,backup=null,redirect=null,resetArgs=null;
 const copy=x=>JSON.parse(JSON.stringify(x));
 const career={getState:()=>copy(local),replaceState:x=>{backup=copy(local);local=copy(x);return true;}};
 const client={
- auth:{getSession:async()=>({data:{session}}),signInWithPassword:async()=>({data:{user}}),signUp:async()=>({data:{user,session:null}}),signOut:async()=>{session=null;return {};}},
+ auth:{getSession:async()=>({data:{session}}),signInWithPassword:async()=>({data:{user}}),signUp:async(args)=>{redirect=args.options.emailRedirectTo;return {data:{user,session:null}};},resetPasswordForEmail:async(email,opts)=>{resetArgs={email,...opts};return {data:{}};},signOut:async()=>{session=null;return {};}},
  from:()=>({select:()=>({maybeSingle:async()=>({data:remote?copy(remote):null})})}),
  rpc:async(n,args)=>{calls++;assert.equal(n,'arena_career_save');if((remote?.revision??0)!==args.p_expected_revision)return {data:{ok:false,conflict:true}};remote={state:copy(args.p_state),revision:(remote?.revision??0)+1,updated_at:new Date().toISOString()};return {data:{ok:true,...copy(remote)}};}
 };
-const m=new CloudCareer(client,career);
+const callback='https://rishi3957.github.io/gamebadminton/auth-return.html';
+const m=new CloudCareer(client,career,callback);
 assert.equal(registered({...user,is_anonymous:true}),false);
 assert.equal(await m.session(),null);
 await assert.rejects(()=>m.load(),/Sign in/);
-assert.equal(await m.signup('fixture@example.invalid','not-a-real-password'),false);
+assert.equal(await m.signup('fixture@example.invalid','not-a-real-password'),false);assert.equal(redirect,callback);await m.requestReset('fixture@example.invalid');assert.deepEqual(resetArgs,{email:'fixture@example.invalid',redirectTo:callback});assert.equal(local.xp,0);assert.equal(calls,0);
 session={user};
 await m.login('fixture@example.invalid','not-a-real-password');
 assert.equal(await m.load(),null);
@@ -33,7 +34,11 @@ assert.equal(m.summary().current,false);
 await m.load();
 assert.equal(await m.restore(m.summary().local,2),'restored');
 assert.equal(local.xp,0);assert.equal(backup.xp,220);
-await m.logout();assert.equal(m.summary().current,false);
+// Same account, separate local device B: signin does not alter B; explicit restore only.
+const beforeB=calls;const deviceA=copy(local);let deviceB=base();deviceB.xp=555;let bBackup=null;
+const b=new CloudCareer(client,{getState:()=>copy(deviceB),replaceState:x=>{bBackup=copy(deviceB);deviceB=copy(x);return true;}},callback);
+await b.login('fixture@example.invalid','not-a-real-password');assert.equal(deviceB.xp,555);await b.load();assert.equal(deviceB.xp,555);await b.restore(b.summary().local,2);assert.deepEqual(deviceB,deviceA);assert.equal(bBackup.xp,555);assert.equal(calls,beforeB);
+await b.logout();assert.deepEqual(deviceB,deviceA);await m.logout();assert.equal(m.summary().current,false);
 session={user:{id:'another',email:'other@example.invalid'}};
 await assert.rejects(()=>m.upload(local,2),/Check cloud save again/);
 assert.equal(validState(base()),true);

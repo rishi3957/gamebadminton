@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {ArenaAuthReturn,readLink}=require('../auth-return.js');
+const user={id:'qa-owner',email:'fixture@example.invalid',is_anonymous:false};
+const recovery={type:'recovery',access_token:'synthetic-token',refresh_token:'synthetic-refresh'};
+(async()=>{
+ let mode='valid',updates=0,logouts=0,verifiedUser=user;
+ const client={auth:{setSession:async args=>{assert.deepEqual(args,{access_token:recovery.access_token,refresh_token:recovery.refresh_token});return mode==='bad'?{error:{}}:{data:{user,session:{access_token:'access'}}};},getUser:async()=>({data:{user:verifiedUser}}),updateUser:async({password})=>{updates++;assert.equal(password,'fixture-new-password');return {data:{user}};},signOut:async({scope})=>{assert.equal(scope,'local');logouts++;return {};}}};
+ const model=new ArenaAuthReturn(client);
+ assert.deepEqual(readLink('#type=recovery&access_token=synthetic-token&refresh_token=synthetic-refresh'),recovery);
+ for(const hash of ['', '#type=recovery&access_token=x', '#type=invite&access_token=x&refresh_token=y','#error_code=otp_expired&type=recovery&access_token=x&refresh_token=y'])assert.equal(readLink(hash),null);
+ await assert.rejects(()=>model.change('fixture-new-password','fixture-new-password'),/valid recovery/);
+ mode='bad';await assert.rejects(()=>model.begin(recovery),/Invalid link/);mode='valid';
+ verifiedUser={...user,id:'wrong'};await assert.rejects(()=>model.begin(recovery),/Invalid link/);verifiedUser=user;
+ assert.equal(await model.begin({...recovery,type:'signup'}),'signup');await assert.rejects(()=>model.change('fixture-new-password','fixture-new-password'),/valid recovery/);
+ assert.equal(await model.begin(recovery),'recovery');await assert.rejects(()=>model.change('fixture-new-password','different'),/matching/);
+ verifiedUser={...user,id:'changed'};await assert.rejects(()=>model.change('fixture-new-password','fixture-new-password'),/expired/);verifiedUser=user;
+ assert.equal(updates,0);assert.equal(await model.change('fixture-new-password','fixture-new-password'),true);assert.equal(updates,1);assert.equal(logouts,1);
+ await assert.rejects(()=>model.change('fixture-new-password','fixture-new-password'),/valid recovery/);
+ console.log('isolated confirmation/recovery: malformed/expired link, identity mismatch, signup cannot reset, password matching, one update, memory-session logout PASS');
+})().catch(e=>{console.error(e);process.exit(1)});

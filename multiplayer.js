@@ -287,7 +287,7 @@ async function createArenaNetwork(options={}){
     const config=globalThis.ARENA_SUPABASE_CONFIG;
     if(!config?.url||!config?.anonKey)throw Error('Online multiplayer has not been configured on this deployment.');
     const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
-    client=createClient(config.url,config.anonKey,{auth:{persistSession:true,storage:window.sessionStorage,storageKey:'arena-guest-auth'},realtime:{worker:true,params:{eventsPerSecond:30}}});
+    client=createClient(config.url,config.anonKey,{auth:{persistSession:true,detectSessionInUrl:false,storage:window.sessionStorage,storageKey:'arena-guest-auth'},realtime:{worker:true,params:{eventsPerSecond:30}}});
   }
   return new ArenaNetwork({resultReceipts:globalThis.ARENA_SUPABASE_CONFIG?.resultReceipts===true,...options,client});
 }

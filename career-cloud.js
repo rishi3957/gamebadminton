@@ -22,7 +22,7 @@ function validState(x){
  return new TextEncoder().encode(JSON.stringify(x)).length<=65536;
 }
 class CloudCareer {
- constructor(client,career){this.client=client;this.career=career;this.user=null;this.remote=null;this.loadedFor=null;}
+ constructor(client,career,redirectTo){this.client=client;this.career=career;this.redirectTo=redirectTo;this.user=null;this.remote=null;this.loadedFor=null;}
  clear(){this.remote=null;this.loadedFor=null;}
  dropUser(){this.user=null;this.clear();}
  async session(){
@@ -33,7 +33,8 @@ class CloudCareer {
   this.user=user;return user;
  }
  async login(email,password){this.dropUser();const {data,error}=await this.client.auth.signInWithPassword({email,password});if(error||!registered(data.user))throw Error('Sign-in failed');this.user=data.user;return this.user;}
- async signup(email,password){this.dropUser();const {data,error}=await this.client.auth.signUp({email,password});if(error)throw Error('Sign-up failed');if(data.session&&registered(data.user))this.user=data.user;return Boolean(this.user);}
+ async signup(email,password){this.dropUser();const {data,error}=await this.client.auth.signUp({email,password,...(this.redirectTo?{options:{emailRedirectTo:this.redirectTo}}:{})});if(error)throw Error('Sign-up failed');if(data.session&&registered(data.user))this.user=data.user;return Boolean(this.user);}
+ async requestReset(email){if(!this.redirectTo)throw Error('Recovery unavailable');const {error}=await this.client.auth.resetPasswordForEmail(email,{redirectTo:this.redirectTo});if(error)throw Error('Recovery request failed');}
  async logout(){const {error}=await this.client.auth.signOut({scope:'local'});if(error)throw Error('Could not sign out');this.dropUser();}
  async load(){
   const user=await this.session();if(!user)throw Error('Sign in to view backups');
@@ -76,9 +77,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=engine;
 if(typeof document==='undefined')return;
 window.ArenaCloudEngine=engine;
 const dialog=document.createElement('dialog');dialog.className='ac-cloud';dialog.setAttribute('aria-label','Cloud career backup');
-dialog.innerHTML='<div class="ac-cloud-body"><header><div><small>OPTIONAL ACCOUNT</small><h2>Cloud locker</h2></div><button type="button" data-do="close" aria-label="Close cloud locker">×</button></header><p>Play offline without signing in. Sign in only to back up or transfer your local progress.</p><p class="ac-cloud-status" role="status" aria-live="polite">Ready.</p><div class="ac-cloud-main"></div><small class="ac-cloud-note">Private backup only. Client-recorded stats are not verified rankings. Guest multiplayer remains separate.</small></div>';
+const mailNote=window.ARENA_SUPABASE_CONFIG?.accountMailPublic===true?'':' Email delivery is limited during the private account pilot.';
+dialog.innerHTML='<div class="ac-cloud-body"><header><div><small>OPTIONAL ACCOUNT</small><h2>Cloud locker</h2></div><button type="button" data-do="close" aria-label="Close cloud locker">×</button></header><p>Play offline without signing in. Sign in only to back up or transfer your local progress.'+mailNote+'</p><p class="ac-cloud-status" role="status" aria-live="polite">Ready.</p><div class="ac-cloud-main"></div><small class="ac-cloud-note">Private backup only. Client-recorded stats are not verified rankings. Guest multiplayer remains separate.</small></div>';
 document.body.append(dialog);
-const main=dialog.querySelector('.ac-cloud-main');const status=dialog.querySelector('.ac-cloud-status');let model=null,busy=false,confirm=null;
+const main=dialog.querySelector('.ac-cloud-main');const status=dialog.querySelector('.ac-cloud-status');let model=null,busy=false,confirm=null,resetMode=false;
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function say(text){status.textContent=text;}
 function card(name,record){return '<div class="ac-cloud-card"><small>'+E(name)+'</small>'+(record?'<strong>Level '+(1+Math.floor(record.xp/200))+'</strong><span>'+record.xp+' XP · '+record.coins+' coins</span><span>'+record.wins+' wins · '+record.titles+' cups</span>':'<strong>No backup yet</strong>')+'</div>';}
@@ -94,7 +96,8 @@ function confirmPanel(){
 }
 function render(){
  if(!model){main.innerHTML='<button data-do="retry">Connect account service</button>'+localUndo()+confirmPanel();return;}
- if(!model.user){main.innerHTML='<form class="ac-cloud-form"><label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="256"></label><div class="ac-cloud-actions"><button data-do="login" type="submit">Sign in</button><button data-do="signup" type="submit">Create account</button></div></form><button data-do="guest" class="ac-cloud-text">Continue as guest</button>'+localUndo()+confirmPanel();return;}
+ if(!model.user&&resetMode){main.innerHTML='<form class="ac-cloud-form"><label>Account email<input name="email" type="email" autocomplete="email" required maxlength="254"></label><button data-do="reset" type="submit">Send recovery link</button></form><button data-do="back-login" class="ac-cloud-text">Back to sign in</button>';return;}
+ if(!model.user){main.innerHTML='<form class="ac-cloud-form"><label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="256"></label><div class="ac-cloud-actions"><button data-do="login" type="submit">Sign in</button><button data-do="signup" type="submit">Create account</button></div></form><button data-do="forgot" class="ac-cloud-text">Forgot password?</button><button data-do="guest" class="ac-cloud-text">Continue as guest</button>'+localUndo()+confirmPanel();return;}
  const x=model.summary();
  let actions='';
  if(x.current){
@@ -110,14 +113,15 @@ async function connect(){
  if(!window.ArenaCareer?.replaceState)throw Error('Career integration unavailable');
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  const client=createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'arena-career-account-auth',storage:window.localStorage}});
- model=new CloudCareer(client,window.ArenaCareer);await model.session();
+ model=new CloudCareer(client,window.ArenaCareer,new URL('auth-return.html',location.href).href);await model.session();
 }
 async function run(task,failure='Account service unavailable. Try again.'){if(busy)return;busy=true;dialog.setAttribute('aria-busy','true');say('Working…');try{await task();}catch(e){say(failure);confirm=null;}finally{busy=false;dialog.removeAttribute('aria-busy');render();}}
 async function inspect(){const r=await model.load();say(r?'Cloud backup checked. Choose an action.':'No cloud backup exists. Your local progress is unchanged.');}
-function close(){if(!busy){confirm=null;dialog.close();}}
+function close(){if(!busy){confirm=null;resetMode=false;dialog.close();}}
 dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
 dialog.addEventListener('submit',e=>{
  e.preventDefault();if(busy||!model)return;let action=e.submitter?.dataset.do||'login';const fields=new FormData(e.target);const email=String(fields.get('email')||'').trim();let password=String(fields.get('password')||'');e.target.reset();
+ if(action==='reset'){run(async()=>{await model.requestReset(email);resetMode=false;say('If this account exists and email delivery is available, a recovery link will arrive. Check your inbox.');},'Could not request a recovery link. Try again later.');return;}
  run(async()=>{if(action==='signup'){const signed=await model.signup(email,password);say(signed?'Account created. Your local progress is unchanged.':'Check your email to confirm the account, then sign in.');}else{await model.login(email,password);say('Signed in. Your local progress is unchanged.');}password='';},action==='signup'?'Account could not be created. Check details or try again.':'Could not sign in. Check your email, password and confirmation status.');
 });
 dialog.addEventListener('click',e=>{const action=e.target.closest('button')?.dataset.do;if(!action||busy)return;if(action==='close'||action==='guest'){close();return;}
@@ -126,6 +130,8 @@ dialog.addEventListener('click',e=>{const action=e.target.closest('button')?.dat
  if(action==='cancel'){confirm=null;say('Canceled. No changes made.');render();return;}
  if(action==='confirm'&&confirm?.action==='undo'){const chosen=confirm;confirm=null;if(!same(chosen.local,window.ArenaCareer.getState())||!same(chosen.prior,window.ArenaCareer.previousBackup())||!window.ArenaCareer.replaceState(chosen.prior)){say('Local copy changed or recovery failed. No recovery performed.');}else say('Previous device progress recovered.');render();return;}
  if(!model)return;
+ if(action==='forgot'&&!model.user){resetMode=true;confirm=null;say('Enter your account email to request a password reset.');render();return;}
+ if(action==='back-login'){resetMode=false;say('Sign in or create an account.');render();return;}
  if(action==='read'){confirm=null;run(inspect,'Cloud backup could not be checked. Local progress is unchanged.');return;}
  if(action==='logout'){confirm=null;run(async()=>{await model.logout();say('Signed out. Local progress stays on this device.');},'Could not sign out. Try again.');return;}
  if(action==='prepare-upload'||action==='prepare-restore'){const x=model.summary();if(!x.current){say('Check backup status first.');return;}confirm={action:action==='prepare-upload'?'upload':'restore',local:x.local,revision:x.remote?.revision??0};say('Please confirm the selected action.');render();return;}

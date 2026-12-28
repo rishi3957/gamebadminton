@@ -1,10 +1,10 @@
 {
   "name": "onlybadminton-arena",
   "private": true,
-  "version": "0.31.0",
+  "version": "0.32.0",
   "description": "Original browser badminton game and experimental trusted referee",
   "scripts": {
-    "test": "node tests/visual-footwork.mjs && node tests/core-regression.mjs && node tests/deterministic-replay.mjs && node tests/full-match-regression.mjs && node tests/authoritative-match.mjs && node tests/referee-checkpoint.mjs && node tests/match-ledger.mjs && node --test multiplayer.test.cjs && node career.test.cjs && node --test career-cloud.test.cjs && node tests/referee-browser-client.mjs",
+    "test": "node tests/visual-footwork.mjs && node tests/core-regression.mjs && node tests/deterministic-replay.mjs && node tests/full-match-regression.mjs && node tests/authoritative-match.mjs && node tests/referee-checkpoint.mjs && node tests/match-ledger.mjs && node --test multiplayer.test.cjs && node career.test.cjs && node --test career-cloud.test.cjs tests/auth-return.cjs && node tests/referee-browser-client.mjs",
     "test:storage": "node tests/referee-admission.mjs && node tests/referee-storage-sql.mjs && node tests/referee-http.mjs && node tests/trusted-push-gateway.mjs && node tests/ranked-pilot.mjs",
     "referee:experimental": "node server/run-trusted-push.mjs",
     "test:worker": "node tests/worker-pilot.mjs"
