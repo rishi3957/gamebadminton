@@ -1,0 +1,16 @@
+# STAGED EXAMPLE ONLY. No Cloudflare resource has been created.
+# Use a separate unbilled Free account/project only after Rishi approves.
+name = "onlybadminton-arena-referee-pilot"
+main = "server/cloudflare/worker.mjs"
+compatibility_date = "2026-12-17"
+workers_dev = true
+[vars]
+ARENA_ALLOWED_ORIGIN = "https://rishi3957.github.io"
+# SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY and
+# ARENA_PILOT_SECRET must be supplied securely at deploy time; never committed.
+[[durable_objects.bindings]]
+name = "ARENA_MATCHES"
+class_name = "ArenaMatchRoom"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ArenaMatchRoom"]

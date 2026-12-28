@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {HostedRefereeClient,LocalRefereeClient} from '../server/referee-browser-client.js';
+import {mintPilotTicket} from '../server/pilot-ticket.mjs';
+const sockets=[];class FakeSocket{static CONNECTING=0;static OPEN=1;constructor(url){this.url=url;this.readyState=0;this.sent=[];sockets.push(this);}open(){this.readyState=1;this.onopen?.();}send(s){this.sent.push(JSON.parse(s));}receive(m){this.onmessage?.({data:JSON.stringify(m)});}close(){this.readyState=3;this.onclose?.();}}
+globalThis.WebSocket=FakeSocket;
+const arena={started:0,snapshots:0,connectNetwork(x){this.slot=x.localSlot;this.send=x.sendInput;},startMatch(){this.started++;},applySnapshot(){this.snapshots++;},setNetworkConnected(state){this.connected=state;},disconnectNetwork(){this.connected=false;}};
+let authReads=0;const supabase={auth:{async getSession(){authReads++;return {data:{session:{access_token:'fixture-jwt-'+authReads}}};}}};
+const ticket=await mintPilotTicket('123456','fixture-secret-for-test-only-32-bytes');
+assert.throws(()=>new HostedRefereeClient({roomCode:'123456',ticket,supabase,arena}),/not enabled/);
+globalThis.ARENA_SUPABASE_CONFIG={refereePilotOrigin:'ws://unsafe.example.com'};
+assert.throws(()=>new HostedRefereeClient({roomCode:'123456',ticket,supabase,arena}),/Invalid hosted/);assert.equal(authReads,0);
+globalThis.ARENA_SUPABASE_CONFIG={refereePilotOrigin:'wss://approved-pilot.example.com'};
+const snapshot={actors:[{},{},{},{}],mode:'singles',target:7,gamesMax:1,difficulty:1};
+const verified=[],status=[];const c=new HostedRefereeClient({roomCode:'123456',ticket,supabase,arena,onStatus:s=>status.push(s),onVerified:v=>verified.push(v)});
+await c.connect();const first=sockets[0];assert.equal(new URL(first.url).origin,'wss://approved-pilot.example.com');assert(!first.url.includes('fixture-jwt'));first.open();assert.equal(first.sent[0].token,'fixture-jwt-1');
+assert.equal(c.sendInput({moveX:1,moveZ:0}),false,'cannot send before join');
+first.receive({kind:'joined',slot:1,lastSeq:7,started:true,snapshot});assert.equal(arena.slot,1);assert.equal(arena.started,1);
+assert(c.sendInput({moveX:1,moveZ:0}));assert.equal(first.sent.at(-1).input.seq,8);
+first.close();assert.equal(arena.connected,false);
+await new Promise(r=>setTimeout(r,550));const second=sockets[1];assert(second);second.open();assert.equal(second.sent[0].token,'fixture-jwt-2');
+assert.equal(c.sendInput({action:'shot',shot:'clear',power:.6}),false,'no input until authenticated reconnect');
+second.receive({kind:'joined',slot:1,lastSeq:8,started:true,snapshot});assert.equal(arena.started,1,'resume not restart');
+assert(c.sendInput({action:'shot',shot:'clear',power:.6,technique:null}));assert.equal(second.sent.at(-1).input.seq,9);assert(!('technique' in second.sent.at(-1).input));
+second.receive({kind:'verified',status:'verified_push',ranked:false,digest:'fixture'});assert.equal(verified.length,1);assert.equal(status.at(-1),'verified_push');assert.equal(c.sendInput({moveX:1,moveZ:0}),false);c.close();
+assert.throws(()=>new LocalRefereeClient({url:'wss://thirdparty.invalid',token:'fixture',arena}),/Local referee test only/);
+console.log('REFEREE CLIENT PASS: pinned origin, no JWT in URL, joined-input gate, fresh JWT on reconnect, preserved sequence, no ranked output');
