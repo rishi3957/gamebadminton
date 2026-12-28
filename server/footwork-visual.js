@@ -28,6 +28,25 @@ export function visualPlantCompression(plants,{max=MAX_PLANT_COMPRESSION,margin=
  }
  return clamp(needed,0,max);
 }
+// Normal lateral chassé uses an explicit single-support handover. Process
+// the currently lifted shoe first so a landing this tick may be followed
+// by the other shoe's toe-off, without producing an artificial aerial tick.
+function closeSupportGait(vx,vz,yaw){const speed=Math.hypot(vx,vz);return speed>.20&&speed<6.8&&Math.abs(vx*Math.cos(yaw)-vz*Math.sin(yaw))/speed>.72;}
+export function athleticFootOrder({vx,vz,yaw,targets}){const lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),fallback=lateral>.2?[1,0]:[0,1];
+ if(closeSupportGait(vx,vz,yaw)&&targets?.[0]&&targets?.[1]&&!!targets[0].swing!==!!targets[1].swing)return targets[0].swing?[0,1]:[1,0];return fallback;
+}
+// Horizontal support allowance comes from the .7815m visible leg at the
+// existing bounded .09m knee/hip compression. Reserve several centimetres
+// for posture variation and discrete 60Hz travel before the next toe-off.
+const SUPPORT_REACH=.47,SUPPORT_RESERVE=.025;
+function supportBudget(foot,input,speed,forward){
+ if(!foot||foot.swing||speed<=.2)return Infinity;
+ const {x,z,yaw,side,vx,vz}=input,rx=Math.cos(yaw),rz=-Math.sin(yaw),lateral=vx*rx+vz*rz;
+ const hipShift=-side*.103+clamp(lateral*.008,-.04,.04); // other, planted leg
+ const dx=x+rx*hipShift-foot.position.x,dz=z+rz*hipShift-foot.position.z;
+ const along=dx*forward.x+dz*forward.z,perp2=Math.max(0,dx*dx+dz*dz-along*along);
+ return Math.max(0,Math.sqrt(Math.max(0,SUPPORT_REACH*SUPPORT_REACH-perp2))-along-SUPPORT_RESERVE)/speed;
+}
 // Athletic locomotion: a visible stance shoe is immutable in world space.
 // At running speed, shorten the weight-bearing interval and begin toe-off
 // before reach is exhausted. Only a lifted foot may chase a new target.
@@ -43,9 +62,13 @@ function athleticStep(previous,input){
  // support span (lead ~.45m, trailing close ~.54m). At manual speeds that
  // means a fast lead step, not a long two-legged hop. True sprint/other
  // directions retain the original gait timing.
- const closeSupport=shuffle&&speed<6.8;
- const duration=moving?(closeSupport?clamp(Math.min(.235-speed*.017,(lead?.45:.54)/speed),.085,.215):clamp(.235-speed*.017,.105,.215)):.17;
- const ahead=moving?clamp(speed*(shuffle?(lead?.075:.039):along<-.15?.045:.063),.05,.32):0;
+ const closeSupport=closeSupportGait(vx,vz,yaw);
+ const normalDuration=clamp(.235-speed*.017,.105,.215),supportTime=closeSupport?supportBudget(otherFoot,input,speed,forward):Infinity;
+ // Limit the lift not merely by speed but by how long the other planted
+ // leg can anatomically support the moving pelvis. Fast first/turn steps
+ // land sooner; the established support shoe's target is never dragged.
+ const duration=moving?(closeSupport?clamp(Math.min(normalDuration,(lead?.45:.54)/speed,supportTime),.034,.215):normalDuration):.17;
+ const ahead=moving?clamp(speed*(shuffle?(lead?.075:closeSupport?.058:.039):along<-.15?.045:.063),.05,(lead||!closeSupport)? .32:.30):0;
  const predicted=remaining=>({x:rest.x+forward.x*(ahead+speed*remaining),z:rest.z+forward.z*(ahead+speed*remaining),y:ground});
  const fresh=()=>({phase,position:{...rest},from:{...rest},target:predicted(0),lastRoot:{x,z},swing:false,plantAge:phase*.21,swingAge:0,swingDuration:duration});
  // Legitimate point reset/teleport is distinct from ordinary running.
@@ -53,7 +76,12 @@ function athleticStep(previous,input){
  if(step===0)return {...previous,lastRoot:{x,z}};
  const p=previous.position,age=(previous.plantAge||0)+step,offset=dist(p,rest);
  if(previous.swing){
-  const d=previous.swingDuration||duration,elapsed=Math.min(d,(previous.swingAge||0)+step),q=elapsed/d;
+  const d=previous.swingDuration||duration,age0=previous.swingAge||0,remaining=Math.max(0,d-age0);
+  // If a reversal or a faster root consumes the support reserve earlier
+  // than predicted, advance the existing swing to its reachable landing
+  // rather than lifting the other shoe while both are still airborne.
+  const pace=closeSupport&&Number.isFinite(supportTime)?clamp(remaining/Math.max(step,supportTime),1,3):1;
+  const elapsed=Math.min(d,age0+step*pace),q=elapsed/d;
   // Adapt the destination only during swing; on reversal the already
   // lifted foot can land at the corrected position without dragging.
   const want=predicted(Math.max(0,d-elapsed)),a=1-Math.exp(-step*28);
@@ -72,11 +100,10 @@ function athleticStep(previous,input){
  // until its partner lands, except when the moving root would otherwise
  // overextend the leg. A sprint can have a brief natural aerial interval.
  const partnerAir=otherFoot?.swing===true;
- const partnerRemaining=Math.max(0,(otherFoot?.swingDuration||duration)-(otherFoot?.swingAge||0));
- // Preserve the short stagger while the support shoe is still in mid-air.
- // The .46m extreme offset is a genuine reach escape, not regular cadence;
- // otherwise the partner should be within about two fixed ticks of landing.
- const emergency=moving&&offset>.38&&(otherFoot?.swingAge||0)>.035&&(!closeSupport||partnerRemaining<=.034||offset>.46);
+ // Normal chassé never starts a second aerial phase. The swinging
+ // partner is scheduled against this shoe's support budget above and is
+ // processed first. True sprint retains its prior emergency aerial step.
+ const emergency=!closeSupport&&moving&&offset>.38&&(otherFoot?.swingAge||0)>.035;
  const start=readyToStep&&(!partnerAir||emergency);
  if(start){const target=predicted(duration);return {phase:.48,position:{...p},from:{...p},target,lastRoot:{x,z},swing:true,plantAge:0,swingAge:0,swingDuration:duration};}
  return {phase:moving?Math.min(.47,age/period*.48):0,position:{x:p.x,z:p.z,y:ground},from:previous.from,target:previous.target,lastRoot:{x,z},swing:false,plantAge:age,swingAge:0,swingDuration:duration};

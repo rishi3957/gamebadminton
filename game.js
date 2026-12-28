@@ -3,7 +3,7 @@ import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
 import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason} from './server/shuttle-physics.js?v=42';
-import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,visualGazeAngles,visualServeArm} from './server/footwork-visual.js?v=42';
+import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm} from './server/footwork-visual.js?v=42';
 import {HIT_ZONE_RADIUS,timingQuality,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer} from './server/match-rules.js?v=42';
 const $=id=>document.getElementById(id);
 let canvas=$('court'); const stage=$('stage');
@@ -716,7 +716,7 @@ function plantFeet(p,dt,groundedStroke=false,compression=0){
  const readyFlex=serving||groundedStroke?0:speed>.2?.018:.052;
  p.body.position.y=Math.min(p.body.position.y,.86-readyFlex-(speed>.2?.035:0)-(groundedStroke?Math.min(.065,compression*.055):0));
  p.root.updateMatrixWorld(true);p.footTargets??=[null,null];
- const lateral=p.vx*Math.cos(yaw)-p.vz*Math.sin(yaw),order=lateral>.2?[1,0]:[0,1];
+ const order=athleticFootOrder({vx:p.vx,vz:p.vz,yaw,targets:p.footTargets});
  for(const i of order){
   const leg=p.legs[i],side=i===0?-1:1;
   const target=(groundedStroke?visualStrokeFootTarget:visualFootTarget)(p.footTargets[i],{x,z,yaw,vx:p.vx,vz:p.vz,side,dt,phase:i*.5,ground:.077,athletic:true,serving,split:p.motion?.split||0,lunge:p.motion?.lunge||0,otherFoot:p.footTargets[1-i]});p.footTargets[i]=target;
