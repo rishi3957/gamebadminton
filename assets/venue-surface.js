@@ -21,7 +21,7 @@ export function stadiumSurfaces(){
   const edge=Math.pow(Math.abs(u-.5)*2,3)*18+Math.pow(Math.abs(v-.5)*2,3)*16;
   const light=15*Math.exp(-((u-.5)**2*9+(v-.5)**2*7));
   const rolling=2.9*Math.sin(v*81+u*1.7)+1.2*Math.cos(u*147+v*8);
-  const seam=Math.min(Math.abs(u-.334),Math.abs(u-.666))<.0018?-10:0;
+  const seam=Math.min(Math.abs(u-.334),Math.abs(u-.666))<.0018?-5:0;
   return 202+light-edge+rolling+n*4.1+(x%3===0&&y%3===0?2.5:0)+seam;
  });
  const r=random(318);
@@ -43,19 +43,4 @@ export function stadiumSurfaces(){
    const hole=(x%8-4)**2+(y%8-4)**2<3.4?-29:0;return 203+n*6+hole-13*Math.pow(Math.abs(v-.5)*2,4);
  });
  return {court:texture(court),surround:texture(surround),rubber:texture(rubber),concrete:texture(concrete),plaster:texture(plaster),acoustic:texture(acoustic)};
-}
-// Far audience silhouettes use closed, shaped geometry instead of a perfect
-// sphere. These are designed from simple anonymous proportions, not scans.
-// Radius profile is in metres and matches the previous bounding envelope.
-export function spectatorHeadGeometry(segments=8){
- const profile=segments<=5?[[0,-.106],[.076,-.073],[.102,.014],[.088,.071],[0,.107]]:[
-  [0,-.106],[.047,-.10],[.077,-.074],[.097,-.032],[.102,.015],
-  [.094,.064],[.065,.095],[0,.107]
- ];return new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),segments);
-}
-export function spectatorBodyGeometry(segments=9){
- const profile=segments<=6?[[0,-.168],[.127,-.105],[.157,.047],[.167,.093],[0,.168]]:[
-  [0,-.168],[.104,-.163],[.129,-.11],[.127,-.040],
-  [.158,.048],[.167,.093],[.115,.136],[.052,.168],[0,.168]
- ];return new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),segments);
 }
