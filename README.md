@@ -17,8 +17,8 @@ Open http://localhost:8080. WebGL renders the 3D arena; a Canvas compatibility r
 - Six primary strokes, short/flick serves, backhand, drop, jump smash, lunge, dive, sprint and split-step with timing and stamina.
 - Dual-thumb controls, portrait/landscape, five camera modes, no selection/zoom during gameplay.
 - Quadratic-drag shuttle trajectories, racket-contact zone and inverse kinematics, faults, physical flight telemetry.
-- Original procedural stadium, players and racket/shuttle geometry.
-- Four drills, local knockout tournament, virtual cosmetic shop, daily rewards, XP/history, recorded last-rally tactical replay, and optional account-backed cloud save/restore.
+- Original procedural stadium and racket/shuttle geometry; licensed skinned athletes, motion-derived directional footwork and original badminton stroke IK.
+- Four drills, local knockout tournament, virtual cosmetic shop, daily rewards, XP/history, recorded last-rally cinematic and tactical replay, and optional account-backed cloud save/restore.
 - Supabase guest multiplayer (heartbeat, bounded message queues, reconnect): private room codes, public casual matchmaking, singles and doubles. Browser-host authority is not suitable for competitive ranked results.
 
 ## Verification and limits
@@ -26,4 +26,4 @@ See [RELEASE-QA.md](RELEASE-QA.md), [INTEGRATION.md](INTEGRATION.md) and [MULTIP
 BGL (Badminton GO) is a gameplay reference only; no proprietary source/assets are included. Exact animation, physics and graphics parity is not independently verified. Do not treat the beta as a fully verified production release.
 
 ## License
-Three.js is distributed under the license in `three-LICENSE.txt`. Original Arena implementation remains the project owner's source.
+Three.js is distributed under the license in `three-LICENSE.txt`. See [asset provenance](assets/PROVENANCE.md) and [motion data licenses](assets/motion/README.md) for the independently licensed CC0/CC BY/MIT athlete and motion sources. Original Arena implementation remains the project owner's source.
