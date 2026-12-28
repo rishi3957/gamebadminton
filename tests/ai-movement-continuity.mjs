@@ -21,7 +21,8 @@ function assert(c,msg){if(!c)throw Error(msg)}
 
 
 
-const API=window.Arena,observe=process.argv.includes('--observe-baseline'),rows=[];
+const API=window.Arena,observe=process.argv.includes('--observe-baseline'),rows=[],dt=Number(process.env.ARENA_AI_DT||.025);
+assert(Number.isFinite(dt)&&dt>0&&dt<=.04,'valid test step');
 for(const mode of ['singles','doubles'])for(const difficulty of [0,1,2])for(const seed of [1,321,442]){
  API.startMatch({mode,target:7,difficulty,seed,assist:true});let max=[0,0,0,0],over=0,pathOver=0,velMismatch=0,overlap=0,overlapDeep=0,overlapTicks=0,eligibleFlights=0,eligibleReturns=0,example=null,contacts=0,shots={},min=Infinity,lastHit={},repeated=0,lastShot={},run={},frame=0,served=-1,seenFlights=new Set();
  for(;frame<15000;frame++){
@@ -32,26 +33,26 @@ for(const mode of ['singles','doubles'])for(const difficulty of [0,1,2])for(cons
  const before=API.getSnapshot();const old=m.liveFlight();
  const eligible=old&&old.receiver!==m.players[0]&&!old.missed&&m.legalLanding(old);
  if(eligible&&!seenFlights.has(old)){seenFlights.add(old);eligibleFlights++;}
- globalThis.__drivePath.fill(0);m.update(.025);const after=API.getSnapshot(),nf=m.liveFlight();
+ globalThis.__drivePath.fill(0);m.update(dt);const after=API.getSnapshot(),nf=m.liveFlight();
  if(before.phase==='flight'&&after.phase==='flight'&&sum===after.points[0]+after.points[1]){
  if(mode==='doubles'){for(const [i,j] of [[0,2],[1,3]]){const a=after.actors[i],b=after.actors[j],d=Math.hypot(a.x-b.x,a.z-b.z);overlapTicks++;if(d<.78)overlap++;if(d<.4)overlapDeep++;}}
  for(let i of mode==='doubles'?[1,2,3]:[1]){
- const a=before.actors[i],b=after.actors[i],speed=Math.hypot(a.x-b.x,a.z-b.z)/.025;max[i]=Math.max(max[i],speed);
+ const a=before.actors[i],b=after.actors[i],speed=Math.hypot(a.x-b.x,a.z-b.z)/dt;max[i]=Math.max(max[i],speed);
  const limit=m.skillFor(m.players[i]).speed;
- if(globalThis.__drivePath[i]/.025>limit+.01)pathOver++;
- if(Math.hypot((b.x-a.x)/.025-b.vx,(b.z-a.z)/.025-b.vz)>.01)velMismatch++;
+ if(globalThis.__drivePath[i]/dt>limit+.01)pathOver++;
+ if(Math.hypot((b.x-a.x)/dt-b.vx,(b.z-a.z)/dt-b.vz)>.01)velMismatch++;
  if(speed>limit+.01){over++;if(!example)example={i,frame,speed,limit,from:before.flightFrom,receiver:before.receiverSlot,a:{x:a.x,z:a.z},b:{x:b.x,z:b.z},other:before.actors[i===1?3:1]};}
  }
  }
  if(eligible&&nf&&nf!==old&&!nf.serve&&nf.sender===old.receiver)eligibleReturns++;
- if(nf&&nf!==old&&!nf.serve&&nf.sender!==m.players[0]){const i=m.players.indexOf(nf.sender);contacts++;shots[nf.shot]=(shots[nf.shot]||0)+1;if(lastHit[i]&&sum===lastHit[i].sum)min=Math.min(min,(frame-lastHit[i].frame)*.025);lastHit[i]={frame,sum};run[i]=lastShot[i]===nf.shot?(run[i]||1)+1:1;lastShot[i]=nf.shot;repeated=Math.max(repeated,run[i]);}
+ if(nf&&nf!==old&&!nf.serve&&nf.sender!==m.players[0]){const i=m.players.indexOf(nf.sender);contacts++;shots[nf.shot]=(shots[nf.shot]||0)+1;if(lastHit[i]&&sum===lastHit[i].sum)min=Math.min(min,(frame-lastHit[i].frame)*dt);lastHit[i]={frame,sum};run[i]=lastShot[i]===nf.shot?(run[i]||1)+1:1;lastShot[i]=nf.shot;repeated=Math.max(repeated,run[i]);}
  }
  assert(API.getStats().phase==='result','full seeded match must complete');
  const row={mode,difficulty,seed,score:API.getStats().points,frame,max,over,pathOver,velMismatch,overlap,overlapDeep,overlapTicks,eligibleFlights,eligibleReturns,example,contacts,shots,min,repeated};rows.push(row);console.log(JSON.stringify(row));
 }
 
 const doubles=rows.filter(r=>r.mode==='doubles'),sum=(rs,k)=>rs.reduce((n,r)=>n+r[k],0);
-const summary={games:rows.length,over:sum(rows,'over'),pathOver:sum(rows,'pathOver'),velocityMismatch:sum(rows,'velMismatch'),overlap:sum(doubles,'overlap'),deepOverlap:sum(doubles,'overlapDeep'),pairFlightTicks:sum(doubles,'overlapTicks'),eligibleFlights:sum(doubles,'eligibleFlights'),eligibleReturns:sum(doubles,'eligibleReturns')};
+const summary={dt,games:rows.length,over:sum(rows,'over'),pathOver:sum(rows,'pathOver'),velocityMismatch:sum(rows,'velMismatch'),overlap:sum(doubles,'overlap'),deepOverlap:sum(doubles,'overlapDeep'),pairFlightTicks:sum(doubles,'overlapTicks'),eligibleFlights:sum(doubles,'eligibleFlights'),eligibleReturns:sum(doubles,'eligibleReturns')};
 if(!observe){
  assert(summary.games===18,'all predefined combinations exercised');
  assert(summary.over===0&&summary.pathOver===0&&summary.velocityMismatch===0,'AI path budget and aggregate velocity must hold');
