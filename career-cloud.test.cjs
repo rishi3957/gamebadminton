@@ -46,3 +46,14 @@ const bad=base();bad.cup={rounds:[[],[],[]],round:0,status:'active'};assert.equa
 assert.equal(same({a:1,b:2},{b:2,a:1}),true);
 console.log('cloud career: guest, confirmation pending, explicit create, local conflict, revision conflict, backup restore, signout isolation, format PASS');
 })().catch(e=>{console.error(e);process.exit(1)});
+const cosmeticEngine=require('./career.js');
+const old=base(),newDefaults={...old,cosmetics:{...old.cosmetics,skinColor:null,hairColor:null,shortsColor:null}};
+assert.equal(validState(old),true);
+assert.equal(validState(newDefaults),true);
+assert.equal(same(old,newDefaults),true,'legacy omitted fields equal new original settings');
+const updated=cosmeticEngine.fresh();cosmeticEngine.chooseAppearance(updated,'skinColor','#855436');cosmeticEngine.chooseAppearance(updated,'hairColor','#65412b');cosmeticEngine.chooseAppearance(updated,'shortsColor','#20374c');
+assert.equal(validState(updated),true);
+assert.equal(same(updated,cosmeticEngine.fresh()),false);
+updated.cosmetics.skinColor='#ffffff';assert.equal(validState(updated),false);
+updated.cosmetics.skinColor='<script>';assert.equal(validState(updated),false);
+console.log('CLOUD APPEARANCE PASS: legacy original normalization, validated optional palette fields');

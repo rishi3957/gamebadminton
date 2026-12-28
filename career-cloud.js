@@ -8,7 +8,17 @@ function canonical(x){
  if(x&&typeof x==='object')return Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])]));
  return x;
 }
-const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+const appearanceKeys=['skinColor','hairColor','shortsColor'];
+// The new fields default to original texture; old backups omitted them.
+function comparableState(state){
+ if(!state||!state.cosmetics)return state;
+ return {...state,cosmetics:{skinColor:null,hairColor:null,shortsColor:null,...state.cosmetics}};
+}
+const same=(a,b)=>JSON.stringify(canonical(comparableState(a)))===JSON.stringify(canonical(comparableState(b)));
+function validAppearance(key,value){
+ const engine=typeof module!=='undefined'&&module.exports?require('./career.js'):globalThis.ArenaCareerEngine;
+ return engine?.validAppearance?.(key,value)??(value===null);
+}
 function validState(x){
  if(!x||typeof x!=='object'||Array.isArray(x))return false;
  const nums=['xp','coins','claims','streak','wins','losses','practice','titles'];
@@ -16,6 +26,7 @@ function validState(x){
  if(!Array.isArray(x.history)||x.history.length>50||!x.history.every(r=>r&&typeof r==='object'&&!Array.isArray(r)))return false;
  if(!Array.isArray(x.owned)||x.owned.length>30||!x.owned.every(k=>typeof k==='string'))return false;
  if(!x.cosmetics||!['shirtColor','shoeColor','racketColor'].every(k=>typeof x.cosmetics[k]==='string'&&/^#[a-f0-9]{6}$/i.test(x.cosmetics[k])))return false;
+ if(appearanceKeys.some(k=>Object.hasOwn(x.cosmetics,k)&&!validAppearance(k,x.cosmetics[k])))return false;
  if(x.cupHistory!==undefined&&(!Array.isArray(x.cupHistory)||x.cupHistory.length>12||!x.cupHistory.every(c=>c&&['won','out'].includes(c.status)&&[0,1,2].includes(c.round)&&Array.isArray(c.rounds)&&c.rounds.length===3&&c.rounds.every((r,i)=>Array.isArray(r)&&r.length===[4,2,1][i]&&r.every(m=>m&&typeof m==='object'&&['a','b','winner','score'].every(k=>m[k]===null||typeof m[k]==='string'))))))return false;
  if(x.cup!==null){
   if(!x.cup||!Array.isArray(x.cup.rounds)||x.cup.rounds.length!==3||!x.cup.rounds.every((r,i)=>Array.isArray(r)&&r.length===[4,2,1][i]&&r.every(m=>m&&typeof m==='object'&&['a','b','winner','score'].every(k=>m[k]===null||typeof m[k]==='string')))||![0,1,2].includes(x.cup.round)||!['active','won','out'].includes(x.cup.status))return false;
