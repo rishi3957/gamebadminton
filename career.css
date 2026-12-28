@@ -184,3 +184,23 @@
  #arena-career .ac-side{grid-area:side}
  #arena-career .ac-toast{grid-area:toast}
 }
+/* Locker appearance editor: no renderer feature is implied by a swatch. */
+#arena-career .ac-locker-preview i:before{background:linear-gradient(var(--hair) 0 26%,var(--skin) 26% 100%)}
+#arena-career .ac-locker-preview em{background:var(--shorts)}
+#arena-career .ac-locker-detail{flex:1;min-width:0}
+#arena-career .ac-preview-controls{margin-top:12px;display:grid;gap:9px;max-width:360px}
+#arena-career .ac-preview-controls label{display:grid;grid-template-columns:1fr auto;gap:5px;font-weight:750;color:#d0dce2;font-size:.78rem}
+#arena-career .ac-preview-controls output{font-variant-numeric:tabular-nums;color:var(--ac-accent)}
+#arena-career .ac-preview-controls input[type=range]{grid-column:1/-1;width:100%;min-height:36px;touch-action:pan-y;accent-color:var(--ac-accent);cursor:pointer}
+#arena-career .ac-preview-controls input:focus-visible{outline:2px solid var(--ac-accent);outline-offset:2px}
+#arena-career .ac-preview-controls button{min-height:44px}
+#arena-career .ac-original-swatch{background:repeating-linear-gradient(135deg,#60778a 0 5px,#273b49 5px 10px)}
+#arena-career .ac-appearance-note{color:#f5c991}
+#arena-career .ac-appearance-grid .ac-item{min-height:72px}
+@media(max-width:560px){
+ #arena-career .ac-locker-preview{flex-direction:column;align-items:stretch;padding:14px;gap:12px}
+ #arena-career .ac-locker-avatar,#arena-career .ac-locker-preview>i{align-self:center}
+ #arena-career .ac-preview-controls{max-width:none}
+}
+#arena-career .ac-locker-avatar{width:200px;height:auto;aspect-ratio:8/11;object-fit:contain}
+@media(max-height:520px) and (orientation:landscape){#arena-career .ac-locker-avatar{width:142px}}
