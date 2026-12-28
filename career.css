@@ -162,3 +162,25 @@
 
 #arena-career .ac-graphics-notice{background:#372a1b;border:1px solid #655035;border-radius:12px;padding:12px 16px;margin-bottom:12px;display:grid;gap:5px}#arena-career .ac-graphics-notice b{color:#f6d799;font-size:.9rem}#arena-career .ac-graphics-notice p{color:#e3cfab}#arena-career .ac-graphics-notice .ac-secondary{justify-self:start;margin:3px 0 0;width:auto;padding:8px 12px;font-size:.76rem}
 .ac-cup-history summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}.ac-cup-history summary::-webkit-details-marker{display:none}.ac-cup-history summary small{grid-column:1/-1;color:#9eb6c5}.ac-cup-history[open] summary{margin-bottom:12px}.ac-cup-history summary strong:before{content:'▸ ';color:#bafa75}.ac-cup-history[open] summary strong:before{content:'▾ '}
+/* Career flow feedback stays readable on compact touch screens. */
+#arena-career .ac-drill-record{color:#c2d4dd;font-size:.72rem;line-height:1.35}
+#arena-career .ac-withdraw{display:grid;gap:12px;padding:12px;border:1px solid #8a695c;border-radius:12px;background:#241e20}
+#arena-career .ac-withdraw .ac-row{flex-wrap:wrap}
+#arena-career .ac-withdraw button{flex:1;min-height:44px}
+#arena-career .ac-withdraw .ac-quiet{color:#ffb8a4}
+@media(max-width:760px) and (orientation:portrait){
+ #arena-career .ac-nav{grid-row:2;position:sticky;top:0;bottom:auto;align-self:start;margin-top:0}
+ #arena-career .ac-content{grid-row:3;overflow:visible}
+ #arena-career .ac-side{grid-row:4}
+ #arena-career .ac-toast{grid-row:5}
+ #arena-career .ac-shell{grid-template-rows:auto auto 1fr auto auto}
+}
+
+@media(max-height:520px) and (orientation:landscape){
+ #arena-career .ac-shell{grid-template-rows:auto auto 1fr auto;grid-template-areas:"header header" "nav nav" "content side" "toast toast"}
+ #arena-career .ac-header{grid-area:header}
+ #arena-career .ac-nav{grid-area:nav;position:sticky;top:0;bottom:auto;align-self:start}
+ #arena-career .ac-content{grid-area:content;overflow:visible}
+ #arena-career .ac-side{grid-area:side}
+ #arena-career .ac-toast{grid-area:toast}
+}
