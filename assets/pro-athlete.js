@@ -15,7 +15,7 @@ export async function loadProAthlete(){
  const [template,footwork,overhead]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null)]);template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
 }
 function rootless(clip,hips){const q=clip.clone();for(const track of q.tracks){if(track.name==='Hips.position'){for(let i=0;i<track.values.length;i+=3){track.values[i]=hips.x;track.values[i+2]=hips.z;}}}return q;}
-function recolor(mat,color,number){const tint=new THREE.Color(color);const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.clearRect(0,0,128,128);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f4f6e9';x.font='900 67px Arial';x.fillText(number||'07',64,51);x.font='bold 16px Arial';x.fillText('ARENA',64,96);const mark=new THREE.CanvasTexture(c);mark.colorSpace=THREE.SRGBColorSpace;mat=mat.clone();mat.roughness=.83;mat.metalness=0;mat.onBeforeCompile=shader=>{shader.uniforms.arenaKit={value:tint};shader.uniforms.arenaMark={value:mark};shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;').replace('#include <begin_vertex>','#include <begin_vertex>\narenaRest=position;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;uniform vec3 arenaKit;uniform sampler2D arenaMark;').replace('#include <color_fragment>',`#include <color_fragment>
+function recolor(mat,color,number){const tint=new THREE.Color(color),appearance=Object.fromEntries(['skinColor','hairColor','shoeColor','shortsColor'].map(k=>[k,new THREE.Vector4(0,0,0,0)]));const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.clearRect(0,0,128,128);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f4f6e9';x.font='900 67px Arial';x.fillText(number||'07',64,51);x.font='bold 16px Arial';x.fillText('ARENA',64,96);const mark=new THREE.CanvasTexture(c);mark.colorSpace=THREE.SRGBColorSpace;mat=mat.clone();mat.roughness=.83;mat.metalness=0;mat.onBeforeCompile=shader=>{shader.uniforms.arenaKit={value:tint};shader.uniforms.arenaMark={value:mark};shader.uniforms.arenaSkin={value:appearance.skinColor};shader.uniforms.arenaHair={value:appearance.hairColor};shader.uniforms.arenaShoe={value:appearance.shoeColor};shader.uniforms.arenaShorts={value:appearance.shortsColor};shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;').replace('#include <begin_vertex>','#include <begin_vertex>\narenaRest=position;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 arenaRest;uniform vec3 arenaKit;uniform sampler2D arenaMark;uniform vec4 arenaSkin,arenaHair,arenaShoe,arenaShorts;').replace('#include <color_fragment>',`#include <color_fragment>
  vec3 c=diffuseColor.rgb;float maxc=max(c.r,max(c.g,c.b));float minc=min(c.r,min(c.g,c.b));float clothHue=smoothstep(.015,.075,c.b-c.r)*smoothstep(.005,.045,c.g-c.r);
  // Original short-sleeve performance jersey: a continuous rest-space
  // garment region with an actual expanded sleeve silhouette, not patches.
@@ -31,12 +31,28 @@ function recolor(mat,color,number){const tint=new THREE.Color(color);const c=doc
  float shoulderStripe=smoothstep(1.395,1.415,arenaRest.y)*(1.-smoothstep(1.455,1.48,arenaRest.y))*smoothstep(.10,.16,abs(arenaRest.x))*max(torso,sleeve);
  vec3 cloth=arenaKit*(.49+.40*luminance)*weave;cloth=mix(cloth,arenaKit*.30,clamp(cuff*.8+sidePanel*.40+shoulderStripe*.42,0.,.88));
  diffuseColor.rgb=mix(c,cloth,smoothstep(.10,.93,fabricMask));
+ // Independent cosmetic masks use the actual baked diffuse colors and rest
+ // coordinates. The skin/face detail, hair strands, shoes' dark sole, shirt
+ // decals and black shorts seams retain the original texture modulation.
+ float warm=smoothstep(.035,.13,c.r-c.g)*smoothstep(.012,.055,c.g-c.b);
+ float skinMask=warm*smoothstep(.075,.17,luminance)*(1.-smoothstep(.12,.75,fabricMask));
+ float hairMask=smoothstep(1.595,1.645,arenaRest.y)*(1.-smoothstep(.075,.17,luminance))*smoothstep(.008,.035,c.r-c.b);
+ float shoeMask=(1.-smoothstep(.145,.171,arenaRest.y))*smoothstep(.105,.34,luminance)*(1.-smoothstep(.04,.13,c.r-c.b));
+ float shortsMask=smoothstep(.638,.664,arenaRest.y)*(1.-smoothstep(.953,.984,arenaRest.y))*(1.-smoothstep(.18,.225,abs(arenaRest.x)))*(1.-smoothstep(.035,.095,luminance))*(1.-warm)*(1.-smoothstep(.08,.65,fabricMask));
+ vec3 skinTint=clamp(c*arenaSkin.rgb/vec3(.59,.36,.27),0.,1.);
+ vec3 hairTint=arenaHair.rgb*clamp(luminance/.063,.18,1.65);
+ vec3 shoeTint=arenaShoe.rgb*(.25+.75*luminance);
+ vec3 shortsTint=arenaShorts.rgb*clamp(.48+luminance*5.0,.48,.95);
+ diffuseColor.rgb=mix(diffuseColor.rgb,skinTint,arenaSkin.a*skinMask);
+ diffuseColor.rgb=mix(diffuseColor.rgb,hairTint,arenaHair.a*hairMask);
+ diffuseColor.rgb=mix(diffuseColor.rgb,shoeTint,arenaShoe.a*shoeMask);
+ diffuseColor.rgb=mix(diffuseColor.rgb,shortsTint,arenaShorts.a*shortsMask);
  vec2 markUV=vec2(.5-arenaRest.x/.24,(arenaRest.y-1.06)/.32);if(arenaRest.z<-.075&&markUV.x>=0.&&markUV.x<=1.&&markUV.y>=0.&&markUV.y<=1.){vec4 logo=texture2D(arenaMark,markUV);diffuseColor.rgb=mix(diffuseColor.rgb,logo.rgb,logo.a*fabricMask*.86);}
- `);};mat.customProgramCacheKey=()=> 'arena-court-kit-v3';return {mat,tint};}
+ `);};mat.customProgramCacheKey=()=> 'arena-court-kit-v4';return {mat,tint,appearance};}
 export function makeProAthlete(template,actor,color,scale=.98,number='07'){
  const group=new THREE.Group();group.name='ArenaProAthlete';actor.root.add(group);group.rotation.y=Math.PI;group.scale.setScalar(scale);
- const rig=clone(template.scene);group.add(rig);const bones={},tints=[];
- rig.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isSkinnedMesh){o.frustumCulled=false;const kit=recolor(o.material,color,number);o.material=kit.mat;tints.push(kit.tint);
+ const rig=clone(template.scene);group.add(rig);const bones={},tints=[],appearanceTints=[];
+ rig.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isSkinnedMesh){o.frustumCulled=false;const kit=recolor(o.material,color,number);o.material=kit.mat;tints.push(kit.tint);appearanceTints.push(kit.appearance);
  o.castShadow=false;o.receiveShadow=false;}});
  if(tags.some(n=>!bones[n]))throw Error('Complete athlete rig required');
  const rest=Object.fromEntries(tags.map(n=>[n,{position:bones[n].position.clone(),rotation:bones[n].quaternion.clone()}]));
@@ -45,7 +61,7 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07'){
  for(const name of ['idle-subtle','walk','jog','sprint']){const c=template.animations.find(a=>a.name===name);if(c){const tracks={};for(const track of c.tracks){const m=/^(.*)\.quaternion$/.exec(track.name);if(m&&bones[m[1]])tracks[m[1]]=track.createInterpolant();}motions[name]={duration:c.duration,tracks};}}
  const racket=actor.racket.clone(true);racket.name='ProRacket';racket.scale.setScalar(.86);const hand=racket.getObjectByName('ProxyGrip');if(hand)racket.remove(hand);actor.root.add(racket);
  actor.body.visible=false; // hide the old procedural body, keep its physics/canonical transforms.
- return {group,rig,bones,rest,motions,sportsMotion:template.sportsMotion,locomotionPhase:0,gaitPhase:0,gaitName:'ready',gaitSample:null,baseRotations:{},racket,scale,tints,pose:null,lastStroke:'ready'};
+ return {group,rig,bones,rest,motions,sportsMotion:template.sportsMotion,locomotionPhase:0,gaitPhase:0,gaitName:'ready',gaitSample:null,baseRotations:{},racket,scale,tints,appearanceTints,pose:null,lastStroke:'ready'};
 }
 const world=(o)=>o.getWorldPosition(V());
 function aimBone(bone,child,end){const a=world(bone),old=world(child).sub(a).normalize(),dir=end.clone().sub(a).normalize();if(old.lengthSq()<.5||dir.lengthSq()<.5)return;const desired=Q().setFromUnitVectors(old,dir).multiply(bone.getWorldQuaternion(Q()));bone.quaternion.copy(bone.parent.getWorldQuaternion(Q()).invert().multiply(desired));bone.updateMatrixWorld(true);}
