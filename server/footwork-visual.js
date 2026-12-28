@@ -7,9 +7,9 @@ const smooth=t=>t*t*(3-2*t);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 // Direction-specific badminton stance and chasse targets are original visual
 // motion only. The body remains facing the net when sidestepping/backpedalling.
-export function athleticStance({x,z,yaw,side,ground=.075,serving=false,split=0,lunge=0}){
- const spread=serving?.15:.22+Math.min(.064,Math.max(0,split)*.20);
- const stagger=serving?0:side*.055,rx=Math.cos(yaw),rz=-Math.sin(yaw),fx=-Math.sin(yaw),fz=-Math.cos(yaw);
+export function athleticStance({x,z,yaw,side,ground=.075,serving=false,split=0,lunge=0,vx=0,vz=0}){
+ const ready=1-clamp(Math.hypot(vx,vz)/1.2,0,1),spread=serving?.15:.22+.018*ready+Math.min(.064,Math.max(0,split)*.20);
+ const stagger=serving?0:side*(.055+.010*ready),rx=Math.cos(yaw),rz=-Math.sin(yaw),fx=-Math.sin(yaw),fz=-Math.cos(yaw);
  return {x:x+rx*side*spread+fx*stagger,z:z+rz*side*spread+fz*stagger,y:ground};
 }
 // The shipped athlete's exact armature link lengths are supplied by the
@@ -61,6 +61,52 @@ function supportBudget(foot,input,speed,forward){
  const reach=input.recovering?.42:SUPPORT_REACH;
  return Math.max(0,Math.sqrt(Math.max(0,reach*reach-perp2))-along-SUPPORT_RESERVE)/speed;
 }
+// Independently authored directional swing-foot biomechanics. These are
+// render-only trajectory additions: the immutable plant target and physical
+// root are untouched. The lead shoe opens low; the trailing shoe folds up
+// behind the athlete on a chassé/rear retreat rather than sliding sideways.
+const wrapAngle=x=>Math.atan2(Math.sin(x),Math.cos(x));
+const yawLerp=(a,b,t)=>a+wrapAngle(b-a)*t;
+export function athleticSwingStyle({vx=0,vz=0,yaw=0,side=1,recovering=false}={}){
+ const speed=Math.hypot(vx,vz),lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),along=-vx*Math.sin(yaw)-vz*Math.cos(yaw),lead=side*lateral>0;recovering=recovering&&speed<6.8;
+ if(speed<=.20)return {name:'settle',yaw: yaw+Math.PI-side*.12,lift:.065,backArc:0,crossArc:0,pitch:.13};
+ const share=Math.abs(lateral)/speed,back=along<-.18;
+ if(share>.68&&!back)return {name:lead?'chasseLead':'chasseTrail',yaw:yaw+Math.PI-side*.11-Math.sign(lateral)*(lead?.30:.09),
+  lift:lead?clamp(.055+speed*.010,.07,.12):clamp(.084+speed*.016,.11,.178),backArc:lead?-.022:clamp(.05+speed*.012,.07,.115),crossArc:0,pitch:lead?.25:.49};
+ if(back)return {name:'rearCross',yaw:yaw+Math.PI-side*.12-Math.sign(lateral||side)*.20,
+  lift:clamp(.085+speed*.017,.115,.194),backArc:clamp(.045+speed*.008,.045,.105),crossArc:share>.32&&!lead?-.045:0,pitch:.53};
+ return {name:recovering?'recovery':'forward',yaw:yaw+Math.PI-side*.11-Math.sign(lateral)*.10,
+  lift:clamp(.078+speed*.014,.085,.174),backArc:recovering?.035:0,crossArc:0,pitch:recovering?.37:.30};
+}
+// Close chassé/crossover may pass near the support shoe. Only move the
+// airborne trajectory, never the planted partner. A short depth detour
+// keeps the two shoe centres clear without changing physical root travel.
+function separateSwingLanding(target,other,yaw,side){
+ if(!other||other.swing)return target;const dx=target.x-other.position.x,dz=target.z-other.position.z,d=Math.hypot(dx,dz),min=.168;
+ if(d>=min)return target;
+ const rx=Math.cos(yaw)*side,rz=-Math.sin(yaw)*side,ux=d>.025?dx/d:rx,uz=d>.025?dz/d:rz;
+ return {...target,x:other.position.x+ux*min,z:other.position.z+uz*min};
+}
+function clearSwingArc(position,other,style,q,yaw,side){
+ if(!other||other.swing||q<=0||q>=1)return position;
+ const dx=position.x-other.position.x,dz=position.z-other.position.z,d=Math.hypot(dx,dz),min=.145;
+ if(d>=min)return position;
+ const fx=-Math.sin(yaw),fz=-Math.cos(yaw),sign=style.name==='chasseTrail'||style.name==='rearCross'?-1:1;
+ // The authored depth arc already gives a direction around the support
+ // shoe; preserve that side, expanding only the short clearance radius.
+ const ux=d>.012?dx/d:fx*sign,uz=d>.012?dz/d:fz*sign,gate=smooth(clamp(q/.10,0,1))*smooth(clamp((1-q)/.10,0,1)),correction=(min-d)*gate;
+ return {...position,x:position.x+ux*correction,z:position.z+uz*correction};
+}
+export function sampleAthleticSwing(style,q,yaw,side){
+ q=clamp(q,0,1);const wave=Math.sin(Math.PI*q),arc=wave*wave,landing=clamp((q-.62)/.38,0,1);
+ // Heel rises rapidly after toe-off, ankle extends while airborne; mild
+ // toe-up prepares flat touchdown. Both pitch and arcs are exactly zero
+ // at take-off/landing, so they cannot move or rotate a planted shoe.
+ const pitch=style.pitch*wave*(1-smooth(landing))-.085*Math.sin(Math.PI*landing);
+ const rx=Math.cos(yaw),rz=-Math.sin(yaw),fx=-Math.sin(yaw),fz=-Math.cos(yaw);
+ return {lift:style.lift*Math.pow(Math.max(0,wave),.84),pitch,
+  x:-fx*style.backArc*arc+rx*side*style.crossArc*arc,z:-fz*style.backArc*arc+rz*side*style.crossArc*arc};
+}
 // Athletic locomotion: a visible stance shoe is immutable in world space.
 // At running speed, shorten the weight-bearing interval and begin toe-off
 // before reach is exhausted. Only a lifted foot may chase a new target.
@@ -88,7 +134,8 @@ function athleticStep(previous,input){
  const duration=moving?(closeSupport?clamp(Math.min(normalDuration,(lead?.45:.54)/speed,supportTime),.034,.215):normalDuration):.17;
  const ahead=moving?clamp(speed*(recoverySupport?.036:shuffle?(lead?.075:closeSupport?.058:.039):along<-.15?.045:.063),.05,recoverySupport?.23:(lead||!closeSupport)?.32:.30):0;
  const predicted=remaining=>({x:rest.x+forward.x*(ahead+speed*remaining),z:rest.z+forward.z*(ahead+speed*remaining),y:ground});
- const fresh=()=>({phase,position:{...rest},from:{...rest},target:predicted(0),lastRoot:{x,z},swing:false,plantAge:phase*.21,swingAge:0,swingDuration:duration});
+ const baseYaw=Number.isFinite(previous?.footYaw)?previous.footYaw:yaw+Math.PI-side*.12,style=athleticSwingStyle(input);
+ const fresh=()=>({phase,position:{...rest},from:{...rest},target:predicted(0),lastRoot:{x,z},swing:false,plantAge:phase*.21,swingAge:0,swingDuration:duration,footYaw:yaw+Math.PI-side*.12,footPitch:0,swingStyle:null});
  // Legitimate point reset/teleport is distinct from ordinary running.
  if(!previous||dist(previous.lastRoot,{x,z})>1.05)return fresh();
  if(step===0)return {...previous,lastRoot:{x,z}};
@@ -103,11 +150,15 @@ function athleticStep(previous,input){
   // Adapt the destination only during swing; on reversal the already
   // lifted foot can land at the corrected position without dragging.
   const want=predicted(Math.max(0,d-elapsed)),a=1-Math.exp(-step*28);
-  const target={x:lerp(previous.target.x,want.x,a),z:lerp(previous.target.z,want.z,a),y:ground};
-  if(q>=1){return {phase:0,position:target,from:target,target,lastRoot:{x,z},swing:false,plantAge:0,swingAge:0,swingDuration:duration};}
-  const k=smooth(q),lift=Math.sin(Math.PI*q)*(moving?Math.min(.17,shuffle?.061+speed*.014:.080+speed*.016):.065);
-  const position={x:lerp(previous.from.x,target.x,k),z:lerp(previous.from.z,target.z,k),y:ground+lift};
-  return {phase:.48+.52*q,position,from:previous.from,target,lastRoot:{x,z},swing:true,plantAge:0,swingAge:elapsed,swingDuration:d};
+  const target=separateSwingLanding({x:lerp(previous.target.x,want.x,a),z:lerp(previous.target.z,want.z,a),y:ground},otherFoot,yaw,side);
+  const activeStyle=previous.swingStyle||style,fromYaw=Number.isFinite(previous.fromYaw)?previous.fromYaw:baseYaw;
+  // The style is selected at toe-off; the free foot may adapt its landing
+  // direction smoothly, never snapping its heel arc on a reversal.
+  const targetYaw=yawLerp(Number.isFinite(previous.targetYaw)?previous.targetYaw:activeStyle.yaw,style.yaw,a);
+  if(q>=1){return {phase:0,position:target,from:target,target,lastRoot:{x,z},swing:false,plantAge:0,swingAge:0,swingDuration:duration,footYaw:targetYaw,footPitch:0,swingStyle:null};}
+  const k=smooth(q),swingPose=sampleAthleticSwing(activeStyle,q,previous.swingYaw??yaw,side);
+  const position=clearSwingArc({x:lerp(previous.from.x,target.x,k)+swingPose.x,z:lerp(previous.from.z,target.z,k)+swingPose.z,y:ground+swingPose.lift},otherFoot,activeStyle,q,previous.swingYaw??yaw,side);
+  return {phase:.48+.52*q,position,from:previous.from,target,lastRoot:{x,z},swing:true,plantAge:0,swingAge:elapsed,swingDuration:d,footYaw:yawLerp(fromYaw,targetYaw,k),footPitch:swingPose.pitch,swingStyle:activeStyle,swingYaw:previous.swingYaw??yaw,fromYaw,targetYaw};
  }
  // A locked foot never changes X/Z or drifts while planted. Trigger
  // toe-off before the visible leg reaches full extension.
@@ -128,8 +179,8 @@ function athleticStep(previous,input){
  // processed first. True sprint retains its prior emergency aerial step.
  const emergency=!closeSupport&&moving&&offset>.38&&(otherFoot?.swingAge||0)>.035;
  const start=readyToStep&&(!partnerAir||emergency);
- if(start){const target=predicted(duration);return {phase:.48,position:{...p},from:{...p},target,lastRoot:{x,z},swing:true,plantAge:0,swingAge:0,swingDuration:duration};}
- return {phase:moving?Math.min(.47,age/period*.48):0,position:{x:p.x,z:p.z,y:ground},from:previous.from,target:previous.target,lastRoot:{x,z},swing:false,plantAge:age,swingAge:0,swingDuration:duration};
+ if(start){const target=separateSwingLanding(predicted(duration),otherFoot,yaw,side);return {phase:.48,position:{...p},from:{...p},target,lastRoot:{x,z},swing:true,plantAge:0,swingAge:0,swingDuration:duration,footYaw:baseYaw,footPitch:0,swingStyle:style,swingYaw:yaw,fromYaw:baseYaw,targetYaw:style.yaw};}
+ return {phase:moving?Math.min(.47,age/period*.48):0,position:{x:p.x,z:p.z,y:ground},from:previous.from,target:previous.target,lastRoot:{x,z},swing:false,plantAge:age,swingAge:0,swingDuration:duration,footYaw:baseYaw,footPitch:0,swingStyle:null};
 }
 export function visualFootTarget(previous,{x,z,yaw,vx,vz,side,dt,phase,ground=.075,athletic=false,serving=false,split=0,lunge=0,otherFoot=null,recovering=false}){
  if(athletic)return athleticStep(previous,{x,z,yaw,vx,vz,side,dt,phase,ground,athletic,serving,split,lunge,otherFoot,recovering});
@@ -184,7 +235,7 @@ export function visualStrokeFootTarget(previous, input){
  if(!previous||Math.hypot(vx,vz)>.65||dist(previous.position,rest)>.47||dist(previous.lastRoot,{x,z})>.55)return visualFootTarget(previous,input);
  const p=previous.position,k=1-Math.exp(-clamp(dt,0,.05)*22);
  const position={x:p.x,z:p.z,y:lerp(p.y,ground,k)};
- return {phase:previous.phase??phase,position,from:{...position},target:{...position},lastRoot:{x,z},swing:false};
+ return {phase:previous.phase??phase,position,from:{...position},target:{...position},lastRoot:{x,z},swing:false,footYaw:previous.footYaw??yaw+Math.PI-input.side*.12,footPitch:0,swingStyle:null};
 }
 // Relative attention target in the athlete's own body frame. Bounded head
 // motion avoids 180-degree flips when the shuttle passes behind the player.
@@ -224,18 +275,18 @@ export function visualSplitTargets(previous,state,input){
  if(!state&&eligible&&s.t<.20&&previous?.every(f=>f&&!f.swing)){
   const from=previous.map(f=>({...f.position})),rx=Math.cos(yaw),rz=-Math.sin(yaw);
   const target=from.map((p,i)=>{const side=i===0?-1:1,rest=athleticStance({x,z,yaw,side,ground});return {...rest,x:rest.x+rx*side*.084,z:rest.z+rz*side*.084};});
-  state={from,target};
+  state={from,target,fromYaw:previous.map((f,i)=>f.footYaw??yaw+Math.PI-(i===0?-1:1)*.12),targetYaw:previous.map((f,i)=>yaw+Math.PI-(i===0?-1:1)*.28)};
  }
  if(!state)return {state:null,targets:null,body:0};
  // On a directional step or shot during the hop, re-establish support at
  // the CURRENT foot locations; never reset/snap x/z to a new stance.
  if(!eligible||remaining<=0){
-  const targets=previous.map(f=>{const p={...f.position,y:ground};return {...f,position:p,from:p,target:p,lastRoot:{x,z},swing:false,plantAge:0,swingAge:0};});
+  const targets=previous.map(f=>{const p={...f.position,y:ground};return {...f,position:p,from:p,target:p,lastRoot:{x,z},swing:false,plantAge:0,swingAge:0,footPitch:0,swingStyle:null};});
   return {state:null,targets,body:0};
  }
  const targets=previous.map((f,i)=>{
   const a=state.from[i],b=state.target[i],p={x:lerp(a.x,b.x,s.spread),z:lerp(a.z,b.z,s.spread),y:ground+s.hop};
-  return {...f,position:p,from:a,target:b,lastRoot:{x,z},swing:s.air,plantAge:0,swingAge:s.air?(s.t-.18)*.36:0,swingDuration:.52*.36};
+  return {...f,position:p,from:a,target:b,lastRoot:{x,z},swing:s.air,plantAge:0,swingAge:s.air?(s.t-.18)*.36:0,swingDuration:.52*.36,footYaw:yawLerp(state.fromYaw[i],state.targetYaw[i],s.spread),footPitch:s.air?.12*Math.sin(Math.PI*clamp((s.t-.18)/.52,0,1)):0,swingStyle:null};
  });
  return {state,targets,body:s.body};
 }
