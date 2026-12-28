@@ -4,12 +4,12 @@
 import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {clone} from './vendor/SkeletonUtils.js';
-import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=49';
-import {solveVisualContactChain,anatomicalGripChain} from './contact-chain.js?v=49';
-import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=49';
-import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=49';
-import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms} from './body-balance.js?v=49';
-import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance} from './badminton-kinetics.js?v=49';
+import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=50';
+import {solveVisualContactChain,anatomicalGripChain} from './contact-chain.js?v=50';
+import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=50';
+import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=50';
+import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms} from './body-balance.js?v=50';
+import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance} from './badminton-kinetics.js?v=50';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Query-only impact instrumentation. No normal-play allocations or solver changes.
 const CONTACT_QA=typeof location!=='undefined'&&new URLSearchParams(location.search).has('contactqa');
@@ -19,7 +19,7 @@ const service={hand:[.25,.76,.055],tip:[.16,1.08,-.42],off:[-.10,1.25,-.29],twis
 const supportedStrokes=new Set(badmintonStrokeNames);
 export async function loadProAthlete(){
  const read=async path=>{const r=await fetch(new URL(path,import.meta.url));if(!r.ok)throw Error('Sports motion unavailable');return r.json();};
- const [template,footwork,overhead]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb?v=49',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null)]);template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
+ const [template,footwork,overhead]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb?v=50',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null)]);template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
 }
 function rootless(clip,hips){const q=clip.clone();for(const track of q.tracks){if(track.name==='Hips.position'){for(let i=0;i<track.values.length;i+=3){track.values[i]=hips.x;track.values[i+2]=hips.z;}}}return q;}
 // v2 athlete uses actual independently skinned kit, skin and hair materials.

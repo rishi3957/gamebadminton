@@ -166,12 +166,17 @@ function previewControls(cap){
  const {yawDegrees,zoom}=previewOptions(prefs);
  return '<div class="ac-preview-controls"><label>Rotate <output data-preview-value="previewYaw">'+yawDegrees+'°</output><input type="range" min="-180" max="180" step="5" data-preview="previewYaw" value="'+yawDegrees+'"></label><label>Zoom <output data-preview-value="previewZoom">'+Math.round(zoom*100)+'%</output><input type="range" min=".8" max="1.4" step=".05" data-preview="previewZoom" value="'+zoom+'"></label><button class="ac-secondary" data-action="preview-reset">RESET VIEW</button></div>';
 }
+function athleteModelSection(cap){
+ if(!cap.has('athleteModel'))return '';
+ const selected=arena.getAthleteModel?.()||'male';
+ return '<h2 class="ac-subtitle">Athlete model</h2><div class="ac-item-grid" role="group" aria-label="Athlete model">'+[['male','Male athlete'],['female','Female athlete']].map(([id,label])=>'<button class="ac-item '+(selected===id?'ac-equipped':'')+'" data-athlete-model="'+id+'" aria-pressed="'+(selected===id)+'"><strong>'+label+'</strong><small>'+(selected===id?'✓ SELECTED':'FREE')+'</small></button>').join('')+'</div>';
+}
 function locker(){
  const cap=cosmeticCapabilities(),c=data.cosmetics;
  const originalKit='<div class="ac-locker-preview"><canvas class="ac-avatar ac-locker-avatar" data-avatar-preview width="240" height="330" aria-label="Current athlete kit"></canvas><i aria-hidden="true" style="--shirt:'+c.shirtColor+';--shoe:'+c.shoeColor+';--racket:'+c.racketColor+';--skin:'+(c.skinColor||'#d2a68b')+';--hair:'+(c.hairColor||'#26201d')+';--shorts:'+(c.shortsColor||'#192321')+'"><b></b><em></em><span></span></i><div class="ac-locker-detail"><span class="ac-eyebrow">CURRENT KIT</span><h2>Arena player</h2><p>Cosmetics only · No gameplay boost</p>'+previewControls(cap)+'</div></div>';
  const kit=[['shirtColor','Court shirts'],['shoeColor','Shoes'],['racketColor','Rackets']].map(([t,label])=>'<h2 class="ac-subtitle">'+label+'</h2>'+(cap.has(t)?'':'<p class="ac-appearance-note">This renderer does not currently show these changes. Existing selections are saved.</p>')+'<div class="ac-item-grid">'+items.filter(i=>i.type===t).map(i=>{const owned=data.owned.includes(i.id),equipped=c[t]===i.color;return '<button class="ac-item '+(equipped?'ac-equipped':'')+'" data-item="'+i.id+'" aria-pressed="'+equipped+'" '+(cap.has(t)?'':'disabled')+'><span class="ac-swatch" style="background:'+i.color+'"></span><strong>'+i.name+'</strong><small>'+(equipped?'✓ EQUIPPED':owned?'EQUIP':'✦ '+i.price)+'</small></button>';}).join('')+'</div>').join('');
  const appearance=Object.keys(appearanceOptions).map(key=>appearanceSection(key,cap)).join('');
- return '<div class="ac-heading"><span class="ac-eyebrow">ATHLETE CUSTOMIZATION</span><h1>Make your mark.</h1><p>Customize your look for free; earn coins for equipment.</p></div>'+originalKit+(appearance?'<div class="ac-card"><span class="ac-eyebrow">FREE APPEARANCE</span><p>Identity and clothing colors change appearance only. Athlete proportions and gameplay remain the same.</p></div>'+appearance:'<div class="ac-card"><p>Additional appearance controls become available when the renderer supports them.</p></div>')+kit;
+ return '<div class="ac-heading"><span class="ac-eyebrow">ATHLETE CUSTOMIZATION</span><h1>Make your mark.</h1><p>Customize your look for free; earn coins for equipment.</p></div>'+originalKit+athleteModelSection(cap)+(appearance?'<div class="ac-card"><span class="ac-eyebrow">FREE APPEARANCE</span><p>Identity and clothing colors change appearance only. Athlete proportions and gameplay remain the same.</p></div>'+appearance:'<div class="ac-card"><p>Additional appearance controls become available when the renderer supports them.</p></div>')+kit;
 }
 let previewFrame=0;
 function scheduleAvatar(){if(!previewFrame)previewFrame=requestAnimationFrame(()=>{previewFrame=0;redrawAvatar();});}
@@ -298,6 +303,7 @@ function start(settings){if(!arena||pending)return;pending=settings;pendingMatch
 function click(e){const b=e.target.closest('button');if(!b||b.disabled)return;toast='';
  if(b.dataset.view){confirmWithdraw=false;view=b.dataset.view;render();root.querySelector('.ac-content').scrollTop=0;root.scrollTop=0;return;}
  if(b.dataset.drill){const guided=b.dataset.drill==='tutorial';start({...prefs,mode:'practice',footwork:guided?'manual':prefs.trainingFootwork,guided,drill:b.dataset.drill,source:'training'});return;}
+ if(b.dataset.athleteModel){if(!cosmeticCapabilities().has('athleteModel'))return;Promise.resolve(arena.setAthleteModel?.(b.dataset.athleteModel)).then(ok=>notify(ok?'Athlete selected. No gameplay advantage.':'Athlete unavailable. Try again.'));return;}
  if(b.dataset.appearance){const key=b.dataset.appearance,value=b.dataset.color==='original'?null:b.dataset.color;if(!cosmeticCapabilities().has(key)||!chooseAppearance(data,key,value))return;persist();setCosmetics();notify('Appearance updated. No gameplay advantage.');return;}
  if(b.dataset.item){const item=items.find(i=>i.id===b.dataset.item);if(!item||!cosmeticCapabilities().has(item.type))return;const r=buy(data,b.dataset.item);if(r==='coins'){notify('Not enough coins. Play a match or claim your daily reward.');return;}persist();setCosmetics();notify('Gear equipped for your next match.');return;}
  switch(b.dataset.action){
