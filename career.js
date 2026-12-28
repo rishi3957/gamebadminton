@@ -3,12 +3,21 @@
 'use strict';
 const KEY='onlybadminton.career.v1';
 const PREF_KEY='onlybadminton.preferences.v1';
-const defaultPrefs=()=>({mode:'singles',difficulty:1,target:21,games:1,camera:'action',footwork:'manual',graphics:'auto',cupVenue:'delhi',cupClass:'club',trainingFootwork:'assist',previewYaw:0,previewZoom:1});
-const prefOptions={mode:['singles','doubles'],difficulty:[0,1,2,3],target:[7,15,21],games:[1,3],camera:['behind','action','tv','high','free'],footwork:['manual','assist'],graphics:['auto','high','low'],cupVenue:['delhi','jakarta','seoul','tokyo'],cupClass:['club','national','world'],trainingFootwork:['manual','assist']};
+const defaultPrefs=()=>({mode:'singles',difficulty:1,target:21,games:1,camera:'action',footwork:'manual',graphics:'auto',cupVenue:'delhi',cupClass:'club',trainingFootwork:'assist',previewYaw:0,previewZoom:1,cueSound:'off',cueVolume:50,historyFilter:'all'});
+const prefOptions={mode:['singles','doubles'],difficulty:[0,1,2,3],target:[7,15,21],games:[1,3],camera:['behind','action','tv','high','free'],footwork:['manual','assist'],graphics:['auto','high','low'],cupVenue:['delhi','jakarta','seoul','tokyo'],cupClass:['club','national','world'],trainingFootwork:['manual','assist'],cueSound:['off','on'],cueVolume:[0,25,50,75,100],historyFilter:['all','singles','doubles','cup','practice']};
 function restorePrefs(storage=globalThis.localStorage){
  const p=defaultPrefs();try{const graphics=storage.getItem('arena.graphics');if(prefOptions.graphics.includes(graphics))p.graphics=graphics;const x=JSON.parse(storage.getItem(PREF_KEY));for(const [k,values] of Object.entries(prefOptions))if(values.includes(x?.[k]))p[k]=x[k];if(Number.isFinite(x?.previewYaw)&&x.previewYaw>=-180&&x.previewYaw<=180)p.previewYaw=x.previewYaw;if(Number.isFinite(x?.previewZoom)&&x.previewZoom>=.8&&x.previewZoom<=1.4)p.previewZoom=x.previewZoom;}catch{}return p;
 }
 function savePrefs(p,storage=globalThis.localStorage){try{storage.setItem(PREF_KEY,JSON.stringify(p));return true;}catch{return false;}}
+function filterHistory(rows,filter='all'){
+ if(!Array.isArray(rows))return [];
+ return rows.filter(r=>r&&typeof r==='object'&&(filter==='all'||(filter==='cup'?r.source==='cup':filter==='practice'?r.mode==='practice':r.source!=='cup'&&r.mode===filter)));
+}
+const cueSpecs={start:{frequency:420,duration:.08},point:{frequency:640,duration:.065},fault:{frequency:220,duration:.09},end:{frequency:480,duration:.11}};
+function cueSpec(kind,volume){const spec=cueSpecs[kind];return spec&&Number.isFinite(volume)&&volume>0?{...spec,gain:.12*Math.min(100,volume)/100}:null;}
+function performanceText(raw){
+ const match=String(raw||'').match(/^\s*(\d+)\s+FPS\b/i);return match?Number(match[1]):null;
+}
 const drills=[['smash','01','Smash Lab','Build overhead timing and finishing power.'],['net','02','Net Craft','Practice controlled touches and short court movement.'],['defense','03','Defense Drill','React, reposition, and return pressure shots.'],['tutorial','04','First Steps','Learn court movement and contact.']];
 function drillSummary(history,id){
  const rows=history.filter(r=>r?.mode==='practice'&&r.drill===id);
@@ -90,13 +99,14 @@ function reward(d,result,settings,rng=Math.random){
  if(r.source==='cup'&&cupAdvance(d.cup,r.won,r.score,rng)){if(d.cup.status==='won'){d.titles++;xp+=200;coins+=150;}if(d.cup.status!=='active')archiveCup(d);}}
  d.xp+=xp;d.coins+=coins;const row={...r,xp,coins,at:new Date().toISOString()};d.history.unshift(row);d.history=d.history.slice(0,50);return row;
 }
-const engine={fresh,restore,save,day,claim,buy,level,newCup,cupAdvance,normalize,reward,items,venues,classes,archiveCup,validCup,KEY,PREF_KEY,restorePrefs,savePrefs,drillSummary,appearanceOptions,chooseAppearance,validAppearance,previewOptions};
+const engine={fresh,restore,save,day,claim,buy,level,newCup,cupAdvance,normalize,reward,items,venues,classes,archiveCup,validCup,KEY,PREF_KEY,restorePrefs,savePrefs,drillSummary,appearanceOptions,chooseAppearance,validAppearance,previewOptions,filterHistory,cueSpec,performanceText};
 if(typeof module!=='undefined'&&module.exports)module.exports=engine;
 if(typeof window==='undefined'||typeof document==='undefined')return;
 window.ArenaCareerEngine=engine;
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 let data=restore(), view='home', prefs=restorePrefs(), pending=null,pendingMatchId=null,drillProgress=0,last=null,lastCompletedSettings=null,confirmWithdraw=false,toast='', root, arena, bound=false;
+try{if(sessionStorage.getItem(PREF_KEY+'.returnView')==='settings'){view='settings';sessionStorage.removeItem(PREF_KEY+'.returnView');}}catch{}
 const tabs=[['home','Quick Play'],['online','Online'],['practice','Training'],['cup','Circuit'],['locker','Locker'],['profile','Profile']];
 const names=['Easy','Normal','Hard','Expert'];
 const roundNames=['Quarterfinal','Semifinal','Final'];
@@ -159,11 +169,42 @@ function redrawAvatar(){
  if(target&&!root.hidden&&arena.drawAvatarPreview?.(target,view==='locker'?previewOptions(prefs):undefined))target.classList.add('ac-avatar-ready');
 }
 
-function profile(){let h=data.history;return '<div class="ac-heading"><span class="ac-eyebrow">LOCAL PLAYER RECORD</span><h1>Your rise.</h1><p>Your progress is saved on this browser only.</p></div><div class="ac-card">'+statusCard()+cards()+'<div class="ac-row"><span>Win rate</span><b>'+((data.wins+data.losses)?Math.round(100*data.wins/(data.wins+data.losses)):0)+'%</b></div></div><div class="ac-card"><span class="ac-eyebrow">CLOUD LOCKER</span><h2>Save your progress</h2><p>Optional account · Keep playing as guest or transfer your local progress between devices.</p><button class="ac-secondary" data-action="cloud">MANAGE CLOUD BACKUP ↗</button></div><h2 class="ac-subtitle">Recent sessions</h2><div class="ac-history">'+(h.length?h.map(r=>'<div class="ac-history-row"><span class="ac-history-icon '+(r.won?'won':'')+'">'+(r.mode==='practice'?'◎':r.won?'W':'L')+'</span><div><strong>'+E(r.mode==='practice'?(drills.find(d=>d[0]===r.drill)?.[2]||'Training'):(r.source==='cup'?'Cup':'Quick')+' · '+r.mode)+'</strong><small>'+E(r.mode==='practice'?r.returns+' returns · best streak '+safeInt(r.bestStreak):r.opponent+' · '+(r.score||names[r.difficulty]||'Match'))+'</small></div><div class="ac-earned">+'+safeInt(r.xp)+' XP<br><small>+'+safeInt(r.coins)+' ✦</small></div></div>').join(''):'<div class="ac-card"><p>No sessions yet. Take the court to build your record.</p></div>')+'</div>';}
+function sessionDate(at){const d=new Date(at);return typeof at==='string'&&Number.isFinite(d.getTime())?d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'';}
+function profile(){
+ const h=filterHistory(data.history,prefs.historyFilter),winRate=data.wins+data.losses?Math.round(100*data.wins/(data.wins+data.losses)):0;
+ const history=h.length?h.map(r=>'<div class="ac-history-row"><span class="ac-history-icon '+(r.won?'won':'')+'">'+(r.mode==='practice'?'◎':r.won?'W':'L')+'</span><div><strong>'+E(r.mode==='practice'?(drills.find(d=>d[0]===r.drill)?.[2]||'Training'):(r.source==='cup'?'Cup':'Quick')+' · '+r.mode)+'</strong><small>'+E(r.mode==='practice'?safeInt(r.returns)+' returns · best streak '+safeInt(r.bestStreak):r.opponent+' · '+(r.score||names[r.difficulty]||'Match'))+'</small>'+(sessionDate(r.at)?'<small class="ac-history-date">'+E(sessionDate(r.at))+'</small>':'')+'</div><div class="ac-earned">+'+safeInt(r.xp)+' XP<br><small>+'+safeInt(r.coins)+' ✦</small></div></div>').join(''):'<div class="ac-card"><p>No sessions in this filter. Choose All sessions or take the court.</p></div>';
+ return '<div class="ac-heading"><span class="ac-eyebrow">LOCAL PLAYER RECORD</span><h1>Your rise.</h1><p>Your progress is saved on this browser unless you back it up.</p></div><div class="ac-card">'+statusCard()+cards()+'<div class="ac-profile-totals"><div><small>MATCHES</small><b>'+(data.wins+data.losses)+'</b></div><div><small>LOSSES</small><b>'+data.losses+'</b></div><div><small>WIN RATE</small><b>'+winRate+'%</b></div></div></div><div class="ac-card"><span class="ac-eyebrow">CLOUD LOCKER</span><h2>Save your progress</h2><p>Optional account · Keep playing as guest or transfer your local progress between devices.</p><button class="ac-secondary" data-action="cloud">MANAGE CLOUD BACKUP ↗</button><button class="ac-secondary" data-view="settings">DEVICE SETTINGS ↗</button></div><h2 class="ac-subtitle">Recent sessions</h2><div class="ac-card ac-history-filter">'+field('Filter sessions','historyFilter',[['all','All sessions'],['singles','Quick singles'],['doubles','Quick doubles'],['cup','Circuit cup'],['practice','Training']])+'<p>'+h.length+' of '+data.history.length+' stored sessions · up to 50 recent results</p></div><div class="ac-history">'+history+'</div>';
+}
+const audioCtor=()=>window.AudioContext||window.webkitAudioContext;
+let cueContext=null,lastCue=0,lastDrillFaults=0,lastDrillReturns=0,lastPointScore=[0,0],lastPointGame=1;
+async function playCue(kind){
+ if(prefs.cueSound!=='on')return false;
+ const spec=cueSpec(kind,prefs.cueVolume),Ctor=audioCtor();
+ if(!spec||!Ctor||Date.now()-lastCue<40)return false;
+ try{
+  if(!cueContext||cueContext.state==='closed')cueContext=new Ctor();
+  if(cueContext.state==='suspended')await cueContext.resume();
+  if(cueContext.state!=='running'||prefs.cueSound!=='on'||!prefs.cueVolume)return false;
+  const current=cueSpec(kind,prefs.cueVolume),osc=cueContext.createOscillator(),gain=cueContext.createGain(),t=cueContext.currentTime;
+  osc.type='sine';osc.frequency.setValueAtTime(current.frequency,t);
+  gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(current.gain,t+.008);gain.gain.exponentialRampToValueAtTime(.0001,t+current.duration);
+  osc.connect(gain);gain.connect(cueContext.destination);osc.start(t);osc.stop(t+current.duration+.01);lastCue=Date.now();
+  osc.onended=()=>{osc.disconnect();gain.disconnect();};return true;
+ }catch{return false;}
+}
+function perfLabel(){
+ const g=arena?.getGraphics?.(),fps=performanceText($('fps')?.textContent);
+ return (fps===null?'Waiting for measured FPS':fps+' FPS')+(g&&typeof g.scale==='number'&&g.webgl?' · '+Math.round(g.scale*100)+'% render scale':'')+(g?.webgl===false?' · Compatibility graphics':g?.webgl===true?' · WebGL':'');
+}
+function settings(){
+ const g=arena?.getGraphics?.(),audioAvailable=!!audioCtor();
+ return '<div class="ac-heading"><span class="ac-eyebrow">DEVICE PREFERENCES</span><h1>Settings.</h1><p>These choices stay on this device. Your match history and gear are unchanged.</p></div><div class="ac-card"><h2>Graphics &amp; performance</h2><div class="ac-perf"><output data-performance>'+E(perfLabel())+'</output><small>Live game renderer sample, not a device benchmark.</small></div><div class="ac-grid">'+field('Quality','graphics',[['auto','Adaptive'],['high','High detail'],['low','Performance']])+field('Default camera','camera',[['behind','Behind'],['action','Action · court follow'],['tv','Broadcast'],['high','High'],['free','Free']])+'</div><p>Adaptive adjusts resolution during gameplay. '+(g?.webgl===false?'Compatibility mode is active.':'3D mode uses the full athlete renderer.')+'</p><button class="ac-secondary" data-action="'+(g?.webgl===false?'retry-3d':'use-lite')+'">'+(g?.webgl===false?'TRY FULL 3D':'USE COMPATIBILITY GRAPHICS')+' ↗</button></div><div class="ac-card"><h2>Controls</h2><div class="ac-grid">'+field('Quick Play footwork','footwork',[['manual','Manual'],['assist','Assisted']])+field('Training footwork','trainingFootwork',[['assist','Assisted'],['manual','Manual']])+'</div><p>Assisted footwork helps reach the contact ring. Manual mode uses only your movement commands.</p><button class="ac-secondary" data-drill="tutorial">OPEN GUIDED LESSON ↗</button><details class="ac-help"><summary>Desktop keyboard &amp; mouse</summary><dl><dt>Move</dt><dd>W A S D or arrow keys</dd><dt>Shots</dt><dd>Hold/release K forehand, 6 backhand, Q drop, E net, F drive, 5 smash; J auto shot.</dd><dt>Mouse</dt><dd>Left/right click backhand/forehand; both buttons smash. Drag to look.</dd><dt>Footwork</dt><dd>Shift sprint, X split-step, C lunge, Z dive, Space jump or serve.</dd><dt>Camera / pause</dt><dd>G recenter, Esc pause.</dd></dl></details><details class="ac-help"><summary>Touch controls</summary><dl><dt>Move</dt><dd>Hold the left joystick; release to stop. Use the other thumb for shots.</dd><dt>Shots</dt><dd>Hold and release forehand/backhand, drop/net/drive/smash. Time the hit at the contact ring.</dd><dt>Serve</dt><dd>Short or flick from the two serve buttons.</dd><dt>Footwork</dt><dd>Sprint, split, lunge, dive and jump buttons. BH MOD switches combo mode.</dd></dl></details></div><div class="ac-card"><h2>Sound cues</h2><p>Optional short, original generated cues for local match start, points, drill returns/faults and completion. No music.</p>'+(audioAvailable?'<div class="ac-grid">'+field('Cues','cueSound',[['off','Off'],['on','On']])+field('Volume','cueVolume',[0,25,50,75,100].map(v=>[v,v+'%']))+'</div><button class="ac-secondary" data-action="preview-cue" '+(prefs.cueSound==='on'&&prefs.cueVolume?'':'disabled')+'>TEST SOUND</button>':'<p>Sound cues are unavailable in this browser.</p>')+'</div><div class="ac-card"><h2>Language</h2><p>English is currently supported. Other languages are not available yet.</p></div><button class="ac-secondary" data-action="reset-prefs">RESET DEVICE PREFERENCES (KEEP PROGRESS)</button>';
+}
+
 function render(){
  if(!root)return;
  const focus=document.activeElement?.dataset;const scroll=root.querySelector('.ac-content')?.scrollTop||0;
- root.innerHTML='<div class="ac-shell"><header class="ac-header"><div class="ac-brand"><span class="ac-emblem" aria-hidden="true">◩</span><div>ONLYBADMINTON<small>ARENA / PLAY</small></div></div><div class="ac-wallet" aria-label="'+data.coins+' coins">✦ '+data.coins+'</div></header><main class="ac-content" aria-label="Arena '+E(view)+'">'+graphicsNotice()+(view==='home'?home():view==='online'?online():view==='practice'?practice():view==='cup'?cup():view==='locker'?locker():profile())+'</main><aside class="ac-side">'+statusCard()+'<div class="ac-card ac-daily"><span class="ac-eyebrow">DAILY BONUS</span><h2>Show up.</h2><p>'+data.streak+' day streak · 30 coins today</p><button class="ac-secondary" data-action="claim" '+(isCurrentDay()?'disabled':'')+'>'+(isCurrentDay()?'✓ CLAIMED':'CLAIM REWARD')+'</button></div>'+(last?'<div class="ac-card"><span class="ac-eyebrow">LAST SESSION</span><h2>'+(last.mode==='practice'?'Training':last.won?'Victory':'Match complete')+'</h2><p>+'+last.xp+' XP · +'+last.coins+' coins</p></div>':'')+'<p class="ac-offline"><i></i> LOCAL PROGRESS<br>No online opponents in these modes.</p></aside><nav class="ac-nav" aria-label="Arena menu">'+tabs.map(([id,name])=>'<button data-view="'+id+'" '+(view===id?'aria-current="page"':'')+'><span>'+glyphs[id]+'</span>'+name+'</button>').join('')+'</nav><div class="ac-toast" role="status" aria-live="polite">'+E(toast)+'</div></div>';
+ root.innerHTML='<div class="ac-shell"><header class="ac-header"><div class="ac-brand"><span class="ac-emblem" aria-hidden="true">◩</span><div>ONLYBADMINTON<small>ARENA / PLAY</small></div></div><div class="ac-header-actions"><button class="ac-settings-button" data-view="settings" aria-label="Settings" '+(view==='settings'?'aria-current="page"':'')+'>⚙<span>Settings</span></button><div class="ac-wallet" aria-label="'+data.coins+' coins">✦ '+data.coins+'</div></div></header><main class="ac-content" aria-label="Arena '+E(view)+'">'+graphicsNotice()+(view==='home'?home():view==='online'?online():view==='practice'?practice():view==='cup'?cup():view==='locker'?locker():view==='settings'?settings():profile())+'</main><aside class="ac-side">'+statusCard()+'<div class="ac-card ac-daily"><span class="ac-eyebrow">DAILY BONUS</span><h2>Show up.</h2><p>'+data.streak+' day streak · 30 coins today</p><button class="ac-secondary" data-action="claim" '+(isCurrentDay()?'disabled':'')+'>'+(isCurrentDay()?'✓ CLAIMED':'CLAIM REWARD')+'</button></div>'+(last?'<div class="ac-card"><span class="ac-eyebrow">LAST SESSION</span><h2>'+(last.mode==='practice'?'Training':last.won?'Victory':'Match complete')+'</h2><p>+'+last.xp+' XP · +'+last.coins+' coins</p></div>':'')+'<p class="ac-offline"><i></i> LOCAL PROGRESS<br>No online opponents in these modes.</p></aside><nav class="ac-nav" aria-label="Arena menu">'+tabs.map(([id,name])=>'<button data-view="'+id+'" '+(view===id?'aria-current="page"':'')+'><span>'+glyphs[id]+'</span>'+name+'</button>').join('')+'</nav><div class="ac-toast" role="status" aria-live="polite">'+E(toast)+'</div></div>';
  root.querySelector('.ac-content').scrollTop=scroll;
  const avatar=root.querySelector('[data-avatar-preview]');if(avatar&&!root.hidden)requestAnimationFrame(()=>{if(avatar.isConnected&&!root.hidden)redrawAvatar();});
  if(focus?.view)root.querySelector('[data-view="'+focus.view+'"]')?.focus({preventScroll:true});else if(focus?.action)root.querySelector('[data-action="'+focus.action+'"]')?.focus({preventScroll:true});else if(focus?.pref)root.querySelector('[data-pref="'+focus.pref+'"]')?.focus({preventScroll:true});else if(focus?.appearance)root.querySelector('[data-appearance="'+focus.appearance+'"][data-color="'+focus.color+'"]')?.focus({preventScroll:true});else if(focus?.item)root.querySelector('[data-item="'+focus.item+'"]')?.focus({preventScroll:true});
@@ -177,8 +218,11 @@ function click(e){const b=e.target.closest('button');if(!b||b.disabled)return;to
  if(b.dataset.appearance){const key=b.dataset.appearance,value=b.dataset.color==='original'?null:b.dataset.color;if(!cosmeticCapabilities().has(key)||!chooseAppearance(data,key,value))return;persist();setCosmetics();notify('Appearance updated. No gameplay advantage.');return;}
  if(b.dataset.item){const item=items.find(i=>i.id===b.dataset.item);if(!item||!cosmeticCapabilities().has(item.type))return;const r=buy(data,b.dataset.item);if(r==='coins'){notify('Not enough coins. Play a match or claim your daily reward.');return;}persist();setCosmetics();notify('Gear equipped for your next match.');return;}
  switch(b.dataset.action){
+ case 'use-lite':{if(view==='settings')try{sessionStorage.setItem(PREF_KEY+'.returnView','settings');}catch{}const u=new URL(location.href);u.searchParams.set('lite','1');location.href=u.toString();break;}
+ case 'preview-cue':playCue('point').then(ok=>{if(root&&!root.hidden&&view==='settings')notify(ok?'Test cue played.':'Sound unavailable or blocked by the browser.');});break;
+ case 'reset-prefs':if(cueContext?.state==='running')cueContext.suspend().catch(()=>{});prefs=defaultPrefs();savePrefs(prefs);arena.setGraphicsQuality?.(prefs.graphics);notify('Device preferences reset. Career progress kept.');break;
  case 'preview-reset':prefs.previewYaw=0;prefs.previewZoom=1;savePrefs(prefs);render();break;
- case 'retry-3d':{const u=new URL(location.href);u.searchParams.delete('lite');location.href=u.toString();break;}
+ case 'retry-3d':{if(view==='settings')try{sessionStorage.setItem(PREF_KEY+'.returnView','settings');}catch{}const u=new URL(location.href);u.searchParams.delete('lite');location.href=u.toString();break;}
  case 'cloud':window.ArenaCloud?.open();break;
  case 'online-cup':window.ArenaCup?.open();break;
  case 'start':start({...prefs,source:'quick'});break;
@@ -195,12 +239,15 @@ function attach(){
  if(bound)return true;arena=window.Arena;if(!arena||typeof arena.startMatch!=='function'||typeof arena.on!=='function')return false;bound=true;arena.setGraphicsQuality?.(prefs.graphics);
  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('career.css',document.currentScript?.src||location.href).href;if(!document.querySelector('link[href*="career.css"]'))document.head.append(css);
  root=document.createElement('div');root.id='arena-career';root.hidden=true;root.setAttribute('aria-label','Arena career menu');document.body.append(root);root.addEventListener('click',click);root.addEventListener('input',e=>{const k=e.target.dataset.preview;if(!['previewYaw','previewZoom'].includes(k)||!cosmeticCapabilities().has('previewOrbit'))return;const v=Number(e.target.value);if(!Number.isFinite(v))return;prefs[k]=k==='previewYaw'?Math.max(-180,Math.min(180,v)):Math.max(.8,Math.min(1.4,v));const output=root.querySelector('[data-preview-value="'+k+'"]');if(output)output.textContent=k==='previewYaw'?prefs[k]+'°':Math.round(prefs[k]*100)+'%';savePrefs(prefs);scheduleAvatar();});
- root.addEventListener('change',e=>{const key=e.target.dataset.pref;if(key in prefs){prefs[key]=['difficulty','target','games'].includes(key)?Number(e.target.value):e.target.value;savePrefs(prefs);if(key==='graphics')arena.setGraphicsQuality?.(prefs.graphics);}});setCosmetics();
+ root.addEventListener('change',e=>{const key=e.target.dataset.pref;if(key in prefs){const value=['difficulty','target','games','cueVolume'].includes(key)?Number(e.target.value):e.target.value;if(!prefOptions[key]?.includes(value))return;prefs[key]=value;savePrefs(prefs);if(key==='cueSound'&&value==='off'&&cueContext?.state==='running')cueContext.suspend().catch(()=>{});if(key==='graphics')arena.setGraphicsQuality?.(prefs.graphics);if(key==='historyFilter'||view==='settings')render();}});setCosmetics();
  function finish(r){if(!pending)return;const result={...(r||arena.getStats?.()||{})};if(pendingMatchId&&result.matchId&&pendingMatchId!==result.matchId)return;const settings=pending;pending=null;pendingMatchId=null;lastCompletedSettings=settings.mode==='practice'?null:settings;if(settings.source==='cup'&&$('retry'))$('retry').textContent='RETURN TO CIRCUIT';if(settings.mode==='practice'){result.returns=Math.max(drillProgress,normalize(result,settings).returns);}last=reward(data,result,settings);persist();view=settings.source==='cup'?'cup':settings.source==='training'?'practice':'home';toast='Session saved · +'+last.xp+' XP · +'+last.coins+' coins';render();}
  arena.on('modelReady',()=>{setCosmetics();render();});
- arena.on('matchStart',r=>{drillProgress=0;pendingMatchId=pending?r?.matchId??null:null;if($('retry'))$('retry').textContent='PLAY AGAIN';hide();});
- arena.on('matchEnd',finish);
- arena.on('drillUpdate',r=>{if(pending?.mode!=='practice'||(pendingMatchId&&r?.matchId&&pendingMatchId!==r.matchId))return;drillProgress=Math.max(drillProgress,typeof r==='number'?safeInt(r):normalize(r||{},pending).returns);});
+ arena.on('matchStart',r=>{drillProgress=0;lastDrillFaults=lastDrillReturns=0;lastPointScore=[0,0];lastPointGame=1;if(pending)playCue('start');pendingMatchId=pending?r?.matchId??null:null;if($('retry'))$('retry').textContent='PLAY AGAIN';hide();});
+ arena.on('point',r=>{if(!pending||pending.mode==='practice'||(pendingMatchId&&r?.matchId&&r.matchId!==pendingMatchId))return;
+  if(r?.gameNumber!==lastPointGame){lastPointGame=r?.gameNumber;lastPointScore=[0,0];}
+  const score=Array.isArray(r?.points)?r.points:null;playCue(score&&score[1]>lastPointScore[1]?'fault':'point');if(score)lastPointScore=score.slice();});
+ arena.on('matchEnd',r=>{if(pending&&(!pendingMatchId||!r?.matchId||r.matchId===pendingMatchId))playCue('end');finish(r);});
+ arena.on('drillUpdate',r=>{if(pending?.mode!=='practice'||(pendingMatchId&&r?.matchId&&pendingMatchId!==r.matchId))return;const returns=typeof r==='number'?safeInt(r):normalize(r||{},pending).returns,faults=safeInt(r?.drillFaults);if(returns>lastDrillReturns)playCue('point');else if(faults>lastDrillFaults)playCue('fault');lastDrillReturns=Math.max(lastDrillReturns,returns);lastDrillFaults=Math.max(lastDrillFaults,faults);drillProgress=Math.max(drillProgress,returns);});
  // Capture the actual result/pause buttons before the core's generic begin() handler.
  // The Cup must return to the bracket instead of replaying an already credited round.
  document.addEventListener('click',e=>{
@@ -212,7 +259,7 @@ function attach(){
    e.preventDefault();e.stopImmediatePropagation();const settings=pending;pending=null;start(settings);
   }
  },true);
- arena.on('menu',r=>{if(pending?.mode==='practice'&&(drillProgress>0||safeInt(r?.drillFaults)>0))finish({...r,returns:Math.max(drillProgress,safeInt(r?.practiceReturns))});pending=null;pendingMatchId=null;lastCompletedSettings=null;confirmWithdraw=false;show();});window.ArenaCareer={show,hide,getState:()=>JSON.parse(JSON.stringify(data)),replaceState,previousBackup,version:1};show();return true;
+ arena.on('menu',r=>{if(pending?.mode==='practice'&&(drillProgress>0||safeInt(r?.drillFaults)>0))finish({...r,returns:Math.max(drillProgress,safeInt(r?.practiceReturns))});pending=null;pendingMatchId=null;lastCompletedSettings=null;confirmWithdraw=false;show();});setInterval(()=>{if(view==='settings'&&!root.hidden){const o=root.querySelector('[data-performance]');if(o)o.textContent=perfLabel();}},1000);window.ArenaCareer={show,hide,getState:()=>JSON.parse(JSON.stringify(data)),replaceState,previousBackup,version:1};show();return true;
 }
 function init(){if(attach())return;const wait=setInterval(()=>{if(attach())clearInterval(wait);},100);setTimeout(()=>clearInterval(wait),30000);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();

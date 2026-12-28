@@ -112,3 +112,26 @@ assert.deepEqual(e.previewOptions(e.restorePrefs(storage)),{yawDegrees:90,zoom:1
 storage[e.PREF_KEY]=JSON.stringify({previewYaw:999,previewZoom:'1.2'});
 assert.deepEqual(e.previewOptions(e.restorePrefs(storage)),{yawDegrees:0,zoom:1});
 console.log('LOCKER PASS: free validated palettes, old-save migration, original resets, bounded persistent preview');
+// Real session filters are exclusive (cup singles is not duplicated in quick singles).
+const historyFixture=[{mode:'singles',source:'quick'},{mode:'singles',source:'cup'},{mode:'doubles',source:'quick'},{mode:'practice',source:'training'}];
+assert.equal(e.filterHistory(historyFixture,'all').length,4);
+assert.equal(e.filterHistory(historyFixture,'singles').length,1);
+assert.equal(e.filterHistory(historyFixture,'cup').length,1);
+assert.equal(e.filterHistory(historyFixture,'doubles').length,1);
+assert.equal(e.filterHistory(historyFixture,'practice').length,1);
+assert.equal(e.cueSpec('point',0),null);
+assert.equal(e.cueSpec('copiedMusic',50),null);
+assert.equal(e.cueSpec('point',50).gain,.06);
+assert.equal(e.cueSpec('point',1000).gain,.12);
+assert.equal(e.performanceText('37 FPS • 70% RES'),37);
+assert.equal(e.performanceText('3D LIVE'),null);
+assert.equal(e.performanceText('not measured'),null);
+e.savePrefs({...prefs,cueSound:'on',cueVolume:75,historyFilter:'cup'},storage);
+assert.equal(e.restorePrefs(storage).cueSound,'on');
+assert.equal(e.restorePrefs(storage).cueVolume,75);
+assert.equal(e.restorePrefs(storage).historyFilter,'cup');
+storage[e.PREF_KEY]=JSON.stringify({cueSound:'invalid',cueVolume:900,historyFilter:'ranked'});
+assert.equal(e.restorePrefs(storage).cueSound,'off');
+assert.equal(e.restorePrefs(storage).cueVolume,50);
+assert.equal(e.restorePrefs(storage).historyFilter,'all');
+console.log('SETTINGS PASS: validated device prefs, exclusive history filters, actual FPS parsing, original cue envelope');
