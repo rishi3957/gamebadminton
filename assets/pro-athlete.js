@@ -8,6 +8,8 @@ import {visualPlantCompression} from '../server/footwork-visual.js';
 import {sampleReachAction,reachActionDirection,shortestActionYaw} from './reach-actions.js';
 import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead} from './badminton-kinetics.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Query-only impact instrumentation. No normal-play allocations or solver changes.
+const CONTACT_QA=typeof location!=='undefined'&&new URLSearchParams(location.search).has('contactqa');
 const tags=['Hips','Spine','Chest','Neck','Head','LeftUpperArm','LeftLowerArm','LeftHand','RightUpperArm','RightLowerArm','RightHand','LeftUpperLeg','LeftLowerLeg','LeftFoot','RightUpperLeg','RightLowerLeg','RightFoot'];
 const idle={hand:[.30,1.12,-.39],tip:[.43,1.69,-.58],off:[-.40,1.10,-.22],twist:0,lean:.23};
 const service={hand:[.27,.99,-.30],tip:[.12,1.23,-.79],off:[-.10,1.25,-.29],twist:.18,lean:.08};
@@ -82,9 +84,12 @@ function aimBone(bone,child,end){const a=world(bone),old=world(child).sub(a).nor
 function twoBone(a,target,upper,lower,hint){let axis=target.clone().sub(a),raw=axis.length();if(raw<.0001)axis.set(0,-1,0),raw=1;axis.normalize();let d=clamp(raw,Math.abs(upper-lower)+.008,upper+lower-.004),hintV=hint.clone().addScaledVector(axis,-hint.dot(axis));if(hintV.lengthSq()<1e-6)hintV=V(0,0,1).addScaledVector(axis,-axis.z);hintV.normalize();const p=(d*d+upper*upper-lower*lower)/(2*d),h=Math.sqrt(Math.max(0,upper*upper-p*p));return [a.clone().addScaledVector(axis,p).addScaledVector(hintV,h),a.clone().addScaledVector(axis,d)];}
 function armTo(viz,side,target,hint){const a=viz.bones[side+'UpperArm'],b=viz.bones[side+'LowerArm'],c=viz.bones[side+'Hand'];const lens=[viz.rest[side+'LowerArm'].position.length()*viz.scale,viz.rest[side+'Hand'].position.length()*viz.scale];const [elbow,wrist]=twoBone(world(a),target,...lens,hint);aimBone(a,b,elbow);aimBone(b,c,wrist);return world(c);}
 function legTo(viz,side,target,hint,footPitch=0){const a=viz.bones[side+'UpperLeg'],b=viz.bones[side+'LowerLeg'],c=viz.bones[side+'Foot'];const [knee,ankle]=twoBone(world(a),target,viz.rest[side+'LowerLeg'].position.length()*viz.scale,viz.rest[side+'Foot'].position.length()*viz.scale,hint);aimBone(a,b,knee);aimBone(b,c,ankle);const worldFacing=viz.group.getWorldQuaternion(Q()).multiply(Q().setFromAxisAngle(V(1,0,0),footPitch));c.quaternion.copy(c.parent.getWorldQuaternion(Q()).invert().multiply(worldFacing));c.updateMatrixWorld(true);}
-function contactChain(viz,target,tipHint){const a=viz.bones.RightUpperArm,b=viz.bones.RightLowerArm,c=viz.bones.RightHand,root=world(a),w=world(c),dir=tipHint.clone().sub(w).normalize(),j=[root.clone(),world(b),w,w.clone().addScaledVector(dir,.582)],lens=[viz.rest.RightLowerArm.position.length()*viz.scale,viz.rest.RightHand.position.length()*viz.scale,.582];const reach=lens.reduce((x,y)=>x+y,0),goal=target.clone();if(goal.distanceTo(root)>reach-.004)goal.copy(root).add(target.clone().sub(root).normalize().multiplyScalar(reach-.004));
- for(let n=0;n<24;n++){j[3]=goal.clone();for(let i=2;i>=0;i--)j[i]=j[i+1].clone().add(j[i].clone().sub(j[i+1]).normalize().multiplyScalar(lens[i]));j[0]=root.clone();for(let i=0;i<3;i++)j[i+1]=j[i].clone().add(j[i+1].clone().sub(j[i]).normalize().multiplyScalar(lens[i]));if(j[3].distanceTo(goal)<.002)break;}
- aimBone(a,b,j[1]);aimBone(b,c,j[2]);return j[3];}
+function contactChain(viz,target,tipHint,qa=null){const a=viz.bones.RightUpperArm,b=viz.bones.RightLowerArm,c=viz.bones.RightHand,root=world(a),w=world(c),dir=tipHint.clone().sub(w).normalize(),j=[root.clone(),world(b),w,w.clone().addScaledVector(dir,.582)],lens=[viz.rest.RightLowerArm.position.length()*viz.scale,viz.rest.RightHand.position.length()*viz.scale,.582];const reach=lens.reduce((x,y)=>x+y,0),goal=target.clone();if(goal.distanceTo(root)>reach-.004)goal.copy(root).add(target.clone().sub(root).normalize().multiplyScalar(reach-.004));
+ if(qa)qa.chain={lens:[...lens],reach,shoulder:root.toArray(),distanceToTarget:root.distanceTo(target),goal:goal.toArray(),clampDistance:goal.distanceTo(target),seed:j.map(p=>p.toArray()),seedRacketDir:dir.toArray(),iterations:0};
+ for(let n=0;n<24;n++){if(qa)qa.chain.iterations=n+1;j[3]=goal.clone();for(let i=2;i>=0;i--)j[i]=j[i+1].clone().add(j[i].clone().sub(j[i+1]).normalize().multiplyScalar(lens[i]));j[0]=root.clone();for(let i=0;i<3;i++)j[i+1]=j[i].clone().add(j[i+1].clone().sub(j[i]).normalize().multiplyScalar(lens[i]));if(j[3].distanceTo(goal)<.002)break;}
+ aimBone(a,b,j[1]);aimBone(b,c,j[2]);
+ if(qa){const actual=[world(a),world(b),world(c)];Object.assign(qa.chain,{solved:j.map(p=>p.toArray()),residualToGoal:j[3].distanceTo(goal),residualToTarget:j[3].distanceTo(target),actualArm:actual.map(p=>p.toArray()),jointMappingErrors:actual.map((p,i)=>p.distanceTo(j[i])),solvedLengths:lens.map((_,i)=>j[i].distanceTo(j[i+1])),actualArmLengths:[actual[0].distanceTo(actual[1]),actual[1].distanceTo(actual[2])]});}
+ return j[3];}
 function sampleRecorded(clip,t){if(!clip?.frames?.length)return null;let u=clamp(t,0,1)*(clip.frames.length-1),i=Math.floor(u),j=Math.min(clip.frames.length-1,i+1),k=u-i;return clip.frames[i].map((v,n)=>v+(clip.frames[j][n]-v)*k);}
 function sportGait(viz,actor,dt){
  const speed=Math.hypot(actor.vx,actor.vz),yaw=actor.root.rotation.y,lateral=actor.vx*Math.cos(yaw)-actor.vz*Math.sin(yaw),ahead=-actor.vx*Math.sin(yaw)-actor.vz*Math.cos(yaw);
@@ -147,6 +152,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const newImpact=actor.swing>0&&actor.swingMode==='contact'&&actor.contactPos&&actor.swingAge<.10&&(!viz.lastContact||viz.lastContact.distanceToSquared(actor.contactPos)>1e-10||actor.swingAge<.001&&viz.lastContact!==actor.contactPos);
  const speed=Math.hypot(actor.vx,actor.vz),desired=speed<.3?'idle-subtle':speed<2.2?'walk':speed<5.2?'jog':'sprint';
  const {bones,rest}=viz,motion=viz.motions[desired]||viz.motions['idle-subtle'],reach=reachContext(viz,actor,info),rw=reach?.w||0;const turn=(a,b)=>a+(b-a)*rw;
+ const impactQA=newImpact&&CONTACT_QA?{stroke:actor.stroke,swingAge:actor.swingAge,root:actor.root.position.toArray(),yaw:actor.root.rotation.y,velocity:[actor.vx,actor.vz],motion:{...actor.motion},reachAction:viz.reachVisual?{...viz.reachVisual}:null,preview:info.preview??null,serving:!!info.serving,target:actor.contactPos.toArray()}:null;
  // Sample each clip in absolute rotation space. AnimationMixer's unchanged
  // value optimization is not compatible with mutating its bones with IK.
  // Explicit samples keep the visible skeleton stable during idle and motion.
@@ -186,12 +192,14 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
   const shoulder=world(bones.RightUpperArm),towards=actor.contactPos.clone().sub(shoulder);
   const reach=(rest.RightLowerArm.position.length()+rest.RightHand.position.length())*viz.scale+.582-.014;
   const distance=towards.length(),excess=Math.max(0,distance-reach);
+  if(impactQA)impactQA.shoulderShift={before:shoulder.toArray(),hipBefore:world(bones.Hips).toArray(),distance,allowed:reach,requestedExcess:excess,applied:[0,0,0]};
   if(excess>.006&&distance>.01){
    const shift=towards.multiplyScalar(Math.min(.21,excess+.014)/distance);
    shift.y=clamp(shift.y,-.085,.18);const planar=Math.hypot(shift.x,shift.z);if(planar>.16){shift.x*=.16/planar;shift.z*=.16/planar;}
-   const parent=bones.Hips.parent,hip=world(bones.Hips);bones.Hips.position.copy(parent.worldToLocal(hip.add(shift)));
+   const parent=bones.Hips.parent,hip=world(bones.Hips);if(impactQA)impactQA.shoulderShift.applied=shift.toArray();bones.Hips.position.copy(parent.worldToLocal(hip.add(shift)));
    actor.root.updateMatrixWorld(true);
   }
+  if(impactQA){impactQA.shoulderShift.after=world(bones.RightUpperArm).toArray();impactQA.shoulderShift.hipAfter=world(bones.Hips).toArray();}
  }
  const yaw=actor.root.rotation.y,forward=V(-Math.sin(yaw),0,-Math.cos(yaw)),right=V(Math.cos(yaw),0,-Math.sin(yaw));
  // Use actual fixed lock targets, not the proxy leg's potentially clamped
@@ -231,11 +239,13 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  if(newImpact){
   // Seed the arm with the actual stroke family before the authoritative
   // contact IK. The solver retains the same lengths and exact ball target.
-  armTo(viz,'Right',desiredHand,hint);tip=contactChain(viz,actor.contactPos,tip);wrist=world(bones.RightHand);viz.lastContact=actor.contactPos;
+  if(impactQA)impactQA.poseSeed={desiredHand:desiredHand.toArray(),tipHint:tip.toArray(),elbowHint:hint.toArray()};armTo(viz,'Right',desiredHand,hint);tip=contactChain(viz,actor.contactPos,tip,impactQA);wrist=world(bones.RightHand);viz.lastContact=actor.contactPos;
   viz.contactPose={...strokeBasePose(pose),hand:actor.root.worldToLocal(wrist.clone()).toArray(),tip:actor.root.worldToLocal(tip.clone()).toArray()};viz.pose=viz.contactPose;
  }else wrist=armTo(viz,'Right',desiredHand,hint);
  const d=tip.clone().sub(wrist).normalize(),origin=wrist.clone().addScaledVector(d,.04);const origQ=actor.racket.getWorldQuaternion(Q()),origDir=V(0,1,0).applyQuaternion(origQ);const q=Q().setFromUnitVectors(origDir,d).multiply(origQ).multiply(Q().setFromAxisAngle(V(0,1,0),pose.roll));viz.racket.position.copy(actor.root.worldToLocal(origin));viz.racket.quaternion.copy(actor.root.getWorldQuaternion(Q()).invert().multiply(q));viz.racket.updateMatrixWorld(true);
- if(newImpact){const tip=viz.racket.localToWorld(V(0,.63,0));viz.impact={seq:(viz.impactSequence=(viz.impactSequence||0)+1),age:actor.swingAge,error:tip.distanceTo(actor.contactPos),target:actor.contactPos.toArray(),racket:tip.toArray(),shoulder:world(bones.RightUpperArm).toArray(),feet:[world(bones.LeftFoot).toArray(),world(bones.RightFoot).toArray()],stroke:actor.stroke,overheadSource:isForehandOverhead(actor.stroke)&&viz.overheadClip?viz.overheadSource:null};}
+ if(newImpact){const tip=viz.racket.localToWorld(V(0,.63,0));viz.impact={seq:(viz.impactSequence=(viz.impactSequence||0)+1),age:actor.swingAge,error:tip.distanceTo(actor.contactPos),target:actor.contactPos.toArray(),racket:tip.toArray(),shoulder:world(bones.RightUpperArm).toArray(),feet:[world(bones.LeftFoot).toArray(),world(bones.RightFoot).toArray()],stroke:actor.stroke,overheadSource:isForehandOverhead(actor.stroke)&&viz.overheadClip?viz.overheadSource:null};
+  if(impactQA){const solvedTip=V(...impactQA.chain.solved[3]),actualWrist=world(bones.RightHand);Object.assign(impactQA,{visibleTip:tip.toArray(),visibleWrist:actualWrist.toArray(),tipMappingError:tip.distanceTo(solvedTip),visibleRacketLength:tip.distanceTo(actualWrist),visibleError:viz.impact.error});viz.impact.diagnostics=impactQA;(viz.contactQARows??=[]).push(viz.impact);if(viz.contactQARows.length>512)viz.contactQARows.shift();}
+ }
  // Local contact pose remains attached to the athlete after impact. Never
  // drag the racket toward the old shuttle world position during follow-through.
  if(actor.contactPos&&viz.lastContact&&viz.lastContact.distanceToSquared(actor.contactPos)<1e-10)viz.lastContact=actor.contactPos;
