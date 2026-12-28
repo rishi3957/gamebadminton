@@ -1054,13 +1054,16 @@ function chargeControl(el,fn){
  const reset=()=>{id=null;kind=null;token=null;slideCombo=null;if(slideTarget)slideTarget.classList.remove('chosen');slideTarget=null;el.classList.remove('chosen');};
  inputResetters.add(reset);
  function start(nextId,nextKind){
-  if(id!==null)reset();if(paused||!['ready','flight','point','nextgame'].includes(phase))return;
+  if(id!==null)reset();if(!canControl())return;
   id=nextId;kind=nextKind;started=performance.now();token=phase==='flight'?flight:'serve';activeCharge={started,owner:el,commit:finish};el.classList.add('chosen');
  }
  function finish(){
   if(id===null)return;const oldToken=token,combo=slideCombo,ms=performance.now()-started,power=chargePower(ms,true,el.dataset.mobileShot);
   reset();if(activeCharge?.owner===el)activeCharge=null;
-  if(!paused&&['ready','flight','point','nextgame'].includes(phase)){if(combo&&phase==='flight'){strokeAim=-1;hit(combo,power,combo==='smash'?'backhandSmash':'backhandDrop');}else fn(power);}
+  // Same release validity as keyboard and canvas mouse: a charge cannot
+  // transfer to a replacement flight, nor fire during a point break.
+  if(!canControl()||oldToken!==(phase==='flight'?flight:'serve'))return;
+  if(combo&&phase==='flight'){strokeAim=-1;hit(combo,power,combo==='smash'?'backhandSmash':'backhandDrop');}else fn(power);
  }
  function cancel(){reset();if(activeCharge?.owner===el)activeCharge=null;}
  el.addEventListener('touchstart',e=>{const t=e.changedTouches[0];if(!t)return;consume(e);start(t.identifier,'touch');},{passive:false});

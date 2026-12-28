@@ -192,9 +192,48 @@ rb.emit('pointerdown',pointer(1));rb.emit('pointerdown',pointer(2));key('keyup',
 assert(m.state().moveKeys.includes('right'),'held pointer still controls after keyboard release');
 rb.emit('pointerup',pointer(1));assert(m.state().moveKeys.includes('right'),'second pointer still held');
 rb.emit('lostpointercapture',pointer(2));assert(!m.state().moveKeys.includes('right'),'last source releases movement');
+// Exact W + ArrowUp overlap, verified in either release order.
+for(const [first,second] of [['w','ArrowUp'],['ArrowUp','w']]){
+ key('keydown','w');key('keydown','ArrowUp');key('keyup',first);
+ assert(m.state().moveKeys.includes('up'),'releasing '+first+' must not cancel held '+second);
+ key('keyup',second);assert(!m.state().moveKeys.includes('up'),'last up alias releases movement');
+}
 key('keydown','w');key('keydown','ArrowUp');m.clearMovement();assert(!m.state().moveKeys.length,'clear resets every input source');
 key('keyup','w');key('keyup','ArrowUp');assert(!m.state().moveKeys.length,'late releases cannot resurrect movement');
 console.log('MOVEMENT SOURCE REGRESSION PASS');
+
+// A held charge is tied to the same flight, not whatever is playable when a
+// finger/pointer releases. Simulate a deterministic outgoing->incoming change
+// while the shot button is held, and retain the real event handlers.
+function incomingAfterOutgoing(){
+ m.shuttle.position.set(0,2.1,3.8);m.launch(0,'clear',false,m.players[0],1,.58);
+}
+function replaceWithIncoming(){
+ m.shuttle.position.set(0,2.1,-3.8);m.launch(1,'clear',false,m.players[1],1,.58);
+ // Fixture represents a completed outgoing flight and recovered hitter.
+ m.players[0].swing=0;
+}
+const chargePointer=(id)=>({pointerId:id,pointerType:'mouse',cancelable:true,preventDefault(){}});
+API.startMatch({mode:'singles',target:21,difficulty:0,footwork:'auto',seed:5});
+const realNow=performance.now.bind(performance);let fakeNow=realNow();
+performance.now=()=>fakeNow;
+try{incomingAfterOutgoing();shot.emit('touchstart',ev([b],[b]));fakeNow+=800;replaceWithIncoming();
+document.emit('touchend',ev([b],[]));}finally{performance.now=realNow;}
+assert(m.state().queued===null,'touch hold must not commit against replacement flight');
+incomingAfterOutgoing();shot.emit('pointerdown',chargePointer(44));replaceWithIncoming();
+document.emit('pointerup',chargePointer(44));
+assert(m.state().queued===null,'pointer hold must not commit against replacement flight');
+incomingAfterOutgoing();key('keydown','k');replaceWithIncoming();key('keyup','k');
+assert(m.state().queued===null,'keyboard charge also rejects replacement flight');
+shot.emit('touchstart',ev([b],[b]));document.emit('touchcancel',ev([b],[]));document.emit('touchend',ev([b],[]));
+assert(m.state().queued===null,'cancelled touch never commits');
+const back=shots.find(x=>x.dataset.mobileShot==='backhand'),smash=shots.find(x=>x.dataset.mobileShot==='smash');
+document.elementFromPoint=()=>({closest:()=>smash});
+back.emit('touchstart',ev([b],[b]));document.emit('touchmove',ev([b],[b]));document.emit('touchend',ev([b],[]));
+assert(m.state().queued==='smash','same-flight backhand slide combo still commits');
+replaceWithIncoming();delete document.elementFromPoint;
+console.log('SHOT CHARGE FLIGHT TOKEN PASS');
+
 
 // Independent local normal AI matches: the browser module, real key handlers,
 // manual movement and contact timing only; no synthetic point awards, forced
