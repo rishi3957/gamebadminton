@@ -22,7 +22,7 @@ const root=path.resolve(__dirname,'..');
   let keys=[];
   if(s.phase==='flight'&&s.flightFrom===1&&s.receiverSlot===0&&s.marker.visible){const state=s.marker.state;if(!colors.has(state)){colors.add(state);console.log('MARKER',state,s.marker.color);await shotImage('marker-'+state);}
    const dx=s.marker.x-a.x,dz=s.marker.z-a.z,dist=Math.hypot(dx,dz);if(Math.abs(dx)>.18)keys.push(dx>0?'d':'a');if(Math.abs(dz)>.18)keys.push(dz>0?'s':'w');if(dist>1.15&&keys.length&&a.energy>35)keys.push('Shift');if(keys.length)moves++;
-   const token=sum+':'+s.rally;if(!colors.has('hit')&&state!=='hit'&&sum<4){/* Observe an unqueued, physically valid contact window. */}else if(shot!==token&&(state==='hit'||dist<.62&&state==='reach')){shot=token;await setKeys([]);await page.keyboard.press(colors.has('hit')?['k','q','6','5','f'][sum%5]:'q');keys=[];}
+   const token=sum+':'+s.rally;if(!colors.has('hit')&&state!=='hit'&&sum<4){/* Observe an unqueued, physically valid contact window. */}else if(shot!==token&&s.rally<Number(process.env.ARENA_MAX_RALLY||100)&&(state==='hit'||dist<.62&&state==='reach')){shot=token;await setKeys([]);await page.keyboard.press(colors.has('hit')?['k','q','6','5','f'][sum%5]:'q');keys=[];}
   }
   await setKeys(keys);await page.waitForTimeout(25);
  }

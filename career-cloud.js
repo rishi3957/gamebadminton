@@ -16,6 +16,7 @@ function validState(x){
  if(!Array.isArray(x.history)||x.history.length>50||!x.history.every(r=>r&&typeof r==='object'&&!Array.isArray(r)))return false;
  if(!Array.isArray(x.owned)||x.owned.length>30||!x.owned.every(k=>typeof k==='string'))return false;
  if(!x.cosmetics||!['shirtColor','shoeColor','racketColor'].every(k=>typeof x.cosmetics[k]==='string'&&/^#[a-f0-9]{6}$/i.test(x.cosmetics[k])))return false;
+ if(x.cupHistory!==undefined&&(!Array.isArray(x.cupHistory)||x.cupHistory.length>12||!x.cupHistory.every(c=>c&&['won','out'].includes(c.status)&&[0,1,2].includes(c.round)&&Array.isArray(c.rounds)&&c.rounds.length===3&&c.rounds.every((r,i)=>Array.isArray(r)&&r.length===[4,2,1][i]&&r.every(m=>m&&typeof m==='object'&&['a','b','winner','score'].every(k=>m[k]===null||typeof m[k]==='string'))))))return false;
  if(x.cup!==null){
   if(!x.cup||!Array.isArray(x.cup.rounds)||x.cup.rounds.length!==3||!x.cup.rounds.every((r,i)=>Array.isArray(r)&&r.length===[4,2,1][i]&&r.every(m=>m&&typeof m==='object'&&['a','b','winner','score'].every(k=>m[k]===null||typeof m[k]==='string')))||![0,1,2].includes(x.cup.round)||!['active','won','out'].includes(x.cup.status))return false;
  }

@@ -26,3 +26,12 @@ assert(!contactEligible(actor,f,{x:.17,y:3.03,z:2.9},.70,{manual:true,maxY:conta
 assert(contactEligible(actor,f,{x:.17,y:2.82,z:2.9},.70,{manual:true,maxY:contactHeight(.31)}),'jump apex can reach elevated shuttle');
 assert(!withinPhysicalReach(actor,{x:1.16,y:2.42,z:2.9},contactHeight(0)),'combined horizontal and vertical reach matters');
 console.log('ANATOMICAL CONTACT PASS: grounded high-shot rejection, jump-height-dependent reach');
+
+// Same contact, direction and random seed: tapping a forehand produces a
+// flatter shorter return; holding for the optimal window produces a deep clear.
+const forehandAt=power=>{const start={x:.8,y:2.1,z:3.5},p=planShot({start,side:1,shot:'clear',stroke:'forehand',serve:false,quality:1,power,aim:1,controlled:true,jumping:false,energy:100,difficulty:1,mode:'singles',from:0,random:()=>.5}),f={a:start,b:p.velocity.landing,...p.velocity,duration:p.duration};return {depth:Math.abs(f.b.z),cross:netCrossingPosition(f).p.y,peak:Math.max(...Array.from({length:61},(_,i)=>samplePosition(f,i/60).y)),f};};
+const tap=forehandAt(.32),hold=forehandAt(.72),over=forehandAt(.92);
+assert(tap.cross>1.55&&tap.cross<2.1);
+assert(hold.depth-tap.depth>2.5&&hold.peak-tap.peak>2);
+assert(!legalLandingPure(over.f,'singles'),'overcharged return can go long');
+console.log('FOREHAND TAP / HOLD PASS',{tapDepth:tap.depth,holdDepth:hold.depth,tapNet:tap.cross,holdApex:hold.peak});

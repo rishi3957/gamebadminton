@@ -12,7 +12,51 @@ export function athleticStance({x,z,yaw,side,ground=.075,serving=false,split=0,l
  const stagger=serving?0:side*.055,rx=Math.cos(yaw),rz=-Math.sin(yaw),fx=-Math.sin(yaw),fz=-Math.cos(yaw);
  return {x:x+rx*side*spread+fx*stagger,z:z+rz*side*spread+fz*stagger,y:ground};
 }
-export function visualFootTarget(previous,{x,z,yaw,vx,vz,side,dt,phase,ground=.075,athletic=false,serving=false,split=0,lunge=0}){
+// Athletic locomotion: a visible stance shoe is immutable in world space.
+// At running speed, shorten the weight-bearing interval and begin toe-off
+// before reach is exhausted. Only a lifted foot may chase a new target.
+// Stopping uses a real settling step, not dragging both soles into place.
+function athleticStep(previous,input){
+ const {x,z,yaw,vx,vz,side,dt,phase,ground=.075,lunge=0,otherFoot=null}=input,step=clamp(dt,0,.05);
+ const speed=Math.hypot(vx,vz),moving=speed>.20,lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),along=-vx*Math.sin(yaw)-vz*Math.cos(yaw),shuffle=moving&&Math.abs(lateral)/speed>.72,lead=side*lateral>0;
+ const forward=moving?{x:vx/speed,z:vz/speed}:{x:0,z:0},rest=athleticStance(input);
+ // Running/court chassé has a shorter stance at higher velocity. The
+ // predicted landing is ahead of the *future* pelvis, not the current one.
+ const duration=moving?clamp(.235-speed*.017,.105,.215):.17;
+ const ahead=moving?clamp(speed*(shuffle?(lead?.075:.039):along<-.15?.045:.063),.05,.32):0;
+ const predicted=remaining=>({x:rest.x+forward.x*(ahead+speed*remaining),z:rest.z+forward.z*(ahead+speed*remaining),y:ground});
+ const fresh=()=>({phase,position:{...rest},from:{...rest},target:predicted(0),lastRoot:{x,z},swing:false,plantAge:phase*.21,swingAge:0,swingDuration:duration});
+ // Legitimate point reset/teleport is distinct from ordinary running.
+ if(!previous||dist(previous.lastRoot,{x,z})>1.05)return fresh();
+ if(step===0)return {...previous,lastRoot:{x,z}};
+ const p=previous.position,age=(previous.plantAge||0)+step,offset=dist(p,rest);
+ if(previous.swing){
+  const d=previous.swingDuration||duration,elapsed=Math.min(d,(previous.swingAge||0)+step),q=elapsed/d;
+  // Adapt the destination only during swing; on reversal the already
+  // lifted foot can land at the corrected position without dragging.
+  const want=predicted(Math.max(0,d-elapsed)),a=1-Math.exp(-step*28);
+  const target={x:lerp(previous.target.x,want.x,a),z:lerp(previous.target.z,want.z,a),y:ground};
+  if(q>=1){return {phase:0,position:target,from:target,target,lastRoot:{x,z},swing:false,plantAge:0,swingAge:0,swingDuration:duration};}
+  const k=smooth(q),lift=Math.sin(Math.PI*q)*(moving?Math.min(.17,shuffle?.061+speed*.014:.080+speed*.016):.065);
+  const position={x:lerp(previous.from.x,target.x,k),z:lerp(previous.from.z,target.z,k),y:ground+lift};
+  return {phase:.48+.52*q,position,from:previous.from,target,lastRoot:{x,z},swing:true,plantAge:0,swingAge:elapsed,swingDuration:d};
+ }
+ // A locked foot never changes X/Z or drifts while planted. Trigger
+ // toe-off before the visible leg reaches full extension.
+ const reach=moving?clamp(.33-speed*.018,.22,.32):.115;
+ const period=moving?clamp(.27-speed*.025,.105,.24):Infinity;
+ const readyToStep=moving?(offset>reach||age>period):(offset>.115&&age>.09);
+ // Lead/trail scheduling avoids synchronized hops: the second foot waits
+ // until its partner lands, except when the moving root would otherwise
+ // overextend the leg. A sprint can have a brief natural aerial interval.
+ const partnerAir=otherFoot?.swing===true;
+ const emergency=moving&&offset>.38&&(otherFoot?.swingAge||0)>.035;
+ const start=readyToStep&&(!partnerAir||emergency);
+ if(start){const target=predicted(duration);return {phase:.48,position:{...p},from:{...p},target,lastRoot:{x,z},swing:true,plantAge:0,swingAge:0,swingDuration:duration};}
+ return {phase:moving?Math.min(.47,age/period*.48):0,position:{x:p.x,z:p.z,y:ground},from:previous.from,target:previous.target,lastRoot:{x,z},swing:false,plantAge:age,swingAge:0,swingDuration:duration};
+}
+export function visualFootTarget(previous,{x,z,yaw,vx,vz,side,dt,phase,ground=.075,athletic=false,serving=false,split=0,lunge=0,otherFoot=null}){
+ if(athletic)return athleticStep(previous,{x,z,yaw,vx,vz,side,dt,phase,ground,athletic,serving,split,lunge,otherFoot});
  const speed=Math.hypot(vx,vz),moving=speed>.2,lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),along=-vx*Math.sin(yaw)-vz*Math.cos(yaw);
  const sideShare=speed>.001?Math.abs(lateral)/speed:0,shuffle=athletic&&sideShare>.72;
  const period=1/(athletic?(shuffle?1.85:1.60)+speed*.25:1.4+speed*.21);

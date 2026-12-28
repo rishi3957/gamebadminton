@@ -43,3 +43,17 @@ assert.ok(lead.target.x-lead.position.x>trail.target.x-trail.position.x,'side-st
 const reversed=visualFootTarget(null,{...commonAth,vx:-3,side:-1,phase:0}),revTrail=visualFootTarget(null,{...commonAth,vx:-3,side:1,phase:.5});
 assert.ok(reversed.position.x-reversed.target.x>revTrail.position.x-revTrail.target.x,'mirrored leading/trailing foot on reverse');
 console.log('ATHLETIC READY / CHASSE PASS: wide staggered stance, split widening, mirrored lead/trail reach');
+
+// Normal manual top speed, lateral chassé, stop, reversal and return.
+// No movement of either foot between consecutive planted world-space samples.
+const speedFixture={x:0,z:3,yaw:0,vx:0,vz:0,dt:1/60,ground:.077,athletic:true};
+let x=-2,steps=[null,null],planted=0,swings=0;
+for(const [speed,duration] of [[5.6,34],[0,30],[-5.6,34],[0,30]]){
+ for(let tick=0;tick<duration;tick++){x+=speed/60;steps=steps.map((last,i)=>{
+  const next=visualFootTarget(last,{...speedFixture,x,vx:speed,phase:i*.5,side:i===0?-1:1});
+  if(last&&!last.swing&&!next.swing){assert.equal(next.position.x,last.position.x);assert.equal(next.position.z,last.position.z);planted++;}
+  if(next.swing)swings++;return next;
+ });}
+}
+assert.ok(planted>50&&swings>50);
+console.log('NORMAL SPEED CROSS / STOP / REVERSE PASS',{planted,swings});
