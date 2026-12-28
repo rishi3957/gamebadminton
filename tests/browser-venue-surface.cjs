@@ -10,7 +10,7 @@ const browser=await chromium.launch(launch);try{
 const compare={};
 for(const legacy of (process.env.ARENA_AB_REVERSE?[false,true]:[true,false]))for(const [width,height] of [[960,640],[390,844]]){
  const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:width<400,hasTouch:width<400});const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader|GL_INVALID|THREE.WebGLProgram/i.test(m.text()))errors.push(m.text());});
- try{await p.goto('http://127.0.0.1:'+server.address().port+'/?profile=1'+(legacy?'&legacyVenue=1':''));await p.waitForFunction(()=>Arena?.getGraphics().modelStatus==='ready',null,{timeout:45000});
+ try{await p.goto('http://127.0.0.1:'+server.address().port+'/?profile=1'+(legacy?'':'&venueDetail=1'));await p.waitForFunction(()=>Arena?.getGraphics().modelStatus==='ready',null,{timeout:45000});
  await p.evaluate(()=>{Arena.setGraphicsQuality('high');Arena.startMatch({mode:'singles',target:21,footwork:'manual',difficulty:1,camera:'action',seed:5});});
  await p.waitForFunction(()=>Arena.getSnapshot().phase==='ready');await p.waitForTimeout(3000);
  const key=(legacy?'legacy':'candidate')+'-'+width;const state=await p.evaluate(()=>({state:Arena.getSnapshot(),camera:Arena.getCameraProfile(),graphics:Arena.getGraphics()}));assert.equal(state.graphics.webgl,true);assert.deepEqual(errors,[]);compare[key]={court:state.state.marker,position:state.camera.position,look:state.camera.look,head:state.camera.head,feet:state.camera.feet,net:state.camera.net,fov:state.camera.fov,graphics:state.graphics};
