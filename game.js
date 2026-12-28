@@ -1,5 +1,4 @@
 import * as THREE from './three.module.min.js';
-import {stadiumSurfaces} from './assets/venue-surface.js?v=43';
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
@@ -40,7 +39,7 @@ const seatColors=[mat(0x264954),mat(0x2a515e),mat(0x305562),mat(0x28434e)];
 const concrete=mat(0x414c50,.93), railMat=mat(0x647c84,.48), trimMat=mat(0x243d47,.60), acoustic=mat(0x344b54,.93), plaster=mat(0x70848a,.91), doorMat=mat(0x2a3e48,.75);
 const experimentalVenue=new URLSearchParams(location.search).has('venueDetail');
 if(renderer&&experimentalVenue){
- M.court.map=stadiumSurfaces().court;
+ const {stadiumSurfaces}=await import('./assets/venue-surface.js?v=43');M.court.map=stadiumSurfaces().court;
 }else if(renderer){
  // Fine, generated court-surface texture; graphics never change court dimensions.
  const c=document.createElement('canvas');c.width=512;c.height=1024;const x=c.getContext('2d');
