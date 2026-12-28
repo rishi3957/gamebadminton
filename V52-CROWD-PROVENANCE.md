@@ -1,0 +1,7 @@
+# V52 audience portrait atlas
+
+Original synthetic 16-person seated spectator sprite sheet, generated specifically for this game using OpenAI's built-in image generation. No third-party photographs, game art, character textures or branding used. Game asset `assets/arena-crowd-v52.png` is a 768×1024 alpha atlas, sixteen equal tiles normalized for a consistent seated scale, with transparent gutters. Faces are fictional synthetic subjects; no source portraits or real-person likeness requests were used.
+
+Prompt: one 4×4 sheet of distinct full-body seated adult fans facing forward, casual muted clothes, varied age/skin/hair, hands on knees or in lap, feet visible, neutral diffuse indoor lighting, premium realistic 3D videogame appearance, soft contrast; no text, logos, chairs, props or backdrop, true transparent alpha, orthographic consistent scale. Source image was sliced, with disconnected alpha specks removed and each tile normalized for sprite use.
+
+Render: one cutout-batched mesh per grandstand, deterministic independent selection and occasional mirror, fixed seated location and modest courtward yaw; existing full/low procedural geometry remains the offline fallback on texture-load failure. The chairs, stands and rail geometry remain 3D. No match logic, athlete geometry, actions or physical court dimensions changed. Fixed-angle impostors are intended for wide match cameras; close free-camera views still reveal the sprite representation.

@@ -2,11 +2,12 @@ import * as THREE from './three.module.min.js';
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
-import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,contactBeaconHeight} from './assets/action-camera.js?v=51';
-import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=51';
-import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason} from './server/shuttle-physics.js?v=51';
-import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm,visualSplitTargets} from './server/footwork-visual.js?v=51';
-import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,doublesServiceCourtActor,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer} from './server/match-rules.js?v=51';
+import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=52';
+import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,contactBeaconHeight} from './assets/action-camera.js?v=52';
+import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=52';
+import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason} from './server/shuttle-physics.js?v=52';
+import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm,visualSplitTargets} from './server/footwork-visual.js?v=52';
+import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,doublesServiceCourtActor,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer} from './server/match-rules.js?v=52';
 const $=id=>document.getElementById(id);
 let canvas=$('court'); const stage=$('stage');
 const mobileUI=document.body.classList.contains('mobile-ui');
@@ -26,11 +27,11 @@ try {if(useLite)throw new Error('Lite selected');renderer=new THREE.WebGLRendere
 catch(e){const fresh=canvas.cloneNode();canvas.replaceWith(fresh);canvas=fresh;renderer=null;}
 const compatBadge=$('compatBadge');if(compatBadge&&!renderer){compatBadge.hidden=false;compatBadge.textContent=' · LITE';compatBadge.title=useLite?'Compatibility mode selected':'3D graphics unavailable in this browser';}
 if(renderer){proModelStatus='loading';renderer.setPixelRatio(renderScale);
-renderer.setClearColor(0x080f17);
+renderer.setClearColor(0x111c27);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.04;}
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;}
 const crispAnisotropy=renderer?Math.max(1,Math.min(8,renderer.capabilities.getMaxAnisotropy())):1;
-const scene=new THREE.Scene();const crowdFull=[],crowdPerformance=[];scene.fog=new THREE.Fog(0x101923,20,49);
+const scene=new THREE.Scene();const crowdFull=[],crowdPerformance=[],crowdPhoto=[];scene.fog=new THREE.Fog(0x142432,26,55);
 const camera=new THREE.PerspectiveCamera(43,1,0.20,80);let viewYaw=0,viewTilt=0,cameraZoom=1,actualYaw=0,actionOrbit=0,cameraLook=new THREE.Vector3(0,.35,-.65),camAccumulator=0;
 const v=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const mat=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness});
@@ -39,25 +40,25 @@ function mesh(geo,material,x,y,z,parent=scene){const o=new THREE.Mesh(geo,materi
 const box=(x,y,z,w,h,d,m,p=scene)=>mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z,p);
 const sphere=(x,y,z,r,m,p=scene)=>mesh(new THREE.SphereGeometry(r,16,12),m,x,y,z,p);
 const cyl=(x,y,z,r1,r2,h,m,p=scene,n=12)=>mesh(new THREE.CylinderGeometry(r1,r2,h,n),m,x,y,z,p);
-scene.add(new THREE.HemisphereLight(0xdceaf5,0x647980,1.05));
-const key=new THREE.DirectionalLight(0xfff5e7,2.65);key.position.set(1,13,6);scene.add(key);
-const fill=new THREE.DirectionalLight(0xa2cde9,.48);fill.position.set(-7,6,-6);scene.add(fill);
-const rimLight=new THREE.DirectionalLight(0xcce7f9,.80);rimLight.position.set(7,8,-10);scene.add(rimLight);
+// Neutral tournament-grade overhead wash; the oblique key provides
+// form-defining light without crushing the stands or tinting skin orange.
+scene.add(new THREE.HemisphereLight(0xe8f2ff,0x68747a,.88));
+const key=new THREE.DirectionalLight(0xfff8ef,2.75);key.position.set(-3.8,13,5.8);scene.add(key);
+key.castShadow=true;key.shadow.mapSize.set(mobileUI?512:768,mobileUI?512:768);Object.assign(key.shadow.camera,{left:-8.8,right:8.8,top:9.5,bottom:-9.5,near:1,far:26});key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00012;key.shadow.normalBias=.016;
+const fill=new THREE.DirectionalLight(0xc0dfff,.75);fill.position.set(8,6,-4);scene.add(fill);
+const rimLight=new THREE.DirectionalLight(0xeffaff,.95);rimLight.position.set(4,8,-10);scene.add(rimLight);
 const led=new THREE.MeshBasicMaterial({color:0xb8ff72}),blueLED=new THREE.MeshBasicMaterial({color:0x249bb3}),lightLED=new THREE.MeshBasicMaterial({color:0xe9fbff});
-const seatColors=[mat(0x172b38),mat(0x1b2d3c),mat(0x1b3340),mat(0x15232f)];
-const concrete=mat(0x1a2530,.95), railMat=mat(0x46515d,.64), trimMat=mat(0x182530,.72), acoustic=mat(0x18232e,.95), plaster=mat(0x27313a,.96), doorMat=mat(0x1a2530,.86);
-const experimentalVenue=new URLSearchParams(location.search).has('venueDetail');
-if(renderer&&experimentalVenue){
- const {stadiumSurfaces}=await import('./assets/venue-surface.js?v=51');M.court.map=stadiumSurfaces().court;
-}else if(renderer){
- // Fine, generated court-surface texture; graphics never change court dimensions.
- const c=document.createElement('canvas');c.width=512;c.height=1024;const x=c.getContext('2d');
- const spill=x.createRadialGradient(256,510,24,256,510,620);spill.addColorStop(0,'#d7e2d2');spill.addColorStop(.61,'#c0d0bf');spill.addColorStop(1,'#a5b7a5');x.fillStyle=spill;x.fillRect(0,0,512,1024);
- // Dense original mat weave and slight end-to-end panel variation; broad
- // baked light falloff adds realistic depth without a costly shadow pass.
- let q=721;for(let i=0;i<19000;i++){q=(q*1664525+1013904223)>>>0;x.fillStyle=i%2?'#ffffff0a':'#243a2c13';x.fillRect(q%512,(q>>>10)%1024,1+(i%3===0),1);}
- for(let y=0;y<1024;y+=8){x.fillStyle=y%16?'#fff00005':'#1e37280a';x.fillRect(0,y,512,1);}
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=crispAnisotropy;M.court.map=t;
+const seatColors=[mat(0x2e465c),mat(0x344e61),mat(0x274658),mat(0x20374c)];
+const concrete=mat(0x374756,.95), railMat=mat(0x687f90,.64), trimMat=mat(0x233643,.72), acoustic=mat(0x2b4051,.95), plaster=mat(0x455a6b,.96), doorMat=mat(0x253644,.86);
+// Selective PBR surfaces: the playable mat, its apron and the surrounding
+// walk zone retain physical material response. Crowd/architecture keep the
+// lower-cost diffuse path; this is not a global shader-cost increase.
+const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor]);
+if(renderer){
+ const {createPremiumCourt}=await import('./assets/premium-court.js?v=52');const maps=createPremiumCourt(crispAnisotropy);
+ M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.38,.38);M.court.roughness=.64;M.court.metalness=.012;
+ M.outer.color.setHex(0x315780);M.outer.map=maps.outer;M.outer.roughness=.62;M.outer.metalness=.01;
+ M.floor.color.setHex(0x59636c);M.floor.map=maps.walk;M.floor.roughness=.72;
 }
 
 // No broad floor polygon underneath the mat: an actual frame around each
@@ -73,65 +74,167 @@ const stripe=(x,z,w,d)=>box(x,.035,z,w,.012,d,M.line);
 stripe(0,-4.34,.043,4.72);stripe(0,4.34,.043,4.72);
 // Keep the outer shell separate from the court for elevated/side-camera cutaways.
 const sideShells=[new THREE.Group(),new THREE.Group()],endShell=new THREE.Group(),roofShell=new THREE.Group();scene.add(...sideShells,endShell,roofShell);
-// Broadcast-style arena, tiered seating, spectator silhouettes and illuminated rails.
-for(let s of [-1,1]){
- box(s*4.37,.13,0,.24,.25,16.3,trimMat);box(s*4.36,.265,0,.06,.035,16.3,led);
- box(s*4.65,.43,0,.28,.84,16.6,M.black);box(s*4.49,.62,0,.032,.10,16.3,blueLED);
- for(let j=0;j<5;j++){box(s*(5.35+j*.89),.30+j*.34,0,.89,.60+j*.68,18.3,concrete);box(s*(5.35+j*.89),.62+j*.68,0,.80,.035,1.40,railMat);box(s*(5.35+j*.89),.65+j*.68,0,.81,.035,.047,lightLED);}
- // One instanced draw per seat color, and per spectator material.
- if(renderer){
-  const count=5*23,geo=new THREE.BoxGeometry(.61,.20,.63),backGeo=new THREE.BoxGeometry(.61,.39,.11),obj=new THREE.Object3D();
-  for(let col=0;col<4;col++){
-   let coords=[];for(let row=0;row<5;row++)for(let n=0;n<23;n++)if((row*3+n)%4===col&&n!==10&&n!==11)coords.push([row,n]);
-   const seat=new THREE.InstancedMesh(geo,seatColors[col],coords.length),back=new THREE.InstancedMesh(backGeo,seatColors[col],coords.length);
-   coords.forEach(([row,n],i)=>{const x=s*(5.32+row*.89),y=.73+row*.68,z=-8.55+n*.77;obj.position.set(x,y,z);obj.rotation.set(0,0,0);obj.updateMatrix();seat.setMatrixAt(i,obj.matrix);obj.position.set(x+s*.29,y+.20,z);obj.rotation.y=Math.PI/2;obj.updateMatrix();back.setMatrixAt(i,obj.matrix);});
-   scene.add(seat,back);
+// A purpose-built indoor bowl. Each grandstand has real stepped treads,
+// open aisles, individual seat shells, and seated spectators facing the court.
+// Geometry is procedural/original and never touches the playing surface.
+const crowdSkin=mat(0xffffff,.93),crowdCloth=mat(0xffffff,.92),crowdHair=mat(0xffffff,.95),crowdTrousers=mat(0x29343f,.93),crowdShoes=mat(0x9ba5a5,.92);
+const crowdShirts=[0x526c80,0x9e4b48,0x52796e,0xc0a06e,0x54657e,0x796d89,0xd1d4d1,0x3a505e,0x7b934f,0x884f55,0x40566f,0x8d765c];
+const crowdSkins=[0xc99372,0xa47757,0xe0b89a,0x84583f,0xb58d70,0x694938];
+const crowdHairs=[0x2c2727,0x4b352b,0x352c23,0x66605a,0x191b22];
+// Original generated spectator atlas, alpha-cut silhouettes seated on the
+// geometric chairs. One batched draw per section, with offline 3D fallback.
+let crowdAtlasReady=false,crowdAtlasMaterial=null;
+if(renderer){
+ const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.png?v=52',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
+ atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=crispAnisotropy;
+ crowdAtlasMaterial=new THREE.MeshBasicMaterial({map:atlas,color:0xbfcbd4,side:THREE.DoubleSide,alphaTest:.40,toneMapped:false});
+ crowdAtlasMaterial.name='ArenaSpectatorAtlas';
+}
+function addCrowdPortraits(g,people,yaw,worldX,worldZ,seed){
+ if(!crowdAtlasMaterial)return;
+ const p=[],uv=[],ix=[];const a=Math.cos(yaw),b=Math.sin(yaw),cx=a*(-worldX)-b*(11-worldZ),cz=b*(-worldX)+a*(11-worldZ);
+ for(const e of people){
+  const h=1.11*(.94+(e.q%11)*.011),w=h*.75,base=e.top-.025,centerZ=-e.depth+.18;
+  const turn=Math.max(-.50,Math.min(.50,Math.atan2(cx-e.u,cz-centerZ))),c=Math.cos(turn),s=Math.sin(turn),n=p.length/3;
+  // Preserve physical seat occupancy while lightly varying the original sprite/flip.
+  let hash=Math.imul(e.id+1,0x9e3779b1)^Math.imul(seed,0x85ebca6b);hash=Math.imul(hash^(hash>>>16),0x7feb352d);hash=Math.imul(hash^(hash>>>15),0x846ca68b);hash^=hash>>>16;const k=hash&15,col=k%4,row=Math.floor(k/4),u0=col/4+.002,u1=(col+1)/4-.002,v0=1-(row+1)/4+.002,v1=1-row/4-.002;
+  for(const [x,y] of [[-w/2,0],[w/2,0],[w/2,h],[-w/2,h]])p.push(e.u+x*c,base+y,centerZ-x*s);
+  if(hash&16)uv.push(u1,v0,u0,v0,u0,v1,u1,v1);else uv.push(u0,v0,u1,v0,u1,v1,u0,v1);
+  ix.push(n,n+1,n+2,n,n+2,n+3);
+ }
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(ix);geometry.computeBoundingSphere();
+ const m=new THREE.Mesh(geometry,crowdAtlasMaterial);m.visible=crowdAtlasReady;g.add(m);crowdPhoto.push(m);
+}
+
+function grandstand(parent,x,z,yaw,rows,seed){
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=yaw;parent.add(g);
+ const slots=[],spectators=[],spacing=.75, pitch=.91, rise=.64;
+ // Four blocks of five chairs with distinct stepped circulation gaps.
+ for(let r=0;r<rows;r++){
+  const depth=.47+r*pitch, top=.55+r*rise;
+  box(0,top/2,-depth,18.05,top,pitch,concrete,g);
+  box(0,top-.035,-depth+.44,18.05,.07,.025,trimMat,g);
+  for(const aisle of [-4.55,0,4.55]){
+   for(let k=0;k<3;k++){const hy=top-rise+(k+1)*rise/3;if(hy>0)box(aisle,hy/2,-depth+.31-k*.30,.90,hy,.30,railMat,g);}
+   box(aisle,top+.018,-depth+.40,.82,.035,.035,lightLED,g);
   }
-  const fans=[];for(let row=0;row<5;row++)for(let n=0;n<23;n++)if(n!==10&&n!==11&&(row*31+n*17+Math.round(s+1)*11)%7!==0)fans.push([row,n]);
-  const heads=new THREE.InstancedMesh(new THREE.SphereGeometry(.102,8,6),mat(0xffffff,.96),fans.length),bodies=new THREE.InstancedMesh(new THREE.SphereGeometry(.17,9,7),mat(0xffffff,.95),fans.length);
-  const hairCaps=new THREE.InstancedMesh(new THREE.SphereGeometry(.101,8,6),mat(0x352e29,.95),fans.length);
-  const legs=new THREE.InstancedMesh(new THREE.CylinderGeometry(.052,.072,.27,6),mat(0x172333,.96),fans.length*2);
-  const arms=new THREE.InstancedMesh(new THREE.CylinderGeometry(.038,.051,.24,6),mat(0xffffff,.96),fans.length*2);
-  const shirts=[0x395060,0x493746,0x344046,0x617060,0x303a55,0x704d45,0x676162],skins=[0x795847,0x9d765e,0xb38e72,0x664633,0x927361];
-  fans.forEach(([row,n],i)=>{
-   const x=s*(5.23+row*.89),y=.94+row*.68,z=-8.55+n*.77,variation=((row*19+n*13+Math.round(s+1))%13-6)*.008;
-   const dim=Math.max(.16,.40-row*.046),skin=new THREE.Color(skins[(row*3+n)%skins.length]).multiplyScalar(dim),cloth=new THREE.Color(shirts[(row+n*3)%shirts.length]).multiplyScalar(dim);
-   obj.position.set(x,y+.29+variation,z);obj.rotation.set(0,0,s*.05);obj.scale.set(.87,1.24,.88);obj.updateMatrix();heads.setMatrixAt(i,obj.matrix);heads.setColorAt(i,skin);
-   obj.position.set(x+s*.013,y+.351+variation,z);obj.scale.set(.90,.69,.91);obj.updateMatrix();hairCaps.setMatrixAt(i,obj.matrix);
-   obj.position.set(x+s*.035,y+.065,z);obj.rotation.set(0,0,-s*.12);obj.scale.set(.72,1.29,1.04);obj.updateMatrix();bodies.setMatrixAt(i,obj.matrix);bodies.setColorAt(i,cloth);
-   for(const [j,k] of [-1,1].entries()){
-    obj.position.set(x-s*.14,y-.11,z+k*.085);obj.rotation.set(0,0,s*1.25);obj.scale.set(1,1,1);obj.updateMatrix();legs.setMatrixAt(i*2+j,obj.matrix);
-    obj.position.set(x-s*.07,y+.015,z+k*.18);obj.rotation.set(k*.18,0,s*.74);obj.scale.set(1,1,1);obj.updateMatrix();arms.setMatrixAt(i*2+j,obj.matrix);arms.setColorAt(i*2+j,cloth);
-   }
-  });scene.add(heads,bodies,legs,arms,hairCaps);crowdFull.push(heads,bodies,legs,arms,hairCaps);
-  // Far spectators are the first geometry to simplify on low/adaptive
-  // quality. Preserve jersey colours, silhouettes, seating and all athletes.
-  const lowHeads=new THREE.InstancedMesh(new THREE.SphereGeometry(.102,5,3),heads.material,fans.length),lowBodies=new THREE.InstancedMesh(new THREE.SphereGeometry(.17,6,4),bodies.material,fans.length);
-  lowHeads.instanceMatrix=heads.instanceMatrix;lowHeads.instanceColor=heads.instanceColor;
-  lowBodies.instanceMatrix=bodies.instanceMatrix;lowBodies.instanceColor=bodies.instanceColor;
-  scene.add(lowHeads,lowBodies);crowdPerformance.push(lowHeads,lowBodies);
-  // Keep recognisable seated silhouettes in the two nearest spectator rows
-  // even at performance detail; far rows retain the inexpensive head/torso LOD.
-  // Copy the actual seated instance transforms, not another animated skin.
-  if(!new URLSearchParams(location.search).has('legacyCrowd')){
-   const near=fans.filter(([row])=>row<2).length,im=new THREE.Matrix4(),ic=new THREE.Color();
-   const nearHair=new THREE.InstancedMesh(new THREE.SphereGeometry(.101,5,3),hairCaps.material,near),nearLegs=new THREE.InstancedMesh(new THREE.CylinderGeometry(.052,.072,.27,4,1),legs.material,near*2),nearArms=new THREE.InstancedMesh(new THREE.CylinderGeometry(.038,.051,.24,4,1),arms.material,near*2);
-   for(let i=0;i<near;i++){hairCaps.getMatrixAt(i,im);nearHair.setMatrixAt(i,im);for(let j=0;j<2;j++){const n=i*2+j;legs.getMatrixAt(n,im);nearLegs.setMatrixAt(n,im);arms.getMatrixAt(n,im);nearArms.setMatrixAt(n,im);arms.getColorAt(n,ic);nearArms.setColorAt(n,ic);}}
-   scene.add(nearHair,nearLegs,nearArms);crowdPerformance.push(nearHair,nearLegs,nearArms);
+  for(let block=0;block<4;block++)for(let n=0;n<5;n++){
+   const u=(block-1.5)*4.55+(n-2)*spacing;
+   const id=slots.length;slots.push({u,depth,top,col:(block+(r%2))%4});
+   const q=((id+seed)*137+((id+3)*17)%31)%101;
+   if(q>13)spectators.push({u,depth,top,q,id,r});
   }
  }
- for(let z=-8;z<9;z+=2.6){box(s*4.90,.96,z,.045,1.2,.045,railMat);box(s*9.67,4.35,z,.05,1.1,.05,railMat);}
- box(s*4.9,1.48,0,.06,.055,18,railMat);box(s*9.67,4.88,0,.07,.07,18,railMat);
- const shell=sideShells[s>0?1:0];box(s*10.0,4.4,0,.42,8.8,24,acoustic,shell);box(s*9.75,4.75,0,.06,.12,22,railMat,shell);
- for(let z=-9.9;z<11;z+=3.3){box(s*9.74,6.85,z,.08,3.6,3.18,plaster,shell);box(s*9.66,6.85,z+1.63,.12,3.6,.06,trimMat,shell);for(let n=0;n<5;n++)box(s*9.66,5.33+n*.61,z,.04,.028,3.03,railMat,shell);}
+ for(const aisle of [-4.55,0,4.55])for(let r=0;r<rows;r++){
+  const y=.55+r*rise,d=.47+r*pitch;
+  box(aisle+.48,y+.41,-d,.035,.83,.035,railMat,g);
+  if(r+1<rows)segment(g,v(aisle+.48,y+.82,-d),v(aisle+.48,y+rise+.82,-d-pitch),.024,.024,railMat);
+ }
+ // Front stainless balustrade and a continuous LED fascia below the sightline.
+ box(0,.375,.02,18.2,.72,.16,trimMat,g);
+ box(0,.77,.08,18.15,.045,.055,blueLED,g);
+ for(let u=-8.5;u<=8.6;u+=1.7)box(u,.94,-.015,.035,.42,.045,railMat,g);
+ box(0,1.16,-.015,18.2,.055,.065,railMat,g);
+ if(renderer){
+  const obj=new THREE.Object3D(),color=new THREE.Color(),normalMatrix=new THREE.Matrix3(),p3=new THREE.Vector3(),n3=new THREE.Vector3();
+  const batches=new Map(),fullMaterial=mat(0xffffff,.93),lowMaterial=mat(0xffffff,.93);
+  fullMaterial.vertexColors=lowMaterial.vertexColors=true;
+  // Bake static seated figures to indexed vertex-color batches, one per LOD
+  // and grandstand. Different clothes/skin remain visible without dozens of
+  // draw calls. No animation, shadows, textures or extra shader passes.
+  const part=(geometry,material,entries,write,detail)=>{
+   const target=detail?(detail==='full'?fullMaterial:lowMaterial):material;
+   let data=batches.get(target);
+   if(!data){data={p:[],n:[],c:[],i:[],detail};batches.set(target,data);}
+   const ps=geometry.getAttribute('position'),ns=geometry.getAttribute('normal'),ix=geometry.index;
+   entries.forEach((e,i)=>{
+    obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.scale.set(1,1,1);write(e,obj,i);obj.updateMatrix();normalMatrix.getNormalMatrix(obj.matrix);
+    const offset=data.p.length/3;
+    if(detail){color.copy(material.color);if(e.tint!==undefined)color.setHex(e.tint);}
+    for(let j=0;j<ps.count;j++){
+     p3.fromBufferAttribute(ps,j).applyMatrix4(obj.matrix);n3.fromBufferAttribute(ns,j).applyNormalMatrix(normalMatrix);
+     data.p.push(p3.x,p3.y,p3.z);data.n.push(n3.x,n3.y,n3.z);if(detail)data.c.push(color.r,color.g,color.b);
+    }
+    for(let j=0;j<(ix?.count??ps.count);j++)data.i.push(offset+(ix?ix.getX(j):j));
+   });
+   geometry.dispose();
+  };
+  // Thick tapered cushions, narrow dark lower hinges, and sculpted backs.
+  for(let col=0;col<4;col++){
+   const a=slots.filter(s=>s.col===col);
+   part(new THREE.BoxGeometry(.59,.12,.47),seatColors[col],a,(e,o)=>o.position.set(e.u,e.top+.24,-e.depth+.04));
+   part(new THREE.BoxGeometry(.58,.44,.115),seatColors[col],a,(e,o)=>{o.position.set(e.u,e.top+.47,-e.depth-.25);o.rotation.x=-.13;});
+  }
+  // Visible molded pedestal and armrest trim. One call for the whole section.
+  part(new THREE.BoxGeometry(.08,.21,.34),trimMat,slots.flatMap(e=>[-1,1].map(k=>({...e,k}))),(e,o)=>o.position.set(e.u+e.k*.315,e.top+.29,-e.depth+.025));
+  const people=spectators.map(e=>({...e,slant:(e.q%9-4)*.018,ht:.94+(e.q%11)*.011,turn:(e.q%13-6)*.028,
+   shirt:crowdShirts[(e.id*7+seed)%crowdShirts.length],skin:crowdSkins[(e.id*3+e.q)%crowdSkins.length],hair:crowdHairs[(e.id+e.q)%crowdHairs.length]}));
+  addCrowdPortraits(g,people,yaw,x,z,seed);
+  const head=(e,o)=>{o.position.set(e.u+e.slant,e.top+e.ht+.05,-e.depth+.015);o.rotation.y=e.turn;o.scale.set(.91,1.16,.91);};
+  const torso=(e,o)=>{o.position.set(e.u+e.slant*.4,e.top+e.ht-.23,-e.depth-.035);o.rotation.set(-.10,e.turn,e.slant);o.scale.set(1,.98+(e.q%5)*.02,.88);};
+  const hair=(e,o)=>{o.position.set(e.u+e.slant,e.top+e.ht+.115,-e.depth-.017);o.rotation.y=e.turn;o.scale.set(.95,.68,.96);};
+  const arms=people.flatMap(e=>[-1,1].map(k=>({...e,k,tint:e.shirt})));
+  const legs=people.flatMap(e=>[-1,1].map(k=>({...e,k})));
+  const arm=(e,o)=>{o.position.set(e.u+e.k*.175+e.slant*.2,e.top+e.ht-.29,-e.depth+.06);o.rotation.set(-.80,e.turn,e.k*.24);};
+  const forearm=(e,o)=>{o.position.set(e.u+e.k*.145,e.top+e.ht-.365,-e.depth+.19);o.rotation.set(-1.32,e.turn,-e.k*.15);};
+  const thigh=(e,o)=>{o.position.set(e.u+e.k*.082,e.top+.36,-e.depth+.17);o.rotation.x=Math.PI/2;};
+  const shin=(e,o)=>{o.position.set(e.u+e.k*.087,e.top+.17,-e.depth+.32);o.rotation.x=-.18;};
+  const shoe=(e,o)=>o.position.set(e.u+e.k*.087,e.top+.045,-e.depth+.37);
+  const heads=people.map(e=>({...e,tint:e.skin})),torsos=people.map(e=>({...e,tint:e.shirt})),hairs=people.map(e=>({...e,tint:e.hair}));
+  part(new THREE.SphereGeometry(.103,8,5),crowdSkin,heads,head,'full');
+  part(new THREE.CylinderGeometry(.15,.12,.32,7),crowdCloth,torsos,torso,'full');
+  part(new THREE.SphereGeometry(.104,7,4),crowdHair,hairs,hair,'full');
+  part(new THREE.CylinderGeometry(.046,.055,.23,6),crowdCloth,arms,arm,'full');
+  part(new THREE.CylinderGeometry(.035,.045,.19,5),crowdSkin,arms.map(e=>({...e,tint:e.skin})),forearm,'full');
+  part(new THREE.CylinderGeometry(.072,.071,.30,6),crowdTrousers,legs,thigh,'full');
+  part(new THREE.CylinderGeometry(.053,.061,.29,6),crowdTrousers,legs,shin,'full');
+  part(new THREE.BoxGeometry(.12,.085,.22),crowdShoes,legs,shoe,'full');
+  // Lightweight distant silhouettes retain the same seat occupancy and colors.
+  part(new THREE.SphereGeometry(.103,5,3),crowdSkin,heads,head,'low');
+  part(new THREE.CylinderGeometry(.15,.12,.32,5,1),crowdCloth,torsos,torso,'low');
+  part(new THREE.SphereGeometry(.104,5,3),crowdHair,hairs,hair,'low');
+  part(new THREE.BoxGeometry(.13,.13,.37),crowdTrousers,legs,thigh,'low');
+  part(new THREE.BoxGeometry(.085,.22,.085),crowdCloth,arms.filter(e=>e.r<2),arm,'low');
+  for(const [material,d] of batches){
+   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(d.p,3));geometry.setAttribute('normal',new THREE.Float32BufferAttribute(d.n,3));if(d.detail)geometry.setAttribute('color',new THREE.Float32BufferAttribute(d.c,3));geometry.setIndex(d.i);geometry.computeBoundingSphere();
+   const m=new THREE.Mesh(geometry,material);g.add(m);if(d.detail==='full')crowdFull.push(m);if(d.detail==='low')crowdPerformance.push(m);
+  }
+ }
+ batchStatic(g);
+}
+for(const s of [-1,1]){
+ box(s*4.37,.13,0,.24,.25,16.3,trimMat);box(s*4.36,.265,0,.06,.035,16.3,led);
+ box(s*4.65,.43,0,.28,.84,16.6,M.black);box(s*4.49,.62,0,.032,.10,16.3,blueLED);
+ const shell=sideShells[s>0?1:0];
+ grandstand(shell,s*4.98,0,-s*Math.PI/2,5,s>0?37:13);
+ box(s*10.0,4.6,0,.42,9.2,24,acoustic,shell);
+ box(s*9.76,4.43,0,.13,.48,23,trimMat,shell);box(s*9.66,4.67,0,.045,.045,23,blueLED,shell);
+ for(let z=-10.1;z<11;z+=3.35){
+  box(s*9.73,6.8,z,.09,3.55,3.12,plaster,shell);
+  box(s*9.62,6.6,z+1.59,.21,4.18,.15,trimMat,shell);
+  box(s*9.56,5.19,z,.08,.085,2.96,lightLED,shell);
+  for(let n=0;n<7;n++)box(s*9.64,5.55+n*.39,z,.055,.038,2.91,railMat,shell);
+ }
  for(let j=0;j<6;j++){let lamp=box(s*5.5,7.15,-11+j*4.4,1.85,.10,.46,lightLED);lamp.rotation.z=s*.16;box(s*5.5,7.34,-11+j*4.4,2.0,.13,.61,trimMat);}
 }
-box(0,4.0,-12.7,22,8,.45,M.stand,endShell);
-for(let i=0;i<8;i++){const x=-9.98+i*2.85;box(x,6.80,-12.40,2.72,2.25,.06,plaster,endShell);box(x,3.55,-12.40,2.72,2.85,.06,acoustic,endShell);box(x+1.42,4,-12.32,.10,8,.12,trimMat,endShell);box(x,6.59,-12.28,1.65,.093,.1,lightLED,endShell);for(let y=2.47;y<4.90;y+=.36)box(x,y,-12.30,2.62,.026,.042,railMat,endShell);}
-for(const side of [-1,1]){const x=side*7.40;box(x,1.25,-12.22,1.58,2.50,.12,doorMat,endShell);box(x,2.54,-12.05,1.68,.19,.09,lightLED,endShell);box(x+.59,1.20,-12.04,.055,.24,.08,railMat,endShell);}
-for(let x=-9.5;x<10;x+=1.9)box(x,.79,-11.98,1.73,.06,.14,railMat,endShell);
-box(0,2.05,-12.33,21.5,.15,.1,blueLED,endShell);box(0,5.25,-12.29,21.5,.055,.1,led,endShell);
-box(0,1.04,-12.38,4.5,2.02,.16,M.black,endShell);box(-2.27,1.15,-12.2,.07,2.3,.12,railMat,endShell);box(2.27,1.15,-12.2,.07,2.3,.12,railMat,endShell);
+// End bowl: four rows put the audience in the actual broadcast background;
+// upper ribbon, inset acoustic bays and structural columns frame the score.
+grandstand(endShell,0,-8.98,0,4,71);
+box(0,4.35,-13.15,22,8.7,.45,M.stand,endShell);
+for(let i=0;i<8;i++){const x=-9.98+i*2.85;
+ box(x,6.85,-12.89,2.70,2.5,.09,plaster,endShell);
+ box(x,5.57,-12.81,2.67,.12,.11,railMat,endShell);
+ box(x+1.42,5.65,-12.78,.15,6.2,.17,trimMat,endShell);
+ for(let y=6.0;y<8.00;y+=.39)box(x,y,-12.77,2.60,.026,.055,railMat,endShell);
+}
+for(let x=-9.9;x<10;x+=2.82){box(x,2.2,-12.90,2.64,3.5,.08,plaster,endShell);box(x+1.34,2.2,-12.79,.09,3.54,.10,trimMat,endShell);}
+box(0,4.05,-12.78,21.6,.40,.16,trimMat,endShell);
+box(0,4.28,-12.63,21.6,.046,.065,blueLED,endShell);
+box(0,7.84,-12.64,21.6,.055,.085,lightLED,endShell);
+for(let x of [-8.9,8.9]){
+ box(x,3.92,-12.23,.20,.24,.24,railMat,endShell);
+ box(x,3.99,-12.02,1.65,.095,.12,lightLED,endShell);
+}
 for(let z of [-8.7,8.7]){box(0,.15,z,8.8,.30,.15,trimMat);box(0,.32,z,8.8,.04,.04,blueLED);}
 // LED panel with original branding
 // Only decorative surfaces change. The green playing mat, white lines, net,
@@ -151,19 +254,28 @@ function paintVenueSign(){
  sx.fillStyle='#bed9e1';sx.font='24px Arial';sx.fillText(t?'ONLYBADMINTON ARENA   •   LOCAL CIRCUIT':'CENTRE COURT   •   EVERY RALLY. EVERY RIVAL.',512,125);
 }
 paintVenueSign();
-const tex=new THREE.CanvasTexture(sign);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=crispAnisotropy;mesh(new THREE.PlaneGeometry(10.5,1.64),new THREE.MeshBasicMaterial({map:tex}),0,3.8,-12.13);
+const tex=new THREE.CanvasTexture(sign);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=crispAnisotropy;box(0,4.58,-12.61,10.8,1.12,.17,trimMat,endShell);mesh(new THREE.PlaneGeometry(10.5,1.06),new THREE.MeshBasicMaterial({map:tex}),0,4.58,-12.49,endShell);
 let boardContext=null,boardTexture=null,boardMesh=null,boardKey='';
-if(renderer){const board=document.createElement('canvas');board.width=768;board.height=216;boardContext=board.getContext('2d');boardTexture=new THREE.CanvasTexture(board);boardTexture.colorSpace=THREE.SRGBColorSpace;boardTexture.anisotropy=crispAnisotropy;boardMesh=mesh(new THREE.PlaneGeometry(6,1.69),new THREE.MeshBasicMaterial({map:boardTexture}),0,5.78,-12.10);}
+if(renderer){const board=document.createElement('canvas');board.width=768;board.height=216;boardContext=board.getContext('2d');boardTexture=new THREE.CanvasTexture(board);boardTexture.colorSpace=THREE.SRGBColorSpace;boardTexture.anisotropy=crispAnisotropy;box(0,5.98,-12.61,6.34,1.55,.20,trimMat,endShell);boardMesh=mesh(new THREE.PlaneGeometry(6,1.36),new THREE.MeshBasicMaterial({map:boardTexture}),0,5.98,-12.47,endShell);}
 function paintArenaBoard(){if(!boardContext)return;const k=activeVenue+'-'+(mode==='practice'?[practiceReturns,practiceFeeds]:points).join('-')+'-'+gameNumber+'-'+mode;if(k===boardKey)return;boardKey=k;
  const c=boardContext;c.fillStyle='#091c28';c.fillRect(0,0,768,216);c.fillStyle=venueTheme?.accent||'#7af4bf';c.fillRect(0,0,768,5);c.fillStyle='#3c646e';c.fillRect(368,47,4,130);c.font='800 29px Arial';c.textAlign='center';c.fillStyle='#c6e8df';c.fillText(mode==='practice'?'TRAINING':(venueTheme?.city.toUpperCase()||'CENTRE COURT')+'  /  GAME '+gameNumber,384,34);c.font='800 24px Arial';c.fillStyle='#bff781';c.fillText(mode==='practice'?'RETURNS':'HOME',194,68);c.fillStyle='#f6a988';c.fillText(mode==='practice'?'FEEDS':'AWAY',574,68);c.fillStyle='#f7fbff';c.font='900 104px Arial';c.fillText(mode==='practice'?practiceReturns:points[0],194,173);c.fillText(mode==='practice'?practiceFeeds:points[1],574,173);boardTexture.needsUpdate=true;
 }
 
-// Fine woven mesh: transparent, correctly scaled cord spacing and no bulky
-// centimetre-thick bars. The visual tape stays at the physics net height.
-if(renderer){const c=document.createElement('canvas');c.width=2048;c.height=256;const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.strokeStyle='#8fa6acb5';g.lineWidth=1.55;g.beginPath();for(let i=0;i<=256;i++){let x=i*8;g.moveTo(x,0);g.lineTo(x,256);}for(let i=0;i<=32;i++){let y=i*8;g.moveTo(0,y);g.lineTo(2048,y);}g.stroke();const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=crispAnisotropy;const netMaterial=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,side:THREE.DoubleSide});mesh(new THREE.PlaneGeometry(6.22,.76),netMaterial,0,1.095,0);}
-box(0,1.53,0,6.28,.052,.034,M.white);
+// Original woven cord surface, stitched fabric tape and powder-coated
+// tournament posts. Existing net, tape and post dimensions are unchanged.
+function equipmentTexture(c){const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=crispAnisotropy;return t;}
+const ed=equipmentDimensions;
+if(renderer){const t=equipmentTexture(wovenNetFabric()),netMaterial=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,side:THREE.DoubleSide});netMaterial.name='ArenaWovenNet';mesh(new THREE.PlaneGeometry(ed.netWidth,ed.netHeight),netMaterial,0,ed.netCenterY,0);}
+const tapeMaterial=renderer?new THREE.MeshStandardMaterial({color:0xffffff,map:equipmentTexture(stitchedTapeFabric()),roughness:.79}):M.white;tapeMaterial.name='ArenaStitchedTape';
+box(0,ed.tapeY,0,ed.tapeWidth,ed.tapeHeight,ed.tapeDepth,tapeMaterial);
 for(let x of [-3.10,3.10])box(x,1.10,0,.032,.76,.021,M.net);
-for(let s of [-1,1]){cyl(s*3.19,.8,0,.046,.066,1.6,M.metal);box(s*3.19,.045,0,.42,.09,.55,M.black);}
+const postMaterial=new THREE.MeshStandardMaterial({color:0x324d5b,roughness:.38,metalness:.27});postMaterial.name='ArenaNetPost';
+for(let s of [-1,1]){const x=s*ed.postX;cyl(x,.8,0,ed.postTopRadius,ed.postBottomRadius,ed.postHeight,postMaterial,scene,16);
+ // Details fit wholly within the established visual post/base envelopes.
+ cyl(x,1.574,0,.046,.048,.035,M.metal,scene,16);cyl(x,.105,0,.064,.0659,.032,M.metal,scene,16);
+ box(x,.023,0,.42,.046,.55,M.black);box(x,.062,0,.40,.032,.53,M.rim);box(x,.083,0,.37,.014,.49,M.black);
+ for(const z of [-.17,.17])for(const dx of [-.13,.13])cyl(x+dx,.086, z,.012,.012,.007,M.metal,scene,8);
+}
 const shadowMat=new THREE.MeshBasicMaterial({color:0x0a1a1f,transparent:true,opacity:.40,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
 if(renderer){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,1,32,32,31);r.addColorStop(0,'#000000cc');r.addColorStop(.55,'#00000088');r.addColorStop(1,'#00000000');g.fillStyle=r;g.fillRect(0,0,64,64);shadowMat.map=new THREE.CanvasTexture(c);shadowMat.color.setHex(0xffffff);shadowMat.opacity=.85;}
 
@@ -200,8 +312,16 @@ if(renderer){
   const panel=mesh(new THREE.PlaneGeometry(14.0,.64),bm,4.49*side,.40,0);panel.rotation.y=-side*Math.PI/2;
  }
  mesh(new THREE.PlaneGeometry(8.5,.64),bm,0,.48,-8.77);
+ for(const s of [-1,1])mesh(new THREE.PlaneGeometry(4.1,.57),bm,s*6.75,.40,-8.87,endShell);
  const steel=mat(0x35434c,.62),roof=mat(0x4e5e66,.94);
  box(0,9.3,0,22,.20,27,roof,roofShell);box(0,8.3,12.15,22,2.15,.28,roof,roofShell);
+ for(let z=-12;z<13;z+=1.35)box(0,9.14,z,21.8,.11,.09,steel,roofShell);
+ for(const side of [-1,1]){
+  box(side*8.55,8.30,0,1.35,.16,25,steel,roofShell);
+  box(side*8.0,8.67,0,.055,.055,25,railMat,roofShell);
+  box(side*8.55,8.17,0,.09,.05,25,blueLED,roofShell);
+  for(let z=-11;z<=11;z+=2.4)box(side*8.0,8.49,z,.045,.39,.045,railMat,roofShell);
+ }
  for(const side of [-1,1]){box(side*6,8.8,0,.16,.21,25,steel,roofShell);box(side*1.9,8.8,0,.13,.18,25,steel,roofShell);}
  for(let z=-10;z<=10;z+=4){box(0,8.4,z,20,.17,.19,steel,roofShell);for(const side of [-1,1]){box(side*3.5,8.21,z,2.2,.065,.48,lightLED,roofShell);box(side*8.75,5.8,z,.14,5.0,.14,steel,sideShells[side>0?1:0]);segment(roofShell,v(side*8.7,8.42,z),v(side*5.4,9.05,z),.045,.045,steel);segment(roofShell,v(side*5.4,9.05,z),v(side*1.85,8.42,z),.045,.045,steel);}}
 
@@ -228,7 +348,7 @@ batchStatic(scene);
 // markers retain their exact original materials and physical behavior.
 const venueMaterials=new Map();
 if(renderer&&!new URLSearchParams(location.search).has('legacyLighting')){
- scene.traverse(o=>{if(!o.isMesh||!o.material?.isMeshStandardMaterial)return;const src=o.material;let dst=venueMaterials.get(src);if(!dst){dst=new THREE.MeshLambertMaterial({name:src.name,color:src.color.clone(),map:src.map,vertexColors:src.vertexColors,side:src.side,transparent:src.transparent,opacity:src.opacity,depthWrite:src.depthWrite,alphaTest:src.alphaTest,fog:src.fog});venueMaterials.set(src,dst);}o.material=dst;});
+ scene.traverse(o=>{if(!o.isMesh||!o.material?.isMeshStandardMaterial)return;const src=o.material;if(premiumSurfaceMaterials.has(src)){o.receiveShadow=true;return;}let dst=venueMaterials.get(src);if(!dst){dst=new THREE.MeshLambertMaterial({name:src.name,color:src.color.clone(),map:src.map,vertexColors:src.vertexColors,side:src.side,transparent:src.transparent,opacity:src.opacity,depthWrite:src.depthWrite,alphaTest:src.alphaTest,fog:src.fog});venueMaterials.set(src,dst);}o.material=dst;});
 }
 // Reuse material instances already assigned to the batched meshes. No extra
 // meshes, textures, draw calls, lights or shaders are created for a city.
@@ -413,9 +533,13 @@ function player(shirt,skin,side){
  const thumbCurve=new THREE.CatmullRomCurve3([v(.028,.017,.016),v(.033,.040,.002),v(.024,.057,-.012),v(.009,.066,-.027)]);
  mesh(new THREE.TubeGeometry(thumbCurve,9,.011,8,false),skin,0,0,0,grip);sphere(.009,.066,-.027,.011,skin,grip);
  batchStatic(grip);
- const ring=mesh(new THREE.TorusGeometry(.14,.015,8,42),racketMaterial,0,.63,0,racket);ring.scale.y=1.27;
- for(let a=-4;a<=4;a++){let x=a*.026;let ry=.168*Math.sqrt(1-(x/.14)**2);box(x,.63,0,.005,2*ry,.005,M.white,racket);}
- for(let a=-5;a<=5;a++){let y=a*.028;let rx=.132*Math.sqrt(1-(y/.178)**2);box(0,.63+y,0,2*rx,.005,.005,M.white,racket);}
+ racketMaterial.roughness=.34;racketMaterial.metalness=.26;
+ const ring=mesh(new THREE.TorusGeometry(ed.racketHeadRadius,ed.racketHeadTube,8,42),racketMaterial,0,ed.racketHeadY,0,racket);ring.scale.y=ed.racketHeadStretch;
+ // Fine string bed inside the original frame; racket handle and contact
+ // datum are unchanged, including the native hand grip radius.
+ const strings=racketStringLayout(),d=strings.thickness;
+ for(const q of strings.vertical)box(q.x,q.y,0,d,q.length,d,M.white,racket);
+ for(const q of strings.horizontal)box(q.x,q.y,0,q.length,d,d,M.white,racket);
  batchStatic(racket);
  const shadow=flatDisc(.48,shadowMat);shadow.scale.set(1.18,.85,1);
  return {root,body,headPivot,arms,legs,racket,shoeMaterial,racketMaterial,sleeveMaterial:sleeveMat,panelMaterial:panelMat,shadow,side,stroke:'ready',strokeDuration:0,swingAge:0,x:0,z:side*3.45,vx:0,vz:0,swing:0,walk:0,face:side===1?0:Math.PI};
@@ -425,19 +549,15 @@ human.label='YOU';cpu.label='RIVAL 1';partner.label='PARTNER';cpu2.label='RIVAL 
 partner.root.visible=partner.shadow.visible=cpu2.root.visible=cpu2.shadow.visible=false;
 function nameTag(p,label){if(!renderer)return;const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 29px Arial';g.fillStyle='#e5ecec';g.strokeStyle='#08121b';g.lineWidth=5;g.textAlign='center';g.textBaseline='middle';g.strokeText(label,128,32);g.fillText(label,128,32);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));sp.scale.set(.65,.163,1);sp.position.y=2.05;p.root.add(sp);p.nameTag=sp;}
 for(const p of players)nameTag(p,p.label);
-const shuttle=new THREE.Group();shuttle.scale.setScalar(.56);scene.add(shuttle);
-// Individually shaped, overlapped feather blades and pale quills. The visible
-// bird is modestly enlarged for a moving game, but the authoritative center,
-// drag, contact and landing are untouched. One feather mesh + batched quills.
-const cap=sphere(0,.024,0,.041,M.cork,shuttle);cap.scale.y=.97;
-const featherPositions=[],featherColors=[],featherIndices=[];const featherColor=new THREE.Color();
-for(let j=0;j<16;j++){
- const a=j/16*Math.PI*2,k=featherPositions.length/3;for(const [r,y,width]of [[.030,-.015,.085],[.074,-.112,.171],[.113,-.184,.185]])for(const sign of [-1,1]){const ang=a+sign*width;featherPositions.push(r*Math.cos(ang),y+(r>.10?.003*sign:0),r*Math.sin(ang));featherColor.setHex(j%2?0xf8f8ee:0xfffff7).multiplyScalar(r<.05?.94:1);featherColors.push(featherColor.r,featherColor.g,featherColor.b);}
- for(let t=0;t<2;t++){const n=k+t*2;featherIndices.push(n,n+2,n+1,n+1,n+2,n+3);}
-}
-const featherGeo=new THREE.BufferGeometry();featherGeo.setAttribute('position',new THREE.Float32BufferAttribute(featherPositions,3));featherGeo.setAttribute('color',new THREE.Float32BufferAttribute(featherColors,3));featherGeo.setIndex(featherIndices);featherGeo.computeVertexNormals();
-const featherMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.78,side:THREE.DoubleSide,vertexColors:true});mesh(featherGeo,featherMat,0,0,0,shuttle);
-const quillMat=mat(0xcbd1c6,.86);
+const shuttle=new THREE.Group();shuttle.name='ArenaFeatherShuttle';shuttle.scale.setScalar(ed.shuttleScale);scene.add(shuttle);
+// Original feather vanes and stitched cork skin. The scaled dome's crown
+// exactly preserves the existing grip/pinch datum; the visible feather
+// cone radius, tip y and authoritative shuttle pivot remain unchanged.
+const corkMat=renderer?new THREE.MeshStandardMaterial({color:0xffffff,map:equipmentTexture(corkFabric()),roughness:.86}):M.cork;corkMat.name='ArenaCork';
+const corkGeo=new THREE.LatheGeometry(corkDomeProfile().map(([x,y])=>new THREE.Vector2(x,y)),24);mesh(corkGeo,corkMat,0,0,0,shuttle);
+const blade=featherBladeData(),featherGeo=new THREE.BufferGeometry();featherGeo.setAttribute('position',new THREE.Float32BufferAttribute(blade.position,3));featherGeo.setAttribute('color',new THREE.Float32BufferAttribute(blade.color,3));featherGeo.setAttribute('uv',new THREE.Float32BufferAttribute(blade.uv,2));featherGeo.setIndex(blade.index);featherGeo.computeVertexNormals();
+const featherMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.77,side:THREE.DoubleSide,vertexColors:true,map:renderer?equipmentTexture(featherFabric()):null});featherMat.name='ArenaFeathers';mesh(featherGeo,featherMat,0,0,0,shuttle);
+const quillMat=mat(0xe0ded0,.75);quillMat.name='ArenaQuill';
 for(let j=0;j<16;j++){let a=j/16*Math.PI*2;segment(shuttle,v(.026*Math.cos(a),-.014,.026*Math.sin(a)),v(.108*Math.cos(a),-.185,.108*Math.sin(a)),.003,.004,quillMat);}
 for(const [r,y]of [[.042,-.043],[.060,-.074]]){const tie=mesh(new THREE.TorusGeometry(r,.0031,5,24),M.white,0,y,0,shuttle);tie.rotation.x=Math.PI/2;}
 batchStatic(shuttle);
@@ -1258,7 +1378,7 @@ function advanceSimulation(dt){
  return steps;
 }
 function setSceneDetail(){const low=qualityMode==='low'||(qualityMode==='auto'&&autoLowDetail);
- for(const o of crowdFull)o.visible=!low;for(const o of crowdPerformance)o.visible=low;
+ for(const o of crowdFull)o.visible=!crowdAtlasReady&&!low;for(const o of crowdPerformance)o.visible=!crowdAtlasReady&&low;for(const o of crowdPhoto)o.visible=crowdAtlasReady;
 }
 setSceneDetail();
 function setGraphicsQuality(value){
@@ -1306,14 +1426,23 @@ function recordGaitQA(kind,now){
  const rows=kind==='tick'?gaitQATicks:gaitQARenders;rows.push(a);if(rows.length>5000)rows.shift();
 }
 
-let activeProjectedShadows=false;
-function paintAthleteShadows(now=performance.now(),force=false){if(!groundShadowModule)return;
+let activeProjectedShadows=false,activePhysicalShadows=false,lastPhysicalShadow=-1000,physicalShadowFrame=0;
+function configureArenaCast(pro){pro?.group?.traverse(o=>{if(o.isSkinnedMesh&&!o.material?.transparent)o.castShadow=true;});}
+function updatePhysicalShadows(now,force=false){
+ if(!renderer)return;
+ // Physical skinned-mesh shadows on explicit HIGH; adaptive chooses the
+ // cheaper bone-projection with visible contacts instead of dropping clarity.
+ const enabled=qualityMode==='high'&&!webglContextLost;
+ if(enabled!==activePhysicalShadows){activePhysicalShadows=enabled;renderer.shadowMap.enabled=enabled;force=true;}
+ if(enabled){physicalShadowFrame++;if(force||(now-lastPhysicalShadow>=40&&(smoothed>=32||physicalShadowFrame%2===0))){renderer.shadowMap.needsUpdate=true;lastPhysicalShadow=now;}}
+}
+function paintAthleteShadows(now=performance.now(),force=false){updatePhysicalShadows(now,force);if(!groundShadowModule)return;
  // Dynamic textures cost fill/bandwidth on software or weak GPUs. Keep the
  // original soft blob on Performance mode; Adaptive opts in only after
  // sustained headroom, with hysteresis so shadows never flicker on rallies.
  const enable=qualityMode==='high'||(qualityMode==='auto'&&!autoLowDetail&&renderScale>=.88&&(activeProjectedShadows?smoothed>=34:smoothed>=48));
  if(!enable){if(activeProjectedShadows)for(const p of players)if(p.groundShadow)p.groundShadow.plane.visible=false;activeProjectedShadows=false;shadowMat.opacity=.85;return;}
- if(!activeProjectedShadows){activeProjectedShadows=true;shadowMat.opacity=.32;force=true;}for(const p of players)if(p.groundShadow)groundShadowModule.paintGroundShadow(p.groundShadow,p,now,force);}
+ if(!activeProjectedShadows){activeProjectedShadows=true;force=true;}shadowMat.opacity=activePhysicalShadows?.12:.32;for(const p of players)if(p.groundShadow){p.groundShadow.material.opacity=activePhysicalShadows?.43:1;groundShadowModule.paintGroundShadow(p.groundShadow,p,now,force);}}
 function tick(now){const profStart=profileEnabled?performance.now():0;let raw=(now-last)/1000;last=now;let dt=Math.min(.10,Math.max(0,raw));if(renderer&&!network&&!webglContextLost&&renderer.getContext().isContextLost())pauseForWebglLoss();if(network?.role==='guest')guestTick(dt);else if(!paused){advanceSimulation(dt);if(network?.role==='host'&&performance.now()-lastNetSent>(mode==='doubles'?100:66)){lastNetSent=performance.now();network.sendSnapshot?.(arenaSnapshot());}}const profSim=profileEnabled?performance.now():0;updateCamera(dt);paintMotionHud(now);const charge=activeCharge||keyboardCharge||(mouseGesture&&!mouseGesture.dragged?mouseGesture:null);if(charge&&!paused&&['flight','ready'].includes(phase)){const power=chargePower(performance.now()-charge.started,false);paintPower(power);paintChargeGauge(power);}else paintChargeGauge(null);const profCamera=profileEnabled?performance.now():0;if(renderer){adaptGraphics(raw);paintTrail();paintAthleteShadows(now);renderer.render(scene,camera);if(!network&&webglRecovery==='restoring'&&!renderer.getContext().isContextLost()){webglRecovery='ready';paintWebglRecovery();}if(gaitQAEnabled)recordGaitQA('render',performance.now());}else drawSoftware();if(profileEnabled){frameProfiles.push({frame:raw*1000,simulation:profSim-profStart,camera:profCamera-profSim,render:performance.now()-profCamera,calls:renderer?.info.render.calls??0,triangles:renderer?.info.render.triangles??0,scale:renderScale});if(frameProfiles.length>480)frameProfiles.shift();}smoothed=smoothed*.96+Math.min(120,1/Math.max(raw,.001))*.04;requestAnimationFrame(tick);}let fpsInterval=setInterval(()=>{$('fps').textContent=Math.round(smoothed)+' FPS'+(renderer?' • '+Math.round(renderScale*100)+'% RES':' • COMPAT')},1000);
 // The renderer itself reinitializes Three.js resources after a context restore.
 // Offline gameplay must not award invisible points while the GPU is unavailable.
@@ -1610,10 +1739,10 @@ async function switchAthleteModel(model,{initial=false}={}){
  proModelStatus='loading';if(!initial)arenaEmit('modelReady',{status:'loading'});
  try{
   if(!humanVariants[model]){
-   const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=51');
+   const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=52');
    const template=await loadFemaleAthlete(maleAthleteTemplate.sportsMotion);configureAthleteTemplate(template);
    // Construct once. Other players and all physical proxy transforms remain untouched.
-   humanVariants[model]=makeVariantAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');
+   humanVariants[model]=makeVariantAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');configureArenaCast(humanVariants[model]);
   }
   const old=human.pro,next=humanVariants[model];
   if(old!==next){human.root.remove(old.group,old.racket);human.root.add(next.group,next.racket);human.pro=next;}
@@ -1642,6 +1771,7 @@ function umpireProfile(){
  return {position:position.toArray(),forward:forward.toArray(),towardCourt:forward.dot(toward),camera:camera.position.toArray(),towardCamera:forward.dot(view),rotationY:courtOfficial.rotation.y,geometry,corners,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles};
 }
 const ArenaAPI={version:1,getTimingQA:()=>timingQAEnabled?{last:timingQALast,current:flight&&flight.from===1?{delta:flight.t-flight.plan.t*flight.duration,markerDistance:Math.hypot(human.x-flight.plan.zone.x,human.z-flight.plan.zone.z),eligible:legalLanding(flight)&&inContactWindow(human,flight,shuttle.position,flight.t/flight.duration),duration:flight.duration,planT:flight.plan.t}:null}:null,getUmpireProfile:umpireProfile,setPostureQAStage:stage=>{if(postureQAEnabled)postureQAStage=stage?String(stage):null;},getShotQA:()=>shotQAEnabled?shotQARows.slice():null,resetShotQA:()=>{if(shotQAEnabled){shotQARows.length=0;for(const p of players)p.shotQAActive=false;}},getVenue:venueInfo,getContactQA:()=>new URLSearchParams(location.search).has('contactqa')?players.map((p,slot)=>({slot,label:p.label,impacts:p.pro?.contactQARows?.slice()??[]})):null,getGaitQA:()=>gaitQAEnabled?{ticks:gaitQATicks.slice(),renders:gaitQARenders.slice()}:null,setGaitQAStage:stage=>{if(gaitQAEnabled)gaitQAStage=String(stage);},resetGaitQA:()=>{if(gaitQAEnabled){gaitQAStage='idle';gaitQALastTick=-1;gaitQATicks.length=gaitQARenders.length=0;}},getGroundShadowProfile:()=>profileEnabled?players.map(p=>({visible:!!p.groundShadow?.plane.visible,stats:p.groundShadow?.stats??null})):null,drawLiteDiagnostic:()=>{if(profileEnabled&&!renderer){drawSoftware();return true;}return false;},getCameraProfile:()=>{if(!profileEnabled)return null;const rect=stage.getBoundingClientRect(),proj=o=>{const p=o.project(camera);return [(rect.left+(p.x+1)*rect.width/2)/innerWidth,(rect.top+(1-p.y)*rect.height/2)/innerHeight,p.z];};return {viewport:[innerWidth,innerHeight],stage:[rect.left,rect.top,rect.width,rect.height],mode:cameraMode,actionOrbit,position:camera.position.toArray(),look:cameraLook.toArray(),fov:camera.fov,compactMarkerPitch,head:human.pro?proj(human.pro.bones.Head.getWorldPosition(v())):null,feet:human.pro?['LeftFoot','RightFoot'].map(n=>proj(human.pro.bones[n].getWorldPosition(v()))):null,net:proj(v(0,1.53,0)),shuttle:proj(shuttle.position.clone()),shuttleWorld:shuttle.position.toArray(),marker:marker.visible?proj(marker.position.clone()):null,markerGround:marker.visible?[-1,1].flatMap(x=>[-1,1].map(z=>proj(v(marker.position.x+x*HIT_ZONE_RADIUS,.055,marker.position.z+z*HIT_ZONE_RADIUS)))):null,markerRetreat:markerCameraRetreat,markerState:markerFeedbackState,nearCorners:[proj(v(-3.05,0,6.7)),proj(v(3.05,0,6.7))]};},getRenderProfile:()=>profileEnabled?frameProfiles.slice():null,resetRenderProfile:()=>{if(profileEnabled)frameProfiles.length=0;},getTutorial:()=>guidedLesson?{step:guidedLesson.step,distance:guidedLesson.distance,returns:practiceReturns}:null,getGraphics:()=>({mode:qualityMode,scale:renderScale,webgl:!!renderer,modelStatus:proModelStatus,cameraZoom,trailPoints:shuttleTrail.length,fallbackReason:renderer?null:useLite?'selected':'unavailable',nativeDpr:window.devicePixelRatio||1,maxScale:deviceScale,clarityFloor:autoClarityFloor(),backingWidth:canvas.width,backingHeight:canvas.height,cssWidth:stage.clientWidth,cssHeight:stage.clientHeight,detail:qualityMode==='low'||autoLowDetail&&qualityMode==='auto'?'performance':'full'}),setGraphicsQuality,startMatch:startExternalMatch,on(name,fn){if(typeof fn!=='function')return()=>{};if(!arenaListeners.has(name))arenaListeners.set(name,new Set());arenaListeners.get(name).add(fn);return()=>arenaListeners.get(name)?.delete(fn);},getStats:arenaStats,getVisualStats:()=>players.map(p=>p.pro?{label:p.label,head:p.pro.bones.Head.getWorldPosition(v()).toArray(),hips:p.pro.bones.Hips.getWorldPosition(v()).toArray(),shoulder:p.pro.bones.RightUpperArm.getWorldPosition(v()).toArray(),legRoots:['LeftUpperLeg','RightUpperLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),knees:['LeftLowerLeg','RightLowerLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),hands:['LeftHand','RightHand'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),elbows:['LeftLowerArm','RightLowerArm'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),feet:['LeftFoot','RightFoot'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),footTargets:p.footTargets?.map(f=>f?{swing:f.swing,position:[f.position.x,f.position.y,f.position.z]}:null)??null,racket:p.pro.racket.localToWorld(v(0,.63,0)).toArray(),contact:p.contactPos?.toArray()??null,stroke:p.stroke,swing:p.swing,swingAge:p.swingAge,swingMode:p.swingMode,impact:p.pro.impact??null,reach:p.pro.reachVisual??null}:null),getCosmeticCapabilities,getAthleteModel,setAthleteModel:model=>switchAthleteModel(model),getSnapshot:arenaSnapshot,isPaused:()=>paused,getReplayVisual,renderReplayVisual,setCosmetics,drawAvatarPreview,openMenu:menu,connectNetwork,receiveInput,applySnapshot,disconnectNetwork,setNetworkConnected};
+ArenaAPI.getLightingProfile=()=>profileEnabled?{physical:activePhysicalShadows,map:key.shadow.map?[key.shadow.map.width,key.shadow.map.height]:null,casters:players.filter(p=>p.root.visible).reduce((n,p)=>{p.pro?.group?.traverse(o=>{if(o.isSkinnedMesh&&o.castShadow)n++;});return n;},0),courtPBR:M.court.isMeshStandardMaterial,normal:!!M.court.normalMap,projected:activeProjectedShadows,crowdAtlas:crowdAtlasReady,exposure:renderer?.toneMappingExposure??null}:null;
 ArenaAPI.getCourtPresentationQA=()=>profileEnabled?{phase,paused,service:serviceZone.visible?{slot:players.indexOf(serviceActor),zone:[serviceZone.position.x,serviceZone.position.z,serviceZone.scale.x,serviceZone.scale.y],origin:[serviceOrigin.position.x,serviceOrigin.position.z,serviceOrigin.scale.x,serviceOrigin.scale.y],ring:serverRing.position.toArray(),actor:[serviceActor.root.position.x,serviceActor.root.position.z]}:null,landing:landingRing.visible?{...landingOutcome,ring:landingRing.position.toArray(),color:landingRing.material.color.getHexString()}:null,contactMarker:marker.visible,athleteState:$('athleteCue').dataset.state,athleteVisible:!$('athleteCue').hidden,release:lastReleaseCue&&clock<lastReleaseCue.until?{...lastReleaseCue}:null}:null;
 if(typeof window!=='undefined'){window.Arena=ArenaAPI;try{window.dispatchEvent(new CustomEvent('arena-ready',{detail:ArenaAPI}));}catch{}}
 
@@ -1669,8 +1799,8 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 // Full skinned athlete and its motion library must load before WebGL play.
 async function prepareProAthletes(){
  if(!renderer)return;
- try{const {loadProAthlete,makeProAthlete,updateProAthlete}=await import('./assets/pro-athlete.js?v=51');const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;
-  const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++)players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);
+ try{const {loadProAthlete,makeProAthlete,updateProAthlete}=await import('./assets/pro-athlete.js?v=52');const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;
+  const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;let requestedAthlete='male';try{requestedAthlete=localStorage.getItem(ATHLETE_MODEL_KEY)||'male';}catch{}if(requestedAthlete==='female'){const ok=await switchAthleteModel('female',{initial:true});if(!ok){try{localStorage.removeItem(ATHLETE_MODEL_KEY);}catch{}}}
   if(!new URLSearchParams(location.search).has('legacyShadow')){try{groundShadowModule=await import('./assets/player-ground-shadow.js');for(const p of players)p.groundShadow=groundShadowModule.createGroundShadow(THREE,scene);}catch{groundShadowModule=null;}}proModelStatus='ready';applyProAppearance();for(const p of players)if(p.root.visible)animatePlayer(p,0);arenaEmit('modelReady',{status:'ready'});
  }catch(e){proModelStatus='error';for(const p of players){if(p.pro){p.root.remove(p.pro.group,p.pro.racket);p.body.visible=true;p.pro=null;}}console.error('Arena athlete load failed',e);arenaEmit('modelReady',{status:'error'});}
