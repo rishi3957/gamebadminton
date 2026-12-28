@@ -1091,7 +1091,7 @@ function recordGaitQA(kind,now){
  if(!gaitQAEnabled||gaitQAStage==='idle'||!human.pro)return;
  if(kind==='tick'&&gaitQALastTick===simulationTick)return;if(kind==='tick')gaitQALastTick=simulationTick;
  const targets=human.footTargets?.map(f=>f?{swing:f.swing,position:[f.position.x,f.position.y,f.position.z],swingAge:f.swingAge??null,swingDuration:f.swingDuration??null,plantAge:f.plantAge??null}:null)??null;
- const a={tick:simulationTick,time:now,stage:gaitQAStage,phase,root:[human.x,human.z],velocity:[human.vx,human.vz],yaw:human.root.rotation.y,motion:{...human.motion},targets,feet:['LeftFoot','RightFoot'].map(n=>human.pro.bones[n].getWorldPosition(v()).toArray())};
+ const a={tick:simulationTick,time:now,stage:gaitQAStage,phase,root:[human.x,human.z],velocity:[human.vx,human.vz],yaw:human.root.rotation.y,motion:{...human.motion},targets,feet:['LeftFoot','RightFoot'].map(n=>human.pro.bones[n].getWorldPosition(v()).toArray()),reach:human.pro.reachVisual?{name:human.pro.reachVisual.name,progress:human.pro.reachVisual.progress,leadAnchor:human.pro.reachVisual.leadAnchor?.slice()??null}:null};
  const rows=kind==='tick'?gaitQATicks:gaitQARenders;rows.push(a);if(rows.length>5000)rows.shift();
 }
 
