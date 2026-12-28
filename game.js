@@ -1,4 +1,5 @@
 import * as THREE from './three.module.min.js';
+import {stadiumSurfaces,spectatorHeadGeometry,spectatorBodyGeometry} from './assets/venue-surface.js?v=43';
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
@@ -37,7 +38,10 @@ const rimLight=new THREE.DirectionalLight(0xcce7f9,.95);rimLight.position.set(7,
 const led=new THREE.MeshBasicMaterial({color:0xb8ff72}),blueLED=new THREE.MeshBasicMaterial({color:0x249bb3}),lightLED=new THREE.MeshBasicMaterial({color:0xe9fbff});
 const seatColors=[mat(0x264954),mat(0x2a515e),mat(0x305562),mat(0x28434e)];
 const concrete=mat(0x414c50,.93), railMat=mat(0x647c84,.48), trimMat=mat(0x243d47,.60), acoustic=mat(0x344b54,.93), plaster=mat(0x70848a,.91), doorMat=mat(0x2a3e48,.75);
-if(renderer){
+const legacyVenue=new URLSearchParams(location.search).has('legacyVenue');
+if(renderer&&!legacyVenue){
+ const surfaces=stadiumSurfaces();M.court.map=surfaces.court;M.outer.map=surfaces.surround;M.floor.map=surfaces.rubber;concrete.map=surfaces.concrete;plaster.map=surfaces.plaster;acoustic.map=surfaces.acoustic;
+}else if(renderer){
  // Fine, generated court-surface texture; graphics never change court dimensions.
  const c=document.createElement('canvas');c.width=512;c.height=1024;const x=c.getContext('2d');
  const spill=x.createRadialGradient(256,510,24,256,510,620);spill.addColorStop(0,'#d7e2d2');spill.addColorStop(.61,'#c0d0bf');spill.addColorStop(1,'#a5b7a5');x.fillStyle=spill;x.fillRect(0,0,512,1024);
@@ -76,7 +80,7 @@ for(let s of [-1,1]){
    scene.add(seat,back);
   }
   const fans=[];for(let row=0;row<5;row++)for(let n=0;n<23;n++)if(n!==10&&n!==11&&(row*31+n*17+Math.round(s+1)*11)%7!==0)fans.push([row,n]);
-  const heads=new THREE.InstancedMesh(new THREE.SphereGeometry(.102,8,6),mat(0xffffff,.96),fans.length),bodies=new THREE.InstancedMesh(new THREE.SphereGeometry(.17,9,7),mat(0xffffff,.95),fans.length);
+  const heads=new THREE.InstancedMesh((legacyVenue?new THREE.SphereGeometry(.102,8,6):spectatorHeadGeometry(8)),mat(0xffffff,.96),fans.length),bodies=new THREE.InstancedMesh((legacyVenue?new THREE.SphereGeometry(.17,9,7):spectatorBodyGeometry(9)),mat(0xffffff,.95),fans.length);
   const hairCaps=new THREE.InstancedMesh(new THREE.SphereGeometry(.101,8,6),mat(0x352e29,.95),fans.length);
   const legs=new THREE.InstancedMesh(new THREE.CylinderGeometry(.052,.072,.27,6),mat(0x172333,.96),fans.length*2);
   const arms=new THREE.InstancedMesh(new THREE.CylinderGeometry(.038,.051,.24,6),mat(0xffffff,.96),fans.length*2);
@@ -94,7 +98,7 @@ for(let s of [-1,1]){
   });scene.add(heads,bodies,legs,arms,hairCaps);crowdFull.push(heads,bodies,legs,arms,hairCaps);
   // Far spectators are the first geometry to simplify on low/adaptive
   // quality. Preserve jersey colours, silhouettes, seating and all athletes.
-  const lowHeads=new THREE.InstancedMesh(new THREE.SphereGeometry(.102,5,3),heads.material,fans.length),lowBodies=new THREE.InstancedMesh(new THREE.SphereGeometry(.17,6,4),bodies.material,fans.length);
+  const lowHeads=new THREE.InstancedMesh((legacyVenue?new THREE.SphereGeometry(.102,5,3):spectatorHeadGeometry(5)),heads.material,fans.length),lowBodies=new THREE.InstancedMesh((legacyVenue?new THREE.SphereGeometry(.17,6,4):spectatorBodyGeometry(6)),bodies.material,fans.length);
   lowHeads.instanceMatrix=heads.instanceMatrix;lowHeads.instanceColor=heads.instanceColor;
   lowBodies.instanceMatrix=bodies.instanceMatrix;lowBodies.instanceColor=bodies.instanceColor;
   scene.add(lowHeads,lowBodies);crowdPerformance.push(lowHeads,lowBodies);
