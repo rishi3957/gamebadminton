@@ -43,6 +43,6 @@ export function tuneTouchDurationPure(a,b,wanted,min=.52,max=1.50){
  return (lo+hi)*.5;
 }
 export function legalLandingPure(f,mode){const x=Math.abs(f.b.x),z=Math.abs(f.b.z),width=mode==='doubles'?3.05:2.59;if(x>width+.022||z>6.70+.022)return false;
- if(f.serve){const serverX=f.a.x,opposite=(serverX>=0&&f.b.x<0)||(serverX<0&&f.b.x>=0);return opposite&&z>=1.98-.022&&z<=(mode==='doubles'?5.94:6.70)+.022;}
+ if(f.serve){if(f.serviceLegal===false)return false;const serverX=f.a.x,opposite=(serverX>=0&&f.b.x<0)||(serverX<0&&f.b.x>=0);return opposite&&z>=1.98-.022&&z<=(mode==='doubles'?5.94:6.70)+.022;}
  return true;
 }

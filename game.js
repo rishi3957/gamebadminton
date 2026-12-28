@@ -1,6 +1,7 @@
 import * as THREE from './three.module.min.js';
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure} from './server/shuttle-physics.js';
+import {HIT_ZONE_RADIUS,timingQuality,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,isGameWon,planShot} from './server/match-rules.js';
 const $=id=>document.getElementById(id);
 let canvas=$('court'); const stage=$('stage');
 const mobileUI=document.body.classList.contains('mobile-ui');
@@ -277,7 +278,7 @@ function refreshServiceZone(){
  serviceZone.visible=phase==='ready'&&mode!=='practice';if(!serviceZone.visible)return;
  const serving=network?.role==='guest'?players[guestMapping(network.localSlot).indexOf(guestServerSlot)]:serverActor();
  if(!serving){serviceZone.visible=false;return;}const w=mode==='doubles'?3.05:2.59,max=mode==='doubles'?5.94:6.70;
- serviceZone.position.set(-Math.sign(serving.x||serving.side)*w/2,.047,-serving.side*(1.98+max)/2);serviceZone.scale.set(w,max-1.98,1);
+ serviceZone.position.set(-serviceSign(serving.side,points[server])*w/2,.047,-serving.side*(1.98+max)/2);serviceZone.scale.set(w,max-1.98,1);
 }
 let sprintLeft=0,sprintCooldown=0,splitLeft=0,splitCooldown=0,networkConnected=true;
 let points=[0,0],target=7,difficulty=0,assist=true,server=0,phase='menu',paused=false,flight=null,clock=0,pointTimer=0,rally=0,best=0,longest=0,queued=null,queueTime=0,aiHitAt=.83,aiMiss=false,manualUntil=0,moveKeys=new Set(),totalHits=0;
@@ -337,8 +338,7 @@ function finishPoint(winner,reason){
  if(phase!=='flight')return;clearMovement();longest=Math.max(longest,rally);flight=null;queued=null;marker.visible=markerFill.visible=false;phase='point';pointTimer=1.25;
  if(mode==='practice'){if(winner===0){practiceReturns++;drillStreak++;drillBest=Math.max(drillBest,drillStreak);}else{drillFaults++;drillStreak=0;}document.querySelectorAll('.shot,.touch-shot').forEach(b=>b.classList.remove('chosen'));message(winner===0?'DRILL • successful return':'DRILL • next feed');hud('PRACTICE','Returns '+practiceReturns+' / '+practiceFeeds);server=1;score();arenaEmit('drillUpdate',arenaStats());return;}
  if(mode==='doubles'&&winner===server)rightServer[winner]=other(rightServer[winner],winner);points[winner]++;server=winner;score();arenaEmit('point',arenaStats());document.querySelectorAll('.shot,.touch-shot').forEach(b=>b.classList.remove('chosen'));message((winner===0?'YOUR POINT':'RIVAL POINT')+'  •  '+reason);hud('POINT COMPLETE',points[0]+' – '+points[1]);meter('POINT COMPLETE',shotPower,null,'Prepare for the next serve');$('serve').disabled=true;
- let cap=target===21?30:target+4;
- if((points[winner]>=target&&points[winner]-points[1-winner]>=2)||points[winner]>=cap){
+ if(isGameWon(points,winner,target)){
   gameScores.push([...points]);gamesWon[winner]++;score();if(gamesWon[winner]>=Math.floor(gamesMax/2)+1){phase='ending';pointTimer=1.6;}
   else{phase='nextgame';pointTimer=2.3;message('GAME '+gameNumber+' COMPLETE • '+points[0]+'–'+points[1]);hud('NEXT GAME',gamesWon[0]+' – '+gamesWon[1]);}
  }else if(target===21&&!intervalTaken&&points[winner]===11){
@@ -371,32 +371,9 @@ function netCollision(f,t){if(f.crossedNet)return false;const cross=f.netCross||
 function chargePower(ms){const ceiling=stamina>=60?1:.56+.44*stamina/60;if(ms<82)return Math.min(.58,ceiling);const rate=650+(100-stamina)*3.2;return clamp((ms-65)/rate,.06,ceiling);}
 function powerZone(power){return power<.35?'LOW POWER':power>.80?'OVERCHARGED':power>=.54&&power<=.76?'PERFECT POWER':'OPTIMAL';}
 function meter(grade,power,height,hint){$('shotGrade').textContent=grade;$('heightLabel').textContent=height==null?'Contact —':'Contact '+height.toFixed(2)+'m';$('powerFill').style.width=Math.round(power*100)+'%';$('meterHint').textContent=hint;}
-function qualityFor(t,dist){return clamp(1-Math.max(0,Math.abs(t-.68)-.14)*1.3-Math.max(0,dist-.58)*.22,0.2,1);}
-// Predict a reachable interception, not merely the landing spot. Each bot starts
-// reacting after its skill-dependent reaction time and runs at a bounded speed.
-const HIT_ZONE_RADIUS=.60;
-function zoneFor(c,actor){const width=mode==='doubles'?3:2.75;return {x:clamp(c.x,-width,width),z:actor.side*clamp(Math.abs(c.z)+.13,.85,6.55)};}
-function atMarker(actor,f){return Math.hypot(actor.x-f.plan.zone.x,actor.z-f.plan.zone.z)<=HIT_ZONE_RADIUS;}
-function inContactWindow(actor,f,ball,t){
- const remote=remoteControls.get(players.indexOf(actor)),manual=controlledActor(actor);
- const maxY=manual?((actor===human?jumpLeft>0:remote?.jumpUntil>clock)?3.7:3.1):skillFor(actor).contact;
- const delta=(t-f.plan.t)*f.duration,early=manual?.16:.09,late=manual?.24:.15;
- return atMarker(actor,f)&&delta>=-early&&delta<=late&&ball.z*actor.side>.48&&ball.y>.42&&ball.y<=maxY&&Math.hypot(actor.x-ball.x,actor.z-ball.z)<=1.24;
-}
-function interceptPlan(actor,f){
- const cfg=skillFor(actor);let best=null;
- for(let t=Math.max(controlledActor(actor)?.55:.40,(f.t||0)/f.duration+.015);t<=.94;t+=.02){const c=sample(f,t),seconds=t*f.duration;
-  if(c.z*actor.side<.82||c.y<.48||c.y>cfg.contact||Math.abs(c.x)>3.15)continue;
-  const zone=zoneFor(c,actor),d=Math.hypot(actor.x-zone.x,actor.z-zone.z);
-  const reaction=(f.t||0)>0?0:actor===human?([0,.07,.19,.24][difficulty]||0):cfg.reaction;
-  const slack=Math.max(0,seconds-(f.t||0)-reaction)*cfg.speed+HIT_ZONE_RADIUS*.8-d;
-  // Favor the earliest reachable contact rather than a shot from a distant landing marker.
-  const cost=t*1.65 + Math.max(0,-slack)*4.5 - Math.min(2.9,c.y)*.105 + d*.06;
-  if(!best||cost<best.cost)best={t,c,zone,slack,cost};
- }
- if(best)return best;
- const c=sample(f,.86);return {t:.86,c,zone:zoneFor(c,actor),slack:-10,cost:10+Math.hypot(actor.x-c.x,actor.z-c.z)};
-}
+const qualityFor=timingQuality,atMarker=atContactMarker;
+function inContactWindow(actor,f,ball,t){const remote=remoteControls.get(players.indexOf(actor)),manual=controlledActor(actor);const maxY=manual?((actor===human?jumpLeft>0:remote?.jumpUntil>clock)?3.7:3.1):skillFor(actor).contact;return contactEligible(actor,f,ball,t,{manual,maxY});}
+function interceptPlan(actor,f){const cfg=skillFor(actor);return planInterception(actor,f,{mode,cfg,manual:controlledActor(actor),reaction:actor===human?([0,.07,.19,.24][difficulty]||0):cfg.reaction});}
 function assignReceiver(f){
  const receiving=1-f.from,available=mode==='doubles'?team(receiving):[receiving===0?human:cpu];
  const ranked=available.map(p=>({p,plan:interceptPlan(p,f)})).sort((a,b)=>a.plan.cost-b.plan.cost);
@@ -472,44 +449,16 @@ function launch(from,shot,serve=false,hitter=null,quality=1,power=.58,tactical=n
  let aim=(gameRandom()>.5?1:-1);
  if(remote){const directed=remote.x*side;aim=directed<-.24?-1:directed>.24?1:technique==='backhand'?-side:technique==='forehand'?side:opponent.x>0?-1:1;}
  if(p===human){const aimX=(joyX+(moveKeys.has('right')?1:0)-(moveKeys.has('left')?1:0))*Math.cos(actualYaw)+(joyZ+(moveKeys.has('down')?1:0)-(moveKeys.has('up')?1:0))*Math.sin(actualYaw);if(aimX<-.24)aim=-1;else if(aimX>.24)aim=1;else if(strokeAim)aim=strokeAim;else aim=opponent.x>0?-1:1;strokeAim=0;}
- let tx=0,tz=0,duration=0;
- const choose=(a,b)=>a+gameRandom()*(b-a);
- if(serve){const short=shot==='drop';tx=(start.x>=0?-1:1)*choose(.65,1.45);tz=-side*(short?choose(2.28,2.85):choose(4.85,5.65));duration=short?1.20:1.82;}
- else if(shot==='smash'){tx=aim*choose(1.38,2.02);tz=-side*choose(3.05,4.85);duration=controlledActor(p)?((p===human?jumpLeft>0:remote?.jumpUntil>clock)?.60:.70):[.95,.86,.78,.70][difficulty];}
- else if(shot==='drop'){tx=aim*choose(.55,1.75);tz=-side*choose(1.35,2.5);duration=1.18;}
- else if(shot==='net'){tx=aim*choose(.3,1.35);tz=-side*choose(.78,1.55);duration=1.10+Math.max(0,Math.abs(start.z)-2.0)*.03;}
- else if(shot==='drive'){tx=aim*choose(1.05,1.95);tz=-side*choose(3.7,5.4);duration=.94;}
- else {tx=aim*choose(.65,1.9);tz=-side*choose(5.1,5.75);duration=1.84;}
- if(tactical){tx=tactical.x;tz=tactical.z;duration=tactical.duration;}else if(mode==='doubles'&&!serve)tx*=1.22;
- if(stroke==='forehand'&&power<.70&&start.y>1.2){tz*=.82;duration*=.92;}if(stroke==='backhand'){tz*=power<.70?.82:.94;duration*=1.04;}
- if(stroke==='backhandSmash'){duration*=1.14;tz*=.94;}
- if(stroke==='backhandDrop'){duration*=1.07;tx*=.91;}
- if(stroke==='net'||stroke==='lungeNet'||stroke==='diveNet'){tz=-side*Math.min(Math.abs(tz),1.55);}
- // Aim for a tight touch shot when the position allows it. Mistimed or
- // over/undercharged returns alter this setup and can still hit net/out.
- if(!serve&&!tactical&&(shot==='drop'||shot==='net')&&(shot==='drop'||Math.abs(start.z)<3.0)){
-  const ideal=shot==='net'?1.64:1.78,desired=ideal+clamp(viewTilt*.04,-.09,.16);
-  duration=tuneTouchDuration(start,v(tx,.035,tz),desired,shot==='net'?.47:.55,shot==='net'?1.20:1.45);
- }
-
-
- // Timing, charge, stamina and reach affect depth and directional error.
- // Lower contact on a smash produces a flatter downward shot and may hit the tape.
- if(controlledActor(p)){
-   const q=serve?1:quality,hard=serve?0:power-.58,over=serve?0:Math.max(0,power-.8),sweet=!serve&&power>=.54&&power<=.76,error=serve?0:(1-q)*(sweet?.69:1)+over*1.50;
-   tx+=aim*(hard*.78+error*.92);tz-=side*(hard*(['drop','net'].includes(shot)?1.5:3.45)+error*.84);
-   duration*=1-hard*.24;
-   if(!serve){duration*=1-error*.14;if(shot==='smash'&&sweet)duration*=.94;const cost=(shot==='smash'?7:shot==='drive'?4:2)*(1+Math.max(0,hard)*.5+(over>0?.30:0));if(remote)remote.energy=clamp(remote.energy-cost,0,100);else setStamina(stamina-cost);if((remote?remote.energy:stamina)<22){duration*=1.07;tz+=side*.55;}}
-
- }
- if(mode==='practice'&&from===1)duration*=1.14;
- const intended=v(tx,.035,tz),velocity=trajectory(start,intended,duration),b=velocity.landing;
+ const planned=planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled:controlledActor(p),jumping:p===human?jumpLeft>0:remote?.jumpUntil>clock,energy:remote?remote.energy:stamina,difficulty,mode,from,viewTilt:p===human?viewTilt:0,random:gameRandom});
+ const velocity={...planned.velocity,landing:v(planned.velocity.landing.x,planned.velocity.landing.y,planned.velocity.landing.z)},duration=planned.duration,b=velocity.landing;
+ if(controlledActor(p)&&!serve){if(remote)remote.energy=planned.nextEnergy;else setStamina(planned.nextEnergy);}
+ const serviceLegal=!serve||mode==='practice'||servicePositionLegal(p,points[from],mode);
 
  if(!serve){rally++;if(p===human){totalHits++;}if(p===partner)partnerHits++;if(remote)remote.hits++;}
  if(mode==='practice'&&from===1&&serve)practiceFeeds++;
  if(controlledActor(p)&&shot==='smash'&&!serve){const speed=Math.round(3.6*Math.hypot(velocity.vx,velocity.vz,velocity.vy));if(remote)remote.topSmash=Math.max(remote.topSmash,speed);else best=Math.max(best,speed);}
  beginStroke(p,stroke,start);
- flight={a:start,b,...velocity,duration,t:0,from,shot,serve,receiver:null,crossedNet:false,sender:p};
+ flight={a:start,b,...velocity,duration,t:0,from,shot,serve,serviceLegal,receiver:null,crossedNet:false,sender:p};
 
  assignReceiver(flight);if(mode==='doubles')flight.sendBase=pairBase(from,shot!=='clear');phase='flight';shuttle.position.copy(start);
  if(mode==='doubles')setFormation(from===0?(shot==='clear'?'SIDE BY SIDE':'FRONT / BACK'):(shot==='clear'?'ATTACK ROTATION':'DEFENSIVE COVER'));
@@ -536,9 +485,7 @@ function tryHumanHit(){if(!flight||flight.from!==1||!queued)return false;
  let action=queuedTechnique||type;
  if(action==='smash'&&jumpLeft>0)action='jumpSmash';if(action==='drop'&&Math.abs(ball.z)<2.3)action='net';
  launch(0,type,false,null,q,shotPower,null,action);return true;}
-function drive(p,x,z,dt,speed){let dx=x-p.x,dz=z-p.z,dist=Math.hypot(dx,dz);const k=dist?Math.min(1,dt*speed/dist):0;let ox=p.x,oz=p.z;
- p.x=clamp(p.x+dx*k,mode==='doubles'?-3.0:-2.75,mode==='doubles'?3.0:2.75);p.z=p.side>0?clamp(p.z+dz*k,.85,6.55):clamp(p.z+dz*k,-6.55,-.85);p.vx=(p.x-ox)/Math.max(dt,.001);p.vz=(p.z-oz)/Math.max(dt,.001);
-}
+function drive(p,x,z,dt,speed){moveActor(p,x,z,dt,speed,mode);}
 // Joint-specific procedural keyframes: shoulder X/Z, shoulder twist, elbow
 // flex, wrist turn, torso twist/lean, off-hand and knee compression.
 // The swing starts at contact, following a visible wind-up as the bird arrives.

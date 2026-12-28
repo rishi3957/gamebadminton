@@ -36,24 +36,39 @@ export function canonicalEvent(header,input,acceptedTick,authenticatedSlot){
  return Object.freeze(e);
 }
 export class TrustedInputLedger{
- constructor(header){this.header=makeReplayHeader(header);this.events=[];this.lastSeq=new Map();this.rate=new Map();this.lastTick=0;}
+ constructor(header){this.header=makeReplayHeader(header);this.events=[];this.priorEventCount=0;this.totalCount=0;this.lastSeq=new Map();this.rate=new Map();this.lastTick=0;}
  accept(input,acceptedTick,authenticatedSlot){
-  if(this.events.length>=MAX_EVENTS)throw Error('Event limit');
+  if(this.totalCount>=MAX_EVENTS)throw Error('Event limit');
   const e=canonicalEvent(this.header,input,acceptedTick,authenticatedSlot);
   if(e.tick<this.lastTick)throw Error('Out-of-order server tick');
   if(e.seq<=(this.lastSeq.get(e.slot)||0))throw Error('Duplicate or stale slot sequence');
   const bucket=Math.floor(e.tick/60),key=e.slot+':'+bucket;
   const current=this.rate.get(key)||{inputs:0,actions:0};
   if(current.inputs+1>45||current.actions+(e.action?1:0)>12)throw Error('Input rate exceeded');
-  current.inputs++;current.actions+=e.action?1:0;this.rate.set(key,current);this.lastSeq.set(e.slot,e.seq);this.lastTick=e.tick;this.events.push(e);return e;
+  current.inputs++;current.actions+=e.action?1:0;this.rate.set(key,current);this.lastSeq.set(e.slot,e.seq);this.lastTick=e.tick;this.events.push(e);this.totalCount++;return e;
  }
- finalize(endTick){
+ checkpoint(){
+  // The database stores append-only canonical events separately. Counters are
+  // trusted server-side state; restoring them does not re-ingest old inputs.
+  const bucket=Math.floor(this.lastTick/60);
+  return {header:this.header,lastTick:this.lastTick,lastSeq:[...this.lastSeq],rate:[...this.rate].filter(([key])=>Number(key.split(':')[1])>=bucket),eventCount:this.totalCount};
+ }
+ static restore(record){
+  const out=new TrustedInputLedger(record.header);
+  if(!Number.isSafeInteger(record.eventCount)||record.eventCount<0||record.eventCount>MAX_EVENTS||!Number.isSafeInteger(record.lastTick)||record.lastTick<0||record.lastTick>MAX_TICK)throw Error('Invalid trusted ledger checkpoint');
+  out.lastTick=record.lastTick;out.lastSeq=new Map(record.lastSeq);out.rate=new Map(record.rate);out.priorEventCount=record.eventCount;out.totalCount=record.eventCount;return out;
+ }
+ finalize(endTick,eventPrefix=[]){
   if(!Number.isSafeInteger(endTick)||endTick<this.lastTick||endTick>MAX_TICK)throw Error('Invalid end tick');
-  const events=this.events.slice().sort((x,y)=>x.tick-y.tick||x.slot-y.slot||x.seq-y.seq);
+  if(!Array.isArray(eventPrefix)||eventPrefix.length!==this.priorEventCount)throw Error('Missing trusted event prefix');
+  const events=[...eventPrefix,...this.events].sort((x,y)=>x.tick-y.tick||x.slot-y.slot||x.seq-y.seq);
   return Object.freeze({header:this.header,endTick,events:Object.freeze(events)});
  }
 }
-export const canonicalReplayJSON=replay=>JSON.stringify(replay);
+// PostgreSQL JSONB and other serializers can reorder object keys. Canonical
+// bytes must not depend on insertion order. Arrays preserve event order.
+function ordered(value){if(Array.isArray(value))return value.map(ordered);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,ordered(value[k])]));return value;}
+export const canonicalReplayJSON=replay=>JSON.stringify(ordered(replay));
 export async function replayDigest(replay){
  const raw=new TextEncoder().encode(canonicalReplayJSON(replay));
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),b=>b.toString(16).padStart(2,'0')).join('');
