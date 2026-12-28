@@ -457,6 +457,9 @@ const markerBeacon=mesh(new THREE.CylinderGeometry(.026,.092,1.35,8,1,true),new 
 markerBeacon.rotation.x=Math.PI/2;markerBeacon.position.z=.675;
 let markerTimingFraction=0;
 function paintContactTarget(state,remaining){
+ // Pure presentation: contextual accents are driven only by an actual
+ // valid contact cue, not a predicted or fabricated action availability.
+ if(mobileUI){const shots=document.querySelector('.touch-shots'),cue=state==='hit'?(shuttle.position.y<1.8?(Math.abs(human.z)<3?'net':'soft'):'attack'):'none';if(shots.dataset.contactCue!==cue)shots.dataset.contactCue=cue;if(!shots.classList.contains('serve-state'))setText('touchLabel',['soft','net'].includes(cue)?'SOFT NOW':cue==='attack'?'HIT NOW':'SHOTS');}
  const incoming=['move','wait','reach','recover','hit'].includes(state),hit=state==='hit';
  markerFill.material.opacity=hit?.35:incoming?.22:.085;
  marker.material.opacity=hit?1:incoming?.96:.62;
@@ -511,12 +514,12 @@ function hud(t,h){setText('timing',t);setText('help',h||'');}
 function setBackhandMode(on){bhMode=on;$('bhToggle').setAttribute('aria-pressed',String(on));$('bhToggle').textContent=on?'BH ON':'BH MOD';syncTouchLabels();}
 function syncTouchLabels(){
  const serveNow=phase==='ready'&&humanServing()&&!paused;
- $('touchLabel').textContent=serveNow?'CHOOSE SERVE':'SHOTS';document.querySelector('.touch-shots').classList.toggle('serve-state',serveNow);
+ $('touchLabel').textContent=serveNow?'CHOOSE SERVE':'SHOTS';document.querySelector('.touch-shots').classList.toggle('serve-state',serveNow);if(phase!=='flight'||paused)document.querySelector('.touch-shots').dataset.contactCue='none';
  const labels=serveNow?{backhand:['SHORT SERVE','LOW'],forehand:['FLICK SERVE','HIGH'],drop:['SHORT SERVE','LOW'],net:['NET','TOUCH'],drive:['DRIVE','FLAT'],smash:['FLICK SERVE','HIGH']}:{backhand:['BACKHAND','LEFT'],forehand:['FOREHAND','RIGHT'],drop:[bhMode?'BH DROP':'DROP','SLICE'],net:['NET','HAIRPIN'],drive:['DRIVE','FLAT'],smash:[bhMode?'BH SMASH':jumpLeft>0?'JUMP SMASH':'SMASH','POWER']};
  document.querySelectorAll('[data-mobile-shot]').forEach(b=>{let type=b.dataset.mobileShot,label=labels[type];if(label){b.querySelector('strong').textContent=label[0];b.querySelector('small').textContent=label[1];}b.disabled=paused||!['flight','ready','point','nextgame','interval'].includes(phase);});
  $('mobileHelp').textContent=serveNow?'Tap Short or Flick to serve':'Swipe court to look • BH MOD + drop/smash';
 }
-function setStamina(x){stamina=clamp(x,0,100);let n=Math.round(stamina);if(n!==lastStamina){$('stamina').textContent=n+'%';$('energyFill').style.width=n+'%';lastStamina=n;}}
+function setStamina(x){stamina=clamp(x,0,100);let n=Math.round(stamina);if(n!==lastStamina){const label=$('stamina');label.textContent=n+'%';label.dataset.energyZone=n<12?'critical':n<30?'low':'normal';$('energyFill').style.width=n+'%';lastStamina=n;}}
 function score(){refreshServiceZone();paintArenaBoard(); $('receiverLabel').textContent='YOU '+totalHits+' · AI '+partnerHits;$('youName').textContent=mode==='practice'?'RETURNS':mode==='doubles'?'YOUR TEAM':'YOU';$('rivalName').textContent=mode==='practice'?'FEEDS':mode==='doubles'?'RIVAL TEAM':'RIVAL';$('you').textContent=mode==='practice'?practiceReturns:points[0];$('rival').textContent=mode==='practice'?practiceFeeds:points[1];$('modeLabel').textContent=mode==='doubles'?'DOUBLES':mode==='practice'?'PRACTICE':'SINGLES';$('targetLabel').textContent=mode==='practice'?'DRILL':'TO '+target;$('gameLabel').textContent=mode==='practice'?'RETURNS / FEEDS':'G'+gameNumber+' • '+gamesWon[0]+'–'+gamesWon[1];$('skillLabel').textContent=network?'ONLINE':(SKILLS[difficulty]||SKILLS[0]).name;$('serverYou').textContent=server===0?(mode==='doubles'&&serverActor()===partner?'● PARTNER':'● SERVE'):'';$('serverAI').textContent=server===1?'● SERVE':'';$('rally').textContent=rally;$('speed').textContent=best?best+' km/h':'—';$('serve').disabled=!(phase==='ready'&&humanServing()&&!paused);syncTouchLabels();syncSplitFeedback();}
 function setMode(m){mode=m;let d=m==='doubles';partner.root.visible=partner.shadow.visible=cpu2.root.visible=cpu2.shadow.visible=d;cpu.label=d?'RIVAL 1':'RIVAL';setFormation('READY');}
 function resetPositions(){jumpLeft=lungeLeft=diveLeft=sprintLeft=splitLeft=0;strokeAim=0;queuedTechnique=null;human.x=server===0?(points[0]%2===0?.85:-.85):-.4;human.z=server===0?3.5:3.85;cpu.x=server===1?(points[1]%2===0?-.85:.85):.4;cpu.z=server===1?-3.5:-3.85;
