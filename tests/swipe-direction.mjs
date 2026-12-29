@@ -18,10 +18,10 @@ for(const [width,height] of [[320,568],[844,390],[390,844],[960,640],[360,360]])
  for(let px=dead;px<=size;px+=1){const n=swipePower(px,c);assert.ok(n>=prior-1e-12&&n<=cap+1e-12);prior=n;}
  assert.ok(Math.abs(swipePower(Math.max(160,size*.55),c)-cap)<1e-12);
  assert.ok(swipePower(size*.10,c)<swipePower(size*.30,c));
- assert.equal(swipePower(size,{...c,serving:true}),.58);
+ assert.equal(swipePower(size,{...c,serving:true}),1);assert.equal(swipePower(size,{...c,serving:true,fixedServe:true}),.58);
 }
 assert.equal(swipePower(90,{width:390,height:844}),swipePower(90,{width:844,height:390}));
-console.log('Viewport-scaled dead zone, directional hysteresis, distance-only monotonic intensity, stamina cap and fixed serves PASS');
+console.log('Viewport-scaled dead zone, directional hysteresis, distance-only monotonic intensity, stamina cap, variable local serves and fixed online serves PASS');
 
 assert.equal(swipeEventTime(470,500,1700000000000),470);
 assert.equal(swipeEventTime(1700000000470,500,1700000000000),470);
