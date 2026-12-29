@@ -46,3 +46,6 @@ node tests/core-regression.mjs
 
 ## V72
 - Made both trick-shot actions visually distinguishable via longer continuous actual-contact-anchored flick/crouch and recovery, earlier visual anticipation, and named cue. Preserved normal camera and V71 gameplay timing. See V72-TRICK-ANIMATION-QA.md.
+
+## V73
+Trick-shot wind-up now precedes physical launch; 22 real training cards with matching legal shot credit. See V73-TRICK-TRAINING-QA.md.
