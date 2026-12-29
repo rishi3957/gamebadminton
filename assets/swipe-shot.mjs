@@ -1,4 +1,4 @@
-import {swipeSoftTouch} from './swipe-intent.mjs?v=64';
+import {swipeSoftTouch} from './swipe-intent.mjs?v=65';
 /* Six distinct directional selections. Coordinates are CSS pixels, independent
    of render scale and device pixel ratio. Lower diagonals choose the nearer
    side/Smash; an actual swipe must cross the dead zone. */
@@ -60,7 +60,7 @@ export function installSwipeShotMode(actions){
  const meter=doc.createElement('div');meter.id='arena-swipe-power-meter';meter.hidden=true;meter.setAttribute('role','meter');meter.setAttribute('aria-label','Swipe power');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax','100');meter.innerHTML='<span class="swipe-meter-label"><span class="swipe-power-caption">SWIPE POWER</span> <strong>0%</strong></span><span class="swipe-meter-track"><i></i></span>';stage.append(meter);
  let meterTimer=null;
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
- function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing(),caption=serving?'SERVE POWER':'SWIPE POWER';meter.querySelector('.swipe-power-caption').textContent=caption;meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';meter.querySelector('i').style.width=n+'%'}
+ function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing(),caption=serving?'SERVE POWER':'SWIPE POWER';meter.querySelector('.swipe-power-caption').textContent=caption;meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));meter.dataset.zone=serving?'serve':power<.27?'net-risk':power>.86?'out-risk':'normal';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';meter.querySelector('i').style.width=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
  const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;guide.textContent='SWIPE ANYWHERE · ↑ CLEAR / ↓ SMASH / SOFT ↓ DROP · ANGLE = AIM';stage.append(guide);
  let mode='buttons';try{if(localStorage.getItem(STORE)==='swipe')mode='swipe'}catch{}

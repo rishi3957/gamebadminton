@@ -24,3 +24,5 @@ Slots: 0 near player 1 (host), 1 far player 1, 2 near partner, 3 far partner. Ho
 node --check game.js
 node tests/core-regression.mjs
 ```
+
+- V65 local play: distance-driven fatigue and rival HUD, fatigue-limited contact, realistic directional movement/split/lunge, context swing curves, and real power net/out. See [V65 QA](V65-FATIGUE-FOOTWORK-SWING-QA.md).

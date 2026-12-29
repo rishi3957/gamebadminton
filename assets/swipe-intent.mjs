@@ -30,7 +30,7 @@ export function resolveSwipeStroke(gesture,{height,depth,lateral=0,backhand=fals
  }else if(shot==='smash'){
   technique=bh?'backhandSmash':jump?'jumpSmash':'smash';label=bh?'BH SMASH':jump?'JUMP SMASH':'SMASH';
  }else if(shot==='drive'){
-  technique=bh?'backhand':'drive';label=bh?'BH DRIVE':'DRIVE';
+  technique=bh?'backhandDrive':'drive';label=bh?'BH DRIVE':'DRIVE';
  }else if(shot==='net'){
   technique='net';label='NET SHOT';
  }

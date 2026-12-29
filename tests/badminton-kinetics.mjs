@@ -34,14 +34,14 @@ for(const type of badmintonStrokeNames){
  assert.deepEqual(captured,pre,type+' caller contact immutable');
  assert.deepEqual(sample(type,'post',1,{impact:captured}),neutral,type+' custom impact recovers');
 }
-assert.equal(badmintonStrokeNames.length,14);
+assert.equal(badmintonStrokeNames.length,15);
 // Clear and drop share a late-reading overhead load; drop finishes checked
 // rather than sweeping through the torso like a power stroke.
 for(let i=0;i<=50;i++)assert.ok(dist(sample('clear','prep',i/100).hand,sample('drop','prep',i/100).hand)<.001);
 const clearFinish=sample('clear','post',.41),smashFinish=sample('smash','post',.41),dropFinish=sample('drop','post',.41),flickFinish=sample('flickServe','post',.33),shortFinish=sample('shortServe','post',.33);
 assert.ok(smashFinish.tip[1]+.7<dropFinish.tip[1]);assert.ok(clearFinish.hand[0]<0&&dropFinish.hand[0]>0,'checked drop does not cross chest');
 assert.ok(flickFinish.tip[1]>shortFinish.tip[1]+.5,'flick serve has distinct upward finish');
-assert.ok(strokePreparationWindow('net')<strokePreparationWindow('clear')*.5&&strokePreparationWindow('drive')<strokePreparationWindow('smash')*.55);
+assert.ok(strokePreparationWindow('net')<strokePreparationWindow('clear')&&strokePreparationWindow('drive')<strokePreparationWindow('smash')&&strokePreparationWindow('smash')<=.35);
 const wind=sample('clear','prep',.51),lag=sample('clear','prep',.79),released=sample('clear','prep',1);
 assert.ok(wind.twist>.65&&lag.twist<wind.twist&&lag.hipLead<-.2&&released.twist<0,'hip lead and torso uncoil precede contact');
 assert.ok(lag.tip[2]>lag.hand[2]+.5&&released.tip[2]<released.hand[2]-.2&&released.roll-lag.roll>1.2,'racket lags then pronates through release');
@@ -134,3 +134,18 @@ assert.ok(ne.hand[0]-dv.hand[0]>.15&&ne.tip[0]-dv.tip[0]>.40,'compact net vs tra
 assert.ok(li.tip[1]-ne.tip[1]>.30&&release('forehandLift',.2).hand[0]-bhLift.hand[0]>.18,'upward lift and opposite-side backhand');
 assert.ok(bhRel.tip[0]-sm.tip[0]>.60&&fl.tip[1]-ss.tip[1]>.30,'backhand opposite release and flick vs short serve');
 console.log('DISTINCT ACTUAL-CONTACT-ANCHORED RELEASE PASS');
+
+// No dead stop at an ordinary load key. Both angular speeds agree across
+// the advancing knot (a true racket direction reversal may still brake).
+for(const [type,k] of [['clear',.51],['smash',.51],['drop',.51],['forehand',.51],['backhand',.51],['drive',.39]]){
+ const a=dir(sample(type,'prep',k-.002)),b=dir(sample(type,'prep',k)),c=dir(sample(type,'prep',k+.002)),v1=angle(a,b)/.002,v2=angle(b,c)/.002;
+ assert.ok(v1>.5&&v2>.5&&Math.abs(v1-v2)<.12,type+' no artificial orientation stop');
+}
+for(const type of ['clear','smash','jumpSmash','drop','forehand','backhand','drive','backhandDrive','net','forehandLift','backhandLift','rearBackhand'])assert.ok(strokePreparationWindow(type)>=.25&&strokePreparationWindow(type)<=.35,type+' compact real-time preparation');
+const tipSpeed=(type,t)=>dist(sample(type,'post',t-.003).tip,sample(type,'post',t+.003).tip)/.006;
+assert.ok(tipSpeed('drop',.08)<tipSpeed('smash',.08)*.25,'deceptive overhead drop checks rather than sweeping');
+assert.ok(tipSpeed('backhandDrop',.08)<tipSpeed('backhandSmash',.08)*.40,'checked backhand drop');
+const punch=sample('backhandDrive','prep',1),flat=sample('backhandDrive','post',.29);
+assert.ok(punch.hand[0]<-.3&&punch.roll<0&&Math.abs(punch.tip[1]-punch.hand[1])<.10,'backhand drive is left-side flat punch');
+assert.ok(Math.abs(flat.tip[1]-punch.tip[1])<.15&&Math.abs(flat.hand[0])<.15,'checked flat return, not a high clear');
+console.log('CONTINUOUS ANGULAR LOAD, DECEPTIVE DROP AND COMPACT BACKHAND DRIVE PASS');

@@ -612,3 +612,11 @@ body.mobile-landscape .touch-shots.serve-state .backhand{right:70px;bottom:0;top
  body.mobile-ui header .badge i{width:6px;height:6px;flex:0 0 6px}
  body.mobile-ui header #centerCam,body.mobile-ui header #pause{width:36px;min-width:36px;height:34px;flex:0 0 36px;padding:0}
 }
+
+/* Opponent stamina alongside your own, without a new HUD column. */
+.rival-energy{display:block;margin-top:4px;border-top:1px solid #93a6b044;padding-top:3px}
+.rival-energy[hidden]{display:none}
+.telemetry .rival-energy b{font-size:10px;color:#e7ae8e;white-space:nowrap}
+.rival-energy i span{background:#e7ae8e}
+#rivalStamina[data-energy-zone="low"]{color:#ff9c83}
+body.mobile-ui .telemetry .rival-energy b{font-size:9px}
