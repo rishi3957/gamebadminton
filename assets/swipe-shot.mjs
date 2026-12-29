@@ -1,4 +1,4 @@
-import {swipeSoftTouch} from './swipe-intent.mjs?v=63';
+import {swipeSoftTouch} from './swipe-intent.mjs?v=64';
 /* Six distinct directional selections. Coordinates are CSS pixels, independent
    of render scale and device pixel ratio. Lower diagonals choose the nearer
    side/Smash; an actual swipe must cross the dead zone. */
@@ -20,13 +20,13 @@ const gestureTime=e=>swipeEventTime(e.timeStamp,performance.now(),performance.ti
 // or where the finger starts. A tap or tiny tremor remains non-actionable.
 const viewportSize=(width,height)=>{const size=Math.min(width,height);return Number.isFinite(size)&&size>0?size:360;};
 export function swipeDeadZone(width,height){return clamp(viewportSize(width,height)*.028,10,18);}
-export function swipePower(distance,{width=360,height=640,stamina=100,serving=false}={}){
- // Match service trajectory and diagonal service rules; only return power
- // is continuous. No hold timer or velocity estimate can change the result.
- if(serving)return .58;
+export function swipePower(distance,{width=360,height=640,stamina=100,serving=false,fixedServe=false}={}){
+ // Local serves use the same distance scale, independent of stamina.
+ // Keep the legacy online referee/guest serve contract fixed.
+ if(serving&&fixedServe)return .58;
  const size=viewportSize(width,height),dead=swipeDeadZone(width,height);
  stamina=clamp(Number.isFinite(stamina)?stamina:100,0,100);
- const ceiling=stamina>=60?1:.56+.44*stamina/60;
+ const ceiling=serving||stamina>=60?1:.56+.44*stamina/60;
  const t=clamp(((Number.isFinite(distance)?distance:0)-dead)/(Math.max(160,size*.55)-dead),0,1);
  return .18+(ceiling-.18)*t;
 }
@@ -57,10 +57,10 @@ export function installSwipeShotMode(actions){
  // buttons, relocated controls and HUD remain separate, untouched targets.
  const feedback=doc.createElement('div');feedback.id='arena-swipe-feedback';feedback.hidden=true;feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
  feedback.innerHTML='<span class="swipe-name"></span><small class="swipe-aim"></small>';stage.append(feedback);
- const meter=doc.createElement('div');meter.id='arena-swipe-power-meter';meter.hidden=true;meter.setAttribute('role','meter');meter.setAttribute('aria-label','Swipe power');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax','100');meter.innerHTML='<span class="swipe-meter-label">SWIPE POWER <strong>0%</strong></span><span class="swipe-meter-track"><i></i></span>';stage.append(meter);
+ const meter=doc.createElement('div');meter.id='arena-swipe-power-meter';meter.hidden=true;meter.setAttribute('role','meter');meter.setAttribute('aria-label','Swipe power');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax','100');meter.innerHTML='<span class="swipe-meter-label"><span class="swipe-power-caption">SWIPE POWER</span> <strong>0%</strong></span><span class="swipe-meter-track"><i></i></span>';stage.append(meter);
  let meterTimer=null;
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
- function paintMeter(power){const n=String(Math.round(power*100));meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';meter.querySelector('i').style.width=n+'%'}
+ function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing(),caption=serving?'SERVE POWER':'SWIPE POWER';meter.querySelector('.swipe-power-caption').textContent=caption;meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';meter.querySelector('i').style.width=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
  const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;guide.textContent='SWIPE ANYWHERE · ↑ CLEAR / ↓ SMASH / SOFT ↓ DROP · ANGLE = AIM';stage.append(guide);
  let mode='buttons';try{if(localStorage.getItem(STORE)==='swipe')mode='swipe'}catch{}
@@ -101,7 +101,7 @@ export function installSwipeShotMode(actions){
   if(!gesture||!type)return;
   const g=gesture,changed=g.type!==type;g.type=type;if(!g.started)g.started=now;
   if(changed){
-   g.powerAt=()=>swipePower(g.distance,{width:g.width,height:g.height,type:g.type,stamina:actions.stamina(),backhand:actions.backhand(),serving:g.state.serving});
+   g.powerAt=()=>swipePower(g.distance,{width:g.width,height:g.height,type:g.type,stamina:actions.stamina(),backhand:actions.backhand(),serving:g.state.serving,fixedServe:g.state.fixedServe});
    g.paintPower=power=>{feedback.dataset.power=String(Math.round(power*100));paintMeter(power)};
    display(type);actions.select(type,g.started,g);
   }
@@ -167,7 +167,7 @@ export function installSwipeShotMode(actions){
  function addEntry(root){
   if(!root||root.querySelector('[data-arena-shot-input]'))return;
   const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref';
-  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="buttons">Buttons</option><option value="swipe">Free swipe gestures</option></select><small>Swipe anywhere on the free court: ↑ Clear · ↗ Drop · → Drive · ↓ fast Smash / slow short Drop · ← Backhand · ↖ Net. Aim left or right by angling the swipe; a vertical swipe stays in the same court lane. Length controls power. Contact height chooses overhead or low-arm technique. Release to hit. Camera drag/zoom is locked in Swipe mode.</small>';
+  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="buttons">Buttons</option><option value="swipe">Free swipe gestures</option></select><small>Swipe anywhere on the free court: ↑ Clear · ↗ Drop · → Drive · ↓ fast Smash / slow short Drop · ← Backhand · ↖ Net. Aim left or right by angling the swipe; a vertical swipe stays in the same court lane. Length controls shot and serve power. Short stays low, flick stays high. Contact height chooses overhead or low-arm technique. Release to hit. Camera drag/zoom is locked in Swipe mode.</small>';
   const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
  }
  function menus(){

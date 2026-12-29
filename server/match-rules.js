@@ -97,11 +97,18 @@ export function servicePositionLegal(actor,score,mode){
  return x>.02&&x<=width+.022&&z>=1.98-.022&&z<=(mode==='doubles'?5.94:6.70)+.022;
 }
 export function isGameWon(points,winner,target){const cap=target===21?30:target+4;return (points[winner]>=target&&points[winner]-points[1-winner]>=2)||points[winner]>=cap;}
-export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,random}){
+export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,poweredServe=false,random}){
  let nextEnergy=energy;
  let tx=0,tz=0,duration=0;
  const choose=(a,b)=>a+random()*(b-a);
- if(serve){const short=shot==='drop';tx=(start.x>=0?-1:1)*choose(.65,1.45);tz=-side*(short?choose(2.28,2.85):choose(4.85,5.65));duration=short?1.20:1.82;}
+ if(serve){const short=shot==='drop';tx=(start.x>=0?-1:1)*choose(.65,1.45);
+  const base=short?choose(2.28,2.85):choose(4.85,5.65),p=clamp(Number.isFinite(power)?power:.58,.05,1),delta=poweredServe?p-.58:0;
+  // Separate depth envelopes: even the hardest short stays a low
+  // forecourt serve, and the weakest flick still has a deep high arc.
+  // Never clamp to the legal service box; the line/net award the fault.
+  const depth=base+delta*(short?(delta<0?3.1:1.8):(delta<0?2.0:5.4));
+  tz=-side*depth;duration=short?1.20:1.82+(poweredServe?delta*.20:0);
+ }
  else if(shot==='smash'){tx=aim*choose(1.38,2.02);tz=-side*choose(3.05,4.85);duration=controlled?(jumping?.60:.70):[.95,.86,.78,.70][difficulty];}
  else if(shot==='drop'){tx=aim*choose(.55,1.75);tz=-side*choose(1.35,2.5);duration=1.18;}
  else if(shot==='net'){tx=aim*choose(.3,1.35);tz=-side*choose(.78,1.55);duration=1.10+Math.max(0,Math.abs(start.z)-2.0)*.03;}
@@ -118,7 +125,13 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  if(directed)tx=anchor+(sideLane-anchor)*Math.abs(lateral);
  // Low serve should skim the tape rather than float a metre above it.
  // Solve the real drag trajectory against the low net-clearance target.
- if(serve&&shot==='drop'&&!tactical)duration=tuneTouchDurationPure(start,{x:tx,y:.035,z:tz},1.64,.48,1.70);
+ if(serve&&shot==='drop'&&!tactical){
+  const p=clamp(Number.isFinite(power)?power:.58,.05,1);
+  // Undercharge lowers tape clearance; above the normal window a short
+  // serve gets more forward speed/depth, not a flick's high arc.
+  const wanted=poweredServe?(p<.30?1.6064+(p-.30)*1.4:1.64+(p-.58)*.12):1.64;
+  duration=tuneTouchDurationPure(start,{x:tx,y:.035,z:tz},wanted,.48,1.70);
+ }
  if(stroke==='forehand'&&power<.70&&start.y>1.2){tz*=.82;duration*=.92;}
  if(!serve&&!tactical&&stroke==='forehand'&&controlled&&power<.38){tz=-side*choose(3.4,4.0);duration=tuneTouchDurationPure(start,{x:tx,y:.035,z:tz},1.79,.65,1.42);}if(stroke==='backhand'){tz*=power<.70?.82:.94;duration*=1.04;}
  if(stroke==='backhandSmash'){duration*=1.14;tz*=.94;}

@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {planShot} from '../server/match-rules.js';
+import {samplePosition,netCrossingPosition,legalLandingPure} from '../server/shuttle-physics.js';
+import {swipePower} from '../assets/swipe-shot.mjs';
+const powers=[.05,.18,.28,.30,.35,.40,.45,.58,.72,.85,.90,1],modes=['singles','doubles'];
+let n=0,net=0,short=0,long=0,normal=0,peakShort=0,minFlickPeak=Infinity,maxShort=0,minFlick=Infinity;
+for(const mode of modes)for(const side of [-1,1])for(const sign of [-1,1])for(const random of [.05,.15,.5,.85,.95])for(const shot of ['drop','clear']){
+ const a={x:sign*.85+.12,y:1.15,z:side*3.13},params={start:a,side,shot,stroke:shot==='drop'?'shortServe':'flickServe',serve:true,quality:1,aim:1,controlled:true,jumping:false,energy:100,difficulty:1,mode,from:side===1?0:1,random:()=>random};let prior=-1,priorSpeed=0;
+ for(const power of powers){
+  const r=planShot({...params,power,poweredServe:true}),f={a,b:r.velocity.landing,...r.velocity,duration:r.duration,serve:true,serviceLegal:true};
+  const depth=Math.abs(f.b.z),cross=netCrossingPosition(f),peak=Math.max(...Array.from({length:121},(_,i)=>samplePosition(f,i/120).y)),speed=Math.hypot(f.vx,f.vy,f.vz);
+  assert.ok(cross&&Math.sign(f.b.x)===-Math.sign(a.x));assert.ok(depth>prior+.03,JSON.stringify({shot,power,prior,depth}));assert.ok(speed>priorSpeed-.08,JSON.stringify({shot,power,speed,priorSpeed}));prior=depth;priorSpeed=speed;n++;
+  if(shot==='drop'){maxShort=Math.max(maxShort,depth);peakShort=Math.max(peakShort,peak);if(cross.p.y<=1.55)net++;else if(depth<1.958)short++;if(power===.58)assert.ok(cross.p.y>1.55&&cross.p.y<1.72);}
+  else {minFlick=Math.min(minFlick,depth);minFlickPeak=Math.min(minFlickPeak,peak);if(depth>(mode==='doubles'?5.962:6.722))long++;if(power===1)assert.ok(!legalLandingPure(f,mode),'deliberate high flick out');}
+  if(power===.58){assert.deepEqual(r,planShot({...params,power,poweredServe:false}),'normal .58 baseline unchanged');assert.ok(legalLandingPure(f,mode)&&cross.p.y>1.55);normal++;}
+  if(shot==='drop'&&power===.18)assert.ok(cross.p.y<=1.55||!legalLandingPure(f,mode),'weak short genuine fault');
+ }
+}
+assert.ok(maxShort<minFlick&&peakShort<minFlickPeak-.5,JSON.stringify({maxShort,minFlick,peakShort,minFlickPeak}));
+assert.ok(net>0&&short>0&&long>0&&normal>0);
+for(const [w,h] of [[568,320],[844,390],[393,740]]){let prev=-1;for(let px=0;px<=Math.min(w,h);px++){const p=swipePower(px,{width:w,height:h,serving:true,stamina:5});assert.ok(p>=prev&&p<=1);prev=p;}assert.equal(prev,1);}
+console.log('SERVE POWER PASS',JSON.stringify({n,net,short,long,normal,maxShort,minFlick,peakShort,minFlickPeak}));

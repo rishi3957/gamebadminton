@@ -25,7 +25,7 @@ Open http://localhost:8080. WebGL renders the 3D arena; a Canvas compatibility r
 - Enable **Free swipe gestures** in Controls. Swipe anywhere on the unobstructed court; camera drag is disabled in this mode.
 - Up = clear/lift, fast down = smash when the shuttle is high enough, slow short down or up-right = controlled drop, right = drive, left = backhand, up-left = net/short touch. Low defensive contact uses a feasible return instead of a forced overhead smash.
 - Swipe angle controls lateral placement and distance controls power. The actual reachable shuttle height and side determine the low-arm, overhead, forehand/backhand or lift action; the preview is a prediction until real contact. A stationary hold does not turn a fast swipe into a soft drop.
-- Serve gestures and Buttons mode retain their established controls. Context-aware swipe routing is currently local to normal matches and practice, not an online protocol change.
+- Short serve stays low, flick stays high. Serve power uses swipe length or held shot controls: weak short serves can hit the net or land before the service line; overpowered flicks can land beyond the back service line. Space remains a normal-power flick shortcut. Online referee retains its existing service contract. Context-aware swipe routing is currently local to normal matches and practice, not an online protocol change.
 
 ## Verification and limits
 See [RELEASE-QA.md](RELEASE-QA.md), [INTEGRATION.md](INTEGRATION.md) and [MULTIPLAYER.md](MULTIPLAYER.md).
