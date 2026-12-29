@@ -1,0 +1,14 @@
+# V73 – synchronized trick-shot release and shot training
+
+## Timing fix
+The previous release set an exact contact pose at launch, but the predictive wind-up was based on the planned marker rather than the actual incoming shuttle sample. A rear/leg corridor could therefore become valid only when the ball was hit, and the long post-hit animation made the trick look late. V73 searches the existing incoming contact window for a valid special-shot sample, begins a distinct .34 s visual wind-up before the return, and uses the real sample for racket approach. A trick return requires at least .105 s continuous preparation on that same flight, and still must pass the existing real contact, stamina, AI probability and native articulated racket/limb safety checks. An unprepared late request is a normal defense if physically possible, not a mislabeled late trick. Long-press arming and the second tap provide visual anticipation while the finger is held, without hitting unless released or an ordinary emergency auto return is separately legal.
+ 
+No new camera effects, hit-stop, artificial shuttle pause, increased reach, or widened timing windows. A prepared special can meet a later existing legal sample; physics continues normally. The wider crouch is visual only; the standing feet, grounded support, movement, and rally authority remain unchanged.
+
+## Training
+22 cards: First Steps, Defense, 18 dedicated ordinary-shot drills including clear, forehand, backhand, smash, jump smash, high/low drop, drives, lifts, net, lunge/dive, short/flick serve, and both tricks. Actual incoming trajectory/marker, contact, shot family and legal landing determine credit. Trick drills use local 3D, temporarily enable Swipe and restore the previous control choice on exit. Training uses hold-early/swipe-on-green cues; standard practice and online play are excluded from new trick eligibility. Training records remain local.
+
+## Verification
+- Playwright fixture: six native WebGL actual special returns across manual human, automatic human and AI; pre-launch frames show real rear/between-leg racket approach and unchanged incoming flight, exact contact (<6 mm), safe conservative capsule/perimeter samples and full follow-through. Late unprepared cases explicitly reject the special. These are controlled trajectory/receiver fixtures; they are not proof of natural-play frequency or physical-phone performance.
+- Actual Training menu tests use real keyboard/control gestures, ordinary feeds and scored legal landings without changing actor or shuttle state. 18 ordinary drills pass in browser compatibility mode; native trick tests exercise actual mobile touch and the articulated models. See tests/browser-v73-trick-training.cjs and tests/v73-training-browser.cjs.
+- Standard full npm suite and mobile swipe intent routing regression suite.

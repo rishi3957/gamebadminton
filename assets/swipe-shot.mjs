@@ -1,4 +1,4 @@
-import {swipeSoftTouch} from './swipe-intent.mjs?v=72';
+import {swipeSoftTouch} from './swipe-intent.mjs?v=73';
 /* Six distinct directional selections. Coordinates are CSS pixels, independent
    of render scale and device pixel ratio. Lower diagonals choose the nearer
    side/Smash; an actual swipe must cross the dead zone. */
@@ -104,7 +104,7 @@ export function installSwipeShotMode(actions){
  }
  function cancel(resetTouches=true,preserveTap=false){
   clearHold();if(!preserveTap)clearTap();clearMeter();if(resetTouches) courtTouches.clear();
-  if(gesture){const old=gesture;gesture=null;actions.cancel(old);try{if(surface.hasPointerCapture(old.id))surface.releasePointerCapture(old.id)}catch{}}
+  if(gesture){const old=gesture;gesture=null;actions.armTrick?.(false,old.state);actions.cancel(old);try{if(surface.hasPointerCapture(old.id))surface.releasePointerCapture(old.id)}catch{}}
   display(null);
  }
  function select(type,now=performance.now()){
@@ -129,16 +129,16 @@ export function installSwipeShotMode(actions){
   const state=actions.begin();if(!state)return;
   if(e.cancelable)e.preventDefault();
   const width=stage.clientWidth||window.innerWidth,height=stage.clientHeight||window.innerHeight;
-  const downAt=gestureTime(e),eligible=(state.trickEligible??state.localFatigue)&&!state.serving&&e.pointerType==='touch',tapArmed=!!(eligible&&lastTap&&actions.valid(lastTap.state)&&trickTapMatches(lastTap,{time:downAt,x:e.clientX,y:e.clientY},{width,height}));
+  const downAt=gestureTime(e),eligible=(state.trickEligible??state.localFatigue)&&!state.serving&&['touch','mouse'].includes(e.pointerType),tapArmed=!!(eligible&&lastTap&&actions.valid(lastTap.state)&&trickTapMatches(lastTap,{time:downAt,x:e.clientX,y:e.clientY},{width,height}));
   clearTap();clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,moves:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,trickMotionAt:null,peakDistance:0};feedback.dataset.deadZone=String(gesture.deadZone);display(null);
-  if(tapArmed)guide.textContent='TRICK READY · SWIPE NOW';
-  else if(eligible){const g=gesture;holdTimer=setTimeout(()=>{if(gesture===g&&g.trickMotionAt===null&&actions.valid(g.state))guide.textContent='TRICK READY · SWIPE NOW'},TRICK_GESTURE.holdMs)}
+  if(tapArmed){guide.textContent='TRICK READY · SWIPE NOW';actions.armTrick?.(true,state);}
+  else if(eligible){const g=gesture;holdTimer=setTimeout(()=>{if(gesture===g&&g.trickMotionAt===null&&actions.valid(g.state)){guide.textContent='TRICK READY · SWIPE NOW';actions.armTrick?.(true,g.state);}},TRICK_GESTURE.holdMs)}
   try{surface.setPointerCapture(e.pointerId)}catch{}
  }
  function updateMotion(g,e,now){
   const dx=e.clientX-g.x,dy=e.clientY-g.y;
   g.distance=Math.hypot(dx,dy);g.peakDistance=Math.max(g.peakDistance,g.distance);g.aim=swipeLateralAim(dx,dy,g.deadZone);
-  if(g.trickMotionAt===null&&g.peakDistance>=Math.min(TRICK_GESTURE.maxTapTravel,g.deadZone*.65)){g.trickMotionAt=now;clearHold();g.trickRequested=!!(g.eligible&&(g.tapArmed||trickHoldQualifies(g.downAt,now)));if(!g.trickRequested)guide.textContent=guideDefault}
+  if(g.trickMotionAt===null&&g.peakDistance>=Math.min(TRICK_GESTURE.maxTapTravel,g.deadZone*.65)){g.trickMotionAt=now;clearHold();g.trickRequested=!!(g.eligible&&(g.tapArmed||trickHoldQualifies(g.downAt,now)));actions.armTrick?.(g.trickRequested,g.state);if(!g.trickRequested)guide.textContent=guideDefault}
   if(Math.hypot(e.clientX-g.lastX,e.clientY-g.lastY)>=2){
    g.firstMove??=now;g.lastMove=now;g.moves++;g.lastX=e.clientX;g.lastY=e.clientY;
   }
@@ -160,7 +160,7 @@ export function installSwipeShotMode(actions){
   // inside the dead zone or cancelling never strikes.
   const current=gesture,now=gestureTime(e),dx=e.clientX-current.x,dy=e.clientY-current.y;updateMotion(current,e,now);
   const type=swipeDirection(dx,dy,current.deadZone,current.type);
-  if(type&&actions.valid(current.state)){clearTap();clearHold();select(type,now);current.releasedAt=now;const power=current.powerAt(now);current.paintPower(power);positionFeedback(e.clientX,e.clientY);gesture=null;actions.release(type,current.started,current,power);display(null);finishMeter()}
+  if(type&&actions.valid(current.state)){clearTap();clearHold();select(type,now);current.releasedAt=now;const power=current.powerAt(now);current.paintPower(power);positionFeedback(e.clientX,e.clientY);gesture=null;actions.release(type,current.started,current,power);actions.armTrick?.(false,current.state);display(null);finishMeter()}
   else if(current.eligible&&actions.valid(current.state)&&current.peakDistance<TRICK_GESTURE.maxTapTravel&&current.trickMotionAt===null&&now-current.downAt<=TRICK_GESTURE.tapMs){rememberTap(current,now);cancel(true,true)}
   else cancel();
  }
