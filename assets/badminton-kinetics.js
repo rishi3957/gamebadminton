@@ -222,7 +222,7 @@ export function blendRecordedOverhead(pose,clip,phase,t,gain=1){
 // Both heels first fold behind the pelvis on eccentric takeoff. The
 // opposite leg then reaches forward and the racket-side heel trails,
 // followed by the original scissor reversal and controlled flat landing.
-const scissorKeys=[0,.10,.19,.29,.39,.62,.82,1];
+const scissorKeys=[0,.10,.19,.29,.39,.62,.82,.94,1];
 const scissorFeet=[
  [[-.19,.077,-.07],[.19,.077,.07]],
  [[-.19,.19,.16],[.20,.23,.24]],
@@ -230,13 +230,17 @@ const scissorFeet=[
  [[-.19,.28,-.04],[.21,.34,.40]],
  [[-.19,.22,-.30],[.21,.33,.43]],
  [[-.19,.27,.27],[.22,.18,-.35]],
- [[-.21,.13,.22],[.22,.10,-.21]],
- [[-.21,.077,.055],[.21,.077,-.055]]
+ [[-.21,.14,.22],[.22,.10,-.21]],
+ [[-.235,.105,.09],[.235,.082,-.085]],
+ [[-.238,.077,.065],[.238,.077,-.065]]
 ];
-const scissorPitch=[[0,0],[.25,.36],[.52,.58],[.32,.50],[.15,.42],[.32,.12],[.075,.035],[0,0]];
+const scissorPitch=[[0,0],[.25,.36],[.52,.58],[.32,.50],[.15,.42],[.32,.12],[.13,.025],[.055,.012],[0,0]];
 export function sampleJumpSmashFeet(remaining){
  if(!Number.isFinite(remaining)||remaining<=0)return null;const t=clamp(1-remaining/.62,0,1);
- const weight=clamp(t/.11,0,1)*clamp((1-t)/.13,0,1),blend=weight*weight*(3-2*weight);
+ // Keep the final authored stance through touchdown instead of blending
+ // back to arbitrary suspended running feet. The end matches the fresh
+ // calibrated grounded stance; only the real jump root determines flight.
+ const weight=clamp(t/.11,0,1),blend=weight*weight*(3-2*weight);
  return {progress:t,weight:blend,feet:[0,1].map(side=>[0,1,2].map(axis=>cubic(scissorKeys,scissorFeet.map(p=>p[side][axis]),t))),pitch:[0,1].map(side=>cubic(scissorKeys,scissorPitch.map(p=>p[side]),t))};
 }
 
@@ -247,4 +251,16 @@ export function sampleJumpSmashFeet(remaining){
 export function jumpSmashCounterbalance(remaining){
  if(!Number.isFinite(remaining)||remaining<=0)return null;const t=clamp(1-remaining/.62,0,1),release=clamp((t-.40)/.25,0,1);
  return {off:[-.22,1.87,-.30],weight:1-release*release*(3-2*release)};
+}
+
+// Landing preparation removes the overhead extension gradually *before*
+// ground re-entry; holding the blend through the short swing tail prevents
+// the abrupt 12.5cm hip-extension reset when the stroke finishes.
+export function sampleJumpLandingBlend(remaining,seen,followThrough){
+ if(!seen||!followThrough)return 0;if(remaining<=0)return 1;const t=clamp(1-remaining/.62,0,1),k=clamp((t-.72)/.25,0,1);return k*k*(3-2*k);
+}
+// Both service shoes remain locked. The right-handed athlete loads the
+// forward racket foot gently, then returns to neutral after the strike.
+export function sampleServiceLoad(previous=0,{serving=false,following=false,dt=1/60}={}){
+ const target=serving||following?1:0,k=1-Math.exp(-clamp(dt,0,.05)*(target?9:11)),load=previous+(target-previous)*k;return {load,side:.018*load,forward:.035*load};
 }

@@ -1,0 +1,17 @@
+# V54 match experience checks (December 29, 2026)
+ 
+V54 improves the original game's movement, presentation and controls; it is not a claim of visual parity with another game. The underlying local scoring and shuttle simulation remain authoritative.
+
+## Independent native browser and numerical checks
+- Female face/neck refit: licensed phototexture and fitted collar, 23,493 visible triangles vs 53,571. Isolated native six-shot anatomy: 21 actual poses, max contact error 1.876 mm, zero penetrating grip vertices, max wrist angle 72.519 degrees; true sole and all cosmetic options passed. Integrated female anatomy and Locker/cosmetics separately passed. Male rig remains unchanged.
+- Service stagger, jump landing and lunge recovery: isolated actual frames show racket-foot lead -6.2 to +20.8 cm, airborne/ground shoe discontinuity 18.7 cm to 0.3 mm, and lunge recovery knee 64.5 to 87 degrees. Strict integrated athletic and true sole gates passed after observing discrete charge updates instead of fixed wall-clock timeouts.
+- Actual normal gait: original visual foot lock retained; five-direction isolated comparisons showed less exaggerated backpedal and directional heel/toe support.
+- Graphics: high-DPR Auto now adapts down to 0.9 only during sustained severe stalls and keeps fixed High/Low behavior. Isolated paired software-rendered portrait comparisons reduced p90 from 300 to 216.6 ms; landscape 450.1 to 400 ms. Contended results were mixed. This is not physical iPhone FPS.
+- Court official: licensed seated model and bounded head tracking, validated actual umpire action/orbit views and asset-failure fallback.
+- Presentation: desktop singles and selected-female landscape doubles actual recorded courtside replay/intro pass, real frame capture, paused score/tick and exactly restored live visual pose and elapsed clock. Follow-up intro camera keeps full heads, shoes and rackets inside cards. Skip, replay review, restart, disable settings and Lite match passed.
+- Voice: local offline-generated original umpire PCM atlas, 1,532 score cases, actual native point at 0–1 played the correct service-over and server-first score during a frozen replay; no duplicate point or utterance, mute passed. Browser decoded audio, not a physical speaker test.
+- Controls: all four actual WebGL phone viewports (320x568, 390x844, 568x320, 844x390) passed separated buttons, simultaneous movement and shot, drag/swap, persistence, reset, split, and no accidental match resume behind Save/Cancel/Reset. Save current orientation before rotating.
+- Landscape camera: ready athlete height 66.0→86.4 px (844x390), 53.9→70.3 px (568x320) at same Low render setting; 135 actual incoming flight samples across six feeds retained full ring, visible feet and zero marker-center overlap with controls. Portrait doubles active athlete mean horizontal distance from center improved from .189 to .066 (320x568) and .208 to .045 (390x844) in actual manual side pursuit; narrow portrait may still have some controls over lower limbs. Landscape is recommended for doubles.
+- Full npm tests, adaptive graphics policy, sole-transform equivalence and manual movement continuity passed on integrated draft tree f7e0a624. Intro/framing and touch follow-ups tested separately on the exact draft baseline plus their respective deltas.
+ 
+Settings → Controls → Customize layout opens the drag editor. Settings → Match presentation allows turning off intro/replay. Local matches can use original spoken scoring; online authoritative scoring remains unchanged.

@@ -34,3 +34,7 @@ export function contactBeaconHeight({remaining=0,height=1.1,state='move'}={}){
  const lead=clamp(Number.isFinite(remaining)?remaining:0,0,1.25),h=clamp(Number.isFinite(height)?height:1.1,.45,2.75);
  return clamp(.80+.27*h+.13*lead,.90,1.70);
 }
+
+// Closer default in wide thumb-controlled singles; reserve the central lane
+// for the actual contact ring. Manual camera overrides are still respected.
+export function landscapeSinglesFraming(){return {radius:10.05,height:2.96,look:.66,markerSafeX:.60,markerBias:.19,markerBiasMax:.78};}
