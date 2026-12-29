@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {sampleFatiguePosture as sample} from '../assets/fatigue-posture.js';
+const episode=(input,n=180,initial=null)=>{let state=initial,rows=[];for(let i=0;i<n;i++){const p=sample(state,{dt:1/60,breathPhase:i/60,...input});state=p.state;rows.push(p);}return rows;};
+const fresh=episode({fatigue:0}),tired=episode({fatigue:.6}),empty=episode({fatigue:1,exhausted:true});
+assert.ok(fresh.every(r=>r.gain===0&&r.hipPitch===0&&r.racketDrop===0),'nonfatigued original pose exact');
+const a=tired.at(-1),b=empty.at(-1);
+assert.ok(b.gain>.99&&a.gain>.70&&a.gain<.78);
+assert.ok(b.hipPitch+b.spinePitch+b.chestPitch>.34&&b.hipHeight<-.025,'visible exhausted hunched upper body');
+assert.ok(b.offDrop<-.07&&b.racketDrop<-.065,'relaxed arms lower while ready');
+const last=empty.slice(-120),range=k=>Math.max(...last.map(r=>r[k]))-Math.min(...last.map(r=>r[k]));
+assert.ok(range('chestPitch')>.08&&range('hipHeight')>.011,'real periodic chest heave');
+for(let i=1;i<empty.length;i++)assert.ok(Math.max(...['hipPitch','spinePitch','chestPitch','hipHeight','racketDrop'].map(k=>Math.abs(empty[i][k]-empty[i-1][k])))<.035,'no abrupt pose jumps');
+const active=sample(b.state,{active:false,exhausted:true,fatigue:1}),prep=sample(b.state,{preparing:.7,exhausted:true,fatigue:1});
+assert.ok(active.gain===0&&prep.gain===0&&active.hipHeight===0&&active.racketDrop===0,'true action/late prep restores original contact seed');
+const walk=episode({speed:1.6,exhausted:true,fatigue:1}).at(-1);assert.ok(walk.gain>.78&&walk.gain<1,'slow defensive stepping keeps fatigue visible');
+const recover=episode({fatigue:0},90,b.state).at(-1);assert.ok(recover.gain<.001,'recover smoothly to original ready');
+console.log('FATIGUE POSTURE PASS',JSON.stringify({tired:a,exhausted:b,breathPitchRange:range('chestPitch'),hipHeightRange:range('hipHeight'),walkGain:walk.gain,recovered:recover.gain}));

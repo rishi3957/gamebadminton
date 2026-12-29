@@ -27,4 +27,12 @@ let created=0;const ctx={state:'suspended',createBuffer(){created++;throw Error(
 assert.equal(scheduleImpact(ctx,'shot',smash,50),false);assert.equal(created,0);
 ctx.state='running';assert.equal(scheduleImpact(ctx,'shot',smash,0),false);assert.equal(created,0);
 assert.equal(scheduleImpact(null,'land',floor,50),false);
+const tired={slot:0,side:0,exhausted:false,intensity:.6,matchId:'test'},exhausted={...tired,exhausted:true,intensity:1};
+const t=impactSpec('breath',tired,100),e=impactSpec('breath',exhausted,100),b=renderImpactNoise(e,48000,37);
+assert.ok(e.gain>t.gain&&e.duration>t.duration&&e.duration<1);
+assert.equal(impactSpec('breath',{...tired,side:1},100).gain,t.gain*.72);
+assert.equal(impactSpec('breath',tired,25).gain,t.gain*.25);
+for(const invalid of [{...tired,slot:-1},{...tired,side:2},{...tired,intensity:NaN},{...tired,intensity:1.1},{...tired,exhausted:'true'}])assert.equal(impactSpec('breath',invalid,100),null);
+assert.equal(b.length,44160);assert.ok(b.every(x=>Number.isFinite(x)&&Math.abs(x)<=.9));assert.equal(Math.abs(b[0]),0);assert.equal(Math.abs(b.at(-1)),0);assert.ok(b.some(x=>Math.abs(x)>.1));assert.deepEqual(b,renderImpactNoise(e,48000,37));assert.notDeepEqual(b,renderImpactNoise(e,48000,38));assert.equal(scheduleImpact(ctx,'breath',tired,0),false);assert.equal(created,0);
+console.log('BREATH FX PASS: original broadband inhale/exhale, bounded PCM and volume guards');
 console.log('IMPACT FX SPEC PASS: bounded original filtered percussive noise, mute/suspended-context guard');

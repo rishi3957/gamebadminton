@@ -17,6 +17,12 @@ export function impactSpec(kind,payload={},volume=50){
   if(typeof payload.reason!=='string'||!payload.reason.trim())return null;
   return {duration:.055,attack:.0015,decay:.013,filter:'lowpass',frequency:1250,q:.65,gain:vol*far*.072,resonance:260,ring:.22};
  }
+ if(kind==='breath'){
+  if(!Number.isInteger(payload.slot)||payload.slot<0||payload.slot>3||![0,1].includes(payload.side)||typeof payload.exhausted!=='boolean'||!Number.isFinite(payload.intensity)||payload.intensity<0||payload.intensity>1)return null;
+  const power=payload.intensity;
+  // Unvoiced breath, two organic air pulses; no pitched oscillator or recording.
+  return {breath:true,duration:payload.exhausted?.92:.78,filter:'bandpass',frequency:800+power*350,q:.58,gain:vol*far*(.135+power*.075+(payload.exhausted?.035:0)),intensity:power,exhausted:payload.exhausted};
+ }
  if(kind==='step'){
   if(!['step','lunge','landing','split'].includes(payload.kind)||!Number.isFinite(payload.speed)||payload.speed<0)return null;
   const s=clamp(payload.speed/7,0,1),hard=payload.kind!=='step';
@@ -27,7 +33,21 @@ export function impactSpec(kind,payload={},volume=50){
  }
  return null;
 }
+export function renderBreathNoise(spec,sampleRate,seed=1){
+ if(!spec?.breath||!Number.isFinite(spec.duration)||spec.duration<.5||spec.duration>1||!Number.isFinite(spec.intensity)||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)return new Float32Array(0);
+ const n=Math.ceil(spec.duration*sampleRate),out=new Float32Array(n);let x=(seed>>>0)||1,low=0,mid=0,flutter=0;
+ const pulse=(t,start,end)=>{const u=(t-start)/(end-start);return u<=0||u>=1?0:Math.sin(Math.PI*u)**1.65;};
+ for(let i=0;i<n;i++){
+  x^=x<<13;x^=x>>>17;x^=x<<5;const w=(x>>>0)/2147483648-1,t=i/(n-1);
+  low=.975*low+.025*w;mid=.72*mid+.28*w;flutter=.998*flutter+.002*w;
+  const inhale=pulse(t,0,.39),exhale=pulse(t,.42,1),air=(mid-low)*1.45+low*.62+flutter*.3;
+  const envelope=(inhale*.76+exhale)*(.84+spec.intensity*.16);
+  out[i]=clamp(air*envelope,-.9,.9);
+ }
+ return out;
+}
 export function renderImpactNoise(spec,sampleRate,seed=1){
+ if(spec?.breath)return renderBreathNoise(spec,sampleRate,seed);
  if(!spec||!Number.isFinite(spec.duration)||spec.duration<=0||spec.duration>.15||!Number.isFinite(spec.attack)||spec.attack<=0||!Number.isFinite(spec.decay)||spec.decay<=0||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)return new Float32Array(0);
  const n=Math.max(2,Math.ceil(spec.duration*sampleRate)),out=new Float32Array(n);
  let x=(seed>>>0)||1,previous=0,slow=0;
