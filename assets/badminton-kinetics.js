@@ -24,6 +24,19 @@ const netLoad=make([.29,1.07,-.30],[.43,1.32,-.80],[-.45,1.02,.17],.11,.24,-.12,
 const serveLoad=make([.25,.79,.055],[.12,1.09,-.41],[-.10,1.24,-.31],.20,.08,-.20,[.019,-.015,.023],.015,.03,[.43,-.62,.16]);
 const P=(window,load,lag,impact,carry,finish)=>({window,load,lag,impact,carry,finish});
 const profiles={
+ behindBack:P(.34,
+  make([.39,1.07,.21],[.72,.95,.68],[-.45,1.27,-.17],.45,.18,-.55,[.028,-.02,.027],.08,-.08,[.78,-.38,.45]),
+  make([.24,.91,.30],[.02,.77,.82],[-.49,1.18,-.18],.60,.22,-.68,[.018,-.025,.032],.12,-.09,[.79,-.43,.54]),
+  make([.18,.89,.30],[-.19,.78,.728],[-.50,1.10,-.20],.52,.23,-.24,[.012,-.025,.025],.08,-.07,[.72,-.39,.50]),
+  make([.23,1.00,.24],[-.19,1.12,.64],[-.45,1.04,-.12],.27,.20,.21,[.005,-.015,.014],.02,-.03,[.62,-.36,.27]),
+  make([.37,1.03,.04],[.64,1.35,-.38],[-.42,1.06,-.16],.10,.20,.08,[0,-.01,0],0,0,[.63,-.32,.10])),
+ tweener:P(.34,
+  make([.35,.94,.12],[.52,.57,.53],[-.48,1.27,-.13],.22,.32,-.22,[.018,-.043,.020],.02,-.06,[.78,-.64,.14]),
+  make([.18,.72,-.13],[.05,.43,.36],[-.51,1.22,-.20],.14,.37,-.32,[.005,-.050,.012],-.04,-.04,[.64,-.78,.19]),
+  make([.08,.61,-.12],[.00,.45,.44],[-.48,1.12,-.25],.09,.39,.12,[0,-.052,.012],-.02,-.03,[.51,-.82,.13]),
+  make([.15,.80,-.16],[.07,.66,.41],[-.45,1.10,-.14],.02,.30,.34,[.004,-.031,.007],0,-.02,[.58,-.65,.07]),
+  make([.31,1.00,-.24],[.39,1.32,-.72],[-.42,1.09,-.16],0,.23,.10,[0,-.01,0],0,0,[.59,-.40,-.10])),
+
  clear:P(.35,ohLoad,ohLag,ohImpact,
   make([.19,1.66,-.48],[-.10,2.04,-.88],[-.40,1.05,.04],-.38,.12,1.02,[-.02,.015,-.045],-.035,.12,[.45,.05,-.42]),
   make([-.18,1.18,-.37],[-.53,1.32,-.81],[-.37,.98,.06],-.41,.18,1.20,[-.03,-.012,-.04],.08,.13,[.22,-.35,-.51])),
@@ -214,7 +227,7 @@ const compact=new Set(['drive','backhandDrive','net','lungeNet','diveNet','short
 // rapid downward sweep; clear extends upward longer; drop and net check
 // quickly; lift/flick accelerate upward. Contact and recovery endpoints
 // remain exact. The keys preserve the original shot-specific pose guides.
-const RELEASE_KEYS={clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.26,.50,.78,1],drive:[0,.11,.29,.61,1],backhandDrive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.25,.49,.77,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.13,.32,.71,1],rearBackhandDrop:[0,.25,.49,.77,1]};
+const RELEASE_KEYS={behindBack:[0,.20,.43,.76,1],tweener:[0,.16,.39,.73,1],clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.26,.50,.78,1],drive:[0,.11,.29,.61,1],backhandDrive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.25,.49,.77,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.13,.32,.71,1],rearBackhandDrop:[0,.25,.49,.77,1]};
 export function strokeReleaseKeys(type){return [...(RELEASE_KEYS[type]??RELEASE_KEYS.clear)];}
 // Keep the distinctive first release vector attached to the exact captured
 // contact rather than snapping immediately back to the generic authoring

@@ -22,7 +22,7 @@ export const localMovementCost=(distance,effort='normal',motion=null)=>{
  return d*rate+turn;
 };
 export const localStrokeCost=(shot,power=.58,stroke=shot)=>{
- const cost=stroke==='jumpSmash'?1.9:stroke==='diveNet'?1.7:stroke==='lungeNet'?1.4:shot==='smash'?1.15:['clear','drive'].includes(shot)?.45:.18;
+ const cost=(stroke==='jumpSmash'||stroke==='behindBack'||stroke==='tweener')?1.9:stroke==='diveNet'?1.7:stroke==='lungeNet'?1.4:shot==='smash'?1.15:['clear','drive'].includes(shot)?.45:.18;
  return cost*(.82+.34*clamp(power,0,1));
 };
 export const localActionCost=action=>({jump:1.05,lunge:1.10,dive:1.7,sprint:.42,split:.21}[action]||0);
@@ -252,4 +252,19 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  if(mode==='practice'&&from===1)duration*=1.14;
  const intended={x:tx,y:.035,z:tz},velocity=solveTrajectory(start,intended,duration);return {velocity,duration,nextEnergy,intended};
 
+}
+
+// V71: local, right-handed emergency selection. Axes are actor-relative:
+// +X racket side, +Z behind the athlete (towards their own baseline).
+export const isTrickStroke=stroke=>stroke==='behindBack'||stroke==='tweener';
+export const trickChance=difficulty=>difficulty===2?.25:difficulty===3?.50:0;
+export function emergencyTrick({localX,localZ,height,energy,speed=0,lateral=0,forward=0,lunge=false,remaining=Infinity,shuttleSpeed=0,manual=false}){
+ if(![localX,localZ,height,energy,speed,lateral,forward,remaining,shuttleSpeed].every(Number.isFinite)||energy<=15)return null;
+ // Reserve enough time for an ordinary return if the athlete isn't scrambling.
+ const urgent=remaining<=.12&&remaining>=-.24;
+ const behind=localX<-.25&&localZ>=-.10&&height>=.60&&height<=1.35;
+ const tweener=Math.abs(localX)<.25&&localZ>=-.06&&height>.42&&height<.75;
+ if(behind&&(manual||urgent&&shuttleSpeed>=8&&speed>=1.4&&(Math.abs(lateral)>=1||forward>=1)))return 'behindBack';
+ if(tweener&&(manual||urgent&&(lunge||forward< -1.25)))return 'tweener';
+ return null;
 }

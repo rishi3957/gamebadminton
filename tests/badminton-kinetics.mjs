@@ -34,7 +34,7 @@ for(const type of badmintonStrokeNames){
  assert.deepEqual(captured,pre,type+' caller contact immutable');
  assert.deepEqual(sample(type,'post',1,{impact:captured}),neutral,type+' custom impact recovers');
 }
-assert.equal(badmintonStrokeNames.length,15);
+assert.equal(badmintonStrokeNames.length,17);
 // Clear and drop share a late-reading overhead load; drop finishes checked
 // rather than sweeping through the torso like a power stroke.
 for(let i=0;i<=50;i++)assert.ok(dist(sample('clear','prep',i/100).hand,sample('drop','prep',i/100).hand)<.001);

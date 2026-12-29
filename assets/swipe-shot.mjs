@@ -1,4 +1,4 @@
-import {swipeSoftTouch} from './swipe-intent.mjs?v=70';
+import {swipeSoftTouch} from './swipe-intent.mjs?v=71';
 /* Six distinct directional selections. Coordinates are CSS pixels, independent
    of render scale and device pixel ratio. Lower diagonals choose the nearer
    side/Smash; an actual swipe must cross the dead zone. */
@@ -14,6 +14,12 @@ export function swipeEventTime(stamp,now,origin){
  return Number.isFinite(stamp)&&stamp>=0&&stamp<=now+1&&stamp>=now-10000?Math.min(stamp,now):now;
 }
 const gestureTime=e=>swipeEventTime(e.timeStamp,performance.now(),performance.timeOrigin);
+export const TRICK_GESTURE=Object.freeze({holdMs:420,tapMs:220,tapGapMs:300,maxTapTravel:7});
+export function trickTapMatches(previous,current,{width=360,height=640}={}){
+ if(!previous||!current)return false;const dt=current.time-previous.time,range=clamp(Math.min(width,height)*.10,24,42);
+ return dt>=0&&dt<=TRICK_GESTURE.tapGapMs&&Math.hypot(current.x-previous.x,current.y-previous.y)<=range;
+}
+export function trickHoldQualifies(downAt,firstMotionAt){return Number.isFinite(downAt)&&Number.isFinite(firstMotionAt)&&firstMotionAt-downAt>=TRICK_GESTURE.holdMs;}
 // CSS-pixel displacement relative to the short viewport edge. Give compact
 // phones enough physical travel to avoid accidental overcharge. Full power
 // requires a deliberate 55% stroke (at least 160px), independent of DPR, render scale
@@ -62,9 +68,12 @@ export function installSwipeShotMode(actions){
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
  function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing(),caption=serving?'SERVE POWER':'SWIPE POWER';meter.querySelector('.swipe-power-caption').textContent=caption;meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));meter.dataset.zone=serving?'serve':power<.27?'net-risk':power>.86?'out-risk':'normal';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';meter.querySelector('i').style.width=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
- const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;guide.textContent='SWIPE ANYWHERE · ↑ CLEAR / ↓ SMASH / SOFT ↓ DROP · ANGLE = AIM';stage.append(guide);
+ const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const guideDefault='SWIPE ANYWHERE · ↑ CLEAR / ↓ SMASH / SOFT ↓ DROP · ANGLE = AIM · TAP-TAP OR HOLD FOR TRICK';guide.textContent=guideDefault;stage.append(guide);
  let mode='buttons';try{if(localStorage.getItem(STORE)==='swipe')mode='swipe'}catch{}
- let gesture=null,menuObserver=null;const courtTouches=new Set();
+ let gesture=null,menuObserver=null,lastTap=null,holdTimer=null,tapTimer=null;const courtTouches=new Set();
+ function clearTap(){clearTimeout(tapTimer);tapTimer=null;lastTap=null;guide.textContent=guideDefault}
+ function clearHold(){clearTimeout(holdTimer);holdTimer=null}
+ function rememberTap(g,now){clearTap();lastTap={x:g.x,y:g.y,time:now,state:g.state};guide.textContent='TAP AGAIN + SWIPE FOR TRICK';tapTimer=setTimeout(()=>{tapTimer=null;guide.textContent=guideDefault},TRICK_GESTURE.tapGapMs)}
  function hudRects(){
   return [...doc.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,.court-chip,#chargeGauge,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label')].flatMap(el=>{
    if(el.hidden)return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];const r=el.getBoundingClientRect();return r.width>0&&r.height>0?[r]:[];
@@ -88,12 +97,13 @@ export function installSwipeShotMode(actions){
  }
  function display(type){
   const label=feedback.querySelector('.swipe-name'),aimLabel=feedback.querySelector('.swipe-aim'),serving=actions.isServing();
-  feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.hidden=!type;guide.hidden=mode!=='swipe'||!!type;
-  label.textContent=type?(serving?(type==='backhand'||type==='drop'||type==='net'?'SHORT SERVE':'FLICK SERVE'):actions.label(type,gesture)):'';
+  feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.dataset.trickRequested=String(!!type&&!!gesture?.trickRequested);feedback.hidden=!type;guide.hidden=mode!=='swipe'||!!type;
+  const normal=type?(serving?(type==='backhand'||type==='drop'||type==='net'?'SHORT SERVE':'FLICK SERVE'):actions.label(type,gesture)):'';
+  label.textContent=type&&gesture?.trickRequested&&!/TRICK/i.test(normal)?'TRICK · '+normal:normal;
   if(!type){feedback.dataset.power='';feedback.dataset.aim='';aimLabel.textContent='';}
  }
- function cancel(resetTouches=true){
-  clearMeter();if(resetTouches) courtTouches.clear();
+ function cancel(resetTouches=true,preserveTap=false){
+  clearHold();if(!preserveTap)clearTap();clearMeter();if(resetTouches) courtTouches.clear();
   if(gesture){const old=gesture;gesture=null;actions.cancel(old);try{if(surface.hasPointerCapture(old.id))surface.releasePointerCapture(old.id)}catch{}}
   display(null);
  }
@@ -119,12 +129,16 @@ export function installSwipeShotMode(actions){
   const state=actions.begin();if(!state)return;
   if(e.cancelable)e.preventDefault();
   const width=stage.clientWidth||window.innerWidth,height=stage.clientHeight||window.innerHeight;
-  clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,moves:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:swipeDeadZone(width,height)};feedback.dataset.deadZone=String(gesture.deadZone);display(null);
+  const downAt=gestureTime(e),eligible=(state.trickEligible??state.localFatigue)&&!state.serving&&e.pointerType==='touch',tapArmed=!!(eligible&&lastTap&&actions.valid(lastTap.state)&&trickTapMatches(lastTap,{time:downAt,x:e.clientX,y:e.clientY},{width,height}));
+  clearTap();clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,moves:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,trickMotionAt:null,peakDistance:0};feedback.dataset.deadZone=String(gesture.deadZone);display(null);
+  if(tapArmed)guide.textContent='TRICK READY · SWIPE NOW';
+  else if(eligible){const g=gesture;holdTimer=setTimeout(()=>{if(gesture===g&&g.trickMotionAt===null&&actions.valid(g.state))guide.textContent='TRICK READY · SWIPE NOW'},TRICK_GESTURE.holdMs)}
   try{surface.setPointerCapture(e.pointerId)}catch{}
  }
  function updateMotion(g,e,now){
   const dx=e.clientX-g.x,dy=e.clientY-g.y;
-  g.distance=Math.hypot(dx,dy);g.aim=swipeLateralAim(dx,dy,g.deadZone);
+  g.distance=Math.hypot(dx,dy);g.peakDistance=Math.max(g.peakDistance,g.distance);g.aim=swipeLateralAim(dx,dy,g.deadZone);
+  if(g.trickMotionAt===null&&g.peakDistance>=Math.min(TRICK_GESTURE.maxTapTravel,g.deadZone*.65)){g.trickMotionAt=now;clearHold();g.trickRequested=!!(g.eligible&&(g.tapArmed||trickHoldQualifies(g.downAt,now)));if(!g.trickRequested)guide.textContent=guideDefault}
   if(Math.hypot(e.clientX-g.lastX,e.clientY-g.lastY)>=2){
    g.firstMove??=now;g.lastMove=now;g.moves++;g.lastX=e.clientX;g.lastY=e.clientY;
   }
@@ -146,10 +160,14 @@ export function installSwipeShotMode(actions){
   // inside the dead zone or cancelling never strikes.
   const current=gesture,now=gestureTime(e),dx=e.clientX-current.x,dy=e.clientY-current.y;updateMotion(current,e,now);
   const type=swipeDirection(dx,dy,current.deadZone,current.type);
-  if(type&&actions.valid(current.state)){select(type,now);current.releasedAt=now;const power=current.powerAt(now);current.paintPower(power);positionFeedback(e.clientX,e.clientY);gesture=null;actions.release(type,current.started,current,power);display(null);finishMeter()}
+  if(type&&actions.valid(current.state)){clearTap();clearHold();select(type,now);current.releasedAt=now;const power=current.powerAt(now);current.paintPower(power);positionFeedback(e.clientX,e.clientY);gesture=null;actions.release(type,current.started,current,power);display(null);finishMeter()}
+  else if(current.eligible&&actions.valid(current.state)&&current.peakDistance<TRICK_GESTURE.maxTapTravel&&current.trickMotionAt===null&&now-current.downAt<=TRICK_GESTURE.tapMs){rememberTap(current,now);cancel(true,true)}
   else cancel();
  }
  surface.addEventListener('pointerdown',begin);surface.addEventListener('pointermove',move);surface.addEventListener('pointerup',release);
+ // A different UI action breaks the pending tap sequence, but simultaneous
+ // joystick/action pointers never interrupt a gesture already in progress.
+ doc.addEventListener('pointerdown',e=>{if(e.target!==surface&&!gesture&&lastTap)clearTap()},true);
  for(const name of ['pointerup','pointercancel'])doc.addEventListener(name,e=>courtTouches.delete(e.pointerId),true);
  for(const name of ['pointercancel','lostpointercapture'])surface.addEventListener(name,e=>{if(gesture?.id===e.pointerId)cancel()});
  surface.addEventListener('contextmenu',e=>{if(mode==='swipe')e.preventDefault()});
@@ -167,7 +185,7 @@ export function installSwipeShotMode(actions){
  function addEntry(root){
   if(!root||root.querySelector('[data-arena-shot-input]'))return;
   const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref';
-  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="buttons">Buttons</option><option value="swipe">Free swipe gestures</option></select><small>Swipe anywhere on the free court: ↑ Clear · ↗ Drop · → Drive · ↓ fast Smash / slow short Drop · ← Backhand · ↖ Net. Aim left or right by angling the swipe; a vertical swipe stays in the same court lane. Length controls shot and serve power. Short stays low, flick stays high. Contact height chooses overhead or low-arm technique. Release to hit. Camera drag/zoom is locked in Swipe mode.</small>';
+  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="buttons">Buttons</option><option value="swipe">Free swipe gestures</option></select><small>Swipe anywhere on the free court: ↑ Clear · ↗ Drop · → Drive · ↓ fast Smash / slow short Drop · ← Backhand · ↖ Net. Aim left or right by angling the swipe; a vertical swipe stays in the same court lane. Length controls shot and serve power. Short stays low, flick stays high. Contact height chooses overhead or low-arm technique. Release to hit. For a trick, double-tap then swipe (or hold the court briefly before swiping); single taps and holds alone do not hit. Camera drag/zoom is locked in Swipe mode.</small>';
   const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
  }
  function menus(){

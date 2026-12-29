@@ -46,3 +46,10 @@ assert.ok(brake.squeak>softStep.squeak&&brake.duration>softStep.duration);assert
 const smashEvent={slot:0,side:0,stroke:'jumpSmash',speed:350,matchId:'m',serve:false};assert.equal(smashHapticDuration(smashEvent),40);for(const e of [{...smashEvent,slot:2},{...smashEvent,side:1},{...smashEvent,stroke:'drop'},{...smashEvent,serve:true},{...smashEvent,matchId:''}])assert.equal(smashHapticDuration(e),0);
 console.log('V68 differentiated shot, brake, heartbeat and local haptic spec PASS');
 console.log('IMPACT FX SPEC PASS: bounded original filtered percussive noise, mute/suspended-context guard');
+const {crowdReactionSpec,renderCrowdNoise}=await import('../arena-impact-fx.mjs');
+const trickEvent={stroke:'behindBack',speed:120,side:0,slot:0,matchId:'trick-test',serve:false,trick:true,reaction:'cheer'};
+const cheer=crowdReactionSpec(trickEvent,100),gasp=crowdReactionSpec({...trickEvent,stroke:'tweener',reaction:'gasp'},100);
+assert.equal(cheer.duration,.58);assert.equal(gasp.duration,.36);assert.equal(crowdReactionSpec(trickEvent,25).gain,cheer.gain*.25);
+for(const cue of [cheer,gasp]){const a=renderCrowdNoise(cue,48000,13);assert.equal(a.length,Math.ceil(cue.duration*48000));assert.ok(a.some(x=>Math.abs(x)>.1));assert.ok(a.every(x=>Number.isFinite(x)&&Math.abs(x)<=.9));assert.deepEqual(a,renderCrowdNoise(cue,48000,13));assert.notDeepEqual(a,renderCrowdNoise(cue,48000,14));}
+for(const invalid of [{trick:false},{serve:true},{side:2},{slot:4},{reaction:'none'},{matchId:''},{speed:NaN}])assert.equal(crowdReactionSpec({...trickEvent,...invalid},100),null);assert.equal(crowdReactionSpec(trickEvent,0),null);
+console.log('TRICK CROWD FX PASS');
