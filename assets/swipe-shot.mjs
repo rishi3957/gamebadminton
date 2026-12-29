@@ -73,12 +73,18 @@ export function installSwipeShotMode(actions){
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
  function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing(),caption=serving?'SERVE POWER':'SWIPE POWER';meter.querySelector('.swipe-power-caption').textContent=caption;meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));meter.dataset.zone=serving?'serve':power<.27?'net-risk':power>.86?'out-risk':'normal';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';meter.querySelector('i').style.width=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
- const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const guideDefault='SWIPE · ↑ CLEAR / ↓ SMASH · HOLD OR DOUBLE-TAP FOR TRICKS',guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault;stage.append(guide);
+ const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const tricksAvailable=()=>actions.tricksAvailable?.()!==false,guideDefault=()=>('SWIPE · ↑ CLEAR / ↓ SMASH'+(tricksAvailable()?' · HOLD OR DOUBLE-TAP FOR TRICKS':'')),guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault();stage.append(guide);
  let mode='buttons';try{if(localStorage.getItem(STORE)==='swipe')mode='swipe'}catch{}
+ let preferredMode=mode;
  let gesture=null,menuObserver=null,lastTap=null,holdTimer=null,tapTimer=null;const courtTouches=new Set();
- function clearTap(){clearTimeout(tapTimer);tapTimer=null;lastTap=null;guide.textContent=guideDefault}
+ function refreshCapabilities(){
+  const available=tricksAvailable();
+  for(const el of doc.querySelectorAll('[data-arena-trick-help]'))el.hidden=!available;
+  if(!gesture&&!lastTap)guide.textContent=guideDefault();
+ }
+ function clearTap(){clearTimeout(tapTimer);tapTimer=null;lastTap=null;guide.textContent=guideDefault()}
  function clearHold(){clearTimeout(holdTimer);holdTimer=null}
- function rememberTap(g,now){clearTap();lastTap={x:g.x,y:g.y,time:now,state:g.state};guide.textContent='TAP AGAIN + SWIPE FOR TRICK';tapTimer=setTimeout(()=>{tapTimer=null;guide.textContent=guideDefault},TRICK_GESTURE.tapGapMs)}
+ function rememberTap(g,now){clearTap();lastTap={x:g.x,y:g.y,time:now,state:g.state};guide.textContent='TAP AGAIN + SWIPE FOR TRICK';tapTimer=setTimeout(()=>{tapTimer=null;lastTap=null;guide.textContent=guideDefault()},TRICK_GESTURE.tapGapMs)}
  function hudRects(){
   return [...doc.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,.court-chip,#chargeGauge,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label')].flatMap(el=>{
    if(el.hidden)return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];const r=el.getBoundingClientRect();return r.width>0&&r.height>0?[r]:[];
@@ -105,7 +111,7 @@ export function installSwipeShotMode(actions){
   feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.dataset.trickRequested=String(!!type&&!!gesture?.requestedTrickType);feedback.dataset.requestedTrickType=type?gesture?.requestedTrickType||'':'';feedback.hidden=!type;guide.hidden=mode!=='swipe'||!!type;
   const normal=type?(serving?(type==='backhand'||type==='drop'||type==='net'?'SHORT SERVE':'FLICK SERVE'):actions.label(type,gesture)):'';
   label.textContent=type&&gesture?.requestedTrickType?trickName(gesture.requestedTrickType):normal;
-  if(!type){feedback.dataset.power='';feedback.dataset.aim='';aimLabel.textContent='';}
+  if(!type){refreshCapabilities();feedback.dataset.power='';feedback.dataset.aim='';aimLabel.textContent='';}
  }
  function cancel(resetTouches=true,preserveTap=false){
   clearHold();if(!preserveTap)clearTap();clearMeter();if(resetTouches) courtTouches.clear();
@@ -134,7 +140,7 @@ export function installSwipeShotMode(actions){
   const state=actions.begin();if(!state)return;
   if(e.cancelable)e.preventDefault();
   const width=stage.clientWidth||window.innerWidth,height=stage.clientHeight||window.innerHeight;
-  const downAt=gestureTime(e),eligible=(state.trickEligible??state.localFatigue)&&!state.serving&&['touch','mouse'].includes(e.pointerType),tapArmed=!!(eligible&&lastTap&&actions.valid(lastTap.state)&&trickTapMatches(lastTap,{time:downAt,x:e.clientX,y:e.clientY},{width,height}));
+  const downAt=gestureTime(e),eligible=tricksAvailable()&&(state.trickEligible??state.localFatigue)&&!state.serving&&['touch','mouse'].includes(e.pointerType),tapArmed=!!(eligible&&lastTap&&actions.valid(lastTap.state)&&trickTapMatches(lastTap,{time:downAt,x:e.clientX,y:e.clientY},{width,height}));
   clearTap();clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,moves:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,requestedTrickType:null,trickMotionAt:null,peakDistance:0};feedback.dataset.deadZone=String(gesture.deadZone);display(null);
   if(tapArmed){guide.textContent=guideArmed;actions.armTrick?.(true,state,null);}
   else if(eligible){const g=gesture;holdTimer=setTimeout(()=>{if(gesture===g&&g.trickMotionAt===null&&actions.valid(g.state)){guide.textContent=guideArmed;actions.armTrick?.(true,g.state,null);}},TRICK_GESTURE.holdMs)}
@@ -143,7 +149,7 @@ export function installSwipeShotMode(actions){
  function updateMotion(g,e,now){
   const dx=e.clientX-g.x,dy=e.clientY-g.y;
   g.distance=Math.hypot(dx,dy);g.peakDistance=Math.max(g.peakDistance,g.distance);g.aim=swipeLateralAim(dx,dy,g.deadZone);
-  if(g.trickMotionAt===null&&g.peakDistance>=Math.min(TRICK_GESTURE.maxTapTravel,g.deadZone*.65)){g.trickMotionAt=now;clearHold();g.trickRequested=!!(g.eligible&&(g.tapArmed||trickHoldQualifies(g.downAt,now)));if(!g.trickRequested){actions.armTrick?.(false,g.state,null);guide.textContent=guideDefault}}
+  if(g.trickMotionAt===null&&g.peakDistance>=Math.min(TRICK_GESTURE.maxTapTravel,g.deadZone*.65)){g.trickMotionAt=now;clearHold();g.trickRequested=!!(g.eligible&&(g.tapArmed||trickHoldQualifies(g.downAt,now)));if(!g.trickRequested){actions.armTrick?.(false,g.state,null);guide.textContent=guideDefault()}}
   const requested=g.trickRequested?trickDirection(dx,dy,g.deadZone,g.requestedTrickType):null;if(g.requestedTrickType!==requested){g.requestedTrickType=requested;actions.armTrick?.(!!requested,g.state,requested);}
   if(Math.hypot(e.clientX-g.lastX,e.clientY-g.lastY)>=2){
    g.firstMove??=now;g.lastMove=now;g.moves++;g.lastX=e.clientX;g.lastY=e.clientY;
@@ -184,14 +190,18 @@ export function installSwipeShotMode(actions){
   window.ArenaTouchLayout?.apply();
   doc.dispatchEvent(new CustomEvent('arena:shot-input',{detail:{mode}}));
  }
- function set(next){
+ function set(next,{persist=true}={}){
   if(!['buttons','swipe'].includes(next)||!actions.canSwitch())return false;
-  cancel();mode=next;try{localStorage.setItem(STORE,mode)}catch{}sync();return true;
+  cancel();mode=next;if(persist){preferredMode=next;try{localStorage.setItem(STORE,preferredMode)}catch{}}sync();return true;
  }
+ // A drill may temporarily require Swipe without changing the user's saved
+ // control preference, even if the tab closes/reloads without a menu event.
+ function setTemporary(next){return set(next,{persist:false})}
+ function restorePreferred(){return setTemporary(preferredMode)}
  function addEntry(root){
   if(!root||root.querySelector('[data-arena-shot-input]'))return;
   const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref';
-  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="buttons">Buttons</option><option value="swipe">Free swipe gestures</option></select><small>Swipe anywhere on the free court: ↑ Clear · ↗ Drop · → Drive · ↓ fast Smash / slow short Drop · ← Backhand · ↖ Net. Aim left or right by angling the swipe; a vertical swipe stays in the same court lane. Length controls shot and serve power. Short stays low, flick stays high. Contact height chooses overhead or low-arm technique. Release to hit. For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. Camera drag/zoom is locked in Swipe mode.</small>';
+  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="buttons">Buttons</option><option value="swipe">Free swipe gestures</option></select><small>Swipe anywhere on the free court: ↑ Clear · ↗ Drop · → Drive · ↓ fast Smash / slow short Drop · ← Backhand · ↖ Net. Aim left or right by angling the swipe; a vertical swipe stays in the same court lane. Length controls shot and serve power. Short stays low, flick stays high. Contact height chooses overhead or low-arm technique. Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
   const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
  }
  function menus(){
@@ -203,5 +213,5 @@ export function installSwipeShotMode(actions){
  const obs=new MutationObserver(()=>{if(!gesture)display(null);else display(gesture.type)});
  obs.observe(shots,{attributes:true,attributeFilter:['class']});
  const bh=doc.querySelector('#bhToggle');if(bh)obs.observe(bh,{attributes:true,attributeFilter:['aria-pressed']});
- const api={get:()=>mode,set,cancel};window.ArenaSwipeMode=api;sync();return api;
+ const api={get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel};window.ArenaSwipeMode=api;sync();return api;
 }
