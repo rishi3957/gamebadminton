@@ -86,7 +86,7 @@ export function makeArenaMaterial(mat,color,number){
  // Native MIT-licensed Rocketbox head has independent hair and skin
  // masks in the original atlas alpha; actual eye/oral islands are untouched.
  // Opaque output, no transparent skin or hair. Existing kit cosmetics API.
- if(mat.name==='ArenaRocketHead'){
+ if(mat.name==='ArenaRocketHead'||mat.userData?.rocketNative===true){
   mat=mat.clone();mat.color.setRGB(1,1,1);mat.roughness=.68;mat.metalness=0;mat.transparent=false;
   if(mat.normalScale)mat.normalScale.multiplyScalar(.78);
   mat.onBeforeCompile=shader=>{

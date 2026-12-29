@@ -8,8 +8,8 @@ const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript'
 const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(f,(e,d)=>e?res.writeHead(404).end():res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream'}).end(d));});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const pkg=process.env.CHROMIUM_PACKAGE&&require(process.env.CHROMIUM_PACKAGE),browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(pkg?await pkg.executablePath():undefined),args:pkg?pkg.args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--in-process-gpu']});
  try{
-  const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:2});const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('http://127.0.0.1:'+server.address().port+'/?profile=1');await page.waitForFunction(()=>window.ArenaCareer&&Arena.getGraphics().modelStatus==='ready',null,{timeout:60000});assert.equal(await page.evaluate(()=>Arena.getGraphics().webgl),true);
+  const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:Number(process.env.ARENA_UMPIRE_DPR||2)});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('http://127.0.0.1:'+server.address().port+'/?profile=1');await page.waitForFunction(()=>window.ArenaCareer&&Arena.getGraphics().modelStatus==='ready',null,{timeout:60000});assert.equal(await page.evaluate(()=>Arena.getGraphics().webgl),true);if(process.env.ARENA_EXPECT_NATIVE==='1')await page.waitForFunction(()=>Arena.getUmpireProfile()?.model==='native',null,{timeout:60000});
   const report={};
   async function sample(name,side=0){
    await page.waitForFunction(({side})=>{const p=Arena.getUmpireProfile();return p&&p.calls>0&&(!side||side*p.camera[0]>12);},{side},{timeout:45000});

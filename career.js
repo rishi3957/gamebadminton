@@ -3,8 +3,8 @@
 'use strict';
 const KEY='onlybadminton.career.v1';
 const PREF_KEY='onlybadminton.preferences.v1';
-const defaultPrefs=()=>({mode:'singles',difficulty:1,target:21,games:1,camera:'action',footwork:'manual',graphics:'auto',cupVenue:'delhi',cupClass:'club',trainingFootwork:'assist',previewYaw:0,previewZoom:1,cueSound:'on',cueVolume:50,historyFilter:'all'});
-const prefOptions={mode:['singles','doubles'],difficulty:[0,1,2,3],target:[7,15,21],games:[1,3],camera:['behind','action','tv','high','free'],footwork:['manual','assist'],graphics:['auto','high','low'],cupVenue:['delhi','jakarta','seoul','tokyo'],cupClass:['club','national','world'],trainingFootwork:['manual','assist'],cueSound:['off','on'],cueVolume:[0,25,50,75,100],historyFilter:['all','singles','doubles','cup','practice']};
+const defaultPrefs=()=>({mode:'singles',difficulty:1,target:21,games:1,camera:'action',footwork:'manual',graphics:'auto',cupVenue:'delhi',cupClass:'club',trainingFootwork:'assist',previewYaw:0,previewZoom:1,cueSound:'on',cueVolume:50,broadcastIntro:'on',broadcastReplay:'on',historyFilter:'all'});
+const prefOptions={mode:['singles','doubles'],difficulty:[0,1,2,3],target:[7,15,21],games:[1,3],camera:['behind','action','tv','high','free'],footwork:['manual','assist'],graphics:['auto','high','low'],cupVenue:['delhi','jakarta','seoul','tokyo'],cupClass:['club','national','world'],trainingFootwork:['manual','assist'],cueSound:['off','on'],cueVolume:[0,25,50,75,100],broadcastIntro:['on','off'],broadcastReplay:['on','off'],historyFilter:['all','singles','doubles','cup','practice']};
 function restorePrefs(storage=globalThis.localStorage){
  const p=defaultPrefs();try{const graphics=storage.getItem('arena.graphics');if(prefOptions.graphics.includes(graphics))p.graphics=graphics;const x=JSON.parse(storage.getItem(PREF_KEY));for(const [k,values] of Object.entries(prefOptions))if(values.includes(x?.[k]))p[k]=x[k];if(Number.isFinite(x?.previewYaw)&&x.previewYaw>=-180&&x.previewYaw<=180)p.previewYaw=x.previewYaw;if(Number.isFinite(x?.previewZoom)&&x.previewZoom>=.8&&x.previewZoom<=1.4)p.previewZoom=x.previewZoom;}catch{}return p;
 }
@@ -200,7 +200,8 @@ const audioCtor=()=>window.AudioContext||window.webkitAudioContext;
 const careerScriptURL=document.currentScript?.src||location.href;
 const impactURL=new URL('arena-impact-fx.mjs',careerScriptURL);
 const careerVersion=new URL(careerScriptURL).searchParams.get('v');
-if(careerVersion)impactURL.searchParams.set('v',careerVersion);
+const scoreSpeechURL=new URL('arena-score-speech.mjs',careerScriptURL);
+if(careerVersion){impactURL.searchParams.set('v',careerVersion);scoreSpeechURL.searchParams.set('v',careerVersion);}
 let impactFX=null,impactLoading=null;
 function loadImpactFX(){
  if(!impactLoading)impactLoading=import(impactURL.href).then(m=>{impactFX=m;return m;}).catch(()=>null);
@@ -208,9 +209,46 @@ function loadImpactFX(){
 }
 let cueContext=null,courtBus=null,audioReady=null,audioEpoch=0,stopFootsteps=null,lastCue=0,lastDrillFaults=0,lastDrillReturns=0,lastPointScore=[0,0],lastPointGame=1;
 const soundEnabled=()=>prefs.cueSound==='on'&&prefs.cueVolume>0&&!document.hidden;
-const activeSound=()=>soundEnabled()&&!!pending&&!arena?.isPaused?.();
-function stopCourtAudio(){
- audioEpoch++;courtBus?.stop();stopFootsteps?.();stopFootsteps=null;
+const broadcastKind=()=>arena?.getBroadcastLock?.()?.kind??null;
+const activeSound=()=>soundEnabled()&&!!pending&&!arena?.isPaused?.()&&!broadcastKind();
+let speechFX=null,speechLoading=null,speaker=null,speakerContext=null,speakerLoading=null,scoreVoiceEpoch=0,scoreVoiceSequence=0,pointVoiceState={matchId:null,gameNumber:0,total:0},finalSpeechMatchId=null,finalSpeechRetained=false,finalSpeechPending=false;
+function loadScoreSpeech(){
+ if(!speechLoading)speechLoading=import(scoreSpeechURL.href).then(async m=>{speechFX=m;const bank=await m.loadScoreBank(careerVersion||'');return bank?{m,bank}:null;}).catch(()=>null);
+ return speechLoading;
+}
+function prepareScoreSpeaker(ctx){
+ if(!ctx||ctx.state!=='running')return Promise.resolve(null);
+ if(speakerContext===ctx)return speakerLoading||Promise.resolve(speaker);
+ speaker?.cancel();speaker=null;speakerContext=ctx;
+ speakerLoading=loadScoreSpeech().then(async v=>{if(!v||ctx!==cueContext||ctx.state!=='running')return null;const next=await v.m.createScoreSpeaker(ctx,v.bank);if(ctx!==cueContext)return null;speaker=next;return next;}).catch(()=>null).then(ready=>{if(!ready&&speakerContext===ctx){speakerContext=null;speakerLoading=null;}return ready;});
+ return speakerLoading;
+}
+function stopScoreSpeech(){scoreVoiceEpoch++;scoreVoiceSequence++;speaker?.cancel();finalSpeechMatchId=null;finalSpeechRetained=false;finalSpeechPending=false;}
+function stopCourtAudio(preserveScore=false){
+ audioEpoch++;courtBus?.stop();stopFootsteps?.();stopFootsteps=null;if(!preserveScore)stopScoreSpeech();
+}
+function noteScorePoint(r){
+ if(speechFX)return speechFX.acceptScorePoint(pointVoiceState,r);
+ // Module fetch may still be pending on a slow first load; maintain the
+ // same monotonic match/game cursor even if that first call is silent.
+ if(!r||typeof r.matchId!=='string'||r.matchId!==pointVoiceState.matchId||!Number.isInteger(r.gameNumber)||r.gameNumber<1||r.gameNumber>3||!Array.isArray(r.points)||r.points.length!==2||!r.points.every(p=>Number.isInteger(p)&&p>=0&&p<=30)||![0,1].includes(r.winner)||![0,1].includes(r.previousServer)||r.servingSide!==r.winner||r.points[r.winner]<1)return false;
+ const total=r.points[0]+r.points[1];if(!total||r.gameNumber<pointVoiceState.gameNumber||r.gameNumber===pointVoiceState.gameNumber&&total<=pointVoiceState.total)return false;
+ pointVoiceState.gameNumber=r.gameNumber;pointVoiceState.total=total;return true;
+}
+function queueScoreSpeech(r){
+ const seq=++scoreVoiceSequence,epoch=scoreVoiceEpoch;speaker?.cancel();finalSpeechMatchId=null;finalSpeechPending=false;finalSpeechRetained=false;
+ // A real point may start an automatic replay immediately. Keep this one
+ // call through that presentation, but never initiate speech *from* replay.
+ if(!soundEnabled()||!pending||(arena?.isPaused?.()&&broadcastKind()!=='replay'))return;
+ if(r.matchComplete){finalSpeechMatchId=r.matchId;finalSpeechPending=true;}
+ const ctx=cueContext,wait=audioReady||Promise.resolve(false);
+ wait.then(()=>prepareScoreSpeaker(ctx)).then(ready=>{
+  if(seq!==scoreVoiceSequence||epoch!==scoreVoiceEpoch||ctx!==cueContext)return;
+  finalSpeechPending=false;
+  if(!ready&&r.matchComplete&&finalSpeechRetained){playCue('end',false,true);return;}
+  if(!ready||!soundEnabled()||(!pending&&!(r.matchComplete&&finalSpeechRetained))||(arena?.isPaused?.()&&broadcastKind()!=='replay'&&!finalSpeechRetained))return;
+  const tokens=speechFX.scoreCallTokens(r);if(tokens.length)ready.speak(tokens,prefs.cueVolume,.13);
+ }).catch(()=>{if(seq===scoreVoiceSequence&&epoch===scoreVoiceEpoch)finalSpeechPending=false;});
 }
 function syncCourtAudio(){
  if(!activeSound()||cueContext?.state!=='running'||!courtBus){stopFootsteps?.();stopFootsteps=null;courtBus?.ambience(false,0);return;}
@@ -229,7 +267,7 @@ function unlockAudio(event){
   const resume=ctx.state==='running'?Promise.resolve():ctx.resume();
   audioReady=Promise.all([resume,loadImpactFX()]).then(([,fx])=>{
    if(ctx!==cueContext||ctx.state!=='running'||!soundEnabled()||!fx)return false;
-   courtBus??=fx.makeCourtAudioBus(ctx);
+   courtBus??=fx.makeCourtAudioBus(ctx);prepareScoreSpeaker(ctx);
    if(epoch===audioEpoch)syncCourtAudio();return !!courtBus;
   }).catch(()=>false);
   return audioReady;
@@ -290,7 +328,7 @@ function clarityPanel(){
 }
 function settings(){
  const g=arena?.getGraphics?.(),audioAvailable=!!audioCtor();
- return '<div class="ac-heading"><span class="ac-eyebrow">DEVICE PREFERENCES</span><h1>Settings.</h1><p>These choices stay on this device. Your match history and gear are unchanged.</p>'+(graphicsOverride?'<p>This link selects its 3D quality for this visit; other device preferences are unchanged.</p>':'')+'</div><div class="ac-card"><h2>Graphics &amp; performance</h2><div class="ac-perf"><output data-performance>'+E(perfLabel())+'</output><small>Current renderer sample, not a match or device benchmark.</small></div>'+clarityPanel()+'<div class="ac-grid">'+field('3D quality','graphics',[['auto','Auto / balanced'],['high','High / sharper'],['low','Low / performance']])+field('Default camera','camera',[['behind','Behind'],['action','Action · court follow'],['tv','Broadcast'],['high','High'],['free','Free']])+'</div><p>Auto can adjust resolution during gameplay. High prioritizes clarity; Low reduces detail for performance. '+(g?.webgl===false?'Compatibility mode is active; your 3D preference is saved.':'Higher quality may reduce frame rate.')+'</p><button class="ac-secondary" data-action="'+(g?.webgl===false?'retry-3d':'use-lite')+'">'+(g?.webgl===false?'TRY FULL 3D':'USE COMPATIBILITY GRAPHICS')+' ↗</button></div><div class="ac-card"><h2>Controls</h2><div class="ac-grid">'+field('Quick Play footwork','footwork',[['manual','Manual'],['assist','Assisted']])+field('Training footwork','trainingFootwork',[['assist','Assisted'],['manual','Manual']])+'</div><p>Assisted footwork helps reach the contact ring. Manual mode uses only your movement commands.</p><button class="ac-secondary" data-drill="tutorial">OPEN GUIDED LESSON ↗</button><details class="ac-help"><summary>Desktop keyboard &amp; mouse</summary><dl><dt>Move</dt><dd>W A S D or arrow keys</dd><dt>Shots</dt><dd>Hold/release K forehand, 6 backhand, Q drop, E net, F drive, 5 smash; J auto shot.</dd><dt>Mouse</dt><dd>Left/right click backhand/forehand; both buttons smash. Drag to look.</dd><dt>Footwork</dt><dd>Shift sprint, X split-step, C lunge, Z dive, Space jump or serve.</dd><dt>Camera / pause</dt><dd>G recenter, Esc pause.</dd></dl></details><details class="ac-help"><summary>Touch controls</summary><dl><dt>Move</dt><dd>Hold the left joystick; release to stop. Use the other thumb for shots.</dd><dt>Shots</dt><dd>Hold and release forehand/backhand, drop/net/drive/smash. Time the hit at the contact ring.</dd><dt>Serve</dt><dd>Short or flick from the two serve buttons.</dd><dt>Footwork</dt><dd>Sprint, split, lunge, dive and jump buttons. BH MOD switches combo mode.</dd></dl></details></div><div class="ac-card"><h2>Court audio</h2><p>Original generated racket impacts, shoe plants, shuttle landings, quiet arena ambience and local result cues. Sound starts only after you tap a control. No music.</p>'+(audioAvailable?'<div class="ac-grid">'+field('Sound','cueSound',[['on','On'],['off','Off']])+field('Volume','cueVolume',[0,25,50,75,100].map(v=>[v,v+'%']))+'</div><button class="ac-secondary" data-action="preview-cue" '+(prefs.cueSound==='on'&&prefs.cueVolume?'':'disabled')+'>TEST SOUND</button>':'<p>Sound cues are unavailable in this browser.</p>')+'</div><div class="ac-card"><h2>Language</h2><p>English is currently supported. Other languages are not available yet.</p></div><button class="ac-secondary" data-action="reset-prefs">RESET DEVICE PREFERENCES (KEEP PROGRESS)</button>';
+ return '<div class="ac-heading"><span class="ac-eyebrow">DEVICE PREFERENCES</span><h1>Settings.</h1><p>These choices stay on this device. Your match history and gear are unchanged.</p>'+(graphicsOverride?'<p>This link selects its 3D quality for this visit; other device preferences are unchanged.</p>':'')+'</div><div class="ac-card"><h2>Graphics &amp; performance</h2><div class="ac-perf"><output data-performance>'+E(perfLabel())+'</output><small>Current renderer sample, not a match or device benchmark.</small></div>'+clarityPanel()+'<div class="ac-grid">'+field('3D quality','graphics',[['auto','Auto / balanced'],['high','High / sharper'],['low','Low / performance']])+field('Default camera','camera',[['behind','Behind'],['action','Action · court follow'],['tv','Broadcast'],['high','High'],['free','Free']])+'</div><p>Auto can adjust resolution during gameplay. High prioritizes clarity; Low reduces detail for performance. '+(g?.webgl===false?'Compatibility mode is active; your 3D preference is saved.':'Higher quality may reduce frame rate.')+'</p><button class="ac-secondary" data-action="'+(g?.webgl===false?'retry-3d':'use-lite')+'">'+(g?.webgl===false?'TRY FULL 3D':'USE COMPATIBILITY GRAPHICS')+' ↗</button></div><div class="ac-card"><h2>Controls</h2><div class="ac-grid">'+field('Quick Play footwork','footwork',[['manual','Manual'],['assist','Assisted']])+field('Training footwork','trainingFootwork',[['assist','Assisted'],['manual','Manual']])+'</div><p>Assisted footwork helps reach the contact ring. Manual mode uses only your movement commands.</p><button class="ac-secondary" data-drill="tutorial">OPEN GUIDED LESSON ↗</button><details class="ac-help"><summary>Desktop keyboard &amp; mouse</summary><dl><dt>Move</dt><dd>W A S D or arrow keys</dd><dt>Shots</dt><dd>Hold/release K forehand, 6 backhand, Q drop, E net, F drive, 5 smash; J auto shot.</dd><dt>Mouse</dt><dd>Left/right click backhand/forehand; both buttons smash. Drag to look.</dd><dt>Footwork</dt><dd>Shift sprint, X split-step, C lunge, Z dive, Space jump or serve.</dd><dt>Camera / pause</dt><dd>G recenter, Esc pause.</dd></dl></details><details class="ac-help"><summary>Touch controls</summary><dl><dt>Move</dt><dd>Hold the left joystick; release to stop. Use the other thumb for shots.</dd><dt>Shots</dt><dd>Hold and release forehand/backhand, drop/net/drive/smash. Time the hit at the contact ring.</dd><dt>Serve</dt><dd>Short or flick from the two serve buttons.</dd><dt>Footwork</dt><dd>Sprint, split, lunge, dive and jump buttons. BH MOD switches combo mode.</dd></dl></details></div><div class="ac-card"><h2>Court audio</h2><p>Original generated racket impacts, shoe plants, shuttle landings, quiet arena ambience and local result cues. Sound starts only after you tap a control. No music.</p>'+(audioAvailable?'<div class="ac-grid">'+field('Sound','cueSound',[['on','On'],['off','Off']])+field('Volume','cueVolume',[0,25,50,75,100].map(v=>[v,v+'%']))+'</div><button class="ac-secondary" data-action="preview-cue" '+(prefs.cueSound==='on'&&prefs.cueVolume?'':'disabled')+'>TEST SOUND</button>':'<p>Sound cues are unavailable in this browser.</p>')+'</div><div class="ac-card"><h2>Match presentation</h2><div class="ac-grid">'+field('Player introduction','broadcastIntro',[['on','On · skippable'],['off','Off']])+field('Last-point replay','broadcastReplay',[['on','On · skippable'],['off','Off']])+'</div><p>Short local match highlights. Disable either for uninterrupted play. Last rallies remain reviewable from Pause.</p></div><div class="ac-card"><h2>Language</h2><p>English is currently supported. Other languages are not available yet.</p></div><button class="ac-secondary" data-action="reset-prefs">RESET DEVICE PREFERENCES (KEEP PROGRESS)</button>';
 }
 
 function render(){
@@ -332,20 +370,21 @@ function attach(){
  if(bound)return true;arena=window.Arena;if(!arena||typeof arena.startMatch!=='function'||typeof arena.on!=='function')return false;bound=true;arena.setGraphicsQuality?.(prefs.graphics,{persist:!graphicsOverride});
  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('career.css',document.currentScript?.src||location.href).href;if(!document.querySelector('link[href*="career.css"]'))document.head.append(css);
  root=document.createElement('div');root.id='arena-career';root.hidden=true;root.setAttribute('aria-label','Arena career menu');document.body.append(root);root.addEventListener('click',click);root.addEventListener('input',e=>{const k=e.target.dataset.preview;if(!['previewYaw','previewZoom'].includes(k)||!cosmeticCapabilities().has('previewOrbit'))return;const v=Number(e.target.value);if(!Number.isFinite(v))return;prefs[k]=k==='previewYaw'?Math.max(-180,Math.min(180,v)):Math.max(.8,Math.min(1.4,v));const output=root.querySelector('[data-preview-value="'+k+'"]');if(output)output.textContent=k==='previewYaw'?prefs[k]+'°':Math.round(prefs[k]*100)+'%';persistDevicePrefs();scheduleAvatar();});
- root.addEventListener('change',e=>{const key=e.target.dataset.pref;if(key in prefs){const value=['difficulty','target','games','cueVolume'].includes(key)?Number(e.target.value):e.target.value;if(!prefOptions[key]?.includes(value))return;prefs[key]=value;if(key==='graphics'){savedGraphics=value;graphicsOverride=null;}persistDevicePrefs();if(key==='cueSound'||key==='cueVolume'){stopCourtAudio();syncAudioToggle();if(soundEnabled())loadImpactFX();}if(key==='graphics')arena.setGraphicsQuality?.(prefs.graphics);if(key==='historyFilter'||view==='settings')render();}});setCosmetics();
+ root.addEventListener('change',e=>{const key=e.target.dataset.pref;if(key in prefs){const value=['difficulty','target','games','cueVolume'].includes(key)?Number(e.target.value):e.target.value;if(!prefOptions[key]?.includes(value))return;prefs[key]=value;if(key==='graphics'){savedGraphics=value;graphicsOverride=null;}persistDevicePrefs();if(key==='cueSound'||key==='cueVolume'){stopCourtAudio();syncAudioToggle();if(soundEnabled()){loadImpactFX();loadScoreSpeech();}}if(key==='graphics')arena.setGraphicsQuality?.(prefs.graphics);if(key==='historyFilter'||view==='settings')render();}});setCosmetics();
  function finish(r){if(!pending)return;const result={...(r||arena.getStats?.()||{})};if(pendingMatchId&&result.matchId&&pendingMatchId!==result.matchId)return;const settings=pending;pending=null;pendingMatchId=null;lastCompletedSettings=settings.mode==='practice'?null:settings;if(settings.source==='cup'&&$('retry'))$('retry').textContent='RETURN TO CIRCUIT';if(settings.mode==='practice'){result.returns=Math.max(drillProgress,normalize(result,settings).returns);}last=reward(data,result,settings);persist();view=settings.source==='cup'?'cup':settings.source==='training'?'practice':'home';toast='Session saved · +'+last.xp+' XP · +'+last.coins+' coins';render();}
- if(prefs.cueSound==='on')loadImpactFX();
+ if(prefs.cueSound==='on'){loadImpactFX();loadScoreSpeech();}
  for(const type of ['click','pointerup','keydown'])document.addEventListener(type,gestureAudio,true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCourtAudio();});addAudioToggle();
  arena.on('modelReady',()=>{setCosmetics();render();});
- arena.on('matchStart',r=>{drillProgress=0;lastDrillFaults=lastDrillReturns=0;lastPointScore=[0,0];lastPointGame=1;pendingMatchId=pending?r?.matchId??null:null;if(pending){syncCourtAudio();playCue('start');}if($('retry'))$('retry').textContent='PLAY AGAIN';hide();});
+ arena.on('matchStart',r=>{drillProgress=0;lastDrillFaults=lastDrillReturns=0;lastPointScore=[0,0];lastPointGame=1;pendingMatchId=pending?r?.matchId??null:null;stopScoreSpeech();pointVoiceState={matchId:pendingMatchId,gameNumber:0,total:0};if(pending){syncCourtAudio();playCue('start');}if($('retry'))$('retry').textContent='PLAY AGAIN';hide();});
  arena.on('shot',r=>playImpact('shot',r));
  arena.on('shuttleLand',r=>playImpact('land',r));
  arena.on('pause',r=>{if(r?.paused)stopCourtAudio();else syncCourtAudio();});
- arena.on('point',r=>{if(!pending||pending.mode==='practice'||(pendingMatchId&&r?.matchId&&r.matchId!==pendingMatchId))return;
+ arena.on('presentation',r=>{if(r?.active)stopCourtAudio(r.kind==='replay');else syncCourtAudio();});
+ arena.on('point',r=>{if(!pending||pending.mode==='practice'||(pendingMatchId&&r?.matchId&&r.matchId!==pendingMatchId)||!noteScorePoint(r))return;
   if(r?.gameNumber!==lastPointGame){lastPointGame=r?.gameNumber;lastPointScore=[0,0];}
-  const score=Array.isArray(r?.points)?r.points:null;playCue(score&&score[1]>lastPointScore[1]?'fault':'point');if(score)lastPointScore=score.slice();});
- arena.on('matchEnd',r=>{if(pending&&(!pendingMatchId||!r?.matchId||r.matchId===pendingMatchId)){stopCourtAudio();playCue('end',false,true);}finish(r);});
+  const score=Array.isArray(r?.points)?r.points:null;playCue(score&&score[1]>lastPointScore[1]?'fault':'point');if(score)lastPointScore=score.slice();queueScoreSpeech(r);});
+ arena.on('matchEnd',r=>{if(pending&&(!pendingMatchId||!r?.matchId||r.matchId===pendingMatchId)){const keep=finalSpeechMatchId===r?.matchId&&(finalSpeechPending||!!speaker?.active());finalSpeechRetained=keep;stopCourtAudio(keep);if(!keep)playCue('end',false,true);}finish(r);});
  arena.on('drillUpdate',r=>{if(pending?.mode!=='practice'||(pendingMatchId&&r?.matchId&&pendingMatchId!==r.matchId))return;const returns=typeof r==='number'?safeInt(r):normalize(r||{},pending).returns,faults=safeInt(r?.drillFaults);if(returns>lastDrillReturns)playCue('point');else if(faults>lastDrillFaults)playCue('fault');lastDrillReturns=Math.max(lastDrillReturns,returns);lastDrillFaults=Math.max(lastDrillFaults,faults);drillProgress=Math.max(drillProgress,returns);});
  // Capture the actual result/pause buttons before the core's generic begin() handler.
  // The Cup must return to the bracket instead of replaying an already credited round.
@@ -353,9 +392,9 @@ function attach(){
   const id=e.target.closest('button')?.id;
   if(id==='retry'&&lastCompletedSettings&&!pending){
    e.preventDefault();e.stopImmediatePropagation();const settings=lastCompletedSettings;lastCompletedSettings=null;
-   if(settings.source==='cup')arena.openMenu();else start(settings);
+   if(settings.source==='cup')arena.openMenu();else start({...settings,broadcastIntro:'off'});
   }else if(id==='restart'&&pending){
-   e.preventDefault();e.stopImmediatePropagation();const settings=pending;pending=null;start(settings);
+   e.preventDefault();e.stopImmediatePropagation();const settings=pending;pending=null;start({...settings,broadcastIntro:'off'});
   }
  },true);
  arena.on('menu',r=>{stopCourtAudio();if(pending?.mode==='practice'&&(drillProgress>0||safeInt(r?.drillFaults)>0))finish({...r,returns:Math.max(drillProgress,safeInt(r?.practiceReturns))});pending=null;pendingMatchId=null;lastCompletedSettings=null;confirmWithdraw=false;show();});setInterval(()=>{if(view==='settings'&&!root.hidden){const o=root.querySelector('[data-performance]');if(o){const label=perfLabel();if(o.textContent!==label)o.textContent=label;}const c=clarityFeedback();for(const [key,value] of Object.entries(c)){const el=root.querySelector('[data-clarity='+key+']');if(el&&el.textContent!==value)el.textContent=value;}}},1000);window.ArenaCareer={show,hide,getState:()=>JSON.parse(JSON.stringify(data)),replaceState,previousBackup,version:1};show();return true;

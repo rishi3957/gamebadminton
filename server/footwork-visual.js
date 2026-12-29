@@ -8,8 +8,8 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 // Direction-specific badminton stance and chasse targets are original visual
 // motion only. The body remains facing the net when sidestepping/backpedalling.
 export function athleticStance({x,z,yaw,side,ground=.075,serving=false,split=0,lunge=0,vx=0,vz=0}){
- const ready=1-clamp(Math.hypot(vx,vz)/1.2,0,1),spread=serving?.15:.22+.018*ready+Math.min(.064,Math.max(0,split)*.20);
- const stagger=serving?0:side*(.055+.010*ready),rx=Math.cos(yaw),rz=-Math.sin(yaw),fx=-Math.sin(yaw),fz=-Math.cos(yaw);
+ const ready=1-clamp(Math.hypot(vx,vz)/1.2,0,1),spread=serving?.165:.22+.018*ready+Math.min(.064,Math.max(0,split)*.20);
+ const stagger=serving?side*.145:side*(.055+.010*ready),rx=Math.cos(yaw),rz=-Math.sin(yaw),fx=-Math.sin(yaw),fz=-Math.cos(yaw);
  return {x:x+rx*side*spread+fx*stagger,z:z+rz*side*spread+fz*stagger,y:ground};
 }
 // The shipped athlete's exact armature link lengths are supplied by the
@@ -73,11 +73,11 @@ const yawLerp=(a,b,t)=>a+wrapAngle(b-a)*t;
 export function athleticSwingStyle({vx=0,vz=0,yaw=0,side=1,recovering=false,split=0,lunge=0,groundedStroke=false}={}){
  const speed=Math.hypot(vx,vz),lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),along=-vx*Math.sin(yaw)-vz*Math.cos(yaw),lead=side*lateral>0;recovering=recovering&&speed<6.8;
  if(speed<=.20)return {name:'settle',yaw: yaw+Math.PI-side*.12,lift:.065,backArc:0,crossArc:0,pitch:.13};
- const share=Math.abs(lateral)/speed,back=along<-.18,fastChase=fastChaseGait(vx,vz,yaw,recovering)&&!split&&!lunge&&!groundedStroke,measured=!recovering&&!groundedStroke&&(speed<4.45||fastChase);
- if(share>.68&&!back)return {name:lead?'chasseLead':'chasseTrail',yaw:yaw+Math.PI-side*.11-Math.sign(lateral)*(lead?.30:.09),
-  lift:lead?clamp(.055+speed*.010,.07,.12):clamp(.084+speed*.016,.11,.178),backArc:lead?-.022:clamp(.05+speed*.012,.07,measured?.125:.115),crossArc:0,pitch:lead?.25:measured?.55:.49,peak:measured?(lead?.42:.53):null,fastChase};
- if(back)return {name:'rearCross',yaw:yaw+Math.PI-side*.12-Math.sign(lateral||side)*(measured&&share>.32?.38:.20),
-  lift:clamp(.085+speed*.017,.115,.194),backArc:clamp(.045+speed*.008,.045,.105),crossArc:share>.32&&!lead?-.045:0,pitch:measured?.58:.53,peak:measured?.47:null,fastChase};
+ const share=Math.abs(lateral)/speed,back=along<-.18,fastChase=fastChaseGait(vx,vz,yaw,recovering)&&!split&&!lunge&&!groundedStroke,measured=!recovering&&!groundedStroke&&(speed<4.45||fastChase),rearTravel=back&&speed>=3.7&&speed<6.8&&!recovering&&!split&&!lunge&&!groundedStroke;
+ if(share>.68&&!back)return {name:lead?'chasseLead':'chasseTrail',yaw:yaw+Math.PI-side*.11-Math.sign(lateral)*(fastChase?(lead?.83:.31):lead?.30:.09),
+  lift:fastChase?(lead?.142:.192):lead?clamp(.055+speed*.010,.07,.12):clamp(.084+speed*.016,.11,.178),backArc:lead?-.022:clamp(.05+speed*.012,.07,measured?.125:.115),crossArc:0,pitch:fastChase?(lead?.32:.68):lead?.25:measured?.55:.49,peak:fastChase?(lead?.40:.46):measured?(lead?.42:.53):null,fastChase};
+ if(back)return {name:'rearCross',yaw:yaw+Math.PI-side*.12-Math.sign(lateral||side)*(rearTravel&&share>.32?(lead?.85:.58):measured&&share>.32?.38:.20),
+  lift:rearTravel?(share>.32?(lead?.165:.195):.108):clamp(.085+speed*.017,.115,.194),backArc:clamp(.045+speed*.008,.045,.105),crossArc:share>.32&&!lead?-.045:0,pitch:rearTravel?(share>.32?.66:.32):measured?.58:.53,peak:rearTravel?.43:measured?.47:null,fastChase};
  return {name:recovering?'recovery':'forward',yaw:yaw+Math.PI-side*.11-Math.sign(lateral)*.10,
   lift:clamp(.078+speed*.014,.085,.174),backArc:recovering?.035:0,crossArc:0,pitch:recovering?.37:.30,peak:measured?.44:null,fastChase};
 }

@@ -1,0 +1,51 @@
+/* Original seated pose of the MIT-licensed Rocketbox Business_Male_02.
+ * Static textured body and head pivot; no extra live skin, skeleton or IK.
+ * Visual-only gaze and small acknowledgement nod, never reads/changes scores. */
+import * as THREE from '../three.module.min.js';
+import {GLTFLoader} from './vendor/GLTFLoader.js';
+
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+export async function loadCourtOfficial(official,{scene,camera,getState,version='54'}){
+ const {scene:asset}=await new GLTFLoader().loadAsync(new URL('./court-umpire.glb?v='+version,import.meta.url).href);
+ const pivot=asset.getObjectByName('OfficialHeadPivot');
+ if(!pivot)throw Error('Official head pivot missing');
+ let meshes=0,triangles=0;
+ asset.traverse(o=>{if(!o.isMesh)return;meshes++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
+  const m=o.material;
+  // Diffuse, low-cost static textured spectator/official. Alpha cutoff
+  // preserves the source hair silhouette without a translucent sorting pass.
+  o.material=new THREE.MeshLambertMaterial({name:m.name,color:m.color.clone(),map:m.map,alphaTest:m.alphaTest,side:m.side,transparent:false,fog:true});
+  o.castShadow=o.receiveShadow=false;
+ });
+ if(meshes!==3||triangles!==7448)throw Error('Unexpected official geometry');
+ // Calibrate actual baked butt/sole support to chair seat. Root remains
+ // fixed and courtward; the head pivot is the only animated object.
+ asset.position.y=-.046;
+ // Reuse the original fallback until the full asset has loaded and validated.
+ for(const child of [...official.children]){official.remove(child);child.traverse(o=>{if(o.isMesh)o.geometry.dispose();});}
+ official.add(asset);
+ official.userData.official='native';
+ official.userData.officialRender={meshes,triangles,seatY:2.095,soleY:1.690205,headPivot:pivot};
+ // Pose updates are deliberately throttled to 8 Hz. The camera's original
+ // render hook remains intact; preview/replay cameras do not change the gaze.
+ let last=-Infinity,oldPhase='',nodAt=-Infinity;
+ const prior=scene.onBeforeRender;
+ scene.onBeforeRender=function(renderer,s,c,...args){
+  prior?.call(this,renderer,s,c,...args);
+  if(c!==camera)return;
+  const now=performance.now();
+  if(now-last<125)return;
+  last=now;
+  const state=getState();if(!state||state.paused)return;
+  if(state.phase!==oldPhase&&['point','ending','nextgame','interval'].includes(state.phase))nodAt=state.clock;
+  oldPhase=state.phase;
+  const active=state.phase==='flight'||state.phase==='ready';
+  const yaw=active?clamp(state.z*.035,-.20,.20):0;
+  const age=state.clock-nodAt,nod=age>=0&&age<.45?-.10*Math.sin(Math.PI*age/.45):0;
+  const pitch=(active?clamp((state.y-2.5)*.037,-.085,.085):0)+nod;
+  pivot.rotation.y+=(yaw-pivot.rotation.y)*.48;
+  pivot.rotation.x+=(pitch-pivot.rotation.x)*.48;
+  pivot.updateMatrixWorld(true);
+ };
+ return {meshes,triangles};
+}
