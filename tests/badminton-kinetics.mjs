@@ -81,7 +81,7 @@ assert.equal(visualStrokeType('backhand',2.1,2.1),'backhand');
 assert.equal(visualStrokeType('clear',1.25,1.7),'forehandLift');
 assert.equal(visualStrokeType('forehand',.9,-1.3),'forehandLift');
 assert.equal(visualStrokeType('backhand',1.2,2.2),'backhandLift');
-assert.equal(visualStrokeType('drop',1.3,1.5),'drop');
+assert.equal(visualStrokeType('drop',1.3,1.5),'forehandLowDrop');
 for(const type of visualStrokeVariants){
  assert.deepEqual(sample(type,'prep',0),neutral);assert.deepEqual(sample(type,'post',1),neutral);
  assert.deepEqual(sample(type,'prep',1),sample(type,'post',0));
