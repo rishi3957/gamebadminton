@@ -121,3 +121,16 @@ import {athleticStance} from '../server/footwork-visual.js';
 const touchdown=airborne(.999999);assert.ok(touchdown.weight>.999999,'final airborne shoe guide remains controlled');for(let i=0;i<2;i++){const stance=athleticStance({x:0,z:0,yaw:0,side:i===0?-1:1,ground:.130});assert.ok(dist([touchdown.feet[i][0],touchdown.feet[i][1]+.053,touchdown.feet[i][2]],[stance.x,stance.y,stance.z])<1e-5,'airborne final shoe matches actual grounded lock');assert.ok(touchdown.pitch[i]<1e-5,'flat touchdown');}
 let prevLanding=0,maxLandingStep=0;for(let i=0;i<=60;i++){const q=sampleJumpLandingBlend(.62*(1-i/60),true,true);assert.ok(q>=prevLanding);maxLandingStep=Math.max(maxLandingStep,q-prevLanding);prevLanding=q;}assert.equal(prevLanding,1);assert.ok(maxLandingStep<.12);assert.equal(sampleJumpLandingBlend(0,true,true),1);assert.equal(sampleJumpLandingBlend(0,true,false),0);
 let state=0;for(let i=0;i<60;i++)state=sampleServiceLoad(state,{serving:true}).load;assert.ok(state>.99);const serveL=athleticStance({x:0,z:0,yaw:0,side:-1,ground:.130,serving:true}),serveR=athleticStance({x:0,z:0,yaw:0,side:1,ground:.130,serving:true});assert.ok(serveL.z-serveR.z>.22&&serveL.y===serveR.y&&serveL.x<serveR.x,'actual service stagger without foot lift');for(let i=0;i<60;i++)state=sampleServiceLoad(state,{serving:false}).load;assert.ok(state<.001);console.log('SHOT LANDING/SERVICE LOAD PASS',{maxLandingStep,serveL,serveR});
+
+// Same captured impact geometry is deliberately used for every family:
+// visual shot identity must survive the true contact IK endpoint.
+const sharedContact={...strokeBasePose(),hand:[.27,1.56,-.30],tip:[.34,2.10,-.52]};
+const release=(type,t)=>sample(type,'post',t,{impact:sharedContact});
+for(const type of [...badmintonStrokeNames,...visualStrokeVariants])assert.deepEqual(release(type,0),sharedContact);
+const sm=release('smash',.2),cl=release('clear',.2),dr=release('drop',.2),dv=release('drive',.2),ne=release('net',.2),li=release('forehandLift',.33),bhLift=release('backhandLift',.2),bhRel=release('rearBackhand',.33),ss=release('shortServe',.2),fl=release('flickServe',.2);
+assert.ok(cl.tip[1]-sm.tip[1]>.9&&dr.tip[1]-sm.tip[1]>.70,'clear/drop visibly above downward smash within early release');
+assert.ok(dr.hand[0]-sm.hand[0]>.30&&dr.hand[0]-cl.hand[0]>.05,'drop stays checked racket-side rather than full cross-body sweep');
+assert.ok(ne.hand[0]-dv.hand[0]>.15&&ne.tip[0]-dv.tip[0]>.40,'compact net vs transverse drive');
+assert.ok(li.tip[1]-ne.tip[1]>.30&&release('forehandLift',.2).hand[0]-bhLift.hand[0]>.18,'upward lift and opposite-side backhand');
+assert.ok(bhRel.tip[0]-sm.tip[0]>.60&&fl.tip[1]-ss.tip[1]>.30,'backhand opposite release and flick vs short serve');
+console.log('DISTINCT ACTUAL-CONTACT-ANCHORED RELEASE PASS');

@@ -45,7 +45,7 @@
   let changed=true;while(changed){changed=false;for(const k of Object.keys(result))if(!valid(m,k,rectOf(m,k,result),result)){delete result[k];changed=true;}}
   return result;
  }
- function paint(m,layout){for(const e of controls()){const k=key(e),v=layout[k];if(v)e.style.translate=(v[0]*m.w)+'px '+(v[1]*m.h)+'px';else e.style.removeProperty('translate');}}
+ function paint(m,layout){const swipe=document.body.classList.contains('arena-swipe-mode')&&document.querySelector('#arena-swipe-pad'),reserved=swipe&&!swipe.hidden?box(swipe):null;for(const e of controls()){const k=key(e),v=layout[k],wouldOverlap=reserved&&['bhToggle','jump','assist','joystick','lunge','dive','sprint','split'].includes(k)&&v&&overlaps(rectOf(m,k,layout),reserved);if(v&&!wouldOverlap)e.style.translate=(v[0]*m.w)+'px '+(v[1]*m.h)+'px';else e.style.removeProperty('translate');}}
  function apply(){if(!document.body.classList.contains('mobile-ui')||editor&&!editor.hidden)return;const m=measure();if(m)paint(m,safeLayout(m,saved[m.orientation]));}
  function labels(k){return {joystick:'MOVE',bhToggle:'BH MOD',assist:'AUTO',backhand:'BACKHAND',forehand:'FOREHAND'}[k]||k.toUpperCase()}
  function placeEditor(){
@@ -55,7 +55,7 @@
  }
  function setRect(e,r){Object.assign(e.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'})}
  function hint(s){editor.querySelector('.arena-layout-help').textContent=s}
- function intro(){hint('Drag or swap controls; arrow keys also move. Keep the middle court clear. '+(model.orientation==='portrait'?'Portrait':'Landscape')+' layout.')}
+ function intro(){hint((document.body.classList.contains('arena-swipe-mode')?'Swipe pad stays fixed. Shot button edits apply in Buttons mode. ':'Drag or swap controls; arrow keys also move. Keep the middle court clear. ')+(model.orientation==='portrait'?'Portrait':'Landscape')+' layout.')}
  function open(e){
   if(!document.body.classList.contains('mobile-ui'))return;
   const arena=window.Arena;if(arena&&arena.getStats().phase!=='menu'&&!arena.isPaused())return;
