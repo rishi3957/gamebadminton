@@ -614,9 +614,22 @@ body.mobile-landscape .touch-shots.serve-state .backhand{right:70px;bottom:0;top
 }
 
 /* Opponent stamina alongside your own, without a new HUD column. */
-.rival-energy{display:block;margin-top:4px;border-top:1px solid #93a6b044;padding-top:3px}
+.rival-energy{display:flex;flex-direction:column;gap:1px;margin-top:2px;border-top:1px solid #93a6b044;padding-top:2px}
+.rival-energy small{display:block;font-size:7px;line-height:1;letter-spacing:.1px}
+.rival-energy i{height:3px}
 .rival-energy[hidden]{display:none}
-.telemetry .rival-energy b{font-size:10px;color:#e7ae8e;white-space:nowrap}
+.telemetry .rival-energy b{font-size:10px;line-height:1.1;color:#e7ae8e;white-space:nowrap}
 .rival-energy i span{background:#e7ae8e}
 #rivalStamina[data-energy-zone="low"]{color:#ff9c83}
 body.mobile-ui .telemetry .rival-energy b{font-size:9px}
+body.mobile-landscape .telemetry .energy{gap:2px;padding:4px 6px}
+body.mobile-landscape .telemetry .energy>small{font-size:7px;line-height:1}
+body.mobile-landscape .telemetry .energy>#stamina{font-size:12px;line-height:1}
+body.mobile-landscape .telemetry .energy>i{height:3px}
+body.mobile-landscape .telemetry .rival-energy{display:grid;grid-template-columns:auto auto;gap:1px;margin:0;padding:0;border:0}
+body.mobile-landscape .telemetry .rival-energy small{font-size:0;align-self:center;letter-spacing:0}
+body.mobile-landscape .telemetry .rival-energy small:after{content:'R';font-size:7px}
+body.mobile-landscape .telemetry .rival-energy b{font-size:8px}
+body.mobile-landscape .telemetry .rival-energy i{grid-column:1/-1;height:2px}
+body.mobile-landscape .telemetry .rival-energy[hidden]{display:none}
+body.mobile-ui:not(.mobile-landscape) .telemetry .energy{padding-inline:6px}

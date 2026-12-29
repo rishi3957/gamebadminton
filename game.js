@@ -680,7 +680,7 @@ function paintRivalEnergy(){
  const label=$('rivalStamina'),row=$('rivalEnergyRow');row.hidden=!!network||mode==='practice';
  if(row.hidden)return;
  const a=Math.round(energyOf(cpu)),b=Math.round(energyOf(cpu2));
- label.textContent=mode==='doubles'?a+'% / '+b+'%':a+'%';
+ label.textContent=mode==='doubles'?a+'%/'+b+'%':a+'%';label.setAttribute('aria-label',mode==='doubles'?'Rival 1 '+a+' percent, Rival 2 '+b+' percent':'Rival '+a+' percent');
  label.dataset.energyZone=Math.min(a,mode==='doubles'?b:a)<30?'low':'normal';
  $('rivalEnergyFill').style.width=a+'%';
 }
