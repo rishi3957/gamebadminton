@@ -31,3 +31,6 @@ node tests/core-regression.mjs
 
 ## V67
 - Tactical match-wide recovery boosters, stamina calibration, native drink/towel animation and responsive recovery HUD. See V67-RECOVERY-BOOSTER-QA.md.
+
+## V68
+- Quadratic drag path tangent, six-percent net-cord simulation, original velocity-scaled impact/haptic audio, high-clear framing and confirmed decisive-shot slow motion. See V68-FEATHER-CINEMATICS-QA.md.

@@ -719,3 +719,5 @@ body.mobile-landscape .energy-drink-panel{top:60px;width:147px;flex-direction:ro
 body.mobile-landscape #energyDrink{flex:0 0 85px;width:85px;min-height:36px}
 body.mobile-landscape #energyDrinkStatus{flex:1;min-width:0;font-size:8px}
 @media(max-width:360px) and (orientation:portrait){body.mobile-ui:not(.mobile-landscape) #energyDrink strong{font-size:8px;letter-spacing:-.2px}}
+.cinematic-cue{position:absolute;z-index:7;pointer-events:none;left:50%;top:24%;transform:translateX(-50%);padding:5px 12px;border-radius:20px;background:#111d29d9;border:1px solid #c8ef95a0;color:#e5ffbf;font-size:11px;font-weight:850;letter-spacing:.08em;white-space:nowrap;box-shadow:0 4px 16px #0006}
+.cinematic-cue[hidden]{display:none!important}

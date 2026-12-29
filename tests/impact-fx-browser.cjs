@@ -23,7 +23,7 @@ const server=http.createServer((req,res)=>{
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
-   window.fxStarts=[];window.cueStarts=[];window.contexts=0;window.createdOnGesture=[];window.resumes=[];window.loopStops=[];window.breathStops=[];window.boosterStops=[];const Native=window.AudioContext||window.webkitAudioContext;
+   window.fxStarts=[];window.cueStarts=[];window.contexts=0;window.createdOnGesture=[];window.resumes=[];window.loopStops=[];window.breathStops=[];window.boosterStops=[];window.haptics=[];Object.defineProperty(navigator,'vibrate',{value:n=>{haptics.push(n);return true},configurable:true});const Native=window.AudioContext||window.webkitAudioContext;
    if(!Native)return;
    const origBuffer=Native.prototype.createBufferSource,origOsc=Native.prototype.createOscillator,origGain=Native.prototype.createGain,origResume=Native.prototype.resume;
    Native.prototype.resume=function(){resumes.push({active:navigator.userActivation.isActive,state:this.state});return origResume.call(this)};
@@ -35,7 +35,7 @@ const server=http.createServer((req,res)=>{
    const Wrapped=function(...args){contexts++;createdOnGesture.push(navigator.userActivation.isActive);return new Native(...args);};Wrapped.prototype=Native.prototype;window.AudioContext=Wrapped;
   });
   await page.goto('http://127.0.0.1:'+server.address().port+(real3D?'/?v=audio3D':real?'/?lite=1':'/fx-fixture'));await page.waitForSelector('#arena-career');
-  const events=()=>page.evaluate(()=>{const id=fxFixture.getStats().matchId;fxFixture.emit('shot',{matchId:id,stroke:'smash',speed:340,side:0,serve:false});fxFixture.emit('shot',{matchId:id,stroke:'net',speed:55,side:1,serve:false});fxFixture.emit('shuttleLand',{matchId:id,reason:'IN',side:1});fxFixture.emit('footstep',{matchId:id,kind:'lunge',speed:4,side:0});});
+  const events=()=>page.evaluate(()=>{const id=fxFixture.getStats().matchId;fxFixture.emit('shot',{matchId:id,slot:0,stroke:'smash',speed:340,side:0,serve:false});fxFixture.emit('shot',{matchId:id,stroke:'net',speed:55,side:1,serve:false});fxFixture.emit('shuttleLand',{matchId:id,reason:'IN',side:1});fxFixture.emit('footstep',{matchId:id,kind:'lunge',speed:4,side:0});});
   const settings=()=>page.getByRole('button',{name:'Settings',exact:true}).tap();
   const pref=(k,v)=>page.locator('[data-pref="'+k+'"]').selectOption(String(v));
   const start=()=>page.locator('#arena-career [data-action=start]').tap();
@@ -68,8 +68,8 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>Arena.openMenu());await settings();await pref('cueVolume',100);await home();await start();
   await page.waitForFunction(()=>fxStarts.some(x=>x.loop)&&cueStarts.length>=1);assert.equal(await page.evaluate(()=>contexts),1);assert.deepEqual(await page.evaluate(()=>createdOnGesture),[true]);
   await events();await page.waitForFunction(()=>fxStarts.filter(x=>!x.loop).length===4);
-  let r=await nonLoop();assert.deepEqual(r.map(x=>x.filter),['bandpass','bandpass','lowpass','bandpass']);
-  assert.ok(r.every(x=>x.state==='running'&&x.peak>.1&&x.peak<=.9&&x.duration<.1));
+  let r=await nonLoop();assert.deepEqual(r.map(x=>x.filter),['highpass','bandpass','lowpass','bandpass']);
+  assert.ok(r.every(x=>x.state==='running'&&x.peak>.1&&x.peak<=.9&&x.duration<.13));
   assert.ok(r[0].duration>r[1].duration&&r[0].gain>r[1].gain&&r[1].gain>r[2].gain&&r.every(x=>x.gain<.27));
   assert.ok((await page.evaluate(()=>resumes)).every(x=>x.active));
   await page.evaluate(()=>Arena.openMenu());await settings();await pref('cueVolume',25);await home();await start();await page.waitForFunction(()=>fxStarts.filter(x=>x.loop).length===2);await events();
@@ -101,7 +101,7 @@ const server=http.createServer((req,res)=>{
   const breath=(side=0,exhausted=false,intensity=.5,old=false)=>page.evaluate(({side,exhausted,intensity,old})=>fxFixture.emit('breath',{slot:side,side,exhausted,intensity,matchId:old?'stale':fxFixture.getStats().matchId}),{side,exhausted,intensity,old});
   const breaths=()=>page.evaluate(()=>fxStarts.filter(x=>x.duration>.7&&x.duration<1));
   await breath();await breath(1,true,1);await page.waitForFunction(()=>fxStarts.filter(x=>x.duration>.7&&x.duration<1).length===2);
-  const br=await breaths();assert.ok(br.every(x=>x.state==='running'&&x.peak>.1&&x.peak<=.9&&x.filter==='bandpass'));
+  const heartRows=()=>page.evaluate(()=>fxStarts.filter(x=>x.duration>.42&&x.duration<.44));assert.equal((await heartRows()).length,1);assert.equal((await heartRows())[0].filter,'lowpass');const br=await breaths();assert.ok(br.every(x=>x.state==='running'&&x.peak>.1&&x.peak<=.9&&x.filter==='bandpass'));
   assert.ok(br[1].duration>br[0].duration);await breath(0,false,.5,true);assert.equal((await breaths()).length,2);
   // stop() gets a future deadline for each cue; pause must stop both now.
   const scheduled=await page.evaluate(()=>breathStops.length);await page.evaluate(()=>fxFixture.setPaused(true));assert.ok(await page.evaluate(n=>breathStops.length>=n+2,scheduled));await breath();assert.equal((await breaths()).length,2);
@@ -121,6 +121,9 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>fxFixture.setPaused(false));await page.evaluate(()=>Arena.openMenu());await settings();await pref('cueVolume',25);await home();await start();await booster();assert.equal((await boostRows()).length,3);assert.ok(Math.abs((await boostRows())[2].gain-.21*.25)<1e-8);
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});await booster();assert.equal((await boostRows()).length,3);
   console.log('NATIVE BOOSTER FX PASS',JSON.stringify(await boostRows()));
+  assert.equal((await heartRows()).length,2);assert.ok(Math.abs((await heartRows())[1].gain-(await heartRows())[0].gain*.25)<1e-8);
+  assert.ok((await page.evaluate(()=>haptics)).length>=2&&await page.evaluate(()=>haptics.every(n=>n===40)));
+  console.log('NATIVE HEARTBEAT/HAPTIC PASS',JSON.stringify({heartbeat:await heartRows(),haptics:await page.evaluate(()=>haptics)}));
   assert.deepEqual(errors,[]);console.log('NATIVE WEB AUDIO CONTRACT PASS',JSON.stringify({effects:r,levels}),'Gesture-only unlock, 25% volume, pause/background loop stop, invalid/stale/menu/mute/zero-volume guards.');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});

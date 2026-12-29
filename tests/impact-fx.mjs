@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {impactSpec,renderImpactNoise,scheduleImpact,renderArenaAir} from '../arena-impact-fx.mjs';
+import {impactSpec,renderImpactNoise,scheduleImpact,renderArenaAir,heartbeatSpec,smashHapticDuration} from '../arena-impact-fx.mjs';
 const drop={stroke:'net',speed:55,side:0,serve:false},smash={stroke:'smash',speed:340,side:1,serve:false},floor={reason:'IN',side:1};
 const d=impactSpec('shot',drop,50),s=impactSpec('shot',smash,50),f=impactSpec('land',floor,50);
 assert.ok(s.gain>d.gain&&d.gain>f.gain);
-assert.ok(s.duration>d.duration&&s.frequency>d.frequency);
-assert.equal(f.filter,'lowpass');assert.equal(s.filter,'bandpass');
+assert.ok(s.duration>d.duration&&s.resonance>d.resonance);
+assert.equal(f.filter,'lowpass');assert.equal(s.filter,'highpass');
 for(const p of [d,s,f]){
  const a=renderImpactNoise(p,48000,9),b=renderImpactNoise(p,48000,9),c=renderImpactNoise(p,48000,10);
  assert.deepEqual(a,b);assert.notDeepEqual(a,c);
@@ -40,4 +40,9 @@ assert.equal(bs.duration,.64);assert.equal(bs.gain,.21);assert.equal(impactSpec(
 assert.equal(wave.length,30720);assert.ok(wave.every(x=>Number.isFinite(x)&&Math.abs(x)<=.9));assert.equal(Math.abs(wave[0]),0);assert.equal(Math.abs(wave.at(-1)),0);assert.ok(wave.some(x=>Math.abs(x)>.1));assert.deepEqual(wave,renderImpactNoise(bs,48000,41));assert.notDeepEqual(wave,renderImpactNoise(bs,48000,42));
 for(const invalid of [{...boost,slot:-1},{...boost,side:2},{...boost,matchId:''}])assert.equal(impactSpec('booster',invalid,100),null);assert.equal(scheduleImpact(ctx,'booster',boost,0),false);assert.equal(created,0);
 console.log('BOOSTER FX PASS: deterministic bounded original liquid + air cue');
+const heavySlow=impactSpec('shot',{stroke:'smash',speed:100,side:0},100),heavyFast=impactSpec('shot',{stroke:'smash',speed:450,side:0},100),clear=impactSpec('shot',{stroke:'clear',speed:240,side:0},100),tap=impactSpec('shot',{stroke:'drop',speed:80,side:0},100),brake=impactSpec('step',{kind:'brake',speed:5,side:0},100);
+assert.ok(heavyFast.gain>heavySlow.gain&&heavyFast.boom>heavySlow.boom&&heavyFast.decay>heavySlow.decay&&heavyFast.gain>clear.gain&&clear.gain>tap.gain);
+assert.ok(brake.squeak>softStep.squeak&&brake.duration>softStep.duration);assert.equal(heartbeatSpec({...tired,slot:1,side:1},100),null);const heart=heartbeatSpec(tired,100),hb=renderImpactNoise(heart,48000,9);assert.equal(hb.length,20640);assert.ok(hb.every(x=>Number.isFinite(x)&&Math.abs(x)<=.9)&&hb.some(x=>Math.abs(x)>.2));assert.equal(heartbeatSpec(tired,25).gain,heart.gain*.25);
+const smashEvent={slot:0,side:0,stroke:'jumpSmash',speed:350,matchId:'m',serve:false};assert.equal(smashHapticDuration(smashEvent),40);for(const e of [{...smashEvent,slot:2},{...smashEvent,side:1},{...smashEvent,stroke:'drop'},{...smashEvent,serve:true},{...smashEvent,matchId:''}])assert.equal(smashHapticDuration(e),0);
+console.log('V68 differentiated shot, brake, heartbeat and local haptic spec PASS');
 console.log('IMPACT FX SPEC PASS: bounded original filtered percussive noise, mute/suspended-context guard');
