@@ -13,14 +13,15 @@ let canvas=$('court'); const stage=$('stage');
 const mobileUI=document.body.classList.contains('mobile-ui');
 if(!mobileUI)document.body.classList.add('desktop-immersive');
 const useLite=new URLSearchParams(location.search).has('lite');
-// Preserve Retina clarity in the drawing buffer. Auto may lower peripheral
-// detail first, but never silently undersamples the CSS court on normal mode.
+// Balanced mode preserves ordinary clarity while allowing a bounded emergency
+// backing-scale reduction only during sustained poor frame delivery. Explicit High/Low remain fixed.
 const readDeviceScale=()=>Math.min(2,Math.max(1,window.devicePixelRatio||1));
 let deviceScale=readDeviceScale();
-const autoClarityFloor=()=>Math.min(deviceScale,deviceScale>=1.5?1.2:1);
-const autoInitialScale=()=>Math.min(deviceScale,1.5);
+const autoPreferredFloor=()=>Math.min(deviceScale,deviceScale>=1.5?1.2:1);
+const autoClarityFloor=()=>Math.min(deviceScale,deviceScale>=1.5?.90:1);
+const autoInitialScale=()=>Math.min(deviceScale,1.35);
 let qualityMode='auto';try{const q=new URLSearchParams(location.search).get('quality')||localStorage.getItem('arena.graphics');if(['auto','high','low'].includes(q))qualityMode=q;}catch{}
-let renderScale=qualityMode==='low'?Math.min(.70,deviceScale):qualityMode==='auto'?autoInitialScale():deviceScale,qualityFrames=0,qualitySeconds=0,slowWindows=0,fastWindows=0,autoLowDetail=qualityMode==='auto'&&deviceScale>1.25;
+let renderScale=qualityMode==='low'?Math.min(.70,deviceScale):qualityMode==='auto'?autoInitialScale():deviceScale,qualityFrames=0,qualitySeconds=0,severeWindows=0,recoveryWindows=0,fastWindows=0,autoLowDetail=qualityMode==='auto'&&deviceScale>1.25;
 let humanVariant='male',humanVariants={},maleAthleteTemplate=null,makeVariantAthlete=null;
 let renderer;let webglContextLost=false,webglRecovery=null;let proModelStatus='lite',proUpdate=null,groundShadowModule=null;
 try {if(useLite)throw new Error('Lite selected');renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});}
@@ -1352,7 +1353,7 @@ function updateCamera(dt,snap=false){
  // facing the camera, never the court, net, players or other arena details.
  roofShell.visible=camera.position.y<7.8&&!(Math.abs(camera.position.x)>9.6&&camera.position.y>6.0);sideShells[0].visible=camera.position.x>-9.6;sideShells[1].visible=camera.position.x<9.6;endShell.visible=camera.position.z>-12.2;
 }
-function resize(){syncOrientation();const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;const native=readDeviceScale();if(native!==deviceScale){deviceScale=native;const next=qualityMode==='low'?Math.min(.70,native):qualityMode==='high'?native:Math.min(native,Math.max(autoClarityFloor(),renderScale));if(renderer&&next!==renderScale){renderScale=next;renderer.setPixelRatio(next);}}if(renderer)renderer.setSize(w,h,false);else{canvas.width=w;canvas.height=h;}camera.aspect=w/h;camera.fov=camera.aspect<.95?50:43;camera.updateProjectionMatrix();updateCamera(0,true);}
+function resize(){syncOrientation();const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;const native=readDeviceScale();if(native!==deviceScale){deviceScale=native;qualityFrames=qualitySeconds=severeWindows=recoveryWindows=fastWindows=0;const next=qualityMode==='low'?Math.min(.70,native):qualityMode==='high'?native:autoInitialScale();if(renderer&&next!==renderScale){renderScale=next;renderer.setPixelRatio(next);}}if(renderer)renderer.setSize(w,h,false);else{canvas.width=w;canvas.height=h;}camera.aspect=w/h;camera.fov=camera.aspect<.95?50:43;camera.updateProjectionMatrix();updateCamera(0,true);}
 new ResizeObserver(resize).observe(stage);window.addEventListener('resize',resize);window.addEventListener('orientationchange',()=>{clearMovement();resize();setTimeout(resize,160);setTimeout(resize,420);});window.visualViewport?.addEventListener('resize',resize);resize();
 function placeCourtChip(el,world,obstacles){
  const p=world.clone().project(camera),stageRect=stage.getBoundingClientRect();
@@ -1389,28 +1390,30 @@ setSceneDetail();
 function setGraphicsQuality(value,{persist=true}={}){
  if(!['auto','high','low'].includes(value))return false;
  qualityMode=value;if(persist)try{localStorage.setItem('arena.graphics',value);}catch{}
- qualityFrames=qualitySeconds=slowWindows=fastWindows=0;autoLowDetail=value==='auto'&&deviceScale>1.25;
+ qualityFrames=qualitySeconds=severeWindows=recoveryWindows=fastWindows=0;autoLowDetail=value==='auto'&&deviceScale>1.25;
  const next=value==='low'?Math.min(.70,deviceScale):value==='auto'?autoInitialScale():deviceScale;
  if(renderer&&next!==renderScale){renderScale=next;renderer.setPixelRatio(next);}
  setSceneDetail();return true;
 }
 function adaptGraphics(raw){
- if(!renderer||qualityMode!=='auto'||document.hidden||paused||!['flight','ready','point'].includes(phase)){qualityFrames=qualitySeconds=0;return;}
- if(raw<=0||raw>1)return;
- qualityFrames++;qualitySeconds+=raw;
+ if(!renderer||qualityMode!=='auto'||document.hidden||paused||!['flight','ready','point'].includes(phase)){qualityFrames=qualitySeconds=severeWindows=recoveryWindows=fastWindows=0;return;}
+ if(raw<=0||!Number.isFinite(raw))return;
+ // Severe visible-frame stalls count instead of silently disappearing. Cap
+ // the contribution from a single callback; the hidden/paused gate resets.
+ qualityFrames++;qualitySeconds+=Math.min(raw,1);
  if(qualitySeconds<2.5)return;
  const fps=qualityFrames/qualitySeconds;qualityFrames=qualitySeconds=0;
- if(fps<27){slowWindows++;fastWindows=0;}else if(fps>48){fastWindows++;slowWindows=0;}else{slowWindows=fastWindows=0;}
- const minScale=autoClarityFloor();let next=renderScale,detailChanged=false;
- // On a slow device, trade distant grandstand/shadow complexity before
- // dropping the court/athlete pixel grid. Rate-limit backing changes, and
- // keep at least 1 CSS pixel (1.2 on Retina) in the automatic mode.
- if(slowWindows>=1){
+ severeWindows=fps<18?severeWindows+1:0;
+ recoveryWindows=fps>35?recoveryWindows+1:0;
+ fastWindows=fps>48?fastWindows+1:0;
+ const preferred=autoPreferredFloor(),emergency=autoClarityFloor();let next=renderScale,detailChanged=false;
+ if(fps<27){
   if(!autoLowDetail){autoLowDetail=true;detailChanged=true;}
-  else if(renderScale>minScale+.001)next=Math.max(minScale,renderScale*.89);
-  slowWindows=0;
- }
- if(fastWindows>=3){
+  if(severeWindows>=2){next=Math.min(renderScale,emergency);severeWindows=0;}
+  else if(renderScale>preferred+.001)next=Math.max(preferred,renderScale*.89);
+ }else if(recoveryWindows>=3&&renderScale<preferred-.001){
+  next=preferred;recoveryWindows=fastWindows=0;
+ }else if(fastWindows>=3){
   if(renderScale<deviceScale-.001)next=Math.min(deviceScale,renderScale*1.12);
   else if(autoLowDetail){autoLowDetail=false;detailChanged=true;}
   fastWindows=0;
