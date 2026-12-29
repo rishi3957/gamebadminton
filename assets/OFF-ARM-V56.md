@@ -1,0 +1,9 @@
+# Independently authored active non-racket arm (V56)
+
+The non-racket arm now uses an actual shoulder-relative support target rather than the old low root-relative wrist pose. In neutral and moving states the wrist sits beside the lower chest, ahead of the shoulder, with a bent elbow and visibly rising forearm. Movement remains coupled to the existing real swing-foot cadence; no independent free-running animation or input changes.
+
+Overhead preparation retains the original high shuttle-pointing hand; true release lowers that arm but avoids leaving the wrist at hip level. Rear-court backhand retains the distinct backward/outside counterweight with a bounded elbow bend instead of near-locked extension. Compact forecourt/lunge and service follow-through retain directional counterbalance, with the service release avoiding extreme elbow folding. A genuine low dive keeps the original low brace. The native service pinch is untouched, and the existing right-hand/racket contact, trajectory, gravity, gait, shadow and actor movement are untouched.
+
+The exact V55 rendered baseline showed ready wrist 29.5 cm below shoulder, forearm rise only 2.1 cm (menu -0.3 cm), smash recovery wrist 34.9 cm below shoulder, rear backhand elbow ~165°, and service recovery elbow ~23°. The pure geometry gate verifies 585 directional foot-phase/speed combinations, active forearm rise ≥6.2 cm and elbow 73–118°, plus retained pointing, rear rotation, service recovery, and unchanged low dive.
+
+`browser-off-arm-kinetics.cjs` captures actual native hand/arm frames through normal match preparation, directional footwork and six shots. It reports wrist-to-shoulder height, wrist-to-elbow rise, limb angles, nearest sampled actual jersey surface, and a conservative torso-core occupancy check. These approximate clearance measurements complement direct visual review and do not claim full mesh self-collision simulation.
