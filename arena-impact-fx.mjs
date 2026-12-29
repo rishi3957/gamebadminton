@@ -7,11 +7,11 @@ export function impactSpec(kind,payload={},volume=50){
  const vol=clamp(volume,0,100)/100,far=payload.side===1?.72:1;
  if(kind==='shot'){
   if(typeof payload.stroke!=='string'||!payload.stroke.trim()||!Number.isFinite(payload.speed)||payload.speed<0)return null;
-  const speed=clamp(payload.speed,0,450)/450;
-  const soft=payload.serve===true||strokeSoft.test(payload.stroke),heavy=!soft&&strokeHeavy.test(payload.stroke);
-  return {duration:heavy?.060:soft?.032:.044,attack:.0008,decay:heavy?.014:soft?.007:.010,
-   filter:'bandpass',frequency:soft?1700+speed*600:2200+speed*1500,q:heavy?.85:1.0,
-   gain:vol*far*(soft?.115+speed*.04:.155+speed*.095),resonance:heavy?1620+speed*200:1230+speed*300,ring:heavy?.58:.36};
+  const speed=clamp(payload.speed,0,450)/450,soft=payload.serve===true||strokeSoft.test(payload.stroke),heavy=!soft&&strokeHeavy.test(payload.stroke);
+  // Velocity scales the transient, body, and amplitude rather than just gain.
+  if(heavy)return {duration:.086,attack:.00055,decay:.020+speed*.012,filter:'highpass',frequency:85,q:.65,gain:vol*far*(.165+speed*.095),resonance:1750+speed*850,ring:.36,boom:.42+speed*.45};
+  if(soft)return {duration:.028+speed*.008,attack:.0011,decay:.006+speed*.003,filter:'bandpass',frequency:1750+speed*650,q:.84,gain:vol*far*(.100+speed*.045),resonance:1120+speed*200,ring:.22};
+  return {duration:.042+speed*.014,attack:.0008,decay:.010+speed*.005,filter:'bandpass',frequency:2100+speed*1350,q:.85,gain:vol*far*(.136+speed*.090),resonance:1250+speed*390,ring:.46};
  }
  if(kind==='land'){
   if(typeof payload.reason!=='string'||!payload.reason.trim())return null;
@@ -29,12 +29,13 @@ export function impactSpec(kind,payload={},volume=50){
   return {breath:true,duration:payload.exhausted?.92:.78,filter:'bandpass',frequency:800+power*350,q:.58,gain:vol*far*(.135+power*.075+(payload.exhausted?.035:0)),intensity:power,exhausted:payload.exhausted};
  }
  if(kind==='step'){
-  if(!['step','lunge','landing','split'].includes(payload.kind)||!Number.isFinite(payload.speed)||payload.speed<0)return null;
+  if(!['step','lunge','landing','split','brake'].includes(payload.kind)||!Number.isFinite(payload.speed)||payload.speed<0)return null;
   const s=clamp(payload.speed/7,0,1),hard=payload.kind!=='step';
   // Single sole thump with a short rubber-floor chirp at faster plants;
   // damped, broadband, never a musical phrase.
-  return {duration:hard?.095:.065,attack:.0018,decay:hard?.024:.016,filter:'bandpass',frequency:380+s*470,q:.5,
-   gain:vol*far*(hard?.095+s*.055:.046+s*.047),resonance:hard?115:136,ring:.45,squeak:s*(hard?.55:.3)};
+  const scuff=payload.kind==='brake'||payload.kind==='lunge';
+  return {duration:scuff?.12:hard?.095:.065,attack:.0018,decay:scuff?.034:hard?.024:.016,filter:'bandpass',frequency:scuff?1270+s*700:380+s*470,q:.54,
+   gain:vol*far*(hard?.095+s*.055:.046+s*.047),resonance:hard?115:136,ring:scuff?.27:.45,squeak:scuff?.43+s*.50:s*(hard?.55:.3)};
  }
  return null;
 }
@@ -65,7 +66,25 @@ export function renderBoosterNoise(spec,sampleRate,seed=1){
  }
  return out;
 }
+export function heartbeatSpec(payload,volume=50){
+ const base=impactSpec('breath',payload,volume);
+ if(!base||payload.slot!==0||payload.side!==0)return null;
+ return {heartbeat:true,duration:.43,filter:'lowpass',frequency:235,q:.62,gain:clamp(volume,0,100)/100*(.060+payload.intensity*.043+(payload.exhausted?.012:0))};
+}
+export function smashHapticDuration(payload){
+ return payload?.slot===0&&payload.side===0&&typeof payload.matchId==='string'&&!!payload.matchId&&!payload.serve&&typeof payload.stroke==='string'&&strokeHeavy.test(payload.stroke)&&Number.isFinite(payload.speed)&&payload.speed>0?40:0;
+}
+export function renderHeartbeatNoise(spec,sampleRate,seed=1){
+ if(!spec?.heartbeat||spec.duration!==.43||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)return new Float32Array(0);
+ const n=Math.ceil(spec.duration*sampleRate),out=new Float32Array(n);let x=(seed>>>0)||1,low=0;
+ const thump=(t,f)=>t<0||t>.13?0:Math.min(1,t/.009)*Math.exp(-t/.031)*Math.sin(Math.PI*2*(f*t-100*t*t));
+ for(let i=0;i<n;i++){x^=x<<13;x^=x>>>17;x^=x<<5;low=.986*low+.014*((x>>>0)/2147483648-1);const t=i/sampleRate;
+  out[i]=clamp(thump(t-.015,81)*.85+thump(t-.183,67)*.61+low*1.2*Math.max(0,1-t/.34)*Math.min(1,t/.03),-.9,.9)*(1-Math.max(0,(t-.39)/.04));
+ }
+ return out;
+}
 export function renderImpactNoise(spec,sampleRate,seed=1){
+ if(spec?.heartbeat)return renderHeartbeatNoise(spec,sampleRate,seed);
  if(spec?.booster)return renderBoosterNoise(spec,sampleRate,seed);
  if(spec?.breath)return renderBreathNoise(spec,sampleRate,seed);
  if(!spec||!Number.isFinite(spec.duration)||spec.duration<=0||spec.duration>.15||!Number.isFinite(spec.attack)||spec.attack<=0||!Number.isFinite(spec.decay)||spec.decay<=0||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)return new Float32Array(0);
@@ -78,8 +97,9 @@ export function renderImpactNoise(spec,sampleRate,seed=1){
   const attack=Math.min(1,t/spec.attack),tail=Math.max(0,Math.min(1,(n-1-i)/(sampleRate*.004)));
   const ring=spec.ring||0,mode=spec.resonance||0;
   const resonant=mode?Math.sin(Math.PI*2*mode*t)*Math.exp(-t/(spec.decay*.8)):0;
-  const squeak=spec.squeak?spec.squeak*(Math.sin(2*Math.PI*(1400*t-2400*t*t))*.55+slow*.8)*Math.exp(-t/.025):0;
-  out[i]=clamp(((1-ring)*previous+ring*resonant+squeak)*attack*Math.exp(-t/spec.decay)*tail,-.9,.9);
+  const squeak=spec.squeak?spec.squeak*(Math.sin(2*Math.PI*(1750*t-3600*t*t)+slow*.8)*.55+slow*.8)*Math.exp(-t/.036):0;
+  const boom=spec.boom?spec.boom*(Math.sin(2*Math.PI*(116*t-230*t*t))*.60+slow*1.9)*Math.exp(-t/.034):0;
+  out[i]=clamp(((1-ring)*previous+ring*resonant+squeak+boom)*attack*Math.exp(-t/spec.decay)*tail,-.9,.9);
  }
  return out;
 }
@@ -124,6 +144,10 @@ export function scheduleImpact(context,kind,payload,volume,bus){
  if(!spec||!context||context.state!=='running')return false;
  const played=playBuffer(context,renderImpactNoise(spec,context.sampleRate,sampleSeed(payload,kind)),spec,bus?.output);
  if(played&&bus)bus.track(played);
+ if(played&&kind==='breath'){
+  const heart=heartbeatSpec(payload,volume);
+  if(heart){const beat=playBuffer(context,renderHeartbeatNoise(heart,context.sampleRate,sampleSeed(payload,'heart')),heart,bus?.output);if(beat&&bus)bus.track(beat);}
+ }
  return !!played;
 }
 export function makeCourtAudioBus(context){

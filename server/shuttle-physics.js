@@ -27,12 +27,76 @@ export function solveTrajectory(a,b,duration){
  const result=integrate2D(u,w,a.y,T,steps,true);
  return {vx:u*ux,vz:u*uz,vy:w,path:result.path,steps,ux,uz,landing:{x:a.x+ux*result.x,y:result.y,z:a.z+uz*result.x}};
 }
-export function samplePosition(f,t){
+function sampleOriginalPosition(f,t){
  const q=clamp(t,0,1)*f.steps,i=Math.min(f.steps-1,Math.floor(q)),r=q-i;
  const d=f.path[i*2]+(f.path[(i+1)*2]-f.path[i*2])*r,y=f.path[i*2+1]+(f.path[(i+1)*2+1]-f.path[i*2+1])*r;
  return {x:f.a.x+f.ux*d,y,z:f.a.z+f.uz*d};
 }
+// A selected tape impact preserves the entire original launch-to-net path.
+// Only the velocity impulse and the subsequent drag path differ. The
+// normalized playback time follows the new actual ground-contact duration.
+export const TAPE_GRAZE_CHANCE=.06,TAPE_GRAZE_HEIGHT=1.55,TAPE_GRAZE_MARGIN=.05;
+const TAPE_POST_X=3.19,GROUND_Y=.035;
+export function samplePosition(f,t){
+ const g=f.tapeGraze;if(!g)return sampleOriginalPosition(f,t);
+ const seconds=clamp(t,0,1)*f.duration;
+ if(seconds<g.contactTime)return sampleOriginalPosition(f,seconds/g.originalDuration);
+ const time=seconds-g.contactTime,path=g.postPath,last=path.length/4-1;
+ if(time<=0)return {...g.contact};
+ if(time>=path[last*4])return {x:path[last*4+1],y:path[last*4+2],z:path[last*4+3]};
+ let lo=0,hi=last;while(hi-lo>1){const m=(lo+hi)>>1;if(path[m*4]<=time)lo=m;else hi=m;}
+ const a=lo*4,b=hi*4,r=clamp((time-path[a])/Math.max(1e-9,path[b]-path[a]),0,1);
+ return {x:path[a+1]+(path[b+1]-path[a+1])*r,y:path[a+2]+(path[b+2]-path[a+2])*r,z:path[a+3]+(path[b+3]-path[a+3])*r};
+}
+// Physical path tangent in m/s, including the one-sided impulse on the
+// far side of the tape. The visual cork can align with this without any
+// artificial tumble or reversing on a zero displacement.
+export function velocityAtPosition(f,t,halfSpan=.012){
+ const end=f.duration,now=clamp(t,0,1)*end,contact=f.tapeGraze?.contactTime;
+ let a=Math.max(0,now-halfSpan),b=Math.min(end,now+halfSpan);
+ if(Number.isFinite(contact)){if(now>=contact)a=Math.max(a,contact);else b=Math.min(b,contact);}
+ if(b-a<1e-8)return {x:0,y:0,z:0};
+ const p=samplePosition(f,a/end),q=samplePosition(f,b/end),d=b-a;
+ return {x:(q.x-p.x)/d,y:(q.y-p.y)/d,z:(q.z-p.z)/d};
+}
+function integrateAfterTape(contact,velocity){
+ // Same midpoint quadratic drag as solveTrajectory, in actual 3D rather
+ // than the original straight horizontal plane. Interpolate exact landing.
+ const dt=1/PATH_RATE,path=[0,contact.x,contact.y,contact.z];let t=0,x=contact.x,y=contact.y,z=contact.z,u=velocity.x,w=velocity.y,v=velocity.z;
+ for(let i=0;i<PATH_RATE*4;i++){
+  const speed=Math.hypot(u,w,v),um=u-DRAG*speed*u*dt*.5,wm=w+(-GRAVITY-DRAG*speed*w)*dt*.5,vm=v-DRAG*speed*v*dt*.5,sm=Math.hypot(um,wm,vm);
+  const nx=x+um*dt,ny=y+wm*dt,nz=z+vm*dt;
+  if(ny<=GROUND_Y){const fraction=clamp((y-GROUND_Y)/Math.max(1e-9,y-ny),0,1),landing={x:x+(nx-x)*fraction,y:GROUND_Y,z:z+(nz-z)*fraction},duration=t+dt*fraction;path.push(duration,landing.x,landing.y,landing.z);return {path:new Float64Array(path),duration,landing};}
+  x=nx;y=ny;z=nz;t+=dt;path.push(t,x,y,z);
+  u-=DRAG*sm*um*dt;w+=(-GRAVITY-DRAG*sm*wm)*dt;v-=DRAG*sm*vm*dt;
+ }
+ return null;
+}
+// Call exactly once as the real crossing is reached, before sampling the
+// current browser/server flight tick. A null result is the original
+// collision (or legal clear) and must continue through the normal rule.
+// No RNG is consumed by serves, non-drop/drive shots or non-tape heights.
+export function tryTapeGraze(f,random,cross=null){
+ if(!f||f.serve||f.crossedNet||f.tapeGraze||!['drop','drive'].includes(f.shot)||typeof random!=='function'||!Number.isFinite(f.duration)||f.duration<=0)return null;
+ cross=cross||netCrossingPosition(f);if(!cross)return null;
+ const contactTime=cross.t*f.duration,c=cross.p;
+ if(Number.isFinite(f.t)&&f.t+1e-7<contactTime||Math.abs(c.y-TAPE_GRAZE_HEIGHT)>TAPE_GRAZE_MARGIN+1e-7||Math.abs(c.x)>TAPE_POST_X)return null;
+ const roll=random();if(!Number.isFinite(roll)||roll<0||roll>=TAPE_GRAZE_CHANCE)return null;
+ const incoming=velocityAtPosition(f,cross.t),speed=Math.hypot(incoming.x,incoming.y,incoming.z);
+ if(!Number.isFinite(speed)||Math.abs(incoming.z)<.05)return null;
+ const rand=()=>{const n=random();return Number.isFinite(n)?clamp(n,0,1):.5;};
+ // Lose most of the normal momentum; the tape can catch the feather skirt
+ // and rebound, or deflect the cork/skirts laterally. Do not aim the new
+ // velocity at a target: normal gravity/drag and court lines decide.
+ const rebound=rand()<.18,zFactor=rebound?-(.08+.12*rand()):.10+.20*rand(),lateral=(rand()-.5)*Math.min(1.4,speed*.18);
+ let outgoing={x:incoming.x*(.20+.18*rand())+lateral,y:clamp(incoming.y*.23-.10+(rand()-.5)*.48,-2.3,.38),z:clamp(incoming.z*zFactor,-4.5,4.5)};
+ const afterSpeed=Math.hypot(outgoing.x,outgoing.y,outgoing.z),cap=speed*.55;if(afterSpeed>cap){const scale=cap/afterSpeed;outgoing={x:outgoing.x*scale,y:outgoing.y*scale,z:outgoing.z*scale};}
+ const contact={x:c.x,y:c.y,z:0},post=integrateAfterTape(contact,outgoing);if(!post)return null;
+ const duration=contactTime+post.duration;
+ return {duration,b:post.landing,tapeGraze:{originalDuration:f.duration,contactTime,contact,incoming,outgoing,rebound,postPath:post.path,postDuration:post.duration}};
+}
 export function netCrossingPosition(f){
+ if(f.tapeGraze)return {t:f.tapeGraze.contactTime/f.duration,p:{...f.tapeGraze.contact}};
  if(f.a.z*f.b.z>=0)return null;let lo=0,hi=1;
  for(let i=0;i<18;i++){const mid=(lo+hi)*.5;if(samplePosition(f,mid).z*f.a.z>0)lo=mid;else hi=mid;}
  const t=(lo+hi)*.5;return {t,p:samplePosition(f,t)};
