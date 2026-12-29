@@ -26,3 +26,5 @@ node tests/core-regression.mjs
 ```
 
 - V65 local play: distance-driven fatigue and rival HUD, fatigue-limited contact, realistic directional movement/split/lunge, context swing curves, and real power net/out. See [V65 QA](V65-FATIGUE-FOOTWORK-SWING-QA.md).
+
+- V66: match-wide symmetrical fatigue, format multiplier, 3-second breath recovery and tired trajectories. See [V66 QA](V66-MATCH-FATIGUE-QA.md).

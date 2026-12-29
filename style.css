@@ -633,3 +633,49 @@ body.mobile-landscape .telemetry .rival-energy b{font-size:8px}
 body.mobile-landscape .telemetry .rival-energy i{grid-column:1/-1;height:2px}
 body.mobile-landscape .telemetry .rival-energy[hidden]{display:none}
 body.mobile-ui:not(.mobile-landscape) .telemetry .energy{padding-inline:6px}
+
+/* Fatigue cues reuse the existing stamina card; there is no additional HUD
+   row, modal, or hit target. The empty track itself still warns at 0%. */
+body:is(.mobile-ui,body) .telemetry #stamina[data-energy-zone="low"],body:is(.mobile-ui,body) .telemetry #rivalStamina[data-energy-zone="low"]{color:#ffd18e}
+body:is(.mobile-ui,body) .telemetry #stamina[data-energy-zone="critical"],body:is(.mobile-ui,body) .telemetry #rivalStamina[data-energy-zone="critical"],
+body:is(.mobile-ui,body) .telemetry #stamina[data-energy-zone="exhausted"],body:is(.mobile-ui,body) .telemetry #rivalStamina[data-energy-zone="exhausted"]{color:#ff9a91}
+body .telemetry .energy:has(#stamina[data-energy-zone="low"])>i #energyFill,
+body .telemetry .rival-energy:has(#rivalStamina[data-energy-zone="low"]) #rivalEnergyFill{background:#ffd18e}
+body .telemetry .energy:has(#stamina:is([data-energy-zone="critical"],[data-energy-zone="exhausted"]))>i #energyFill,
+body .telemetry .rival-energy:has(#rivalStamina:is([data-energy-zone="critical"],[data-energy-zone="exhausted"])) #rivalEnergyFill{background:#ff7770}
+body .telemetry .rival-energy:has(#rivalStamina[data-energy-zone="normal"]) #rivalEnergyFill{background:#e7ae8e}
+body .telemetry .energy:has(#stamina:is([data-energy-zone="critical"],[data-energy-zone="exhausted"]))>i,
+body .telemetry .rival-energy:has(#rivalStamina:is([data-energy-zone="critical"],[data-energy-zone="exhausted"]))>i{
+ background:#71332e;box-shadow:0 0 0 1px #ff857c88;animation:arena-fatigue-track 1.6s ease-in-out infinite alternate
+}
+@keyframes arena-fatigue-track{from{background:#71332e;box-shadow:0 0 0 1px #ff857c66}to{background:#b6443c;box-shadow:0 0 4px 1px #ff857caa}}
+/* Preserve the existing label's box and font metrics, replacing only its
+   painted words. The status is also exposed through the percentage's ARIA. */
+body .telemetry .energy:has(#stamina:is([data-energy-zone="critical"],[data-energy-zone="exhausted"]))>small,
+body .telemetry .rival-energy:has(#rivalStamina:is([data-energy-zone="critical"],[data-energy-zone="exhausted"]))>small{position:relative;color:transparent}
+body .telemetry .energy:has(#stamina:is([data-energy-zone="critical"],[data-energy-zone="exhausted"]))>small::after,
+body .telemetry .rival-energy:has(#rivalStamina:is([data-energy-zone="critical"],[data-energy-zone="exhausted"]))>small::after{
+ position:absolute;left:0;top:50%;transform:translateY(-50%);font-size:8px;line-height:1;letter-spacing:0;font-weight:850;white-space:nowrap;color:#ffb2a9;content:'LOW STAMINA'
+}
+body .telemetry .energy:has(#stamina[data-energy-zone="exhausted"])>small::after{content:'OUT OF BREATH'}
+body .telemetry .rival-energy:has(#rivalStamina[data-energy-zone="critical"])>small::after{content:'RIVAL LOW'}
+body .telemetry .rival-energy:has(#rivalStamina[data-energy-zone="exhausted"])>small::after{content:'RIVAL OUT'}
+body.mobile-ui .telemetry .energy:has(#stamina:is([data-energy-zone="critical"],[data-energy-zone="exhausted"]))>small::after{font-size:7px}
+body.mobile-landscape .telemetry .energy:has(#stamina:is([data-energy-zone="critical"],[data-energy-zone="exhausted"]))>small::after{transform:translateY(-50%) scaleX(.9);transform-origin:left center}
+/* Landscape's existing two-column rival row has space for a short cue only. */
+body.mobile-landscape .telemetry .rival-energy:has(#rivalStamina:is([data-energy-zone="critical"],[data-energy-zone="exhausted"]))>small::after{position:static;transform:none;font-size:7px;content:'R!'}
+body.mobile-landscape .telemetry .rival-energy:has(#rivalStamina[data-energy-zone="exhausted"])>small::after{content:'R×'}
+/* A restrained edge-only red cue belongs to the local player, never a
+   rival's fatigue. No pointer capture and no centre-court dimming. */
+#stage:is([data-fatigue-state="critical"],[data-fatigue-state="exhausted"])::after,
+body:is([data-fatigue-state="critical"],[data-fatigue-state="exhausted"]) #stage::after{
+ content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
+ background:radial-gradient(ellipse at center,transparent 58%,#ff4b3c20 82%,#f0373544 100%);
+ opacity:.65;animation:arena-fatigue-edge 1.8s ease-in-out infinite alternate
+}
+#stage[data-fatigue-state="exhausted"]::after,body[data-fatigue-state="exhausted"] #stage::after{background:radial-gradient(ellipse at center,transparent 57%,#ff443c32 82%,#e82c2c66 100%)}
+@keyframes arena-fatigue-edge{from{opacity:.42}to{opacity:.78}}
+@media(prefers-reduced-motion:reduce){
+ body .telemetry .energy>i,body .telemetry .rival-energy>i{animation:none!important}
+ #stage::after,body #stage::after{animation:none!important;opacity:.56}
+}

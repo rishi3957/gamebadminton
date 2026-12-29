@@ -1,4 +1,4 @@
-import {swipeSoftTouch} from './swipe-intent.mjs?v=65';
+import {swipeSoftTouch} from './swipe-intent.mjs?v=66';
 /* Six distinct directional selections. Coordinates are CSS pixels, independent
    of render scale and device pixel ratio. Lower diagonals choose the nearer
    side/Smash; an actual swipe must cross the dead zone. */
@@ -20,13 +20,13 @@ const gestureTime=e=>swipeEventTime(e.timeStamp,performance.now(),performance.ti
 // or where the finger starts. A tap or tiny tremor remains non-actionable.
 const viewportSize=(width,height)=>{const size=Math.min(width,height);return Number.isFinite(size)&&size>0?size:360;};
 export function swipeDeadZone(width,height){return clamp(viewportSize(width,height)*.028,10,18);}
-export function swipePower(distance,{width=360,height=640,stamina=100,serving=false,fixedServe=false}={}){
+export function swipePower(distance,{width=360,height=640,stamina=100,serving=false,fixedServe=false,localFatigue=false}={}){
  // Local serves use the same distance scale, independent of stamina.
  // Keep the legacy online referee/guest serve contract fixed.
  if(serving&&fixedServe)return .58;
  const size=viewportSize(width,height),dead=swipeDeadZone(width,height);
  stamina=clamp(Number.isFinite(stamina)?stamina:100,0,100);
- const ceiling=serving||stamina>=60?1:.56+.44*stamina/60;
+ const ceiling=serving||localFatigue||stamina>=60?1:.56+.44*stamina/60;
  const t=clamp(((Number.isFinite(distance)?distance:0)-dead)/(Math.max(160,size*.55)-dead),0,1);
  return .18+(ceiling-.18)*t;
 }
@@ -101,7 +101,7 @@ export function installSwipeShotMode(actions){
   if(!gesture||!type)return;
   const g=gesture,changed=g.type!==type;g.type=type;if(!g.started)g.started=now;
   if(changed){
-   g.powerAt=()=>swipePower(g.distance,{width:g.width,height:g.height,type:g.type,stamina:actions.stamina(),backhand:actions.backhand(),serving:g.state.serving,fixedServe:g.state.fixedServe});
+   g.powerAt=()=>swipePower(g.distance,{width:g.width,height:g.height,type:g.type,stamina:actions.stamina(),backhand:actions.backhand(),serving:g.state.serving,fixedServe:g.state.fixedServe,localFatigue:g.state.localFatigue});
    g.paintPower=power=>{feedback.dataset.power=String(Math.round(power*100));paintMeter(power)};
    display(type);actions.select(type,g.started,g);
   }

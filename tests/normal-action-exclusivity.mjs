@@ -38,7 +38,7 @@ for(const mode of ['singles','doubles'])for(const input of ['keyboard','touch'])
  m.togglePause();m.finishPoint(1,'Shuttle lands in');const point=actionState();action(second,input);assert(JSON.stringify(actionState())===JSON.stringify(point),'point blocks action');
  for(let i=0;i<80;i++)m.update(dt);assert(m.state().jumpLeft===0&&m.state().lungeLeft===0&&m.state().diveLeft===0,'point/ready does not retain actions');
 }
-incoming();action('jump');const energyBeforeSplit=actionState().stamina;m.splitStep();assert(actionState().stamina===energyBeforeSplit-2,'split remains independent while jumping');for(let i=0;i<38;i++)m.update(dt);assert(m.state().jumpLeft===0,'normal jump .62s expires');assert(m.state().phase==='flight'&&m.state().flightFrom===1,'incoming remains for post-landing positive control');const b=actionState();action('lunge');assert(actionState().lungeLeft>.50&&actionState().stamina<b.stamina,'lunge permitted after jump lands');
+incoming();action('jump');const energyBeforeSplit=actionState().stamina;m.splitStep();assert(Math.abs(actionState().stamina-(energyBeforeSplit-.30*1.8))<1e-8,'split remains independent while jumping');for(let i=0;i<38;i++)m.update(dt);assert(m.state().jumpLeft===0,'normal jump .62s expires');assert(m.state().phase==='flight'&&m.state().flightFrom===1,'incoming remains for post-landing positive control');const b=actionState();action('lunge');assert(actionState().lungeLeft>.50&&actionState().stamina<b.stamina,'lunge permitted after jump lands');
 // A real incoming shuttle, actual assist approach, and contact gate—not a
 // synthetic hit or actor/flight teleport. Fixed seeds exercise each technique.
 for(const [name,seed,stroke] of [['jump',321,'jumpSmash'],['lunge',5,'lungeNet'],['dive',5,'diveNet']]){
@@ -125,7 +125,7 @@ for(const mode of ['singles','doubles'])for(const seed of [5,42,321]){
    assert(dist>.085&&dist<=5.6*dt+1e-9,'held direction not discarded or double-counted at AI contact');
    assert(b.x<a.x&&Math.abs(Math.hypot(b.vx,b.vz)-dist/dt)<1e-8,'velocity matches one physical step');
    assert(next.t===0&&after.phase==='flight'&&JSON.stringify(after.points)===JSON.stringify(before.points),'new flight remains at launch timestamp without phantom point');
-   assert(Math.abs(after.stamina-(before.stamina-dist*1.15))<1e-8,'one normal movement stamina debit');
+   assert(Math.abs(after.stamina-(before.stamina-dist*.22*1.8))<1e-8,'one normal movement stamina debit');
    if(next.receiver===m.players[0]&&m.legalLanding(next))assert(after.marker.state!=='other'&&after.marker.state!=='hidden','new incoming cue refreshed');
    console.log('LOCAL AI RETURN MOVEMENT',JSON.stringify({mode,seed,tick:after.tick,dist,speed:Math.hypot(b.vx,b.vz),marker:after.marker.state}));tested=true;break;
   }

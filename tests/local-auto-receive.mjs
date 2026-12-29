@@ -38,7 +38,7 @@ function scenario({difficulty,seed,target,side,mode='singles',low=false,button='
   const before=A.getSnapshot();m.update(dt);const after=A.getSnapshot();if(before.phase==='flight'&&after.phase==='flight'&&before.points.join()==after.points.join()){
    const dx=after.actors[0].x-before.actors[0].x,dz=after.actors[0].z-before.actors[0].z,dist=Math.hypot(dx,dz),speed=dist/dt;
    assert(speed<=(button==='lunge'?10:5.6)+1e-8,'single real physical step at launch/receive, no teleport or double movement');maxMove=Math.max(maxMove,speed);
-   if(low)assert(speed<=5.6*(.82+.18*before.stamina/60)+1e-8,'low stamina still reduces assisted movement');
+   if(low)assert(speed<=5.6*(1-.45*Math.max(0,(30-before.stamina)/30))+1e-8,'low stamina still reduces assisted movement');
   }
   if(after.phase==='point'&&!record&&after.points[0]+after.points[1]>0)break;
  }
@@ -46,8 +46,8 @@ function scenario({difficulty,seed,target,side,mode='singles',low=false,button='
 }
 for(const c of cases){const r=scenario(c);assert(r.hit&&r.legal&&r.shot==='smash'&&Math.sign(r.zone[0])===(c.side==='left'?-1:1),'both sides actual legal Auto return: '+JSON.stringify(r));}
 for(const button of ['backhand','drop','net','drive']){const r=scenario({...cases[2],button});assert(r.hit&&r.legal,'genuine left-side return using '+button);}
-const lunged=scenario({...cases[2],button:'lunge'});assert(lunged.hit&&lunged.legal&&lunged.energy<92,'legitimate paid lunge return');
-const tired=scenario({...cases[0],low:true});assert(tired.maxMove<5.1&&tired.energy<25,'low stamina actual speed bound and expenditure retained');
+const lunged=scenario({...cases[2],button:'lunge'});assert(lunged.hit&&lunged.legal&&lunged.energy<97,'legitimate paid lunge return');
+const tired=scenario({...cases[0],low:true});assert(tired.maxMove<5.4&&tired.energy<25,'low stamina actual speed bound and expenditure retained');
 // Opponent serves after actual lost points, alternating legal service
 // courts. No manual move or direct server/score mutation.
 for(const wanted of [1,2]){

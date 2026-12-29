@@ -4,12 +4,33 @@ import {solveTrajectory,samplePosition,tuneTouchDurationPure,netCrossingPosition
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const HIT_ZONE_RADIUS=.60;
 export const GROUND_CONTACT_HEIGHT=2.42;
-// Local match fatigue is based on metres actually covered, not rally score.
-// Below 85% energy sprint capacity and usable reach fall continuously.
-export const localFatigueSpeed=energy=>.65+.35*clamp(energy/85,0,1);
-export const localFatigueReach=energy=>.88+.12*clamp(energy/85,0,1);
-export const localMovementCost=(distance,effort='normal')=>Math.max(0,distance)*(effort==='sprint'?2.10:effort==='reach'?1.70:1.15);
-export const localStrokeCost=(shot,power=.58)=>(shot==='smash'?2.4:shot==='drive'?1.2:.65)*(.8+.35*clamp(power,0,1));
+// Local symmetrical fatigue. Ordinary court coverage is affordable; costly
+// explosive efforts, repeated reversals and long rallies accumulate fatigue.
+export const localFormatMultiplier=totalGames=>totalGames===3?.75:1.8;
+export const localFatigueSeverity=energy=>clamp((30-energy)/30,0,1);
+export const localFatigueSpeed=(energy,exhausted=false)=>exhausted?.30:1-.45*localFatigueSeverity(energy);
+export const localFatigueAcceleration=(energy,exhausted=false)=>exhausted?.30:1-.52*localFatigueSeverity(energy);
+export const localFatigueRecovery=(energy,exhausted=false)=>exhausted?.48:1-.35*localFatigueSeverity(energy);
+export const localFatigueReach=(energy,exhausted=false)=>exhausted?.79:1-.14*localFatigueSeverity(energy);
+export const localMovementCost=(distance,effort='normal',motion=null)=>{
+ const d=Math.max(0,distance),rate=effort==='sprint'?.36:effort==='reach'?.45:.22;
+ if(!motion||!d)return d*rate;
+ const a=Math.hypot(motion.previousVX||0,motion.previousVZ||0),b=Math.hypot(motion.vx||0,motion.vz||0);
+ const dot=a>1.5&&b>1.5?clamp(((motion.previousVX||0)*(motion.vx||0)+(motion.previousVZ||0)*(motion.vz||0))/(a*b),-1,1):1;
+ // A measured change of direction, not input spam or time at a wall.
+ const turn=.08*(1-dot)*clamp(Math.min(a,b)/5.2,0,1);
+ return d*rate+turn;
+};
+export const localStrokeCost=(shot,power=.58,stroke=shot)=>{
+ const cost=stroke==='jumpSmash'?2.6:stroke==='diveNet'?2.4:stroke==='lungeNet'?2.0:shot==='smash'?1.6:['clear','drive'].includes(shot)?.67:.25;
+ return cost*(.82+.34*clamp(power,0,1));
+};
+export const localActionCost=action=>({jump:1.5,lunge:1.6,dive:2.4,sprint:.60,split:.30}[action]||0);
+export function localExhaustedShot(shot,stroke,height,depth,exhausted){
+ if(!exhausted||shot!=='smash')return null;
+ const drop=height>=1.72&&Math.abs(depth)<3.3;
+ return {shot:drop?'drop':'clear',stroke:drop?'drop':/^backhand/i.test(stroke||'')?'backhand':'forehand',power:.42};
+}
 export function contactHeight(jumpRemaining=0){return GROUND_CONTACT_HEIGHT+(jumpRemaining>0?Math.sin((1-clamp(jumpRemaining/.62,0,1))*Math.PI)*.57:0);}
 export function withinPhysicalReach(actor,ball,maxY,reachScale=1){const lift=Math.max(0,maxY-GROUND_CONTACT_HEIGHT),shoulderY=1.31+lift;return Math.hypot(ball.x-(actor.x+actor.side*.17),ball.y-shoulderY,ball.z-(actor.z-actor.side*.06) )<=1.18*reachScale;}
 export const manualReleaseBuffer=technique=>['lungeNet','diveNet'].includes(technique)?.62:.28;
@@ -103,7 +124,7 @@ export function servicePositionLegal(actor,score,mode){
  return x>.02&&x<=width+.022&&z>=1.98-.022&&z<=(mode==='doubles'?5.94:6.70)+.022;
 }
 export function isGameWon(points,winner,target){const cap=target===21?30:target+4;return (points[winner]>=target&&points[winner]-points[1-winner]>=2)||points[winner]>=cap;}
-export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,poweredServe=false,poweredSwipe=false,random}){
+export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,poweredServe=false,poweredSwipe=false,localFatigue=false,exhausted=false,random}){
  let nextEnergy=energy;
  let tx=0,tz=0,duration=0;
  const choose=(a,b)=>a+random()*(b-a);
@@ -163,7 +184,7 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
     tx+=Math.sign(lateral)*Math.max(-.4*Math.abs(tx-anchor),offset*Math.abs(lateral));
    }else tx+=aim*(hard*.78+error*.92);tz-=side*(hard*(['drop','net'].includes(shot)?1.5:3.45)+error*.84);
    duration*=1-hard*.24;
-   if(!serve){duration*=1-error*.14;if(shot==='smash'&&sweet)duration*=.94;const cost=(shot==='smash'?7:shot==='drive'?4:2)*(1+Math.max(0,hard)*.5+(over>0?.30:0));nextEnergy=clamp(energy-cost,0,100);if(nextEnergy<22){duration*=1.07;tz+=side*.55;}}
+   if(!serve){duration*=1-error*.14;if(shot==='smash'&&sweet)duration*=.94;const cost=(shot==='smash'?7:shot==='drive'?4:2)*(1+Math.max(0,hard)*.5+(over>0?.30:0));nextEnergy=clamp(energy-cost,0,100);if(!localFatigue&&nextEnergy<22){duration*=1.07;tz+=side*.55;}}
 
  }
  // Local free swipes control the actual launch path. A tiny valid gesture
@@ -194,6 +215,24 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
    }
   }
  }
+ // Local fatigue affects every athlete (including AI tactical shots) via
+ // the same trajectory model; random spread is seeded and only sampled when tired.
+ if(localFatigue&&!serve){
+  const tired=exhausted?1:localFatigueSeverity(energy);
+  if(tired>0){
+   const spread=.38*tired;tx+=(random()*2-1)*spread;tz+=(random()*2-1)*spread*.72;
+   if(shot==='smash'){
+    tz+=side*.65*tired;duration*=1+.19*tired;
+   }else if(exhausted){
+    if(shot==='clear')tz=-side*clamp(Math.abs(tz),2.8,4.45);
+    else if(shot==='drive')tz=-side*clamp(Math.abs(tz),2.8,4.7);
+    duration*=1+.12*tired;
+   }
+  }
+ }
+ // An extremely undercharged touch lacks the forward impulse to cross.
+ // Let the real floor/side rules determine the fault (no scored shortcut).
+ if(localFatigue&&!serve&&controlled&&shot==='net'&&power<=.08)tz=side*Math.max(.05,Math.abs(start.z)*.16);
  if(mode==='practice'&&from===1)duration*=1.14;
  const intended={x:tx,y:.035,z:tz},velocity=solveTrajectory(start,intended,duration);return {velocity,duration,nextEnergy,intended};
 
