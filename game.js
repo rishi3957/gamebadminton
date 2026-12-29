@@ -1348,7 +1348,7 @@ function updateCamera(dt,snap=false){
  const presets={behind:{y:3.75,z:9.65,yaw:0,follow:.78,look:1.35},action:{y:3.94,z:12.60,yaw:0,follow:.49,look:.89},tv:{y:9.8,z:15.1,yaw:-Math.PI/2,follow:0},high:{y:13.4,z:12.4,yaw:0,follow:0},free:{y:8.5,z:14.5,yaw:0,follow:.15}};
  const preset=presets[cameraMode]||presets.behind;
  const compactDoubles=mobileUI&&narrow&&mode==='doubles'&&cameraMode==='action';
- const follow=phase==='menu'?0:mode==='doubles'&&cameraMode==='action'?(compactDoubles?.58:preset.follow*.47):(narrow&&mode==='doubles'?preset.follow*.56:cameraMode==='action'&&!narrow&&!wide?.72:preset.follow);
+ const follow=phase==='menu'?0:mode==='doubles'&&cameraMode==='action'?(compactDoubles?.88:preset.follow*.47):(narrow&&mode==='doubles'?preset.follow*.56:cameraMode==='action'&&!narrow&&!wide?.72:preset.follow);
  const trackIncoming=phase==='flight'&&flight?.from===1&&marker.visible&&cameraMode==='action'&&cameraZoom<=1.02;
  const orbitEnabled=cameraMode==='action'&&phase!=='menu'&&Math.abs(viewYaw)<.01&&Math.abs(viewTilt)<.01&&cameraZoom<=1.02;
  const orbitGoal=actionOrbitGoal({x:human.x,z:human.z,vx:human.vx,targetX:trackIncoming?marker.position.x:null,enabled:orbitEnabled,narrow,wide,doubles:mode==='doubles'});
@@ -1780,8 +1780,16 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
   if(angle==='intro-home'||angle==='intro-away'){
    const home=angle==='intro-home',team=(home?[human,partner]:[cpu,cpu2]).filter(a=>a.root.visible),sign=home?1:-1;
    const centre=team.reduce((sum,a)=>sum.add(a.root.position),v()).multiplyScalar(1/team.length);
-   const distance=team.length===2?2.45:2.5,offset=team.length===2?-1.6:.48;
-   replayCamera.fov=team.length===2?51:45;replayCamera.updateProjectionMatrix();replayCamera.position.set(centre.x+sign*offset,1.32,centre.z-sign*distance);replayCamera.lookAt(centre.x,1.00,centre.z);
+   const distance=team.length===2?3.10:2.70,offset=team.length===2?-1.6:.48;
+   replayCamera.fov=team.length===2?59:49;replayCamera.updateProjectionMatrix();replayCamera.position.set(centre.x+sign*offset,1.32,centre.z-sign*distance);replayCamera.lookAt(centre.x,.97,centre.z);replayCamera.updateMatrixWorld(true);
+   // Fit the actual skinned athlete extremities and racket, not an assumed
+   // body height. This matters for side-by-side doubles and custom models.
+   const points=[];
+   for(const a of team){for(const bone of Object.values(a.pro.bones)){const q=bone.getWorldPosition(v());points.push(q.clone().add(v(.12,.15,.08)),q.clone().add(v(-.12,-.15,-.08)));}
+    for(const x of [-.17,.17])for(const y of [.48,.82])points.push(a.pro.racket.localToWorld(v(x,y,0)));
+   }
+   const fit=Math.max(1,...points.map(q=>{const n=q.project(replayCamera);return Math.max(Math.abs(n.x)/.88,Math.abs(n.y)/.88);}));
+   if(fit>1){replayCamera.fov=Math.min(78,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(replayCamera.fov)/2)*fit)));replayCamera.updateProjectionMatrix();}
   }else if(angle==='behind'){replayCamera.position.set(p.x*.6,3.4,Math.min(10.5,p.z+5.1));replayCamera.lookAt(p.x*.3+ball.x*.2,1.35,ball.z*.35);}
   else{const x=p.x>0?-3.85:3.85;replayCamera.position.set(x,1.62,clamp(p.z+2.25,-6.2,7.6));replayCamera.lookAt(p.x*.7+ball.x*.3,clamp((p.y+1.20+ball.y)*.45,1.1,2.4),p.z*.55+ball.z*.45);}
   renderer.setViewport(vx,vy,vw,vh);renderer.render(scene,replayCamera);

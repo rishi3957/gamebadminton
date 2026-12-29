@@ -28,3 +28,11 @@ Committed test: `tests/v54-custom-touch-browser.cjs`. Actual game page in Chromi
 All four passed hit-testing and nonoverlap, persisted layout/reload, separate orientation selection, unsafe center-drop rejection, same-thumb Drop/Net swap and live swapped positions, unchanged forehand position across serve/rally, true simultaneous touch charge/release into rally, and visible Split active feedback. Actual screenshots in the QA artifact directory. Compact 568 landscape callout was subsequently shifted into the center lane after visual inspection identified clipped serve text; the assertion for HUD clearance and live default-reset restoration was added.
 
 Browser emulator validates behavior and geometry, not physical iPhone/Android hardware or total BGL visual parity. Native WebGL final combined release gate required separately.
+
+## Final actual WebGL acceptance
+
+Frozen integrated V54 base `b2519d341e8055f62873a284fbd621a5e952702b` plus isolated control click-through correction `9b630b7`: **4/4 PASS, EXIT 0**. Real Chromium WebGL/SwiftShader loaded the actual athlete model and used native CDP touches. All four dimensions reproduced the measured 8/14 touch-target counts with no overlaps; exact custom positions appeared in match, the serve prompt was unobstructed, simultaneous joystick/charge/release worked, Split showed active feedback, and defaults restored after reset.
+
+The initial native gate caught a click-through race: pointer-up could close the editor before the browser's later synthesized click, unintentionally hitting Resume beneath. Click-only handling also missed some touch taps after dragging. The verified fix keeps the editor above the court while waiting for click, uses a 450 ms fallback only if click is omitted, and suppresses a late same-location synthetic click until another deliberate pointer-down. All native Reset, Save, and Cancel checks left the match paused, then an explicit Resume restored live default controls.
+
+**Known behavior:** save the current orientation's draft before rotating. Saved portrait and landscape layouts are independent; unsaved edits in a different orientation can be discarded on rotating during editing. Physical-device Safari/Android hardware play and overall BGL parity are separate release considerations.

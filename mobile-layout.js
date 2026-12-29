@@ -87,8 +87,15 @@
       if(valid(model,k,ra,next)&&valid(model,other,rb,next)){draft=next;setRect(drag.b,ra);setRect(editor.querySelector('[data-key='+other+']'),rb)}
     }
    }delete drag.b.dataset.active;delete drag.b.dataset.blocked;drag=null;intro()}});
-  function toolbar(e){if(editor.hidden)return;const action=e.target.dataset.layoutAction;if(!action)return;e.preventDefault();if(action==='reset'){draft={};placeEditor();intro();}else if(action==='save'||action==='cancel')close(action)}
-  editor.addEventListener('pointerup',toolbar);editor.addEventListener('click',toolbar);
+  let toolbarTimer=null,suppressedTap=null;
+  function runToolbar(action){if(editor.hidden)return;if(action==='reset'){draft={};placeEditor();intro();}else if(action==='save'||action==='cancel')close(action)}
+  // Keep the editor above the court until the completed click. Touch browsers
+  // sometimes omit click after a drag; allow a delayed fallback, suppressing
+  // any late synthetic click until a new intentional pointerdown occurs.
+  editor.addEventListener('pointerup',e=>{const action=e.target.dataset.layoutAction;if(!action||editor.hidden)return;clearTimeout(toolbarTimer);const x=e.clientX,y=e.clientY;toolbarTimer=setTimeout(()=>{if(editor.hidden)return;suppressedTap={x,y,until:performance.now()+1200};runToolbar(action)},450)});
+  editor.addEventListener('click',e=>{const action=e.target.dataset.layoutAction;if(!action||editor.hidden)return;clearTimeout(toolbarTimer);e.preventDefault();e.stopImmediatePropagation();runToolbar(action)});
+  document.addEventListener('pointerdown',()=>{suppressedTap=null},true);
+  document.addEventListener('click',e=>{if(suppressedTap&&performance.now()<suppressedTap.until&&Math.abs(e.clientX-suppressedTap.x)<8&&Math.abs(e.clientY-suppressedTap.y)<8){suppressedTap=null;e.preventDefault();e.stopImmediatePropagation()}},true);
   // Game keyboard listeners live on document; keep this mode isolated.
   document.addEventListener('keydown',e=>{if(editor.hidden)return;e.stopImmediatePropagation();let b=e.target.closest('[data-key]');if(e.key==='Escape'){e.preventDefault();close('cancel');return}if(e.key==='Tab'){const buttons=[...editor.querySelectorAll('button')];if(e.shiftKey&&e.target===buttons[0]||!e.shiftKey&&e.target===buttons.at(-1)){e.preventDefault();buttons[e.shiftKey?buttons.length-1:0].focus()}return}const delta={ArrowUp:[0,-4],ArrowDown:[0,4],ArrowLeft:[-4,0],ArrowRight:[4,0]}[e.key];if(b&&delta){e.preventDefault();const r=rectOf(model,b.dataset.key,draft);tryMove(b.dataset.key,r.x+delta[0],r.y+delta[1],b)}},true);
   document.addEventListener('keyup',e=>{if(!editor.hidden)e.stopImmediatePropagation()},true);
