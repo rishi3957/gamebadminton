@@ -80,8 +80,8 @@ function recolor(mat,color,number){if(mat.name?.startsWith('Arena')||['Eye','Eye
  `);};mat.customProgramCacheKey=()=> 'arena-court-kit-v5';return {mat,tint,appearance};}
 export function makeProAthlete(template,actor,color,scale=.98,number='07'){
  const group=new THREE.Group();group.name='ArenaProAthlete';actor.root.add(group);group.rotation.y=Math.PI;group.scale.setScalar(scale);
- const rig=clone(template.scene);group.add(rig);const bones={},tints=[],appearanceTints=[];
- rig.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isSkinnedMesh){o.frustumCulled=false;const kit=recolor(o.material,color,number);o.material=kit.mat;tints.push(kit.tint);appearanceTints.push(kit.appearance);
+ const rig=clone(template.scene);group.add(rig);const bones={},tints=[],appearanceTints=[];let recoveryFemale=false;
+ rig.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isSkinnedMesh){if(o.material?.name==='ArenaGrabBody')recoveryFemale=true;o.frustumCulled=false;const kit=recolor(o.material,color,number);o.material=kit.mat;tints.push(kit.tint);appearanceTints.push(kit.appearance);
  o.castShadow=false;o.receiveShadow=false;}});
  if(tags.some(n=>!bones[n]))throw Error('Complete athlete rig required');
  const handMorph=installNativeHandMorphs(rig);
@@ -95,7 +95,7 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07'){
  for(const name of ['idle-subtle','walk','jog','sprint']){const c=template.animations.find(a=>a.name===name);if(c){const tracks={};for(const track of c.tracks){const m=/^(.*)\.quaternion$/.exec(track.name);if(m&&bones[m[1]])tracks[m[1]]=track.createInterpolant();}motions[name]={duration:c.duration,tracks};}}
  const racket=actor.racket.clone(true);racket.name='ProRacket';racket.scale.setScalar(.86);const hand=racket.getObjectByName('ProxyGrip');if(hand)racket.remove(hand);const source=template.racketAsset??actor.racketAsset;if(source){actor.racketAsset=source;for(const child of [...racket.children])racket.remove(child);const mesh=source.clone(true);mesh.name='Grab3DRacketVisual';mesh.traverse(o=>{if(o.isMesh&&o.material.name==='Grab3DFrame'){if(!actor.grab3dFrame){actor.grab3dFrame=o.material.clone();actor.grab3dFrame.map=null;actor.grab3dFrame.color.copy(actor.racketMaterial.color);}o.material=actor.grab3dFrame;}});racket.add(mesh);}actor.root.add(racket);
  actor.body.visible=false; // hide the old procedural body, keep its physics/canonical transforms.
- return {group,rig,bones,rest,soleProbe,handMorph,motions,sportsMotion:template.sportsMotion,locomotionPhase:0,gaitPhase:0,gaitName:'ready',gaitSample:null,baseRotations:{},racket,scale,tints,appearanceTints,pose:null,lastStroke:'ready'};
+ return {group,rig,bones,rest,soleProbe,handMorph,recoveryFemale,motions,sportsMotion:template.sportsMotion,locomotionPhase:0,gaitPhase:0,gaitName:'ready',gaitSample:null,baseRotations:{},racket,scale,tints,appearanceTints,pose:null,lastStroke:'ready'};
 }
 const world=(o)=>o.getWorldPosition(V());
 function aimBone(bone,child,end){const a=world(bone),old=world(child).sub(a).normalize(),dir=end.clone().sub(a).normalize();if(old.lengthSq()<.5||dir.lengthSq()<.5)return;const desired=Q().setFromUnitVectors(old,dir).multiply(bone.getWorldQuaternion(Q()));bone.quaternion.copy(bone.parent.getWorldQuaternion(Q()).invert().multiply(desired));bone.updateMatrixWorld(true);}
@@ -368,7 +368,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const offSupport=pinchPoint?null:freeArmSupport({shoulder:shoulderLeft,otherShoulder:world(bones.RightUpperArm),authored:off,right,forward,upper:rest.LeftLowerArm.position.length()*viz.scale,lower:rest.LeftHand.position.length()*viz.scale,uncommitted:freeMove&&!(actor.motion?.jump>0),speed,gaitOffset:gaitArms.off,stroke:viz.visualStroke,reach:reach?.sample.name??null,swinging:actor.swing>0,remaining:info.remaining});
  if(offSupport)off=offSupport.target;
  if(fatigue.gain>0)off.add(V(0,fatigue.offDrop,0)).addScaledVector(forward,-fatigue.offBack);
- const recoveryHand=recovery?recoveryHandTarget(recovery,{head:bones.Head,shoulder:shoulderLeft,normal:off,forward,right}):null;if(recoveryHand)off=recoveryHand.target;
+ const recoveryHand=recovery?recoveryHandTarget(recovery,{head:bones.Head,shoulder:shoulderLeft,normal:off,forward,right,female:viz.recoveryFemale}):null;if(recoveryHand)off=recoveryHand.target;
  const offHigh=clamp((off.y-shoulderLeft.y+.08)/.38,0,1),offWrist=armTo(viz,'Left',off,recovery?right.clone().multiplyScalar(-.75).add(V(0,-.45,0)).addScaledVector(forward,-.10):offSupport?.hint??right.clone().multiplyScalar(-(.26+.46*offHigh)).add(V(0,-.95+offHigh*1.14,0)));
  if(pinchPoint){
   const hand=bones.LeftHand,old=hand.getWorldQuaternion(Q()),current=gripPinch.clone().applyQuaternion(old).normalize(),goal=pinchPoint.clone().sub(offWrist).normalize();

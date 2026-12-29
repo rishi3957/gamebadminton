@@ -23,8 +23,12 @@ export function sampleRecoveryAnimation(state){
   headTilt:-.065*bottleRaise+.025*wipe,racketDrop:-.13*carry,racketBack:.045*carry};
 }
 // Actual head-space landmarks: rig +Z is forward; positive local Y is up.
-export function recoveryHandTarget(sample,{head,shoulder,normal,forward,right}){
- const mouth=head.localToWorld(V(0,.065,.107)),brow=head.localToWorld(V(0,.143,.089));
+// Calibrated to native head mesh bind geometry (not a generic head joint
+// offset): the Rocketbox lips sit below its nose at y~-.01; the distinct
+// female donor has lower lips at y~-.04. Keep nozzle just outside surface.
+export function recoveryHeadLandmarks(head,female=false){return {mouth:head.localToWorld(female?V(0,-.04,.118):V(0,-.01,.122)),brow:head.localToWorld(female?V(0,.075,.108):V(0,.105,.107))};}
+export function recoveryHandTarget(sample,{head,shoulder,normal,forward,right,female=false}){
+ const {mouth,brow}=recoveryHeadLandmarks(head,female);
  const low=shoulder.clone().addScaledVector(right,-.15).addScaledVector(forward,.14).add(V(0,-.26,0));
  const toward=mouth.clone().sub(shoulder).normalize();
  const drink=mouth.clone().addScaledVector(toward,-.155).addScaledVector(right,-.018);
