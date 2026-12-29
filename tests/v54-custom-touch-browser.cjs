@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),path=require('path')
 const root=path.resolve(__dirname,'..'),out=process.env.ARENA_ARTIFACTS||'/tmp/v54-custom-touch',lite=process.env.ARENA_NATIVE!=='1';
 fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(f,(e,d)=>e?res.writeHead(404).end():res.writeHead(200,{'Content-Type':{'.html':'text/html','.js':'application/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary'}[path.extname(f)]||'application/octet-stream'}).end(d))});
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--in-process-gpu']});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',args:lite?['--no-sandbox','--disable-webgl']:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--in-process-gpu','--ignore-gpu-blocklist','--no-zygote']});
 try{
 for(const [width,height] of (process.env.ARENA_SIZE?[process.env.ARENA_SIZE.split('x').map(Number)]:[[320,568],[390,844],[568,320],[844,390]])){
  const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1});
@@ -19,13 +19,13 @@ for(const [width,height] of (process.env.ARENA_SIZE?[process.env.ARENA_SIZE.spli
  const p={x:before.x+before.width/2,y:before.y+before.height/2,id:3};
  await touch('touchStart',[p]);await touch('touchMove',[{...p,y:p.y-12}]);await touch('touchEnd',[]);
  const after=await control.boundingBox();assert.ok(after.y<before.y-5,JSON.stringify({width,before,after})); 
- // Unsafe movement into center must not overwrite last valid placement.
+ // Unsafe movement outside playable viewport must not overwrite last valid placement.
  const q={x:after.x+after.width/2,y:after.y+after.height/2,id:4};
- await touch('touchStart',[q]);await touch('touchMove',[{...q,x:width/2,y:height/2}]);await touch('touchEnd',[]);
+ await touch('touchStart',[q]);await touch('touchMove',[{...q,x:2,y:2}]);await touch('touchEnd',[]);
  assert.deepEqual(await control.boundingBox(),after);
  const drop=editor.locator('[data-key=drop]'),net=editor.locator('[data-key=net]'),dr=await drop.boundingBox(),nr=await net.boundingBox(),swap={x:dr.x+dr.width/2,y:dr.y+dr.height/2,id:7};
  await touch('touchStart',[swap]);await touch('touchMove',[{...swap,x:nr.x+nr.width/2,y:nr.y+nr.height/2}]);await touch('touchEnd',[]);
- assert.ok(Math.abs((await drop.boundingBox()).x-nr.x)<.6,'same-zone shot swap applied');assert.ok(Math.abs((await net.boundingBox()).x-dr.x)<.6,'same-zone shot swap companion applied');
+ assert.ok(Math.abs((await drop.boundingBox()).x-nr.x)<.6,'shot swap applied');assert.ok(Math.abs((await net.boundingBox()).x-dr.x)<.6,'shot swap companion applied');
  await page.screenshot({path:path.join(out,width+'-editor.png')});
  await editor.locator('[data-layout-action=save]').tap();await editor.waitFor({state:'hidden',timeout:5000});
  const saved=await page.evaluate(()=>ArenaTouchLayout.get());assert.ok(saved[width>height?'landscape':'portrait'].lunge);

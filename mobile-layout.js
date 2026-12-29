@@ -1,110 +1,153 @@
-/* Local-device touch positions. No game input is attached to editor copies. */
+/* Local-device free positioning and individual scale. Original controls keep
+ * their native DOM event handlers; editor previews never send game input. */
 (() => {
- const STORE='arena.touch-layout.v1', selector='#joystick,.mobile-controls button,#assist';
+ const STORE='arena.touch-layout.v1', selector='#joystick,.mobile-controls button,#assist,#arena-swipe-pad';
  const key=e=>e.id||e.dataset.mobileShot;
  const orientation=()=>document.body.classList.contains('mobile-landscape')?'landscape':'portrait';
- const controls=()=>Array.from(document.querySelectorAll(selector));
+ const mode=()=>document.body.classList.contains('arena-swipe-mode')?'swipe':'buttons';
+ const allControls=()=>Array.from(document.querySelectorAll(selector));
+ const controls=()=>allControls().filter(e=>mode()==='swipe'?!e.dataset.mobileShot:e.id!=='arena-swipe-pad');
  const box=e=>{const r=e.getBoundingClientRect();return{x:r.left,y:r.top,w:r.width,h:r.height}};
- const finite=Number.isFinite, gap=3;
+ const finite=Number.isFinite,gap=3;
  const overlaps=(a,b,g=gap)=>a.x<b.x+b.w+g&&a.x+a.w+g>b.x&&a.y<b.y+b.h+g&&a.y+a.h+g>b.y;
- const getSaved=()=>{try{return JSON.parse(localStorage.getItem(STORE))||{}}catch{return {}}};
- let saved=getSaved(), editor, draft, model, drag, opener, resizeId;
+ const getSaved=()=>{try{const p=JSON.parse(localStorage.getItem(STORE));if(!p||typeof p!=='object'||Array.isArray(p))return {};if(!p.swipe){const migrated={};for(const o of ['portrait','landscape']){const v=p[o];if(v&&typeof v==='object'){const keep=Object.fromEntries(Object.entries(v).filter(([k,a])=>['joystick','lunge','dive','sprint','split','bhToggle','jump','assist'].includes(k)&&Array.isArray(a)&&a.length===2));if(Object.keys(keep).length)migrated[o]=keep}}if(Object.keys(migrated).length)p.swipe=migrated}return p}catch{return {}}};
+ let saved=getSaved(),editor,draft,model,drag,opener,resizeId,selectedKey,drafts;
+ const slot=m=>m.mode+':'+m.orientation;
+ // V54-V58 legacy arrays [dx/width,dy/height] remain valid. V59 adds
+ // scale and normalized absolute screen-center for new edits, plus a
+ // distinct Swipe orientation map. Legacy offsets remain readable.
+ const stored=m=>m.mode==='swipe'?(saved.swipe?.[m.orientation]||{}):(saved[m.orientation]||{});
+ function storeSlot(m,layout){if(m.mode==='swipe')saved={...saved,swipe:{...saved.swipe,[m.orientation]:layout}};else saved={...saved,[m.orientation]:layout}}
  function measure(){
   const group=document.querySelector('.mobile-controls'),stage=document.querySelector('#stage');if(!group||!stage)return null;
-  const items=controls();for(const e of items)e.style.removeProperty('translate');
-  group.classList.add('layout-measure');
-  const base=Object.fromEntries(items.map(e=>[key(e),box(e)]));
-  group.classList.remove('layout-measure');
+  for(const e of allControls()){e.style.removeProperty('translate');e.style.removeProperty('scale')}
+  const shots=document.querySelector('.touch-shots'),serving=shots?.classList.contains('serve-state');
+  // Stable rally geometry is the reference for both phases. Paint against
+  // the real serve/rally rectangle below, so a saved center never jumps.
+  group.classList.add('layout-measure');if(serving)shots.classList.remove('serve-state');
+  const base=Object.fromEntries(controls().map(e=>[key(e),box(e)]).filter(([,r])=>r.w>0&&r.h>0));
+  if(serving)shots.classList.add('serve-state');group.classList.remove('layout-measure');
   if(!base.joystick?.w)return null;
-  const court=box(stage),leftKeys=['joystick','lunge','dive','sprint','split'], rightKeys=['backhand','forehand','drop','net','drive','smash','bhToggle','jump'];
-  const leftMax=Math.max(...leftKeys.map(k=>base[k].x+base[k].w))+7;
-  const rightMin=Math.min(...rightKeys.map(k=>base[k].x))-7;
-  const lowestHeader=Math.min(...rightKeys.map(k=>base[k].y),...leftKeys.map(k=>base[k].y));
-  const obstacles=[...document.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.control-head .statusline,.formation-hud,.guided-lesson,.shot-heading .touch-label')].filter(e=>!e.hidden).map(e=>({rect:box(e),name:e.classList.contains('scoreboard')?'Score':e.classList.contains('shot-meter')?'Timing':e.classList.contains('telemetry')?'Stats':''})).filter(o=>o.rect.w>0&&o.rect.h>0);
-  return {base,court,leftKeys,rightKeys,leftMax,rightMin,lowestHeader,heading:box(document.querySelector('.shot-heading')),obstacles,w:innerWidth,h:innerHeight,orientation:orientation()};
+  const court=box(stage);
+  // Navigation is outside the court (header), and the last-point replay is
+  // above this overlay in its own z-layer when visible. No central/upper
+  // court exclusion; only the fixed score itself remains protected.
+  const obstacles=[...document.querySelectorAll('.scoreboard,.telemetry,.shot-meter')].filter(e=>!e.hidden).map(e=>({rect:box(e),name:e.classList.contains('scoreboard')?'Score':e.classList.contains('shot-meter')?'Timing':'Stats'})).filter(o=>o.rect.w>0&&o.rect.h>0);
+  return {base,court,obstacles,w:innerWidth,h:innerHeight,orientation:orientation(),mode:mode()};
  }
- function rectOf(m,k,layout){const b=m.base[k],v=layout[k];return {...b,x:b.x+(Array.isArray(v)&&finite(v[0])?v[0]*m.w:0),y:b.y+(Array.isArray(v)&&finite(v[1])?v[1]*m.h:0)}}
+ function limits(m,k){
+  const b=m.base[k],dimension=Math.min(b.w,b.h),minimum=k==='joystick'?64:k==='arena-swipe-pad'?96:['backhand','forehand','drop','net','drive','smash'].includes(k)?42:32;
+  const min=Math.min(1,Math.ceil(minimum/dimension*100)/100),max=Math.max(min,Math.floor(Math.min(2.25,(m.court.w-10)/b.w,(m.court.h-10)/b.h)*100)/100);
+  return {min,max};
+ }
+ const getScale=(m,k,layout)=>{const v=layout[k],l=limits(m,k);return Array.isArray(v)&&finite(v[2])?Math.max(l.min,Math.min(l.max,v[2])):1};
+ function rectOf(m,k,layout){const b=m.base[k],v=layout[k],s=getScale(m,k,layout),absolute=Array.isArray(v)&&v[3]==='screen',cx=absolute?v[0]*m.w:b.x+b.w/2+(Array.isArray(v)&&finite(v[0])?v[0]*m.w:0),cy=absolute?v[1]*m.h:b.y+b.h/2+(Array.isArray(v)&&finite(v[1])?v[1]*m.h:0);return {x:cx-b.w*s/2,y:cy-b.h*s/2,w:b.w*s,h:b.h*s}}
+ function encode(m,k,r,s=getScale(m,k,draft)){return [(r.x+r.w/2)/m.w,(r.y+r.h/2)/m.h,s,'screen']}
+ function fit(m,r){const c=m.court;return {...r,x:Math.max(c.x+5,Math.min(c.x+c.w-5-r.w,r.x)),y:Math.max(c.y+5,Math.min(c.y+c.h-5-r.h,r.y))}}
  function valid(m,k,r,layout){
-  const c=m.court,b=m.base[k],left=m.leftKeys.includes(k),right=m.rightKeys.includes(k);
-  const minX=c.x+5,maxX=c.x+c.w-5;
-  const minY=Math.max(c.y+45,m.lowestHeader-(m.orientation==='portrait'?50:20),right?m.heading.y:0);
-  if(r.x<minX||r.x+r.w>maxX||r.y<minY||r.y+r.h>c.y+c.h-5)return false;
-  if(left&&r.x+r.w>m.leftMax||right&&r.x<m.rightMin)return false;
-  // Auto-footwork stays out of the playfield; let it move along bottom center.
-  if(k==='assist'&&(Math.abs(r.x-b.x)>18||Math.abs(r.y-b.y)>18))return false;
-  // Do not move through score, energy, timing or gameplay status.
-  if(m.obstacles.some(o=>overlaps(r,o.rect,4)))return false;
+  const c=m.court;
+  if(r.x<c.x+5-.1||r.x+r.w>c.x+c.w-5+.1||r.y<c.y+5-.1||r.y+r.h>c.y+c.h-5+.1)return false;
+  if(m.obstacles.some(o=>o.name==='Score'&&overlaps(r,o.rect,3)))return false;
   return Object.keys(m.base).every(other=>other===k||!overlaps(r,rectOf(m,other,layout)));
  }
  function safeLayout(m,raw){
   if(!raw||typeof raw!=='object')return {};
   const result={};
-  // Iterate until invalid placements (including ones invalidated by another
-  // rejected offset) are removed. Defaults are always the fallback.
-  for(const [k,v] of Object.entries(raw))if(m.base[k]&&Array.isArray(v)&&v.length===2&&v.every(x=>finite(x)&&Math.abs(x)<1))result[k]=v;
-  let changed=true;while(changed){changed=false;for(const k of Object.keys(result))if(!valid(m,k,rectOf(m,k,result),result)){delete result[k];changed=true;}}
+  for(const [k,v] of Object.entries(raw)){if(!m.base[k]||!Array.isArray(v)||![2,3,4].includes(v.length)||!v.slice(0,2).every(x=>finite(x)&&Math.abs(x)<2)||v.length>=3&&!finite(v[2])||v.length===4&&v[3]!=='screen')continue;result[k]=v.slice();if(v.length>=3)result[k][2]=getScale(m,k,result)}
+  // An orientation may be reopened at a slightly different aspect ratio;
+  // fit to the visible court, then fall back to defaults if a collision
+  // cannot be resolved without moving another saved control.
+  for(const k of Object.keys(result)){const r=rectOf(m,k,result),f=fit(m,r);if(f.x!==r.x||f.y!==r.y)result[k]=encode(m,k,f,getScale(m,k,result))}
+  let changed=true;while(changed){changed=false;for(const k of Object.keys(result)){if(!valid(m,k,rectOf(m,k,result),result)){delete result[k];changed=true}}}
   return result;
  }
- function paint(m,layout){const swipe=document.body.classList.contains('arena-swipe-mode')&&document.querySelector('#arena-swipe-pad'),reserved=swipe&&!swipe.hidden?box(swipe):null;for(const e of controls()){const k=key(e),v=layout[k],wouldOverlap=reserved&&['bhToggle','jump','assist','joystick','lunge','dive','sprint','split'].includes(k)&&v&&overlaps(rectOf(m,k,layout),reserved);if(v&&!wouldOverlap)e.style.translate=(v[0]*m.w)+'px '+(v[1]*m.h)+'px';else e.style.removeProperty('translate');}}
- function apply(){if(!document.body.classList.contains('mobile-ui')||editor&&!editor.hidden)return;const m=measure();if(m)paint(m,safeLayout(m,saved[m.orientation]));}
- function labels(k){return {joystick:'MOVE',bhToggle:'BH MOD',assist:'AUTO',backhand:'BACKHAND',forehand:'FOREHAND'}[k]||k.toUpperCase()}
+ function paint(m,layout){
+  for(const e of allControls()){e.style.removeProperty('translate');e.style.removeProperty('scale')}
+  // Measure scaled rectangles before translating. This also handles the
+  // joystick's existing translateX(-50%) and Auto's centered parent.
+  const group=document.querySelector('.mobile-controls');group?.classList.add('layout-measure');
+  const targets=controls().filter(e=>layout[key(e)]&&m.base[key(e)]).map(e=>({e,actual:box(e),target:rectOf(m,key(e),layout)}));
+  // Some serve-state intrinsic dimensions differ (e.g. the pad's height).
+  // Compensate those axes so the stored rectangle/hit surface is identical.
+  for(const {e,actual,target} of targets)e.style.scale=(target.w/Math.max(1,actual.w))+' '+(target.h/Math.max(1,actual.h));
+  const scaled=targets.map(({e,target})=>{const r=box(e);return [e,target.x-r.x,target.y-r.y]});
+  for(const [e,x,y] of scaled)e.style.translate=x+'px '+y+'px';
+  group?.classList.remove('layout-measure');
+ }
+ function apply(){if(!document.body.classList.contains('mobile-ui')||editor&&!editor.hidden)return;const m=measure();if(m)paint(m,safeLayout(m,stored(m)))}
+ function labels(k){return {joystick:'MOVE',bhToggle:'BH',assist:'AUTO',backhand:'BACKHAND',forehand:'FOREHAND','arena-swipe-pad':'SWIPE PAD'}[k]||k.toUpperCase()}
+ const preview=k=>editor.querySelector('[data-key="'+k+'"]');
+ function setRect(e,r){Object.assign(e.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});if(e.dataset.key){const b=model.base[e.dataset.key],s=Math.min(r.w/b.w,r.h/b.h);e.style.fontSize=Math.max(8,10*s)+'px'}}
+ function hint(s){editor.querySelector('.arena-layout-help').textContent=s}
+ function intro(){hint('Drag anywhere • tap a control to resize • '+(model.mode==='swipe'?'Swipe':'Buttons')+' · '+(model.orientation==='portrait'?'Portrait':'Landscape'))}
+ function selectControl(k){
+  if(!model.base[k])return;selectedKey=k;
+  for(const e of editor.querySelectorAll('[data-key]'))e.dataset.selected=String(e.dataset.key===k);
+  const size=editor.querySelector('[data-layout-size]'),l=limits(model,k),s=getScale(model,k,draft);
+  editor.querySelector('[data-layout-select]').value=k;size.min=String(Math.round(l.min*100));size.max=String(Math.round(l.max*100));size.value=String(Math.round(s*100));editor.querySelector('[data-layout-size-value]').textContent=Math.round(s*100)+'%';
+ }
  function placeEditor(){
   const area=editor.querySelector('.arena-layout-items');area.replaceChildren();
-  for(const o of model.obstacles){if(!o.name)continue;const e=document.createElement('div');e.className='arena-layout-obstacle';e.textContent=o.name;setRect(e,o.rect);area.append(e)}
+  for(const o of model.obstacles){const el=document.createElement('div');el.className='arena-layout-obstacle';el.textContent=o.name;setRect(el,o.rect);area.append(el)}
   for(const k of Object.keys(model.base)){const e=document.createElement('button');e.type='button';e.className='arena-layout-control';e.dataset.key=k;e.textContent=labels(k);e.setAttribute('aria-label','Move '+labels(k)+' control');setRect(e,rectOf(model,k,draft));area.append(e)}
+  const select=editor.querySelector('[data-layout-select]');select.replaceChildren(...Object.keys(model.base).map(k=>{const el=document.createElement('option');el.value=k;el.textContent=labels(k);return el}));
+  selectControl(model.base[selectedKey]?selectedKey:Object.keys(model.base)[0]);
  }
- function setRect(e,r){Object.assign(e.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'})}
- function hint(s){editor.querySelector('.arena-layout-help').textContent=s}
- function intro(){hint((document.body.classList.contains('arena-swipe-mode')?'Swipe pad stays fixed. Shot button edits apply in Buttons mode. ':'Drag or swap controls; arrow keys also move. Keep the middle court clear. ')+(model.orientation==='portrait'?'Portrait':'Landscape')+' layout.')}
  function open(e){
   if(!document.body.classList.contains('mobile-ui'))return;
   const arena=window.Arena;if(arena&&arena.getStats().phase!=='menu'&&!arena.isPaused())return;
-  opener=e;model=measure();if(!model)return;draft=safeLayout(model,saved[model.orientation]);
+  opener=e;model=measure();if(!model)return;drafts={};draft=safeLayout(model,stored(model));selectedKey=null;
   editor.hidden=false;paint(model,draft);placeEditor();intro();editor.querySelector('[data-layout-action=save]').focus({preventScroll:true});
  }
  function close(action){
-  if(action==='save'){saved={...saved,[model.orientation]:draft};try{localStorage.setItem(STORE,JSON.stringify(saved))}catch{}}
+  if(action==='save'){drafts[slot(model)]=draft;for(const [id,value] of Object.entries(drafts)){const [mode,orientation]=id.split(':');storeSlot({mode,orientation},value)}try{localStorage.setItem(STORE,JSON.stringify(saved))}catch{}}
   editor.hidden=true;drag=null;apply();opener?.focus({preventScroll:true});opener=null;
  }
  function tryMove(k,x,y,e){
-  const b=model.base[k],proposal={...b,x,y},next={...draft,[k]:[(x-b.x)/model.w,(y-b.y)/model.h]};
-  if(!valid(model,k,proposal,next)){e.dataset.blocked='true';hint('Keep controls separated and away from the center and HUD.');return;}
-  delete e.dataset.blocked;draft=next;setRect(e,proposal);intro();
+  const old=rectOf(model,k,draft),proposal={...old,x,y},next={...draft,[k]:encode(model,k,proposal)};
+  if(!valid(model,k,proposal,next)){e.dataset.blocked='true';hint('Keep controls inside the screen and apart.');return false}
+  delete e.dataset.blocked;draft=next;setRect(e,proposal);intro();return true;
+ }
+ function resizeControl(value){
+  const k=selectedKey;if(!k)return;const b=model.base[k],old=rectOf(model,k,draft),l=limits(model,k),s=Math.max(l.min,Math.min(l.max,Number(value)/100));if(!finite(s))return;
+  const proposal=fit(model,{x:old.x+old.w/2-b.w*s/2,y:old.y+old.h/2-b.h*s/2,w:b.w*s,h:b.h*s}),next={...draft,[k]:encode(model,k,proposal,s)};
+  if(!valid(model,k,proposal,next)){hint('Move this control to make room before enlarging.');selectControl(k);return}
+  draft=next;setRect(preview(k),proposal);selectControl(k);intro();
  }
  function init(){
   if(editor)return;editor=document.createElement('div');editor.id='arena-layout-editor';editor.hidden=true;editor.setAttribute('role','dialog');editor.setAttribute('aria-modal','true');editor.setAttribute('aria-label','Customize touch controls');
-  editor.innerHTML='<div class="arena-layout-court"></div><div class="arena-layout-items"></div><div class="arena-layout-tools"><strong>Control layout</strong><button type="button" data-layout-action="reset">Reset</button><button type="button" data-layout-action="cancel">Cancel</button><button type="button" data-layout-action="save">Save</button><p class="arena-layout-help" role="status"></p></div>';
+  editor.innerHTML='<div class="arena-layout-court"></div><div class="arena-layout-items"></div><div class="arena-layout-tools"><div class="arena-layout-toolbar"><strong>Full screen layout</strong><button type="button" data-layout-action="flip" aria-label="Move editor toolbar">⇅</button><button type="button" data-layout-action="reset">Reset</button><button type="button" data-layout-action="cancel">Cancel</button><button type="button" data-layout-action="save">Save</button></div><div class="arena-layout-sizing"><select data-layout-select aria-label="Select control to resize"></select><label>Size <output data-layout-size-value>100%</output><input type="range" data-layout-size aria-label="Selected control size" min="50" max="225" step="1" value="100"></label></div><p class="arena-layout-help" role="status"></p></div>';
   document.body.append(editor);
-  editor.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-key]');if(!b||drag)return;e.preventDefault();const r=rectOf(model,b.dataset.key,draft);drag={id:e.pointerId,b,k:b.dataset.key,start:r,dx:e.clientX-r.x,dy:e.clientY-r.y};b.dataset.active='true';b.setPointerCapture(e.pointerId)});
+  editor.querySelector('[data-layout-select]').addEventListener('change',e=>{selectControl(e.target.value);intro()});
+  editor.querySelector('[data-layout-size]').addEventListener('input',e=>resizeControl(e.target.value));
+  editor.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-key]');if(!b||drag)return;e.preventDefault();selectControl(b.dataset.key);const r=rectOf(model,b.dataset.key,draft);drag={id:e.pointerId,b,k:b.dataset.key,start:r,dx:e.clientX-r.x,dy:e.clientY-r.y};b.dataset.active='true';b.setPointerCapture(e.pointerId)});
   editor.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId)tryMove(drag.k,e.clientX-drag.dx,e.clientY-drag.dy,drag.b)});
   for(const name of ['pointerup','pointercancel','lostpointercapture'])editor.addEventListener(name,e=>{if(drag?.id===e.pointerId){if(name==='pointerup'&&drag.b.dataset.blocked==='true'){
-    // An intentional drop on another same-zone control swaps their centers.
-    const k=drag.k,side=model.leftKeys.includes(k)?model.leftKeys:model.rightKeys.includes(k)?model.rightKeys:[];
-    const other=side.find(n=>{if(n===k)return false;const r=rectOf(model,n,draft);return e.clientX>=r.x&&e.clientX<=r.x+r.w&&e.clientY>=r.y&&e.clientY<=r.y+r.h});
-    if(other){const a=drag.start,b=rectOf(model,other,draft),ka=model.base[k],kb=model.base[other];
-      const ra={...ka,x:b.x+(b.w-ka.w)/2,y:b.y+(b.h-ka.h)/2},rb={...kb,x:a.x+(a.w-kb.w)/2,y:a.y+(a.h-kb.h)/2};
-      const next={...draft,[k]:[(ra.x-ka.x)/model.w,(ra.y-ka.y)/model.h],[other]:[(rb.x-kb.x)/model.w,(rb.y-kb.y)/model.h]};
-      if(valid(model,k,ra,next)&&valid(model,other,rb,next)){draft=next;setRect(drag.b,ra);setRect(editor.querySelector('[data-key='+other+']'),rb)}
-    }
+    // Swap arbitrary controls by dropping on another control; keep each
+    // control's own size, and reject a swap that would overlap elsewhere.
+    const k=drag.k,other=Object.keys(model.base).find(n=>{if(n===k)return false;const r=rectOf(model,n,draft);return e.clientX>=r.x&&e.clientX<=r.x+r.w&&e.clientY>=r.y&&e.clientY<=r.y+r.h});
+    if(other){const a=drag.start,b=rectOf(model,other,draft),ra={...a,x:b.x+(b.w-a.w)/2,y:b.y+(b.h-a.h)/2},rb={...b,x:a.x+(a.w-b.w)/2,y:a.y+(a.h-b.h)/2};const next={...draft,[k]:encode(model,k,ra),[other]:encode(model,other,rb)};
+      if(valid(model,k,ra,next)&&valid(model,other,rb,next)){draft=next;setRect(drag.b,ra);setRect(preview(other),rb)}}
    }delete drag.b.dataset.active;delete drag.b.dataset.blocked;drag=null;intro()}});
   let toolbarTimer=null,suppressedTap=null;
-  function runToolbar(action){if(editor.hidden)return;if(action==='reset'){draft={};placeEditor();intro();}else if(action==='save'||action==='cancel')close(action)}
-  // Keep the editor above the court until the completed click. Touch browsers
-  // sometimes omit click after a drag; allow a delayed fallback, suppressing
-  // any late synthetic click until a new intentional pointerdown occurs.
+  function runToolbar(action){if(editor.hidden)return;if(action==='reset'){draft={};placeEditor();intro()}else if(action==='flip'){const t=editor.querySelector('.arena-layout-tools');t.dataset.bottom=String(t.dataset.bottom!=='true')}else if(action==='save'||action==='cancel')close(action)}
+  // Keep the editor above the court until the completed click. Some touch
+  // browsers omit click after moving; suppress late compatibility clicks.
   editor.addEventListener('pointerup',e=>{const action=e.target.dataset.layoutAction;if(!action||editor.hidden)return;clearTimeout(toolbarTimer);const x=e.clientX,y=e.clientY;toolbarTimer=setTimeout(()=>{if(editor.hidden)return;suppressedTap={x,y,until:performance.now()+1200};runToolbar(action)},450)});
   editor.addEventListener('click',e=>{const action=e.target.dataset.layoutAction;if(!action||editor.hidden)return;clearTimeout(toolbarTimer);e.preventDefault();e.stopImmediatePropagation();runToolbar(action)});
   document.addEventListener('pointerdown',()=>{suppressedTap=null},true);
   document.addEventListener('click',e=>{if(suppressedTap&&performance.now()<suppressedTap.until&&Math.abs(e.clientX-suppressedTap.x)<8&&Math.abs(e.clientY-suppressedTap.y)<8){suppressedTap=null;e.preventDefault();e.stopImmediatePropagation()}},true);
-  // Game keyboard listeners live on document; keep this mode isolated.
-  document.addEventListener('keydown',e=>{if(editor.hidden)return;e.stopImmediatePropagation();let b=e.target.closest('[data-key]');if(e.key==='Escape'){e.preventDefault();close('cancel');return}if(e.key==='Tab'){const buttons=[...editor.querySelectorAll('button')];if(e.shiftKey&&e.target===buttons[0]||!e.shiftKey&&e.target===buttons.at(-1)){e.preventDefault();buttons[e.shiftKey?buttons.length-1:0].focus()}return}const delta={ArrowUp:[0,-4],ArrowDown:[0,4],ArrowLeft:[-4,0],ArrowRight:[4,0]}[e.key];if(b&&delta){e.preventDefault();const r=rectOf(model,b.dataset.key,draft);tryMove(b.dataset.key,r.x+delta[0],r.y+delta[1],b)}},true);
+  document.addEventListener('keydown',e=>{if(editor.hidden)return;e.stopImmediatePropagation();const b=e.target.closest('[data-key]');if(e.key==='Escape'){e.preventDefault();close('cancel');return}if(e.key==='Tab'){const focusable=[...editor.querySelectorAll('button,input,select')];if(e.shiftKey&&e.target===focusable[0]||!e.shiftKey&&e.target===focusable.at(-1)){e.preventDefault();focusable[e.shiftKey?focusable.length-1:0].focus()}return}const delta={ArrowUp:[0,-4],ArrowDown:[0,4],ArrowLeft:[-4,0],ArrowRight:[4,0]}[e.key];if(b&&delta){e.preventDefault();selectControl(b.dataset.key);const r=rectOf(model,b.dataset.key,draft);tryMove(b.dataset.key,r.x+delta[0],r.y+delta[1],b)}},true);
   document.addEventListener('keyup',e=>{if(!editor.hidden)e.stopImmediatePropagation()},true);
   function addEntry(root){if(!root||root.querySelector('.arena-layout-menu-entry'))return;const b=document.createElement('button');b.type='button';b.className='arena-layout-menu-entry '+(root.closest('#arena-career')?'ac-secondary':'secondary');b.textContent='CUSTOMIZE TOUCH CONTROLS';b.onclick=()=>open(b);root.append(b)}
   function settings(){const career=document.querySelector('#arena-career');if(career){const c=[...career.querySelectorAll('.ac-card')].find(e=>e.querySelector('h2')?.textContent==='Controls');if(c)addEntry(c)}addEntry(document.querySelector('#pauseOverlay .panel'))}
   let careerObserver;function observeCareer(){const career=document.querySelector('#arena-career');if(career&&!careerObserver){careerObserver=new MutationObserver(settings);careerObserver.observe(career,{childList:true,subtree:true});settings();return true}return false}
   settings();if(!observeCareer()){const observer=new MutationObserver(()=>{if(observeCareer())observer.disconnect()});observer.observe(document.body,{childList:true})}
-  window.addEventListener('resize',()=>{clearTimeout(resizeId);resizeId=setTimeout(()=>{if(!editor.hidden){const prior=model.orientation;model=measure();draft=safeLayout(model,prior===model.orientation?draft:saved[model.orientation]);drag=null;placeEditor();intro();}else apply()},80)});
-  // The game's phase-dependent serve controls keep the same footprints.
+  window.addEventListener('resize',()=>{clearTimeout(resizeId);resizeId=setTimeout(()=>{if(!editor.hidden){drafts[slot(model)]=draft;model=measure();if(!model)return;draft=safeLayout(model,drafts[slot(model)]||stored(model));drag=null;placeEditor();intro()}else apply()},80)});
+  // Reposition only at an actual serve/rally class transition, not each
+  // score/timing-frame update. The measurement's temporary class changes
+  // coalesce back to the same final state and do not recurse.
+  const shots=document.querySelector('.touch-shots');let lastServe=shots?.classList.contains('serve-state');if(shots)new MutationObserver(()=>{const next=shots.classList.contains('serve-state');if(next!==lastServe){lastServe=next;apply()}}).observe(shots,{attributes:true,attributeFilter:['class']});
   apply();window.addEventListener('load',apply,{once:true});
   window.ArenaTouchLayout={get:()=>JSON.parse(JSON.stringify(saved)),apply};
  }
