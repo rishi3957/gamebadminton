@@ -41,7 +41,7 @@ export function sampleCourtTravel(previous,{dt=1/60,speed=0,localForward=0,local
  const gain=smooth(clamp((speed-.30)/2.15,0,1))*(1-smooth(clamp(preparing,0,1))),lateral=clamp(localSide/Math.max(.35,speed),-1,1),rear=smooth(clamp((-localForward-.25)/2.0,0,1)),forward=smooth(clamp((localForward-.20)/2.8,0,1));
  // Fully net-facing chassé, but pronounced side-on rear-corner crossover.
  // A pure backpedal retains a centered torso; no alternating 180° snaps.
- const yaw=-lateral*(.14+.29*rear)*gain;
+ const yaw=-lateral*(.09+.28*rear)*gain;
  // Deceleration and redirection load the knee/hip before the next
  // support transfer. Unlike a speed-proportional bob this persists even
  // when the root has just stopped, and fades through its actual settling step.
@@ -52,7 +52,7 @@ export function sampleCourtTravel(previous,{dt=1/60,speed=0,localForward=0,local
  const loadTarget=Math.max(braking,redirect*.65,stopReserve)*(1-smooth(clamp(preparing,0,1)));
  const load=(previous?.load??0)+(loadTarget-(previous?.load??0))*(1-Math.exp(-Math.max(.001,Math.min(.08,dt))*(loadTarget>(previous?.load??0)?18:9)));
  const pushForward=clamp(accelForward/18,-1,1),pushSide=clamp(accelSide/18,-1,1);
- const target={hipYaw:yaw,chestYaw:-yaw*.43,hipPitch:(.036+.047*forward-.013*rear)*gain+.044*load+.028*pushForward*gain,chestPitch:(.014+.019*forward)*gain+.018*load+.013*pushForward*gain,hipRoll:lateral*.045*gain+.035*pushSide*gain,chestRoll:-lateral*.023*gain-.022*pushSide*gain,height:-(.013+.013*rear)*gain-.040*load,side:lateral*.015*gain+.012*pushSide*gain,forward:.024*pushForward*gain,kneeGain:gain*(.35+.45*rear)+.15*load};
+ const target={hipYaw:yaw,chestYaw:-yaw*.67,hipPitch:(.036+.061*forward-.013*rear)*gain+.044*load+.028*pushForward*gain,chestPitch:(.014+.019*forward)*gain+.018*load+.013*pushForward*gain,hipRoll:lateral*.045*gain+.035*pushSide*gain,chestRoll:-lateral*.023*gain-.022*pushSide*gain,height:-(.013+.013*rear)*gain-.040*load,side:lateral*.015*gain+.012*pushSide*gain,forward:.024*pushForward*gain,kneeGain:gain*(.35+.45*rear)+.15*load};
  const a=1-Math.exp(-Math.max(.001,Math.min(.08,dt))*14);
  const state=Object.fromEntries(Object.entries(target).map(([k,v])=>{const old=(previous?.[k]??0)-(k==='height'?(previous?.airHeight??0):0);return [k,old+(v-old)*a];}));state.airHeight=0;state.load=load;state.lastSpeed=speed;
  // Real airborne handover only when both visual targets have actually

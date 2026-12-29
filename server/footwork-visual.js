@@ -70,14 +70,30 @@ function supportBudget(foot,input,speed,forward){
 // behind the athlete on a chassé/rear retreat rather than sliding sideways.
 const wrapAngle=x=>Math.atan2(Math.sin(x),Math.cos(x));
 const yawLerp=(a,b,t)=>a+wrapAngle(b-a)*t;
+// Velocity in the net-facing local basis. Small orthogonal components
+// should not turn a side shuffle into a rear crossover. The profile is
+// chosen once at actual toe-off; a moving foot can adjust only its target.
+export function classifyCourtTravel({vx=0,vz=0,yaw=0}={}){
+ const speed=Math.hypot(vx,vz),lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),along=-vx*Math.sin(yaw)-vz*Math.cos(yaw);
+ if(speed<=.20)return {name:'settle',speed,lateral,along};
+ const share=Math.abs(lateral)/speed,forwardShare=along/speed;
+ const name=share>.76&&Math.abs(forwardShare)<.50?'shuffle':forwardShare<0?(share>.30?'rearCross':'backpedal'):share>.30?'forwardDiagonal':speed>=4.8?'forwardSprint':'forward';
+ return {name,speed,lateral,along,share,forwardShare};
+}
 export function athleticSwingStyle({vx=0,vz=0,yaw=0,side=1,recovering=false,split=0,lunge=0,groundedStroke=false}={}){
- const speed=Math.hypot(vx,vz),lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),along=-vx*Math.sin(yaw)-vz*Math.cos(yaw),lead=side*lateral>0;recovering=recovering&&speed<6.8;
+ const travel=classifyCourtTravel({vx,vz,yaw}),{speed,lateral,along}=travel,lead=side*lateral>0;recovering=recovering&&speed<6.8;
  if(speed<=.20)return {name:'settle',yaw: yaw+Math.PI-side*.12,lift:.065,backArc:0,crossArc:0,pitch:.13,natural:!recovering&&!groundedStroke&&!split&&!lunge,landingControl:!recovering&&!groundedStroke&&!split&&!lunge};
  const share=Math.abs(lateral)/speed,back=along<-.18,fastChase=fastChaseGait(vx,vz,yaw,recovering)&&!split&&!lunge&&!groundedStroke,measured=!recovering&&!groundedStroke&&(speed<4.45||fastChase),rearTravel=back&&speed>=3.7&&speed<6.8&&!recovering&&!split&&!lunge&&!groundedStroke;
- if(share>.68&&!back)return {name:lead?'chasseLead':'chasseTrail',yaw:yaw+Math.PI-side*.11-Math.sign(lateral)*(fastChase?(lead?.83:.31):lead?.30:.09),
+ if(travel.name==='shuffle')return {name:lead?'chasseLead':'chasseTrail',yaw:yaw+Math.PI-side*.11-Math.sign(lateral)*(fastChase?(lead?.83:.31):lead?.30:.09),
   lift:fastChase?(lead?.142:.192):lead?clamp(.055+speed*.010,.07,.12):clamp(.084+speed*.016,.11,.178),backArc:lead?-.022:clamp(.05+speed*.012,.07,measured?.125:.115),crossArc:0,pitch:fastChase?(lead?.32:.68):lead?.25:measured?.55:.49,peak:fastChase?(lead?.40:.46):measured?(lead?.42:.53):null,fastChase,natural:!recovering&&!groundedStroke&&!split&&!lunge,landingControl:speed<6.8&&!recovering&&!groundedStroke&&!split&&!lunge};
+ if(travel.name==='backpedal')return {name:'backpedal',yaw:yaw+Math.PI-side*.12-Math.sign(lateral||side)*.035,
+  lift:clamp(.070+speed*.006,.075,.108),backArc:.028,pitch:clamp(.19+speed*.022,.20,.32),crossArc:0,peak:.43,fastChase:false,natural:!recovering&&!groundedStroke&&!split&&!lunge,landingControl:speed<6.8&&!recovering&&!groundedStroke&&!split&&!lunge};
  if(back)return {name:'rearCross',yaw:yaw+Math.PI-side*.12-Math.sign(lateral||side)*(rearTravel&&share>.32?(lead?.85:.58):measured&&share>.32?.38:.20),
   lift:rearTravel?(share>.32?(lead?.165:.195):.108):clamp(.085+speed*.017,.115,.194),backArc:clamp(.045+speed*.008,.045,.105),crossArc:share>.32&&!lead?-.045:0,pitch:rearTravel?(share>.32?.66:.32):measured?.58:.53,peak:rearTravel?.43:measured?.47:null,fastChase,natural:!recovering&&!groundedStroke&&!split&&!lunge,landingControl:speed<6.8&&!recovering&&!groundedStroke&&!split&&!lunge};
+ if(travel.name==='forwardDiagonal'&&!recovering&&!groundedStroke&&!split&&!lunge)return {name:'forwardDiagonal',yaw:yaw+Math.PI-side*.11-Math.sign(lateral)*(lead?.34:.20),
+  lift:clamp(.076+speed*.016,.095,.170),backArc:lead?.025:.075,crossArc:lead?.014:-.018,pitch:lead?.30:.44,peak:lead?.41:.48,fastChase,natural:true,landingControl:speed<6.8};
+ if(travel.name==='forwardSprint'&&!recovering&&!groundedStroke&&!split&&!lunge)return {name:'forwardSprint',yaw:yaw+Math.PI-side*.09-Math.sign(lateral)*.07,
+  lift:clamp(.088+speed*.017,.14,.20),backArc:.062,crossArc:0,pitch:.43,peak:.42,fastChase:false,natural:true,landingControl:speed<6.8};
  return {name:recovering?'recovery':'forward',yaw:yaw+Math.PI-side*.11-Math.sign(lateral)*.10,
   lift:clamp(.078+speed*.014,.085,.174),backArc:recovering?.035:0,crossArc:0,pitch:recovering?.37:.30,peak:measured?.44:null,fastChase,natural:!recovering&&!groundedStroke&&!split&&!lunge,landingControl:speed<6.8&&!recovering&&!groundedStroke&&!split&&!lunge};
 }
@@ -142,7 +158,7 @@ function athleticStep(previous,input){
  // Larger but attainable placements buy stance time, not sliding.
  const ahead=(measuredPace||fastChase)&&moving?clamp(speed*(shuffle?(lead?.115:.105):along<-.15?.088:.095),.07,shuffle?(lead?.37:.35):.38):oldAhead;
  const predicted=remaining=>({x:rest.x+forward.x*(ahead+speed*remaining),z:rest.z+forward.z*(ahead+speed*remaining),y:ground});
- const baseYaw=Number.isFinite(previous?.footYaw)?previous.footYaw:yaw+Math.PI-side*.12,style=athleticSwingStyle(input);
+ const baseYaw=Number.isFinite(previous?.footYaw)?previous.footYaw:yaw+Math.PI-side*.12,baseStyle=athleticSwingStyle(input),style=input.exhausted&&!groundedStroke&&!split&&!lunge?{...baseStyle,name:'exhaustedStep',lift:Math.max(.026,baseStyle.lift*.43),pitch:baseStyle.pitch*.42,backArc:baseStyle.backArc*.32,crossArc:baseStyle.crossArc*.30}:baseStyle;
  const fresh=()=>({phase,position:{...rest},from:{...rest},target:predicted(0),lastRoot:{x,z},swing:false,plantAge:phase*.21,swingAge:0,swingDuration:duration,footYaw:yaw+Math.PI-side*.12,footPitch:0,swingStyle:null});
  // Legitimate point reset/teleport is distinct from ordinary running.
  if(!previous||dist(previous.lastRoot,{x,z})>1.05)return fresh();
@@ -220,8 +236,8 @@ function athleticStep(previous,input){
  if(start){const target=separateSwingLanding(predicted(duration),otherFoot,yaw,side);return {phase:.48,position:{...p},from:{...p},target,lastRoot:{x,z},swing:true,plantAge:0,swingAge:0,swingDuration:duration,footYaw:baseYaw,footPitch:0,swingStyle:style,swingYaw:yaw,swingDir:forward,fromYaw:baseYaw,targetYaw:style.yaw};}
  return {phase:moving?Math.min(.47,age/period*.48):0,position:{x:p.x,z:p.z,y:ground},from:previous.from,target:previous.target,lastRoot:{x,z},swing:false,plantAge:age,swingAge:0,swingDuration:duration,footYaw:baseYaw,footPitch:0,swingStyle:null};
 }
-export function visualFootTarget(previous,{x,z,yaw,vx,vz,side,dt,phase,ground=.075,athletic=false,serving=false,split=0,lunge=0,otherFoot=null,recovering=false,groundedStroke=false}){
- if(athletic)return athleticStep(previous,{x,z,yaw,vx,vz,side,dt,phase,ground,athletic,serving,split,lunge,otherFoot,recovering,groundedStroke});
+export function visualFootTarget(previous,{x,z,yaw,vx,vz,side,dt,phase,ground=.075,athletic=false,serving=false,split=0,lunge=0,otherFoot=null,recovering=false,groundedStroke=false,exhausted=false}){
+ if(athletic)return athleticStep(previous,{x,z,yaw,vx,vz,side,dt,phase,ground,athletic,serving,split,lunge,otherFoot,recovering,groundedStroke,exhausted});
  const speed=Math.hypot(vx,vz),moving=speed>.2,lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),along=-vx*Math.sin(yaw)-vz*Math.cos(yaw);
  const sideShare=speed>.001?Math.abs(lateral)/speed:0,shuffle=athletic&&sideShare>.72;
  const period=1/(athletic?(shuffle?1.85:1.60)+speed*.25:1.4+speed*.21);

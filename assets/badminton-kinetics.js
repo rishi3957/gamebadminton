@@ -13,7 +13,9 @@ const copy=p=>make(...FIELDS.slice(0,3).map(k=>[...(p?.[k]??DEFAULT[k])]),p?.twi
 // Key poses: loaded, arm-leading/racket-lagging, impact seed, accelerated
 // follow-through, checked finish. Preparation is shared for overhead clear
 // and drop until the late release so the drop is not prematurely telegraphed.
-const ohLoad=make([.36,1.53,.15],[.49,2.04,.43],[-.23,1.83,-.29],.87,-.08,-.72,[.055,-.025,.035],.05,-.10,[.83,.55,.12]);
+// Racket is taken behind the shoulder before the true backscratch.
+const ohLoad=make([.36,1.53,.15],[.49,1.57,.71],[-.23,1.83,-.29],.87,-.11,-.72,[.055,-.025,.035],.05,-.10,[.83,.55,.12]);
+const ohScratch=make([.40,1.70,.075],[.46,1.17,.36],[-.22,1.85,-.31],.69,-.12,-.88,[.039,.002,.024],-.145,-.13,[.81,.68,.09]);
 const ohLag=make([.40,1.76,-.02],[.45,1.55,.55],[-.22,1.77,-.33],.48,-.04,-.94,[.025,.016,.01],-.22,-.16,[.80,.55,.02]);
 const ohImpact=make([.32,1.78,-.28],[.34,2.33,-.52],[-.44,1.08,.08],-.10,.02,.35,[0,.042,-.042],-.16,.08,[.52,.30,.16]);
 const bhLoad=make([-.10,1.50,.08],[-.48,1.95,.32],[-.43,1.16,.02],-.63,-.02,.78,[-.05,-.02,.035],-.04,.10,[-.50,.47,-.32]);
@@ -49,8 +51,8 @@ const profiles={
   make([.42,1.31,.15],[.93,1.25,.44],[-.46,1.32,-.25],.58,.06,-.67,[.045,-.02,.015],.04,-.11,[.73,.03,.19]),
   make([.43,1.40,-.05],[.87,1.35,.35],[-.48,1.24,-.08],.31,.06,-.85,[.027,.006,-.012],-.16,-.06,[.73,.13,.14]),
   make([.40,1.50,-.31],[.48,1.63,-.88],[-.49,1.14,.12],-.12,.12,.32,[.008,.023,-.048],-.10,.08,[.68,.15,-.15]),
-  make([.20,1.56,-.46],[-.16,1.72,-.91],[-.40,1.05,.03],-.35,.17,.86,[-.01,.01,-.042],.04,.09,[.45,.05,-.38]),
-  make([-.17,1.51,-.38],[-.55,1.63,-.80],[-.37,1.01,.05],-.42,.20,1.04,[-.029,-.015,-.03],.10,.11,[.18,-.02,-.39])),
+  make([.08,1.56,-.46],[-.28,1.72,-.91],[-.40,1.05,.03],-.35,.17,.86,[-.01,.01,-.042],.04,.09,[.45,.05,-.38]),
+  make([-.24,1.51,-.38],[-.62,1.63,-.80],[-.37,1.01,.05],-.42,.20,1.04,[-.029,-.015,-.03],.10,.11,[.18,-.02,-.39])),
  backhand:P(.32,
   make([-.09,1.33,.07],[-.62,1.37,.33],[-.49,1.19,.24],-.53,.10,.68,[-.039,-.022,.019],-.03,.08,[-.36,.0,-.31]),
   make([-.27,1.39,-.06],[-.72,1.32,.33],[-.48,1.14,.25],-.27,.12,.87,[-.024,.0,-.004],.13,.04,[-.44,.06,-.26]),
@@ -105,7 +107,7 @@ const profiles={
 // These variants do NOT add shot inputs, rename authority strokes, or change
 // the physical shuttle trajectory. All new poses are original authoring.
 const rearLoad=make([-.11,1.51,.14],[-.45,1.94,.33],[-.48,1.22,.31],1.75,-.02,.68,[-.040,-.024,.030],.18,.09,[-.52,.41,-.22]);
-const rearLag=make([-.34,1.67,-.06],[-.62,1.43,.37],[-.51,1.14,.34],1.48,.02,.84,[-.032,.012,.015],.18,.10,[-.46,.53,-.20]);
+const rearLag=make([-.34,1.67,-.06],[-.62,1.43,.37],[-.51,1.14,.34],1.48,.02,.84,[-.032,.012,.015],.18,.10,[-.46,.66,-.20]);
 const rearImpact=make([-.33,1.71,-.25],[-.58,2.20,-.49],[-.5,1.02,.33],1.10,.08,-.53,[-.023,.031,-.030],.12,.02,[-.40,.38,-.18]);
 const rearCarry=make([-.02,1.48,-.47],[.28,1.67,-.94],[-.47,.97,.25],.55,.16,-.89,[.012,.003,-.036],.03,-.08,[.24,.03,-.30]);
 const rearFinish=make([.30,1.37,-.35],[.68,1.36,-.81],[-.44,1.04,.18],.08,.18,-.99,[.025,-.016,-.026],-.08,-.07,[.52,-.12,-.13]);
@@ -193,9 +195,20 @@ function directionCurve(dirs,keys,i,u){const h=keys[i+1]-keys[i],a=dirs[i],b=dir
  const c=control(a,directionTangent(dirs,keys,i),1),d=control(b,directionTangent(dirs,keys,i+1),-1);
  const l=slerpDir(a,c,u),m=slerpDir(c,d,u),r=slerpDir(d,b,u);return slerpDir(slerpDir(l,m,u),slerpDir(m,r,u),u);
 }
-function interpolate(keys,poses,t){const o={};for(const k of FIELDS){if(k==='tip')continue;o[k]=[0,1,2].map(i=>cubic(keys,poses.map(p=>p[k][i]),t));}for(const k of SCALARS)o[k]=cubic(keys,poses.map(p=>p[k]),t);
- let i=0;while(i+1<keys.length-1&&t>keys[i+1])i++;const u=clamp((t-keys[i])/(keys[i+1]-keys[i]),0,1);
- const guides=poses.map(racketDir),dirs=guides.map(unit),dir=directionCurve(dirs,keys,i,u),l=cubic(keys,guides.map(length),t);o.tip=o.hand.map((x,j)=>x+dir[j]*l);return o;}
+// A proximal joint begins each advancing segment slightly earlier than
+// its distal successor. Preserve the authored knots and exact endpoints,
+// and zero the phase derivative correction at each knot to avoid a pop.
+// Compact service/net/drive keeps its existing timing; full-body power
+// and rear strokes get the sequential hip -> trunk -> arm -> shaft whip.
+function channelTime(keys,t,bias){let i=0;while(i+1<keys.length-1&&t>keys[i+1])i++;const h=keys[i+1]-keys[i],q=clamp((t-keys[i])/h,0,1);return keys[i]+h*(q+bias*Math.sin(Math.PI*q)**3);}
+export function strokeKineticTimes(keys,t,phase='prep',full=true){
+ const bias=full?(phase==='prep'?[.19,.115,.045,0,-.06]:[.13,.075,.025,0,-.05]):[0,0,0,0,0];
+ return Object.fromEntries(['hip','trunk','elbow','hand','shaft'].map((k,i)=>[k,channelTime(keys,t,bias[i])]));
+}
+function interpolate(keys,poses,t,kinetic=null){const o={},times=kinetic?strokeKineticTimes(keys,t,kinetic.phase,kinetic.full):null,at=k=>times?(k==='hip'||k==='hipLead'?times.hip:['twist','lean','tilt','off'].includes(k)?times.trunk:k==='elbow'?times.elbow:k==='roll'?times.shaft:times.hand):t;
+ for(const k of FIELDS){if(k==='tip')continue;o[k]=[0,1,2].map(i=>cubic(keys,poses.map(p=>p[k][i]),at(k)));}for(const k of SCALARS)o[k]=cubic(keys,poses.map(p=>p[k]),at(k));
+ const shaftT=times?.shaft??t;let i=0;while(i+1<keys.length-1&&shaftT>keys[i+1])i++;const u=clamp((shaftT-keys[i])/(keys[i+1]-keys[i]),0,1);
+ const guides=poses.map(racketDir),dirs=guides.map(unit),dir=directionCurve(dirs,keys,i,u),l=cubic(keys,guides.map(length),shaftT);o.tip=o.hand.map((x,j)=>x+dir[j]*l);return o;}
 const compact=new Set(['drive','backhandDrive','net','lungeNet','diveNet','shortServe','flickServe','forehandLift','backhandLift']);
 // Distinct release tempo, not a single generic post-hit clip. Smash has a
 // rapid downward sweep; clear extends upward longer; drop and net check
@@ -218,8 +231,8 @@ export function sampleBadmintonStroke({type='clear',phase='prep',t=0,base=DEFAUL
  if(phase==='dry'){const split=compact.has(type)?.39:.43;return sampleBadmintonStroke({type,phase:t<split?'prep':'post',t:t<split?t/split:(t-split)/(1-split),base:neutral,impact});}
  if(phase==='prep'){
   if(t===0)return neutral;if(t===1)return copy(s.impact);
-  const short=compact.has(type),keys=short?[0,.39,.69,1]:[0,.51,.79,1];
-  return interpolate(keys,[neutral,s.load,s.lag,s.impact],t);
+  const short=compact.has(type),overhead=isForehandOverhead(type),keys=short?[0,.39,.69,1]:overhead?[0,.40,.57,.79,1]:[0,.51,.79,1];
+  return interpolate(keys,overhead?[neutral,s.load,ohScratch,s.lag,s.impact]:[neutral,s.load,s.lag,s.impact],t,{phase:'prep',full:!short});
  }
  if(phase==='post'){
   if(t===0)return hit;if(t===1)return neutral;
@@ -230,7 +243,7 @@ export function sampleBadmintonStroke({type='clear',phase='prep',t=0,base=DEFAUL
   const carry=impact?anchoredRelease(s.carry,s.impact,hit,.28):s.carry;
   const finish=impact?anchoredRelease(s.finish,s.impact,hit,.08):s.finish;
   const recovery=blendStrokePose(finish,neutral,.72);
-  return interpolate(keys,[hit,carry,finish,recovery,neutral],t);
+  return interpolate(keys,[hit,carry,finish,recovery,neutral],t,{phase:'post',full:!compact.has(type)});
  }
  return neutral;
 }

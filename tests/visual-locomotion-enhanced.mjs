@@ -11,7 +11,7 @@ for(const s of [lead,trail,rear])for(const q of [0,1]){const a=sampleAthleticSwi
 const stance=(vx,vz)=>[-1,1].map(side=>athleticStance({x:0,z:0,yaw:0,side,ground,vx,vz}));
 assert.ok(stance(0,0)[1].x-stance(0,0)[0].x>.47,'neutral ready visibly wider');assert.ok(Math.abs(stance(5.6,0)[1].x-stance(5.6,0)[0].x-.44)<1e-9,'travelling support span unchanged');
 let feet=[null,null],x=0,z=0,locks=0,swings=0,dual=0,slowDual=0,dualRun=0,maxDualRun=0,maxPitch=0,maxLift=0,trailSamples=0,rearSamples=0,minSpread=Infinity,turnLocks=0;
-for(const [vx,vz,yaw,n] of [[0,0,0,30],[2.6,0,-.38,32],[0,0,0,20],[5.6,0,-.38,38],[0,0,0,20],[-5.6,0,.38,38],[0,0,0,30],[1.8,4.8,.12,30],[0,0,0,30]]){
+for(const [vx,vz,yaw,n] of [[0,0,0,30],[2.6,0,-.38,32],[0,0,0,20],[5.6,0,-.38,38],[0,0,0,20],[-5.6,0,.38,38],[0,0,0,30],[3.0,4.2,.12,30],[0,0,0,30]]){
  for(let tick=0;tick<n;tick++){
   x+=vx*dt;z+=vz*dt;const order=athleticFootOrder({vx,vz,yaw,targets:feet});
   for(const j of order){const old=feet[j],f=visualFootTarget(old,{x,z,yaw,vx,vz,side:j===0?-1:1,dt,phase:j*.5,ground,athletic:true,otherFoot:feet[1-j]});feet[j]=f;

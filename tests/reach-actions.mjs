@@ -16,6 +16,9 @@ assert.ok(d.pitch>1.30&&d.hipY<=.31&&d.tip[2]>1.4&&d.tip[1]<.25&&d.feet.every(p=
 assert.deepEqual(reachActionDirection({x:1,z:2,yaw:0,target:{x:2,z:2}}),{x:1,z:0});assert.equal(shortestActionYaw(0,{x:1,z:0}),-Math.PI/2);
 assert.deepEqual(reachActionDirection({x:1,z:2,yaw:0,vx:-2,vz:0,target:{x:1,z:2}}),{x:-1,z:0});assert.deepEqual(reachActionDirection({x:1,z:2,yaw:0}),{x:-0,z:-1});
 const knee=(distance,a,b)=>Math.acos(Math.max(-1,Math.min(1,(a*a+b*b-distance*distance)/(2*a*b))))*180/Math.PI;
-const a=.3908,b=.3907,hip={x:.18,y:.477,z:0},ankle={x:0,y:.13,z:0},lift=lungeLeadReserve(hip,ankle,a,b);assert.ok(lift>0&&lift<=.045);assert.ok(knee(Math.hypot(hip.x-ankle.x,hip.y+lift-ankle.y,hip.z-ankle.z),a,b)>65,'actual link geometry prevents overcompressed lead lunge');
+const a=.3908,b=.3907,hip={x:.18,y:.477,z:0},ankle={x:0,y:.13,z:0},lift=lungeLeadReserve(hip,ankle,a,b);assert.ok(lift>0&&lift<=.075);assert.ok(knee(Math.hypot(hip.x-ankle.x,hip.y+lift-ankle.y,hip.z-ankle.z),a,b)>70,'actual link geometry prevents overcompressed lead lunge');
 assert.equal(lungeLeadReserve({x:.55,y:.45,z:0},ankle,a,b),0,'ordinary extended lead plant is unchanged');
 console.log('REACH ACTION CURVES PASS',{checked,lunge:l,dive:d});
+
+assert.ok(l.feet[0][1]<.105&&l.feet[0][2]<-.58&&l.footPitch[0]>.27&&l.footPitch[1]===0&&l.feet[1][2]===.49,'rear shoe lowers and extends with toe pitch, front shoe remains flat');
+const realisticHip={x:0,y:.53,z:0},leadAnkle={x:0,y:.13,z:.27},r=lungeLeadReserve(realisticHip,leadAnkle,a,b);assert.ok(r>0&&r<=.075&&knee(Math.hypot(.27,.40+r),a,b)>81,'planted support reserve targets 83deg without moving foot');

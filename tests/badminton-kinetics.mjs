@@ -149,3 +149,22 @@ const punch=sample('backhandDrive','prep',1),flat=sample('backhandDrive','post',
 assert.ok(punch.hand[0]<-.3&&punch.roll<0&&Math.abs(punch.tip[1]-punch.hand[1])<.10,'backhand drive is left-side flat punch');
 assert.ok(Math.abs(flat.tip[1]-punch.tip[1])<.15&&Math.abs(flat.hand[0])<.15,'checked flat return, not a high clear');
 console.log('CONTINUOUS ANGULAR LOAD, DECEPTIVE DROP AND COMPACT BACKHAND DRIVE PASS');
+
+// Full-body strokes stagger advancing channel phases while preserving every
+// authored waypoint/contact endpoint and C1 orientation continuity. The
+// compact shots keep their original direct timing rather than a power whip.
+import {strokeKineticTimes} from '../assets/badminton-kinetics.js';
+const ck=[0,.40,.57,.79,1],kt=strokeKineticTimes(ck,.49,'prep',true);
+assert.ok(kt.hip>kt.trunk&&kt.trunk>kt.elbow&&kt.elbow>kt.hand&&kt.hand>kt.shaft,'proximal to distal sequence');
+for(const t of ck)assert.ok(Object.values(strokeKineticTimes(ck,t,'prep',true)).every(v=>Math.abs(v-t)<1e-12),'all original key endpoints exact');
+assert.ok(Object.values(strokeKineticTimes(ck,.60,'prep',false)).every(v=>Math.abs(v-.60)<1e-12),'compact timing protected');
+for(const type of ['clear','smash','jumpSmash','drop']){
+ const loaded=sample(type,'prep',.40),scratch=sample(type,'prep',.57),hit=sample(type,'prep',1);
+ assert.ok(loaded.tip[2]-loaded.hand[2]>.50,'racket loaded behind shoulder');
+ assert.ok(scratch.hand[1]-scratch.tip[1]>.50&&scratch.tip[2]-scratch.hand[2]>.25,'real downward backscratch behind elevated hand');
+ assert.ok(scratch.lean<-.10&&scratch.elbow[1]>.65&&scratch.hipLead<-.14,'arched load, high elbow and hip lead');
+ assert.ok(hit.tip[1]>hit.hand[1]+.40&&hit.tip[2]<hit.hand[2],'full overhead release');
+}
+assert.ok(sample('forehand','post',.38).hand[0]<-.20&&sample('forehand','post',.38).tip[0]<-.58,'forehand fully crosses the body');
+assert.ok(sample('rearBackhand','prep',.79).elbow[1]>.65,'rear high elbow load');
+console.log('PROXIMAL-DISTAL CHAIN / BACKSCRATCH PASS',JSON.stringify({times:kt,scratch:sample('smash','prep',.57)}));

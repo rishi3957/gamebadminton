@@ -34,3 +34,6 @@ node tests/core-regression.mjs
 
 ## V68
 - Quadratic drag path tangent, six-percent net-cord simulation, original velocity-scaled impact/haptic audio, high-clear framing and confirmed decisive-shot slow motion. See V68-FEATHER-CINEMATICS-QA.md.
+
+## V69
+- Native calibrated ready stance, material/racket detail, hand-parent grip, velocity-driven footwork and exhaustion posture. See V69-ATHLETE-REALISM-QA.md.
