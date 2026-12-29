@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {contactApproachDistance,contactStanceZone,zoneForPosition,withinPhysicalReach,contactEligible,GROUND_CONTACT_HEIGHT,HIT_ZONE_RADIUS} from '../server/match-rules.js';
+const c={x:-1.6,y:2.392,z:3.5},p={x:-1.25,z:3.63,side:1},old=zoneForPosition(c,p,'singles'),zone=contactStanceZone(c,p,'singles');
+assert.ok(Math.abs(p.x-old.x)<HIT_ZONE_RADIUS&&!withinPhysicalReach(p,c,GROUND_CONTACT_HEIGHT),'old high-left ring could be inside but beyond true shoulder reach');
+const adjusted={...p,x:zone.x+.35};assert.ok(withinPhysicalReach(adjusted,c,GROUND_CONTACT_HEIGHT),'same edge stance now physically feasible');
+assert.ok(zone.x<old.x&&old.x-zone.x<=.17+1e-9);
+const far={x:.8,z:3.63,side:1},need=contactApproachDistance(far,c,zone,GROUND_CONTACT_HEIGHT);assert.ok(need>0&&Number.isFinite(need));
+const mirror={x:1.6,y:2.392,z:-3.5},p2={x:-.8,z:-3.63,side:-1},zone2=contactStanceZone(mirror,p2,'singles');
+assert.ok(Math.abs(contactApproachDistance(p2,mirror,zone2,GROUND_CONTACT_HEIGHT)-need)<1e-9,'full side mirroring preserves exact geometry');
+assert.deepEqual(contactStanceZone({x:-1.6,y:1.2,z:3.5},p,'singles'),zoneForPosition({x:-1.6,y:1.2,z:3.5},p,'singles'));
+const f={duration:1,plan:{t:.7,zone}},ball={x:c.x,y:2.15,z:c.z};assert.equal(contactEligible(adjusted,f,ball,.3,{manual:true,maxY:GROUND_CONTACT_HEIGHT}),false);assert.equal(contactEligible(adjusted,f,ball,.96,{manual:true,maxY:GROUND_CONTACT_HEIGHT}),false);
+assert.equal(contactEligible({...adjusted,x:zone.x+.61},f,ball,.7,{manual:true,maxY:GROUND_CONTACT_HEIGHT}),false,'no widened ring or timing boundaries');
+console.log('CONTACT STANCE PLAN PASS',JSON.stringify({old,zone,need}));
