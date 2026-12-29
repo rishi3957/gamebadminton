@@ -61,7 +61,7 @@ function partnerServe(seed){
  A.startMatch({mode:'doubles',target:21,difficulty:2,footwork:'manual',seed});
  for(let i=0;i<1800;i++){
   const s=A.getSnapshot();
-  if(s.phase==='flight'&&s.flightFrom===1&&s.serviceReceiverSlot===2){assert(s.marker.state==='other','partner marker');return s;}
+  if(s.phase==='flight'&&s.flightFrom===1&&s.serviceReceiverSlot===2&&s.marker.state!=='out'){assert(s.marker.state==='other','partner marker');return s;}
   if(s.phase==='ready'&&s.serverSlot===0)m.hit('clear');
   m.update(dt);
  }
@@ -84,7 +84,7 @@ for(const keys of [['d','w'],['a','s']]){
  m.update(dt);const after=A.getSnapshot();
  for(const key of keys)document.emit('keyup',{key,preventDefault(){}});
  const moved=Math.hypot(actor(after).x-actor(before).x,actor(after).z-actor(before).z);
- assert(moved>.14&&moved<=.15,'manual diagonal retains bounded reach speed');
+ assert(moved>.07&&moved<=.15,'manual diagonal starts with a loaded accelerating step within reach speed');
 }
 console.log('LOCAL PARTNER SERVICE REACH PASS, 8 natural cases + 2 manual diagonal controls');
 // Actual doubles rally after the automatic partner return. When the human
@@ -125,7 +125,7 @@ for(const mode of ['singles','doubles'])for(const seed of [5,42,321]){
    assert(dist>.085&&dist<=5.6*dt+1e-9,'held direction not discarded or double-counted at AI contact');
    assert(b.x<a.x&&Math.abs(Math.hypot(b.vx,b.vz)-dist/dt)<1e-8,'velocity matches one physical step');
    assert(next.t===0&&after.phase==='flight'&&JSON.stringify(after.points)===JSON.stringify(before.points),'new flight remains at launch timestamp without phantom point');
-   assert(Math.abs(after.stamina-(before.stamina-dt*.20-dist*.44))<1e-8,'one normal movement stamina debit');
+   assert(Math.abs(after.stamina-(before.stamina-dist*1.15))<1e-8,'one normal movement stamina debit');
    if(next.receiver===m.players[0]&&m.legalLanding(next))assert(after.marker.state!=='other'&&after.marker.state!=='hidden','new incoming cue refreshed');
    console.log('LOCAL AI RETURN MOVEMENT',JSON.stringify({mode,seed,tick:after.tick,dist,speed:Math.hypot(b.vx,b.vz),marker:after.marker.state}));tested=true;break;
   }

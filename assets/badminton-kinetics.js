@@ -22,48 +22,56 @@ const netLoad=make([.29,1.07,-.30],[.43,1.32,-.80],[-.45,1.02,.17],.11,.24,-.12,
 const serveLoad=make([.25,.79,.055],[.12,1.09,-.41],[-.10,1.24,-.31],.20,.08,-.20,[.019,-.015,.023],.015,.03,[.43,-.62,.16]);
 const P=(window,load,lag,impact,carry,finish)=>({window,load,lag,impact,carry,finish});
 const profiles={
- clear:P(.62,ohLoad,ohLag,ohImpact,
+ clear:P(.35,ohLoad,ohLag,ohImpact,
   make([.19,1.66,-.48],[-.10,2.04,-.88],[-.40,1.05,.04],-.38,.12,1.02,[-.02,.015,-.045],-.035,.12,[.45,.05,-.42]),
   make([-.18,1.18,-.37],[-.53,1.32,-.81],[-.37,.98,.06],-.41,.18,1.20,[-.03,-.012,-.04],.08,.13,[.22,-.35,-.51])),
- smash:P(.59,ohLoad,ohLag,
+ smash:P(.35,ohLoad,ohLag,
   make([.41,1.78,-.34],[.40,2.22,-.75],[-.45,1.01,.16],-.25,.15,.49,[.015,.046,-.065],-.16,.13,[.56,.30,-.24]),
   make([.00,1.33,-.52],[-.32,1.10,-.97],[-.35,.94,.08],-.52,.31,1.25,[-.015,-.005,-.075],.02,.18,[.39,-.10,-.48]),
   make([-.31,.99,-.29],[-.53,.58,-.67],[-.36,.94,.04],-.52,.38,1.40,[-.035,-.042,-.05],.13,.21,[.05,-.48,-.35])),
- jumpSmash:P(.64,ohLoad,ohLag,
+ jumpSmash:P(.35,ohLoad,ohLag,
   make([.39,1.82,-.34],[.43,2.28,-.74],[-.47,1.03,.13],-.22,.09,.52,[.015,.045,-.07],-.17,.14,[.54,.30,-.26]),
   make([-.01,1.38,-.52],[-.34,1.16,-.97],[-.34,.96,.08],-.55,.31,1.30,[-.02,-.01,-.08],.02,.19,[.35,-.09,-.48]),
   make([-.34,.98,-.30],[-.54,.57,-.68],[-.40,.94,.07],-.56,.39,1.46,[-.036,-.044,-.05],.14,.22,[.05,-.48,-.40])),
- drop:P(.62,ohLoad,ohLag,
+ drop:P(.35,ohLoad,ohLag,
   make([.31,1.77,-.27],[.34,2.31,-.52],[-.46,1.17,.02],-.06,.03,.29,[.005,.038,-.038],-.14,.07,[.53,.29,.10]),
   make([.30,1.63,-.43],[.22,1.92,-.94],[-.39,1.09,.00],-.15,.15,.52,[.001,.01,-.047],.02,.06,[.57,.00,-.18]),
   make([.18,1.39,-.43],[.05,1.48,-1.00],[-.37,1.05,.01],-.20,.19,.55,[-.008,-.004,-.035],.04,.04,[.42,-.21,-.31])),
- backhandSmash:P(.58,bhLoad,bhLag,
+ backhandSmash:P(.35,bhLoad,bhLag,
   make([-.27,1.69,-.27],[-.57,2.12,-.53],[-.38,1.10,.05],.15,.04,-.52,[-.02,.035,-.035],.14,-.10,[-.31,.34,-.16]),
   make([.15,1.45,-.49],[.47,1.50,-.98],[-.42,1.02,.07],.39,.23,-1.04,[.017,.0,-.04],-.02,-.13,[.27,.01,-.35]),
   make([.43,1.19,-.27],[.72,.87,-.64],[-.40,.99,.03],.41,.28,-1.26,[.036,-.03,-.025],-.09,-.14,[.57,-.30,-.18])),
- backhandDrop:P(.56,bhLoad,bhLag,
+ backhandDrop:P(.35,bhLoad,bhLag,
   make([-.25,1.67,-.26],[-.54,2.13,-.51],[-.40,1.10,.04],.10,.05,-.32,[-.02,.03,-.03],.11,-.07,[-.33,.33,-.17]),
   make([-.09,1.52,-.44],[.06,1.69,-1.00],[-.41,1.05,.02],.15,.15,-.55,[-.008,.005,-.028],-.02,-.06,[.13,-.08,-.34]),
   make([.04,1.37,-.45],[.28,1.46,-.98],[-.40,1.03,.03],.21,.19,-.60,[.008,-.006,-.022],-.05,-.07,[.33,-.19,-.29])),
- forehand:P(.44,
+ forehand:P(.32,
   make([.42,1.31,.15],[.93,1.25,.44],[-.46,1.32,-.25],.58,.06,-.67,[.045,-.02,.015],.04,-.11,[.73,.03,.19]),
   make([.43,1.40,-.05],[.87,1.35,.35],[-.48,1.24,-.08],.31,.06,-.85,[.027,.006,-.012],-.16,-.06,[.73,.13,.14]),
   make([.40,1.50,-.31],[.48,1.63,-.88],[-.49,1.14,.12],-.12,.12,.32,[.008,.023,-.048],-.10,.08,[.68,.15,-.15]),
   make([.20,1.56,-.46],[-.16,1.72,-.91],[-.40,1.05,.03],-.35,.17,.86,[-.01,.01,-.042],.04,.09,[.45,.05,-.38]),
   make([-.17,1.51,-.38],[-.55,1.63,-.80],[-.37,1.01,.05],-.42,.20,1.04,[-.029,-.015,-.03],.10,.11,[.18,-.02,-.39])),
- backhand:P(.41,
+ backhand:P(.32,
   make([-.09,1.33,.07],[-.62,1.37,.33],[-.49,1.19,.24],-.53,.10,.68,[-.039,-.022,.019],-.03,.08,[-.36,.0,-.31]),
   make([-.27,1.39,-.06],[-.72,1.32,.33],[-.48,1.14,.25],-.27,.12,.87,[-.024,.0,-.004],.13,.04,[-.44,.06,-.26]),
   make([-.42,1.43,-.31],[-.55,1.52,-.88],[-.51,1.12,.22],.10,.16,-.31,[-.021,.016,-.04],.085,-.06,[-.38,.0,-.18]),
   make([-.02,1.47,-.47],[.30,1.52,-.96],[-.42,1.02,.05],.28,.20,-.76,[.004,.004,-.032],-.03,-.08,[.28,-.05,-.31]),
   make([.34,1.40,-.35],[.73,1.49,-.80],[-.39,1.02,.02],.33,.20,-.94,[.028,-.013,-.02],-.08,-.08,[.58,-.08,-.10])),
- drive:P(.30,
+ drive:P(.27,
   make([.36,1.36,-.03],[.80,1.51,.31],[-.46,1.25,-.09],.29,.11,-.43,[.027,-.015,.005],.04,-.05,[.64,.05,.08]),
   make([.40,1.42,-.16],[.68,1.41,.36],[-.45,1.21,.02],.16,.11,-.57,[.015,0,-.014],-.08,-.04,[.68,.10,.04]),
   make([.37,1.43,-.36],[.40,1.48,-.94],[-.36,1.14,-.15],-.09,.17,.35,[.005,.008,-.04],-.06,.04,[.59,.08,-.18]),
   make([.26,1.40,-.50],[.00,1.43,-1.01],[-.39,1.08,.00],-.19,.18,.69,[0,0,-.035],.02,.05,[.45,-.03,-.27]),
   make([.02,1.36,-.37],[-.37,1.40,-.79],[-.37,1.04,.03],-.24,.20,.71,[-.012,-.008,-.02],.04,.06,[.30,-.08,-.25])),
- net:P(.28,netLoad,
+ // Chest/shoulder-height backhand punch. The elbow leads a compact
+ // across-body load and the face returns forward without a clear's arc.
+ backhandDrive:P(.27,
+  make([-.16,1.37,-.04],[-.59,1.43,.34],[-.47,1.22,.11],-.30,.12,.48,[-.024,-.011,.006],-.02,.07,[-.34,.06,-.23]),
+  make([-.28,1.39,-.16],[-.68,1.39,.26],[-.47,1.18,.14],-.19,.13,.64,[-.019,0,-.013],.08,.04,[-.41,.10,-.20]),
+  make([-.32,1.42,-.35],[-.43,1.48,-.92],[-.48,1.11,.16],.06,.15,-.31,[-.013,.009,-.036],.06,-.04,[-.33,.06,-.22]),
+  make([-.18,1.43,-.50],[.02,1.48,-1.05],[-.41,1.07,.08],.17,.17,-.62,[.001,.005,-.035],-.02,-.06,[-.08,.02,-.27]),
+  make([.03,1.36,-.37],[.27,1.43,-.88],[-.40,1.04,.03],.19,.18,-.62,[.011,-.006,-.020],-.04,-.04,[.26,-.09,-.15])),
+ net:P(.25,netLoad,
   make([.32,1.10,-.40],[.39,1.35,-.92],[-.53,1.12,.24],.07,.26,-.17,[.012,-.032,-.035],-.05,-.07,[.58,-.53,-.13]),
   make([.34,1.13,-.49],[.43,1.33,-1.02],[-.55,1.16,.22],.02,.27,.15,[.008,-.036,-.06],-.03,-.07,[.54,-.49,-.18]),
   make([.34,1.18,-.50],[.40,1.47,-1.01],[-.52,1.13,.20],-.01,.28,.28,[0,-.031,-.06],0,-.06,[.48,-.48,-.19]),
@@ -117,21 +125,21 @@ const variants={
   make([-.29,1.10,-.51],[-.22,1.35,-1.04],[-.48,1.06,.15],.03,.25,-.28,[.003,-.022,-.039],.01,-.02,[-.28,-.42,-.25]),
   make([-.20,1.11,-.42],[-.05,1.36,-.93],[-.46,1.07,.09],.05,.23,-.23,[.007,-.018,-.029],-.02,-.02,[-.17,-.37,-.24])),
 
- rearBackhand:P(.61,rearLoad,rearLag,rearImpact,rearCarry,rearFinish),
- rearBackhandSmash:P(.62,rearLoad,rearLag,
+ rearBackhand:P(.35,rearLoad,rearLag,rearImpact,rearCarry,rearFinish),
+ rearBackhandSmash:P(.35,rearLoad,rearLag,
   make([-.31,1.73,-.29],[-.61,2.18,-.53],[-.51,1.02,.29],1.02,.12,-.59,[-.020,.032,-.042],.14,.05,[-.39,.37,-.18]),
   make([.12,1.43,-.47],[.47,1.42,-.93],[-.36,.99,.08],.43,.23,-1.05,[.016,-.005,-.046],.02,-.08,[.27,.01,-.35]),
   make([.38,1.13,-.27],[.72,.84,-.64],[-.44,.99,.16],.03,.27,-1.23,[.031,-.035,-.025],-.08,-.12,[.53,-.28,-.15])),
- rearBackhandDrop:P(.60,rearLoad,rearLag,
+ rearBackhandDrop:P(.35,rearLoad,rearLag,
   make([-.30,1.69,-.24],[-.54,2.17,-.49],[-.48,1.13,.31],1.12,.08,-.31,[-.018,.026,-.034],.12,.02,[-.39,.37,-.18]),
   make([-.19,1.50,-.42],[-.20,1.65,-.98],[-.41,1.05,.04],.62,.17,-.50,[-.008,.004,-.031],.05,-.05,[-.16,.02,-.31]),
   make([.08,1.38,-.43],[.28,1.52,-.96],[-.46,1.08,.18],.10,.19,-.56,[.010,-.006,-.023],-.02,-.05,[.30,-.17,-.28])),
- forehandLift:P(.38,liftRight,
+ forehandLift:P(.32,liftRight,
   make([.37,.91,-.24],[.60,.61,-.67],[-.55,1.16,.23],.25,.32,-.73,[.028,-.039,-.020],-.08,-.11,[.56,-.62,-.10]),
   make([.34,1.05,-.39],[.45,1.27,-.91],[-.50,1.12,.21],.02,.22,.41,[.016,-.016,-.050],-.12,.02,[.48,-.40,-.17]),
   make([.29,1.31,-.42],[.25,1.78,-.75],[-.36,1.05,.06],-.14,.16,.81,[.008,.015,-.048],-.03,.08,[.42,-.06,-.28]),
   make([.19,1.34,-.30],[.05,1.89,-.40],[-.46,1.12,.16],-.12,.17,.68,[.005,.003,-.024],.03,.04,[.40,-.10,-.19])),
- backhandLift:P(.38,liftLeft,
+ backhandLift:P(.32,liftLeft,
   make([-.32,.94,-.21],[-.52,.65,-.65],[-.55,1.12,.23],-.23,.30,.73,[-.023,-.040,-.018],.12,.11,[-.43,-.61,-.18]),
   make([-.34,1.06,-.37],[-.37,1.29,-.90],[-.51,1.11,.21],-.04,.22,-.40,[-.014,-.019,-.044],.11,.02,[-.35,-.42,-.20]),
   make([-.15,1.30,-.44],[.05,1.75,-.77],[-.39,1.05,.04],.13,.16,-.83,[.003,.014,-.046],.02,-.07,[.16,-.10,-.34]),
@@ -169,17 +177,31 @@ const racketDir=p=>p.tip.map((x,i)=>x-p.hand[i]);
 function slerpDir(a,b,t){const u=unit(a),v=unit(b),cos=clamp(dot(u,v),-1,1);if(cos>.9995)return unit(u.map((x,i)=>x+(v[i]-x)*t));
  if(cos<-.9995){let axis=Math.abs(u[1])<.9?[0,1,0]:[1,0,0];const n=unit(axis.map((x,i)=>x-dot(axis,u)*u[i]));return u.map((x,i)=>x*Math.cos(Math.PI*t)+n[i]*Math.sin(Math.PI*t));}
  const k=Math.acos(cos),den=Math.sin(k);return u.map((x,i)=>x*Math.sin((1-t)*k)/den+v[i]*Math.sin(t*k)/den);}
+// Spherical cubic Bézier controls preserve the incoming/outgoing tangent
+// at a shared orientation knot. Unlike independent smoothsteps, a loaded
+// racket accelerates continuously through the lag key instead of pausing at
+// every authored waypoint. At a genuine reversal or endpoint, brake.
+function sphereLog(origin,target){const c=clamp(dot(origin,target),-1,1),a=Math.acos(c),s=Math.sin(a);return a<1e-6||Math.abs(s)<1e-6?[0,0,0]:target.map((x,j)=>(x-c*origin[j])*a/s);}
+function sphereExp(origin,tangent){const a=length(tangent);return a<1e-8?origin:unit(origin.map((x,j)=>x*Math.cos(a)+tangent[j]*Math.sin(a)/a));}
+function directionTangent(dirs,keys,i){if(i===0||i===dirs.length-1)return [0,0,0];const p=dirs[i],back=sphereLog(p,dirs[i-1]).map(x=>-x/(keys[i]-keys[i-1])),next=sphereLog(p,dirs[i+1]).map(x=>x/(keys[i+1]-keys[i]));
+ // True turnarounds are braked. Otherwise use a tangent along the angle
+ // bisector with harmonic speed, bounded by both adjoining angular spans.
+ if(dot(back,next)<=0)return [0,0,0];const a=length(back),b=length(next),speed=Math.min(2*a*b/(a+b),1.26*Math.min(a,b));return unit(unit(back).map((x,j)=>x+unit(next)[j])).map(x=>x*speed);
+}
+function directionCurve(dirs,keys,i,u){const h=keys[i+1]-keys[i],a=dirs[i],b=dirs[i+1],span=Math.acos(clamp(dot(a,b),-1,1));
+ const control=(p,t,sign)=>{const v=t.map(x=>x*h*sign/3),n=length(v),limit=span*.42;return sphereExp(p,n>limit&&n>0?v.map(x=>x*limit/n):v)};
+ const c=control(a,directionTangent(dirs,keys,i),1),d=control(b,directionTangent(dirs,keys,i+1),-1);
+ const l=slerpDir(a,c,u),m=slerpDir(c,d,u),r=slerpDir(d,b,u);return slerpDir(slerpDir(l,m,u),slerpDir(m,r,u),u);
+}
 function interpolate(keys,poses,t){const o={};for(const k of FIELDS){if(k==='tip')continue;o[k]=[0,1,2].map(i=>cubic(keys,poses.map(p=>p[k][i]),t));}for(const k of SCALARS)o[k]=cubic(keys,poses.map(p=>p[k]),t);
- // Interpolate racket orientation and length rather than the two absolute
- // endpoints. A head-lag-to-release arc cannot collapse through the wrist.
- let i=0;while(i+1<keys.length-1&&t>keys[i+1])i++;let u=clamp((t-keys[i])/(keys[i+1]-keys[i]),0,1);u=u*u*(3-2*u);
- const dirs=poses.map(racketDir),dir=slerpDir(dirs[i],dirs[i+1],u),l=cubic(keys,dirs.map(length),t);o.tip=o.hand.map((x,j)=>x+dir[j]*l);return o;}
-const compact=new Set(['drive','net','lungeNet','diveNet','shortServe','flickServe','forehandLift','backhandLift']);
+ let i=0;while(i+1<keys.length-1&&t>keys[i+1])i++;const u=clamp((t-keys[i])/(keys[i+1]-keys[i]),0,1);
+ const guides=poses.map(racketDir),dirs=guides.map(unit),dir=directionCurve(dirs,keys,i,u),l=cubic(keys,guides.map(length),t);o.tip=o.hand.map((x,j)=>x+dir[j]*l);return o;}
+const compact=new Set(['drive','backhandDrive','net','lungeNet','diveNet','shortServe','flickServe','forehandLift','backhandLift']);
 // Distinct release tempo, not a single generic post-hit clip. Smash has a
 // rapid downward sweep; clear extends upward longer; drop and net check
 // quickly; lift/flick accelerate upward. Contact and recovery endpoints
 // remain exact. The keys preserve the original shot-specific pose guides.
-const RELEASE_KEYS={clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.14,.35,.70,1],drive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.14,.35,.70,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.13,.32,.71,1],rearBackhandDrop:[0,.14,.35,.70,1]};
+const RELEASE_KEYS={clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.26,.50,.78,1],drive:[0,.11,.29,.61,1],backhandDrive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.25,.49,.77,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.13,.32,.71,1],rearBackhandDrop:[0,.25,.49,.77,1]};
 export function strokeReleaseKeys(type){return [...(RELEASE_KEYS[type]??RELEASE_KEYS.clear)];}
 // Keep the distinctive first release vector attached to the exact captured
 // contact rather than snapping immediately back to the generic authoring

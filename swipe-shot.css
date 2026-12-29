@@ -21,3 +21,6 @@ body.arena-swipe-mode #cameraToggle{opacity:.42;cursor:not-allowed}
 .swipe-meter-track i{display:block;height:100%;background:linear-gradient(90deg,#9fe275,#f2cd5d,#ff8054);border-radius:3px;width:0}
 #arena-swipe-feedback .swipe-aim{margin-left:2px;padding-left:5px;border-left:1px solid #d1f69d55;color:#eef9ec;font-size:9px;font-weight:800}
 #arena-swipe-feedback .swipe-aim:empty{display:none}
+
+#arena-swipe-power-meter[data-zone="net-risk"] .swipe-meter-track i{background:#ffb66e}
+#arena-swipe-power-meter[data-zone="out-risk"] .swipe-meter-track i{background:#ff816f}

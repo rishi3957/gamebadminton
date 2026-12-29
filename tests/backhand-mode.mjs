@@ -49,7 +49,7 @@ for(const [button,off,on] of [['4','forehand','backhand'],['1','drop','backhandD
  assert(a.preview===off&&b.preview===on,'preview agrees with release technique');
  assert(Math.hypot(...a.contact.map((x,i)=>x-b.contact[i]))<1e-9,'toggle does not move physical contact');
 }
-for(const seed of [3,4]){const a=run('4',false,seed,3,false,'singles'),b=run('4',true,seed,3,false,'singles');assert(a.stroke==='forehand'&&b.stroke==='backhand'&&Math.hypot(...a.contact.map((x,i)=>x-b.contact[i]))<1e-9,'V57 Auto wide left/right physical contact unchanged on BH toggle');}
+for(const seed of [3,4]){const a=run('4',false,seed,3,false,'singles'),b=run('4',true,seed,3,false,'singles');assert(a.stroke===(a.contact[0]-a.root[0]<-.45?'backhand':'forehand')&&b.stroke==='backhand'&&Math.hypot(...a.contact.map((x,i)=>x-b.contact[i]))<1e-9,'Natural side selects actual backhand without moving physical contact; explicit BH remains');}
 const f=incoming(3,3,false,'singles');let natural=null;
 for(let i=0;i<300;i++){const p=m.players[0],ball=m.shuttle.position,t=f.t/f.duration;if(m.inContactWindow(p,f,ball,t)&&(ball.x-p.x)*p.side<-.30){key('j');key('j','keyup');natural=p.stroke;break;}m.update(dt);}
 assert(natural&&natural.startsWith('backhand'),'OFF auto J uses genuine natural backhand on far left');

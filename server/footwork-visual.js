@@ -72,14 +72,14 @@ const wrapAngle=x=>Math.atan2(Math.sin(x),Math.cos(x));
 const yawLerp=(a,b,t)=>a+wrapAngle(b-a)*t;
 export function athleticSwingStyle({vx=0,vz=0,yaw=0,side=1,recovering=false,split=0,lunge=0,groundedStroke=false}={}){
  const speed=Math.hypot(vx,vz),lateral=vx*Math.cos(yaw)-vz*Math.sin(yaw),along=-vx*Math.sin(yaw)-vz*Math.cos(yaw),lead=side*lateral>0;recovering=recovering&&speed<6.8;
- if(speed<=.20)return {name:'settle',yaw: yaw+Math.PI-side*.12,lift:.065,backArc:0,crossArc:0,pitch:.13};
+ if(speed<=.20)return {name:'settle',yaw: yaw+Math.PI-side*.12,lift:.065,backArc:0,crossArc:0,pitch:.13,natural:!recovering&&!groundedStroke&&!split&&!lunge,landingControl:!recovering&&!groundedStroke&&!split&&!lunge};
  const share=Math.abs(lateral)/speed,back=along<-.18,fastChase=fastChaseGait(vx,vz,yaw,recovering)&&!split&&!lunge&&!groundedStroke,measured=!recovering&&!groundedStroke&&(speed<4.45||fastChase),rearTravel=back&&speed>=3.7&&speed<6.8&&!recovering&&!split&&!lunge&&!groundedStroke;
  if(share>.68&&!back)return {name:lead?'chasseLead':'chasseTrail',yaw:yaw+Math.PI-side*.11-Math.sign(lateral)*(fastChase?(lead?.83:.31):lead?.30:.09),
-  lift:fastChase?(lead?.142:.192):lead?clamp(.055+speed*.010,.07,.12):clamp(.084+speed*.016,.11,.178),backArc:lead?-.022:clamp(.05+speed*.012,.07,measured?.125:.115),crossArc:0,pitch:fastChase?(lead?.32:.68):lead?.25:measured?.55:.49,peak:fastChase?(lead?.40:.46):measured?(lead?.42:.53):null,fastChase,natural:!recovering&&!groundedStroke&&!split&&!lunge};
+  lift:fastChase?(lead?.142:.192):lead?clamp(.055+speed*.010,.07,.12):clamp(.084+speed*.016,.11,.178),backArc:lead?-.022:clamp(.05+speed*.012,.07,measured?.125:.115),crossArc:0,pitch:fastChase?(lead?.32:.68):lead?.25:measured?.55:.49,peak:fastChase?(lead?.40:.46):measured?(lead?.42:.53):null,fastChase,natural:!recovering&&!groundedStroke&&!split&&!lunge,landingControl:speed<6.8&&!recovering&&!groundedStroke&&!split&&!lunge};
  if(back)return {name:'rearCross',yaw:yaw+Math.PI-side*.12-Math.sign(lateral||side)*(rearTravel&&share>.32?(lead?.85:.58):measured&&share>.32?.38:.20),
-  lift:rearTravel?(share>.32?(lead?.165:.195):.108):clamp(.085+speed*.017,.115,.194),backArc:clamp(.045+speed*.008,.045,.105),crossArc:share>.32&&!lead?-.045:0,pitch:rearTravel?(share>.32?.66:.32):measured?.58:.53,peak:rearTravel?.43:measured?.47:null,fastChase,natural:!recovering&&!groundedStroke&&!split&&!lunge};
+  lift:rearTravel?(share>.32?(lead?.165:.195):.108):clamp(.085+speed*.017,.115,.194),backArc:clamp(.045+speed*.008,.045,.105),crossArc:share>.32&&!lead?-.045:0,pitch:rearTravel?(share>.32?.66:.32):measured?.58:.53,peak:rearTravel?.43:measured?.47:null,fastChase,natural:!recovering&&!groundedStroke&&!split&&!lunge,landingControl:speed<6.8&&!recovering&&!groundedStroke&&!split&&!lunge};
  return {name:recovering?'recovery':'forward',yaw:yaw+Math.PI-side*.11-Math.sign(lateral)*.10,
-  lift:clamp(.078+speed*.014,.085,.174),backArc:recovering?.035:0,crossArc:0,pitch:recovering?.37:.30,peak:measured?.44:null,fastChase,natural:!recovering&&!groundedStroke&&!split&&!lunge};
+  lift:clamp(.078+speed*.014,.085,.174),backArc:recovering?.035:0,crossArc:0,pitch:recovering?.37:.30,peak:measured?.44:null,fastChase,natural:!recovering&&!groundedStroke&&!split&&!lunge,landingControl:speed<6.8&&!recovering&&!groundedStroke&&!split&&!lunge};
 }
 // Close chassé/crossover may pass near the support shoe. Only move the
 // airborne trajectory, never the planted partner. A short depth detour
@@ -161,14 +161,38 @@ function athleticStep(previous,input){
   // Adapt the destination only during swing; on reversal the already
   // lifted foot can land at the corrected position without dragging.
   const want=predicted(Math.max(0,d-elapsed)),a=1-Math.exp(-step*28);
-  const target=separateSwingLanding({x:lerp(previous.target.x,want.x,a),z:lerp(previous.target.z,want.z,a),y:ground},otherFoot,yaw,side);
+  // Late stable flight aims at the already selected ground, not an
+  // endlessly moving landing goal. Redirection still adapts while airborne.
+  const natural=!!previous.swingStyle?.landingControl&&speed<6.8&&!recovering&&!groundedStroke&&!split&&!lunge;
+  const contactEase=natural?1-.72*smooth(clamp((q-.64)/.36,0,1)):1;
+  let target=separateSwingLanding({x:lerp(previous.target.x,want.x,a*contactEase),z:lerp(previous.target.z,want.z,a*contactEase),y:ground},otherFoot,yaw,side);
   const activeStyle=previous.swingStyle||style,fromYaw=Number.isFinite(previous.fromYaw)?previous.fromYaw:baseYaw;
   // The style is selected at toe-off; the free foot may adapt its landing
   // direction smoothly, never snapping its heel arc on a reversal.
   const targetYaw=yawLerp(Number.isFinite(previous.targetYaw)?previous.targetYaw:activeStyle.yaw,style.yaw,a);
-  if(q>=1){return {phase:0,position:target,from:target,target,lastRoot:{x,z},swing:false,plantAge:0,swingAge:0,swingDuration:duration,footYaw:targetYaw,footPitch:0,swingStyle:null};}
+  if(q>=1){
+   // The old solver could teleport a shoe >20cm on a reversed final
+   // frame. If the previous airborne ankle is already near attainable
+   // support, plant there rather than skid to a newly predicted point.
+   if(natural){
+    const dx=target.x-p.x,dz=target.z-p.z,stepDistance=Math.hypot(dx,dz),maxLanding=step*2.65;
+    if(stepDistance>maxLanding){
+     const k=maxLanding/stepDistance,candidate={x:p.x+dx*k,z:p.z+dz*k,y:ground};
+     const hipX=x+Math.cos(yaw)*side*.103,hipZ=z-Math.sin(yaw)*side*.103;
+     if(Math.hypot(candidate.x-hipX,candidate.z-hipZ)<.41&&(!otherFoot||otherFoot.swing||dist(candidate,otherFoot.position)>=.145))target=candidate;
+    }
+   }
+   return {phase:0,position:target,from:target,target,lastRoot:{x,z},swing:false,plantAge:0,swingAge:0,swingDuration:duration,footYaw:targetYaw,footPitch:0,swingStyle:null};}
   const k=smooth(q),swingPose=sampleAthleticSwing(activeStyle,q,previous.swingYaw??yaw,side);
-  const position=clearSwingArc({x:lerp(previous.from.x,target.x,k)+swingPose.x,z:lerp(previous.from.z,target.z,k)+swingPose.z,y:ground+swingPose.lift},otherFoot,activeStyle,q,previous.swingYaw??yaw,side);
+  let position=clearSwingArc({x:lerp(previous.from.x,target.x,k)+swingPose.x,z:lerp(previous.from.z,target.z,k)+swingPose.z,y:ground+swingPose.lift},otherFoot,activeStyle,q,previous.swingYaw??yaw,side);
+  // An urgent phase catch-up can advance several nominal samples in a
+  // single tick. Cap the planar free-foot rate while preserving lift and
+  // the support shoe; if close to its partner retain the clearance detour.
+  if(natural){
+   const dx=position.x-p.x,dz=position.z-p.z,d=Math.hypot(dx,dz),max=step*17.5;
+   if(d>max){const k=max/d,next={...position,x:p.x+dx*k,z:p.z+dz*k};
+    if(!otherFoot||dist(next,otherFoot.position)>=.145)position=next;}
+  }
   return {phase:.48+.52*q,position,from:previous.from,target,lastRoot:{x,z},swing:true,plantAge:0,swingAge:elapsed,swingDuration:d,footYaw:yawLerp(fromYaw,targetYaw,k),footPitch:swingPose.pitch,swingStyle:activeStyle,swingYaw:previous.swingYaw??yaw,swingDir:previous.swingDir,fromYaw,targetYaw};
  }
  // A locked foot never changes X/Z or drifts while planted. Trigger
@@ -303,4 +327,29 @@ export function visualSplitTargets(previous,state,input){
   return {...f,position:p,from:a,target:b,lastRoot:{x,z},swing:s.air,plantAge:0,swingAge:s.air?(s.t-.18)*.36:0,swingDuration:.52*.36,footYaw:yawLerp(state.fromYaw[i],state.targetYaw[i],s.spread),footPitch:s.air?.12*Math.sin(Math.PI*clamp((s.t-.18)/.52,0,1)):0,swingStyle:null};
  });
  return {state,targets,body:s.body};
+}
+
+// Renderer-only automatic receiver timing. A .34s tactical cue is mapped
+// continuously onto the authored .52s lunge track, never starts at its low
+// keyframe. If actual contact happens within the planted plateau, hold that
+// pose briefly; do not rewind early/late hits or affect contact eligibility.
+export function automaticVisualFootwork(previous,{clock=0,dt=0,splitUntil=0,lungeUntil=0,impactHoldUntil=0,eligible=true,manual=false,swinging=false}={}){
+ const zero={split:0,lunge:0,state:null};
+ if(!eligible||manual)return zero;
+ const t=clamp(dt,0,.05),cue=Number.isFinite(lungeUntil)&&lungeUntil>0;
+ // The automatic reaction hop is compressed into the first 100ms of the cue;
+ // a long stationary manual split keeps its original .36s animation.
+ let state=previous,split=!swinging?clamp((splitUntil-clock-.26)*3.6,0,.36):0;
+ if(!cue)return {...zero,split};
+ if(state?.until!==lungeUntil&&!(state&&swinging&&impactHoldUntil>clock)){
+  if(lungeUntil<=clock)return {...zero,split};
+  state={until:lungeUntil,elapsed:clamp(clock-(lungeUntil-.34),0,.34),hold:0};
+ }else{
+  const progress=state.elapsed/.34;
+  const canHold=impactHoldUntil>clock&&swinging&&progress>=.34&&progress<=.62&&state.hold<.08;
+  const held=canHold?Math.min(t,.08-state.hold):0;
+  state={...state,until:lungeUntil,elapsed:Math.min(.34,state.elapsed+t-held),hold:state.hold+held};
+ }
+ const lunge=Math.max(0,.52*(1-state.elapsed/.34));
+ return {split:lunge>0?0:split,lunge,state:lunge>0?state:null};
 }
