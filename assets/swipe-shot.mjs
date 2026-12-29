@@ -13,8 +13,9 @@ export function swipeEventTime(stamp,now,origin){
  return Number.isFinite(stamp)&&stamp>=0&&stamp<=now+1&&stamp>=now-10000?Math.min(stamp,now):now;
 }
 const gestureTime=e=>swipeEventTime(e.timeStamp,performance.now(),performance.timeOrigin);
-// CSS-pixel displacement relative to the short viewport edge. A 40% stroke
-// reaches full power in either orientation, independent of DPR, render scale
+// CSS-pixel displacement relative to the short viewport edge. Give compact
+// phones enough physical travel to avoid accidental overcharge. Full power
+// requires a deliberate 55% stroke (at least 160px), independent of DPR, render scale
 // or where the finger starts. A tap or tiny tremor remains non-actionable.
 const viewportSize=(width,height)=>{const size=Math.min(width,height);return Number.isFinite(size)&&size>0?size:360;};
 export function swipeDeadZone(width,height){return clamp(viewportSize(width,height)*.028,10,18);}
@@ -25,7 +26,7 @@ export function swipePower(distance,{width=360,height=640,stamina=100,serving=fa
  const size=viewportSize(width,height),dead=swipeDeadZone(width,height);
  stamina=clamp(Number.isFinite(stamina)?stamina:100,0,100);
  const ceiling=stamina>=60?1:.56+.44*stamina/60;
- const t=clamp(((Number.isFinite(distance)?distance:0)-dead)/(Math.max(dead+1,size*.40)-dead),0,1);
+ const t=clamp(((Number.isFinite(distance)?distance:0)-dead)/(Math.max(160,size*.55)-dead),0,1);
  return .18+(ceiling-.18)*t;
 }
 export function swipeDirection(dx,dy,deadZone=18,previous=null){
@@ -46,7 +47,12 @@ export function installSwipeShotMode(actions){
  // No shot pad. The existing court canvas is the gesture surface; live
  // buttons, relocated controls and HUD remain separate, untouched targets.
  const feedback=doc.createElement('div');feedback.id='arena-swipe-feedback';feedback.hidden=true;feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
- feedback.innerHTML='<span class="swipe-name"></span><small class="swipe-power" aria-hidden="true"></small>';stage.append(feedback);
+ feedback.innerHTML='<span class="swipe-name"></span>';stage.append(feedback);
+ const meter=doc.createElement('div');meter.id='arena-swipe-power-meter';meter.hidden=true;meter.setAttribute('role','meter');meter.setAttribute('aria-label','Swipe power');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax','100');meter.innerHTML='<span class="swipe-meter-label">SWIPE POWER <strong>0%</strong></span><span class="swipe-meter-track"><i></i></span>';stage.append(meter);
+ let meterTimer=null;
+ function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
+ function paintMeter(power){const n=String(Math.round(power*100));meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';meter.querySelector('i').style.width=n+'%'}
+ function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
  const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;guide.textContent='SWIPE ANYWHERE · ↑ CLEAR / ↓ SMASH · SHORT = LOW / LONG = HIGH';stage.append(guide);
  let mode='buttons';try{if(localStorage.getItem(STORE)==='swipe')mode='swipe'}catch{}
  let gesture=null,menuObserver=null;const courtTouches=new Set();
@@ -61,15 +67,17 @@ export function installSwipeShotMode(actions){
   const r=stage.getBoundingClientRect(),b=feedback.getBoundingClientRect(),w=b.width||120,h=b.height||26;
   feedback.style.left=Math.max(5,Math.min(r.width-w-5,x-r.left-w/2))+'px';
   feedback.style.top=Math.max(5,Math.min(r.height-h-5,y-r.top-h-20))+'px';
+  const mw=meter.offsetWidth||128,mh=meter.offsetHeight||34,mx=Math.max(5,Math.min(r.width-mw-5,x-r.left-mw/2)),ft=parseFloat(feedback.style.top)||5;
+  meter.style.left=mx+'px';meter.style.top=Math.max(5,Math.min(r.height-mh-5,ft>=mh+10?ft-mh-5:ft+h+5))+'px';
  }
  function display(type){
   const label=feedback.querySelector('.swipe-name'),serving=actions.isServing();
   feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.hidden=!type;guide.hidden=mode!=='swipe'||!!type;
   label.textContent=type?(serving?(type==='backhand'||type==='drop'||type==='net'?'SHORT SERVE':'FLICK SERVE'):actions.label(type)):'';
-  if(!type){feedback.dataset.power='';feedback.querySelector('.swipe-power').textContent=''}
+  if(!type)feedback.dataset.power='';
  }
  function cancel(resetTouches=true){
-  if(resetTouches) courtTouches.clear();
+  clearMeter();if(resetTouches) courtTouches.clear();
   if(gesture){const old=gesture;gesture=null;actions.cancel(old);try{if(surface.hasPointerCapture(old.id))surface.releasePointerCapture(old.id)}catch{}}
   display(null);
  }
@@ -78,7 +86,7 @@ export function installSwipeShotMode(actions){
   const g=gesture,changed=g.type!==type;g.type=type;if(!g.started)g.started=now;
   if(changed){
    g.powerAt=()=>swipePower(g.distance,{width:g.width,height:g.height,type:g.type,stamina:actions.stamina(),backhand:actions.backhand(),serving:g.state.serving});
-   g.paintPower=power=>{const n=String(Math.round(power*100));if(feedback.dataset.power!==n){feedback.dataset.power=n;feedback.querySelector('.swipe-power').textContent=' · '+n+'%'}};
+   g.paintPower=power=>{feedback.dataset.power=String(Math.round(power*100));paintMeter(power)};
    display(type);actions.select(type,g.started,g);
   }
   g.paintPower(g.powerAt(now));
@@ -92,7 +100,7 @@ export function installSwipeShotMode(actions){
   const state=actions.begin();if(!state)return;
   if(e.cancelable)e.preventDefault();
   const width=stage.clientWidth||window.innerWidth,height=stage.clientHeight||window.innerHeight;
-  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,deadZone:swipeDeadZone(width,height)};feedback.dataset.deadZone=String(gesture.deadZone);display(null);
+  clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,deadZone:swipeDeadZone(width,height)};feedback.dataset.deadZone=String(gesture.deadZone);display(null);
   try{surface.setPointerCapture(e.pointerId)}catch{}
  }
  function move(e){
@@ -102,7 +110,7 @@ export function installSwipeShotMode(actions){
   const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y;g.distance=Math.hypot(dx,dy);
   const type=swipeDirection(dx,dy,g.deadZone,g.type);
   if(type){select(type,gestureTime(e));positionFeedback(e.clientX,e.clientY)}
-  else if(g.type){actions.cancel(g);g.type=null;g.started=0;display(null)}
+  else if(g.type){actions.cancel(g);g.type=null;g.started=0;clearMeter();display(null)}
  }
  function release(e){
   if(!gesture||gesture.id!==e.pointerId)return;
@@ -111,7 +119,7 @@ export function installSwipeShotMode(actions){
   // inside the dead zone or cancelling never strikes.
   const current=gesture,now=gestureTime(e),dx=e.clientX-current.x,dy=e.clientY-current.y;current.distance=Math.hypot(dx,dy);
   const type=swipeDirection(dx,dy,current.deadZone,current.type);
-  if(type&&actions.valid(current.state)){select(type,now);current.releasedAt=now;const power=current.powerAt(now);current.paintPower(power);gesture=null;actions.release(type,current.started,current,power);display(null)}
+  if(type&&actions.valid(current.state)){select(type,now);current.releasedAt=now;const power=current.powerAt(now);current.paintPower(power);positionFeedback(e.clientX,e.clientY);gesture=null;actions.release(type,current.started,current,power);display(null);finishMeter()}
   else cancel();
  }
  surface.addEventListener('pointerdown',begin);surface.addEventListener('pointermove',move);surface.addEventListener('pointerup',release);

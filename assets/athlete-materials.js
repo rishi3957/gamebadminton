@@ -83,6 +83,35 @@ const bodyFor=(kind)=>kind==='ArenaJersey'?`
  `;
 export function makeArenaMaterial(mat,color,number){
  const tint=new THREE.Color(color),appearance=Object.fromEntries(['skinColor','hairColor','shoeColor','shortsColor'].map(k=>[k,new THREE.Vector4(0,0,0,0)]));
+ // Exact CC0 Grab3D donor's original RGB atlas remains unchanged.
+ // Alpha encodes original skin, hair, coral tank and leggings masks;
+ // opaque shading and independent existing cosmetic slots are preserved.
+ if(mat.name==='ArenaGrabBody'){
+  mat=mat.clone();mat.color.setRGB(1,1,1);mat.roughness=.73;mat.metalness=0;mat.transparent=false;
+  const defaultKit=new THREE.Color('#b7ec55'),careerDefaultKit=new THREE.Color('#befa68');
+  mat.onBeforeCompile=shader=>{
+   shader.uniforms.arenaGrabSkin={value:appearance.skinColor};shader.uniforms.arenaGrabHair={value:appearance.hairColor};
+   shader.uniforms.arenaGrabLeggings={value:appearance.shortsColor};shader.uniforms.arenaGrabKit={value:tint};shader.uniforms.arenaGrabDefault={value:defaultKit};shader.uniforms.arenaGrabCareerDefault={value:careerDefaultKit};
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform vec4 arenaGrabSkin,arenaGrabHair,arenaGrabLeggings;uniform vec3 arenaGrabKit,arenaGrabDefault,arenaGrabCareerDefault;').replace('#include <color_fragment>',`#include <color_fragment>
+    float mask=diffuseColor.a;
+    float leggings=1.-smoothstep(.035,.10,abs(mask-.1373));
+    float skin=1.-smoothstep(.035,.10,abs(mask-.3725));
+    float hair=1.-smoothstep(.035,.10,abs(mask-.6078));
+    float top=1.-smoothstep(.035,.10,abs(mask-.8471));
+    vec3 base=diffuseColor.rgb;float lum=dot(base,vec3(.2126,.7152,.0722));
+    vec3 skinBase=mix(base,vec3(lum),.075)*vec3(1.04,1.095,1.12);
+    vec3 skinTint=clamp(skinBase*arenaGrabSkin.rgb/vec3(.59,.36,.27),0.,1.);
+    vec3 hairTint=arenaGrabHair.rgb*clamp(lum/.055,.15,1.55);
+    vec3 leggingsTint=arenaGrabLeggings.rgb*clamp(lum/.055,.20,1.60);
+    float customKit=smoothstep(.008,.055,min(distance(arenaGrabKit,arenaGrabDefault),distance(arenaGrabKit,arenaGrabCareerDefault)));
+    vec3 topTint=arenaGrabKit*clamp(lum/.36,.26,1.35);
+    base=mix(base,mix(skinBase,skinTint,arenaGrabSkin.a),skin);
+    base=mix(base,hairTint,hair*arenaGrabHair.a);
+    base=mix(base,leggingsTint,leggings*arenaGrabLeggings.a);
+    diffuseColor.rgb=mix(base,topTint,top*customKit);diffuseColor.a=1.;
+   `);
+  };mat.customProgramCacheKey=()=> 'arena-v61-grab-donor-masks';return {mat,tint,appearance};
+ }
  // Native MIT-licensed Rocketbox head has independent hair and skin
  // masks in the original atlas alpha; actual eye/oral islands are untouched.
  // Opaque output, no transparent skin or hair. Existing kit cosmetics API.

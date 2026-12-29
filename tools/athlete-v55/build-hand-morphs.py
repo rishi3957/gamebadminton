@@ -16,7 +16,11 @@ def read(file):
  def acc(k):
   a=j['accessors'][k];v=j['bufferViews'][a['bufferView']];dt={5126:'f4',5123:'u2',5121:'u1',5125:'u4'}[a['componentType']];c={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}[a['type']];return np.ndarray((a['count'],c),dtype=dt,buffer=raw,offset=v.get('byteOffset',0)+a.get('byteOffset',0),strides=(v.get('byteStride',np.dtype(dt).itemsize*c),np.dtype(dt).itemsize)).copy()
  pos=acc(a['POSITION']);idx=acc(a['JOINTS_0']);w=acc(a['WEIGHTS_0']);return pos,acc(a['NORMAL']),acc(p['indices']).reshape(-1,3),{s:np.sum((idx==names.index(s+'Hand'))*w,axis=1) for s in ('Left','Right')},points
-pos,normal,tri,W,points=read(ROOT/'assets/court-athlete.glb');female=read(ROOT/'assets/court-athlete-female.glb');sel=(W['Left']>.85)|(W['Right']>.85);assert np.array_equal(pos[sel],female[0][sel]) and np.array_equal(tri,female[2]),'identical native hand topology both sexes'
+pos,normal,tri,W,points=read(ROOT/'assets/court-athlete.glb');female=read(ROOT/'assets/court-athlete-female.glb');sel=(W['Left']>.85)|(W['Right']>.85);assert np.array_equal(pos[sel],female[0][sel]),'identical native hand vertices both sexes'
+# The V61 fused donor replaces only unused old body faces. Every original
+# native hand/digit triangle remains present for exact morph construction.
+maleHand=tri[np.all(sel[tri],axis=1)];femaleTriangles={tuple(t) for t in female[2]}
+assert all(tuple(t) in femaleTriangles for t in maleHand),'all original native hand triangles both sexes'
 smooth=lambda x:np.clip(x,0,1)**2*(3-2*np.clip(x,0,1))
 F=np.array([[-.004664,-.941518,.33693],[.356337,.313252,.880283],[-.934346,.124166,.334036]])
 g=(pos-points['RightHand'])@F.T;hy=(g[:,1]*.98-.04)/.86;rad=np.linalg.norm(g[:,[0,2]],axis=1);clear=(rad*.98/.86-(.024+(.018-.024)*hy/.28))*.86

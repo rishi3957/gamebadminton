@@ -1,0 +1,47 @@
+{
+ "slug": "badminton-racket",
+ "triangles": 7880,
+ "texture_px": 2048,
+ "triangles_light": null,
+ "texture_px_light": null,
+ "files": {
+  "glb": {
+   "name": "badminton-racket.glb",
+   "bytes": 918540
+  },
+  "blend": {
+   "name": "badminton-racket.blend",
+   "bytes": 908160
+  },
+  "fbx": {
+   "name": "badminton-racket.fbx",
+   "bytes": 1639724
+  },
+  "obj": {
+   "name": "badminton-racket-obj.zip",
+   "bytes": 1118475
+  },
+  "usdz": {
+   "name": "badminton-racket.usdz",
+   "bytes": 1491150
+  }
+ },
+ "extras": {
+  "license": "CC0-1.0",
+  "source": "grab3d.com",
+  "dimensions_m": "0.665 x 0.302 x 0.065",
+  "triangles": 7880,
+  "textures": "PBR 2048px: base color, roughness, metallic, normal (baked)",
+  "generator": "Created by grab3d",
+  "created": "2026-09-26",
+  "real_size": "badminton racket 66.5 cm, isometric head 23 x 20 cm; shuttlecock 7.5 cm long, 6.6 cm wide",
+  "notes": "racket lies flat (long axis X, head +X): mint frame, solid white string grid (20 x 22), thin steel shaft with dark T-joint, butter grip tape with grooves, white end cap; feather shuttlecock lies on its side next to it: cream cork head with coral band, 16 feathers with rounded tips, quills and two coral thread rings; no brand, no text",
+  "set": "Cozy Playground & Gym Kit"
+ },
+ "origin": {
+  "method": "procedural",
+  "detail": "Built procedurally with Blender scripts. The scripts were written with the help of an AI coding assistant. No generative AI model produced the geometry or textures directly.",
+  "ai_content": false,
+  "ai_assisted_code": true
+ }
+}
