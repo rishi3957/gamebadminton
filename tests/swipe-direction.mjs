@@ -16,7 +16,7 @@ for(const [width,height] of [[320,568],[844,390],[390,844],[960,640],[360,360]])
  const c={width,height,type,stamina,backhand},dead=swipeDeadZone(width,height),cap=stamina>=60?1:.56+.44*stamina/60,size=Math.min(width,height);
  let prior=swipePower(dead,c);assert.equal(prior,.18);
  for(let px=dead;px<=size;px+=1){const n=swipePower(px,c);assert.ok(n>=prior-1e-12&&n<=cap+1e-12);prior=n;}
- assert.ok(Math.abs(swipePower(size*.4,c)-cap)<1e-12);
+ assert.ok(Math.abs(swipePower(Math.max(160,size*.55),c)-cap)<1e-12);
  assert.ok(swipePower(size*.10,c)<swipePower(size*.30,c));
  assert.equal(swipePower(size,{...c,serving:true}),.58);
 }
@@ -39,4 +39,18 @@ for(const [stroke,shot,y,z] of [['forehand','clear',2.1,3.5],['backhand','clear'
   const f={a,b:p.velocity.landing,...p.velocity,duration:p.duration,serve:false,serviceLegal:true};assert.ok(legalLandingPure(f,'singles'),stroke+' legal representative return');depths.push(-f.b.z);
  }
  assert.ok(depths[1]>depths[0]+.4,stroke+' longer swipe lands farther');console.log(stroke,depths.map(d=>d.toFixed(3)).join('m → ')+'m');
+}
+
+// Compact-window regression: a modest 80–100px swipe should not enter the
+// old overcharge zone. Deliberate long swipes retain genuine fault risk.
+for(const [size,distance] of [[240,80],[320,100],[356,100]]){
+ const opts={width:844,height:size};const p=swipePower(distance,opts);assert.ok(p>.54&&p<.68);
+ let ordinaryFaults=0,longFaults=0;
+ for(const [stroke,shot] of [['forehand','clear'],['backhand','clear'],['drive','drive'],['smash','smash'],['drop','drop'],['net','net']])for(const quality of [.05,.25,.45,.65,.85,1])for(const y of [1.4,1.9,2.4])for(const z of [1.5,3.5,5.5])for(const randomValue of [.1,.5,.9]){
+  const a={x:.8,y,z};for(const [power,full] of [[p,false],[swipePower(Math.max(160,size*.55),opts),true]]){
+   const r=planShot({start:a,side:1,shot,stroke,quality,power,serve:false,aim:1,controlled:true,jumping:false,energy:100,difficulty:1,mode:'singles',from:0,random:()=>randomValue});
+   const f={a,b:r.velocity.landing,...r.velocity,duration:r.duration,serve:false,serviceLegal:true};if(!legalLandingPure(f,'singles')){if(full)longFaults++;else ordinaryFaults++;}
+  }
+ }
+ assert.ok(ordinaryFaults<=9,'modest gesture must avoid accidental overcharge');assert.ok(longFaults>400,'deliberate overcharge remains risky');console.log('Compact swipe calibration',size,distance,p.toFixed(3),ordinaryFaults,longFaults);
 }
