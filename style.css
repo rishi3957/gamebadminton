@@ -597,3 +597,6 @@ body.mobile-landscape .touch-shots.serve-state .backhand{right:70px;bottom:0;top
 #callout[data-landing-outcome="fault"]{border-color:#ffbb78}
 .mobile-ui .court-chip{font-size:10px;padding:3px 5px}
 .mobile-ui .athlete-cue small{font-size:8px}
+
+/* Explicit desktop racket-side preference; mobile retains its thumb control. */
+.desk-bh{font-size:11px;font-weight:850;padding:0 9px;white-space:nowrap}.desk-bh[aria-pressed="true"]{background:#b9ed71;color:#172b18;border-color:#b9ed71}.mobile-ui .desk-bh{display:none}

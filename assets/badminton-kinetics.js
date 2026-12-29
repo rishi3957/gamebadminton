@@ -23,11 +23,11 @@ const serveLoad=make([.25,.79,.055],[.12,1.09,-.41],[-.10,1.24,-.31],.20,.08,-.2
 const P=(window,load,lag,impact,carry,finish)=>({window,load,lag,impact,carry,finish});
 const profiles={
  clear:P(.62,ohLoad,ohLag,ohImpact,
-  make([.17,1.58,-.50],[-.13,1.94,-.92],[-.40,1.05,.04],-.38,.12,1.02,[-.02,.015,-.045],-.035,.12,[.45,.05,-.42]),
+  make([.19,1.66,-.48],[-.10,2.04,-.88],[-.40,1.05,.04],-.38,.12,1.02,[-.02,.015,-.045],-.035,.12,[.45,.05,-.42]),
   make([-.18,1.18,-.37],[-.53,1.32,-.81],[-.37,.98,.06],-.41,.18,1.20,[-.03,-.012,-.04],.08,.13,[.22,-.35,-.51])),
  smash:P(.59,ohLoad,ohLag,
-  make([.37,1.79,-.34],[.40,2.25,-.73],[-.45,1.01,.16],-.18,.10,.49,[.015,.046,-.065],-.16,.13,[.56,.30,-.24]),
-  make([.03,1.36,-.52],[-.30,1.16,-.97],[-.35,.94,.08],-.52,.31,1.25,[-.015,-.005,-.075],.02,.18,[.39,-.10,-.48]),
+  make([.41,1.78,-.34],[.40,2.22,-.75],[-.45,1.01,.16],-.25,.15,.49,[.015,.046,-.065],-.16,.13,[.56,.30,-.24]),
+  make([.00,1.33,-.52],[-.32,1.10,-.97],[-.35,.94,.08],-.52,.31,1.25,[-.015,-.005,-.075],.02,.18,[.39,-.10,-.48]),
   make([-.31,.99,-.29],[-.53,.58,-.67],[-.36,.94,.04],-.52,.38,1.40,[-.035,-.042,-.05],.13,.21,[.05,-.48,-.35])),
  jumpSmash:P(.64,ohLoad,ohLag,
   make([.39,1.82,-.34],[.43,2.28,-.74],[-.47,1.03,.13],-.22,.09,.52,[.015,.045,-.07],-.17,.14,[.54,.30,-.26]),
@@ -35,7 +35,7 @@ const profiles={
   make([-.34,.98,-.30],[-.54,.57,-.68],[-.40,.94,.07],-.56,.39,1.46,[-.036,-.044,-.05],.14,.22,[.05,-.48,-.40])),
  drop:P(.62,ohLoad,ohLag,
   make([.31,1.77,-.27],[.34,2.31,-.52],[-.46,1.17,.02],-.06,.03,.29,[.005,.038,-.038],-.14,.07,[.53,.29,.10]),
-  make([.29,1.58,-.43],[.16,1.81,-.96],[-.39,1.09,.00],-.15,.15,.52,[.001,.01,-.047],.02,.06,[.57,.00,-.18]),
+  make([.30,1.63,-.43],[.22,1.92,-.94],[-.39,1.09,.00],-.15,.15,.52,[.001,.01,-.047],.02,.06,[.57,.00,-.18]),
   make([.18,1.39,-.43],[.05,1.48,-1.00],[-.37,1.05,.01],-.20,.19,.55,[-.008,-.004,-.035],.04,.04,[.42,-.21,-.31])),
  backhandSmash:P(.58,bhLoad,bhLag,
   make([-.27,1.69,-.27],[-.57,2.12,-.53],[-.38,1.10,.05],.15,.04,-.52,[-.02,.035,-.035],.14,-.10,[-.31,.34,-.16]),
@@ -61,12 +61,12 @@ const profiles={
   make([.36,1.36,-.03],[.80,1.51,.31],[-.46,1.25,-.09],.29,.11,-.43,[.027,-.015,.005],.04,-.05,[.64,.05,.08]),
   make([.40,1.42,-.16],[.68,1.41,.36],[-.45,1.21,.02],.16,.11,-.57,[.015,0,-.014],-.08,-.04,[.68,.10,.04]),
   make([.37,1.43,-.36],[.40,1.48,-.94],[-.36,1.14,-.15],-.09,.17,.35,[.005,.008,-.04],-.06,.04,[.59,.08,-.18]),
-  make([.22,1.40,-.50],[.02,1.48,-1.03],[-.39,1.08,.00],-.19,.18,.69,[0,0,-.035],.02,.05,[.45,-.03,-.27]),
+  make([.26,1.40,-.50],[.00,1.43,-1.01],[-.39,1.08,.00],-.19,.18,.69,[0,0,-.035],.02,.05,[.45,-.03,-.27]),
   make([.02,1.36,-.37],[-.37,1.40,-.79],[-.37,1.04,.03],-.24,.20,.71,[-.012,-.008,-.02],.04,.06,[.30,-.08,-.25])),
  net:P(.28,netLoad,
   make([.32,1.10,-.40],[.39,1.35,-.92],[-.53,1.12,.24],.07,.26,-.17,[.012,-.032,-.035],-.05,-.07,[.58,-.53,-.13]),
   make([.34,1.13,-.49],[.43,1.33,-1.02],[-.55,1.16,.22],.02,.27,.15,[.008,-.036,-.06],-.03,-.07,[.54,-.49,-.18]),
-  make([.32,1.16,-.51],[.36,1.42,-1.03],[-.52,1.13,.20],-.01,.28,.28,[0,-.031,-.06],0,-.06,[.48,-.48,-.19]),
+  make([.34,1.18,-.50],[.40,1.47,-1.01],[-.52,1.13,.20],-.01,.28,.28,[0,-.031,-.06],0,-.06,[.48,-.48,-.19]),
   make([.30,1.13,-.45],[.36,1.43,-.94],[-.48,1.12,.18],-.01,.25,.22,[0,-.021,-.036],0,-.05,[.48,-.42,-.13])),
  lungeNet:P(.29,
   make([.31,1.00,-.37],[.41,1.22,-.89],[-.47,.99,.09],.15,.32,-.17,[.012,-.033,-.03],-.02,-.08,[.58,-.64,-.08]),
@@ -161,6 +161,17 @@ function interpolate(keys,poses,t){const o={};for(const k of FIELDS){if(k==='tip
  let i=0;while(i+1<keys.length-1&&t>keys[i+1])i++;let u=clamp((t-keys[i])/(keys[i+1]-keys[i]),0,1);u=u*u*(3-2*u);
  const dirs=poses.map(racketDir),dir=slerpDir(dirs[i],dirs[i+1],u),l=cubic(keys,dirs.map(length),t);o.tip=o.hand.map((x,j)=>x+dir[j]*l);return o;}
 const compact=new Set(['drive','net','lungeNet','diveNet','shortServe','flickServe','forehandLift','backhandLift']);
+// Distinct release tempo, not a single generic post-hit clip. Smash has a
+// rapid downward sweep; clear extends upward longer; drop and net check
+// quickly; lift/flick accelerate upward. Contact and recovery endpoints
+// remain exact. The keys preserve the original shot-specific pose guides.
+const RELEASE_KEYS={clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.14,.35,.70,1],drive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.14,.35,.70,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.13,.32,.71,1],rearBackhandDrop:[0,.14,.35,.70,1]};
+export function strokeReleaseKeys(type){return [...(RELEASE_KEYS[type]??RELEASE_KEYS.clear)];}
+// Keep the distinctive first release vector attached to the exact captured
+// contact rather than snapping immediately back to the generic authoring
+// origin. Reach/body constraints remain authoritative in the renderer.
+function anchoredRelease(p,authoredImpact,actualImpact,gain){const o=copy(p);for(let k=0;k<3;k++){const limit=k===1?.12:.16,delta=clamp((actualImpact.hand[k]-authoredImpact.hand[k])*gain,-limit,limit);o.hand[k]+=delta;o.tip[k]+=delta;}return o;}
+
 // phase='prep': motion from ready to plausible impact seed. The actual
 // shuttle contact may be anywhere within the legal reach; contact solver wins.
 // phase='post': starts at exact captured impact (when supplied) and recovers
@@ -176,10 +187,14 @@ export function sampleBadmintonStroke({type='clear',phase='prep',t=0,base=DEFAUL
  }
  if(phase==='post'){
   if(t===0)return hit;if(t===1)return neutral;
-  const short=compact.has(type),keys=short?[0,.15,.33,.69,1]:[0,.19,.41,.74,1];
-  // Mid recovery still retains racket-forward readiness and torso balance.
-  const recovery=blendStrokePose(s.finish,neutral,.72);
-  return interpolate(keys,[hit,s.carry,s.finish,recovery,neutral],t);
+  const keys=strokeReleaseKeys(type);
+  // Carry is partially anchored to the live IK result, so the deliberate
+  // upward/checked/downward follow-through survives varying contact height.
+  // Preserve authored recovery as the athlete comes back to ready.
+  const carry=impact?anchoredRelease(s.carry,s.impact,hit,.28):s.carry;
+  const finish=impact?anchoredRelease(s.finish,s.impact,hit,.08):s.finish;
+  const recovery=blendStrokePose(finish,neutral,.72);
+  return interpolate(keys,[hit,carry,finish,recovery,neutral],t);
  }
  return neutral;
 }
