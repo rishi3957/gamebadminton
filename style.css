@@ -679,3 +679,43 @@ body:is([data-fatigue-state="critical"],[data-fatigue-state="exhausted"]) #stage
  body .telemetry .energy>i,body .telemetry .rival-energy>i{animation:none!important}
  #stage::after,body #stage::after{animation:none!important;opacity:.56}
 }
+
+/* Optional between-rally recovery; independent of gesture controls. */
+.energy-drink-panel{position:absolute;z-index:7;display:flex;flex-direction:column;gap:3px;width:132px;top:181px;right:16px;padding:4px;border:1px solid #82bc7970;border-radius:9px;background:#11251fed;box-shadow:0 2px 10px #040e0b55;text-align:center;pointer-events:auto;touch-action:manipulation}
+.energy-drink-panel[hidden]{display:none!important}
+#energyDrink{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;width:100%;padding:3px;border:1px solid #b5efa2;background:linear-gradient(145deg,#c2f998,#8bd875);color:#17351e;border-radius:6px;line-height:1.05;touch-action:manipulation}
+#energyDrink span{font-size:9px;font-weight:850;letter-spacing:.25px;white-space:nowrap}
+#energyDrink strong{font-size:13px;font-weight:900;line-height:1.12}
+#energyDrink:disabled{border-color:#607868;background:#253a30;color:#b9c9bd;opacity:1;cursor:default}
+#energyDrink:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#energyDrinkStatus{font-size:10px;font-weight:750;line-height:1.12;color:#ddf0da;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+body.desktop-immersive .energy-drink-panel{top:auto;right:auto;bottom:178px;left:16px}
+body.mobile-ui:not(.mobile-landscape) .energy-drink-panel{width:92px;top:216px;right:9px;padding:3px}
+body.mobile-ui:not(.mobile-landscape) #energyDrink span{font-size:8px;letter-spacing:0}
+body.mobile-ui:not(.mobile-landscape) #energyDrink strong{font-size:11px}
+body.mobile-ui #energyDrinkStatus{font-size:9px}
+body.mobile-landscape .energy-drink-panel{top:63px;left:8px;right:auto;width:113px;gap:2px;padding:2px;border-radius:7px}
+body.mobile-landscape #energyDrink{min-height:36px;gap:1px;padding:2px}
+body.mobile-landscape #energyDrink span{font-size:8px;letter-spacing:0}
+body.mobile-landscape #energyDrink strong{font-size:11px}
+/* A brief recovery glow overrides the fatigue track paint, not its actual
+   fill width. Reduced-motion keeps the same green signal without pulsing. */
+body .telemetry .energy:has(#stamina[data-energy-recovering="true"])>i,
+body .telemetry .rival-energy:has(#rivalStamina[data-energy-recovering="true"])>i{background:#316341;box-shadow:0 0 0 1px #c4ff93,0 0 9px 2px #a1ef7a99;animation:arena-energy-recover-glow .9s ease-in-out infinite alternate}
+body .telemetry .energy:has(#stamina[data-energy-recovering="true"])>i #energyFill,
+body .telemetry .rival-energy:has(#rivalStamina[data-energy-recovering="true"])>i #rivalEnergyFill{background:#b7ff8c}
+@keyframes arena-energy-recover-glow{from{box-shadow:0 0 0 1px #c4ff93,0 0 4px 1px #a1ef7a66}to{box-shadow:0 0 0 1px #d8ffbd,0 0 10px 2px #a1ef7aaa}}
+@media(prefers-reduced-motion:reduce){body .telemetry .energy:has(#stamina[data-energy-recovering="true"])>i,body .telemetry .rival-energy:has(#rivalStamina[data-energy-recovering="true"])>i{animation:none!important}}
+/* Portrait controls fill the right edge during point transitions. Use the
+   clear two-thumb middle gap instead of overlaying the shot buttons. */
+body.mobile-ui:not(.mobile-landscape) .energy-drink-panel{left:calc(50% - 42px);right:auto;top:auto;bottom:82px;width:72px;padding:3px}
+@media(max-width:360px) and (orientation:portrait){
+ body.mobile-ui:not(.mobile-landscape) .energy-drink-panel{left:calc(50% - 42px);width:52px;padding:3px}
+ body.mobile-ui:not(.mobile-landscape) #energyDrink span{white-space:normal;max-width:100%;font-size:8px}
+ body.mobile-ui:not(.mobile-landscape) #energyDrink strong{font-size:9px;overflow-wrap:anywhere}
+ body.mobile-ui:not(.mobile-landscape) #energyDrinkStatus{font-size:8px}
+}
+body.mobile-landscape .energy-drink-panel{top:60px;width:147px;flex-direction:row;align-items:center;gap:3px}
+body.mobile-landscape #energyDrink{flex:0 0 85px;width:85px;min-height:36px}
+body.mobile-landscape #energyDrinkStatus{flex:1;min-width:0;font-size:8px}
+@media(max-width:360px) and (orientation:portrait){body.mobile-ui:not(.mobile-landscape) #energyDrink strong{font-size:8px;letter-spacing:-.2px}}

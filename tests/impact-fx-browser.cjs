@@ -23,14 +23,14 @@ const server=http.createServer((req,res)=>{
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
-   window.fxStarts=[];window.cueStarts=[];window.contexts=0;window.createdOnGesture=[];window.resumes=[];window.loopStops=[];window.breathStops=[];const Native=window.AudioContext||window.webkitAudioContext;
+   window.fxStarts=[];window.cueStarts=[];window.contexts=0;window.createdOnGesture=[];window.resumes=[];window.loopStops=[];window.breathStops=[];window.boosterStops=[];const Native=window.AudioContext||window.webkitAudioContext;
    if(!Native)return;
    const origBuffer=Native.prototype.createBufferSource,origOsc=Native.prototype.createOscillator,origGain=Native.prototype.createGain,origResume=Native.prototype.resume;
    Native.prototype.resume=function(){resumes.push({active:navigator.userActivation.isActive,state:this.state});return origResume.call(this)};
    Native.prototype.createGain=function(){const g=origGain.call(this),set=g.gain.setValueAtTime.bind(g.gain);g.gain.setValueAtTime=(v,t)=>{g.scheduledGain=v;return set(v,t)};return g;};
    Native.prototype.createBufferSource=function(){const o=origBuffer.call(this),start=o.start.bind(o),stop=o.stop.bind(o),ctx=this;let filter=null,gainValue=null;
     const connect=o.connect.bind(o);o.connect=function(node){filter=node;const next=node.connect.bind(node);node.connect=function(g){gainValue=g;return next(g)};return connect(node);};
-    o.start=function(...args){const data=o.buffer.getChannelData(0),peak=data.reduce((m,v)=>Math.max(m,Math.abs(v)),0);fxStarts.push({state:ctx.state,duration:o.buffer.duration,peak,filter:filter?.type,gain:gainValue?.scheduledGain,samples:data.length,loop:o.loop});return start(...args);};o.stop=function(...args){if(o.loop)loopStops.push(ctx.currentTime);if(o.buffer.duration>.7&&o.buffer.duration<1)breathStops.push({at:ctx.currentTime,when:args[0]});return stop(...args);};return o;};
+    o.start=function(...args){const data=o.buffer.getChannelData(0),peak=data.reduce((m,v)=>Math.max(m,Math.abs(v)),0);fxStarts.push({state:ctx.state,duration:o.buffer.duration,peak,filter:filter?.type,gain:gainValue?.scheduledGain,samples:data.length,loop:o.loop});return start(...args);};o.stop=function(...args){if(o.loop)loopStops.push(ctx.currentTime);if(o.buffer.duration>.7&&o.buffer.duration<1)breathStops.push({at:ctx.currentTime,when:args[0]});if(o.buffer.duration>.63&&o.buffer.duration<.65)boosterStops.push({at:ctx.currentTime,when:args[0]});return stop(...args);};return o;};
    Native.prototype.createOscillator=function(){const o=origOsc.call(this),start=o.start.bind(o);o.start=function(...args){cueStarts.push(true);return start(...args);};return o;};
    const Wrapped=function(...args){contexts++;createdOnGesture.push(navigator.userActivation.isActive);return new Native(...args);};Wrapped.prototype=Native.prototype;window.AudioContext=Wrapped;
   });
@@ -110,6 +110,17 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});await breath();assert.equal((await breaths()).length,3);
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));Arena.openMenu();});await settings();await pref('cueSound','off');await home();await start();await breath();assert.equal((await breaths()).length,3);
   console.log('NATIVE BREATH FX PASS',JSON.stringify(await breaths()));
+  const booster=(side=0,stale=false)=>page.evaluate(({side,stale})=>fxFixture.emit('booster',{slot:side,side,matchId:stale?'stale':fxFixture.getStats().matchId}),{side,stale});
+  const boostRows=()=>page.evaluate(()=>fxStarts.filter(x=>x.duration>.63&&x.duration<.65));
+  await booster();assert.equal((await boostRows()).length,0); // muted
+  await page.evaluate(()=>Arena.openMenu());await settings();await pref('cueSound','on');await pref('cueVolume',100);await home();await start();await booster();await booster(1);
+  await page.waitForFunction(()=>fxStarts.filter(x=>x.duration>.63&&x.duration<.65).length===2);
+  const boost=await boostRows();assert.ok(boost.every(x=>x.state==='running'&&x.peak>.1&&x.peak<=.9&&x.filter==='lowpass'));assert.equal(boost[0].gain,.21);assert.ok(Math.abs(boost[1].gain-.21*.72)<1e-8);
+  await booster(0,true);assert.equal((await boostRows()).length,2);const beforeStop=await page.evaluate(()=>boosterStops.length);
+  await page.evaluate(()=>fxFixture.setPaused(true));assert.ok(await page.evaluate(n=>boosterStops.length>=n+2,beforeStop));await booster();assert.equal((await boostRows()).length,2);
+  await page.evaluate(()=>fxFixture.setPaused(false));await page.evaluate(()=>Arena.openMenu());await settings();await pref('cueVolume',25);await home();await start();await booster();assert.equal((await boostRows()).length,3);assert.ok(Math.abs((await boostRows())[2].gain-.21*.25)<1e-8);
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});await booster();assert.equal((await boostRows()).length,3);
+  console.log('NATIVE BOOSTER FX PASS',JSON.stringify(await boostRows()));
   assert.deepEqual(errors,[]);console.log('NATIVE WEB AUDIO CONTRACT PASS',JSON.stringify({effects:r,levels}),'Gesture-only unlock, 25% volume, pause/background loop stop, invalid/stale/menu/mute/zero-volume guards.');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});

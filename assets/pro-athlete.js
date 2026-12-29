@@ -2,20 +2,21 @@
  * original badminton-specific world-space contact/pose choreography.
  * Renderer only: the established game engine remains authoritative. */
 import * as THREE from '../three.module.min.js';
-import {makeArenaMaterial} from './athlete-materials.js?v=66';
+import {makeArenaMaterial} from './athlete-materials.js?v=67';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {clone} from './vendor/SkeletonUtils.js';
-import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=66';
-import {solveVisualContactChain,anatomicalGripChain} from './contact-chain.js?v=66';
-import {racketFaceOrientation,refineContactFaceChain,continuousGripChain} from './racket-face.js?v=66';
-import {installNativeHandMorphs,setNativeHandShape,sampleGripProfile,chooseNativeGripRoll,freeHandOrientation} from './hand-biomechanics.js?v=66';
-import {freeArmSupport} from './off-arm-kinetics.js?v=66';
-import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=66';
-import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=66';
-import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms,sampleNeutralCarriage} from './body-balance.js?v=66';
-import {sampleFatiguePosture} from './fatigue-posture.js?v=66';
-import {sampleGaitDynamics,sampleCourtTravel,easeSupportDynamics} from './gait-dynamics.js?v=66';
-import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance,sampleJumpLandingBlend,sampleServiceLoad} from './badminton-kinetics.js?v=66';
+import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=67';
+import {solveVisualContactChain,anatomicalGripChain} from './contact-chain.js?v=67';
+import {racketFaceOrientation,refineContactFaceChain,continuousGripChain} from './racket-face.js?v=67';
+import {installNativeHandMorphs,setNativeHandShape,sampleGripProfile,chooseNativeGripRoll,freeHandOrientation} from './hand-biomechanics.js?v=67';
+import {freeArmSupport} from './off-arm-kinetics.js?v=67';
+import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=67';
+import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=67';
+import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms,sampleNeutralCarriage} from './body-balance.js?v=67';
+import {sampleRecoveryAnimation,recoveryHandTarget,recoveryPropOrientation,updateRecoveryProps} from './recovery-animation.js?v=67';
+import {sampleFatiguePosture} from './fatigue-posture.js?v=67';
+import {sampleGaitDynamics,sampleCourtTravel,easeSupportDynamics} from './gait-dynamics.js?v=67';
+import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance,sampleJumpLandingBlend,sampleServiceLoad} from './badminton-kinetics.js?v=67';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Query-only impact instrumentation. No normal-play allocations or solver changes.
 const CONTACT_QA=typeof location!=='undefined'&&new URLSearchParams(location.search).has('contactqa');
@@ -25,7 +26,7 @@ const service={hand:[.25,.76,.055],tip:[.16,1.08,-.42],off:[-.10,1.25,-.29],twis
 const supportedStrokes=new Set(badmintonStrokeNames);
 export async function loadProAthlete(){
  const read=async path=>{const r=await fetch(new URL(path,import.meta.url));if(!r.ok)throw Error('Sports motion unavailable');return r.json();};
- const [template,footwork,overhead,racketAsset]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb?v=66',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null),new GLTFLoader().loadAsync(new URL('./grab3d-racket/racket.glb?v=66',import.meta.url).href).catch(()=>null)]);template.racketAsset=racketAsset?.scene??null;template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
+ const [template,footwork,overhead,racketAsset]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb?v=67',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null),new GLTFLoader().loadAsync(new URL('./grab3d-racket/racket.glb?v=67',import.meta.url).href).catch(()=>null)]);template.racketAsset=racketAsset?.scene??null;template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
 }
 function rootless(clip,hips){const q=clip.clone();for(const track of q.tracks){if(track.name==='Hips.position'){for(let i=0;i<track.values.length;i+=3){track.values[i]=hips.x;track.values[i+2]=hips.z;}}}return q;}
 // v2 athlete uses actual independently skinned kit, skin and hair materials.
@@ -79,8 +80,8 @@ function recolor(mat,color,number){if(mat.name?.startsWith('Arena')||['Eye','Eye
  `);};mat.customProgramCacheKey=()=> 'arena-court-kit-v5';return {mat,tint,appearance};}
 export function makeProAthlete(template,actor,color,scale=.98,number='07'){
  const group=new THREE.Group();group.name='ArenaProAthlete';actor.root.add(group);group.rotation.y=Math.PI;group.scale.setScalar(scale);
- const rig=clone(template.scene);group.add(rig);const bones={},tints=[],appearanceTints=[];
- rig.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isSkinnedMesh){o.frustumCulled=false;const kit=recolor(o.material,color,number);o.material=kit.mat;tints.push(kit.tint);appearanceTints.push(kit.appearance);
+ const rig=clone(template.scene);group.add(rig);const bones={},tints=[],appearanceTints=[];let recoveryFemale=false;
+ rig.traverse(o=>{if(o.isBone)bones[o.name]=o;if(o.isSkinnedMesh){if(o.material?.name==='ArenaGrabBody')recoveryFemale=true;o.frustumCulled=false;const kit=recolor(o.material,color,number);o.material=kit.mat;tints.push(kit.tint);appearanceTints.push(kit.appearance);
  o.castShadow=false;o.receiveShadow=false;}});
  if(tags.some(n=>!bones[n]))throw Error('Complete athlete rig required');
  const handMorph=installNativeHandMorphs(rig);
@@ -94,7 +95,7 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07'){
  for(const name of ['idle-subtle','walk','jog','sprint']){const c=template.animations.find(a=>a.name===name);if(c){const tracks={};for(const track of c.tracks){const m=/^(.*)\.quaternion$/.exec(track.name);if(m&&bones[m[1]])tracks[m[1]]=track.createInterpolant();}motions[name]={duration:c.duration,tracks};}}
  const racket=actor.racket.clone(true);racket.name='ProRacket';racket.scale.setScalar(.86);const hand=racket.getObjectByName('ProxyGrip');if(hand)racket.remove(hand);const source=template.racketAsset??actor.racketAsset;if(source){actor.racketAsset=source;for(const child of [...racket.children])racket.remove(child);const mesh=source.clone(true);mesh.name='Grab3DRacketVisual';mesh.traverse(o=>{if(o.isMesh&&o.material.name==='Grab3DFrame'){if(!actor.grab3dFrame){actor.grab3dFrame=o.material.clone();actor.grab3dFrame.map=null;actor.grab3dFrame.color.copy(actor.racketMaterial.color);}o.material=actor.grab3dFrame;}});racket.add(mesh);}actor.root.add(racket);
  actor.body.visible=false; // hide the old procedural body, keep its physics/canonical transforms.
- return {group,rig,bones,rest,soleProbe,handMorph,motions,sportsMotion:template.sportsMotion,locomotionPhase:0,gaitPhase:0,gaitName:'ready',gaitSample:null,baseRotations:{},racket,scale,tints,appearanceTints,pose:null,lastStroke:'ready'};
+ return {group,rig,bones,rest,soleProbe,handMorph,recoveryFemale,motions,sportsMotion:template.sportsMotion,locomotionPhase:0,gaitPhase:0,gaitName:'ready',gaitSample:null,baseRotations:{},racket,scale,tints,appearanceTints,pose:null,lastStroke:'ready'};
 }
 const world=(o)=>o.getWorldPosition(V());
 function aimBone(bone,child,end){const a=world(bone),old=world(child).sub(a).normalize(),dir=end.clone().sub(a).normalize();if(old.lengthSq()<.5||dir.lengthSq()<.5)return;const desired=Q().setFromUnitVectors(old,dir).multiply(bone.getWorldQuaternion(Q()));bone.quaternion.copy(bone.parent.getWorldQuaternion(Q()).invert().multiply(desired));bone.updateMatrixWorld(true);}
@@ -210,16 +211,17 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const localX=balance.localSide,localForward=balance.localForward;
  const supportActive=!newImpact&&actor.swing<=0&&!info.serving&&!reach&&!actor.splitVisual&&!(actor.motion?.jump>0),rawDynamics=sampleGaitDynamics(actor.footTargets,{speed,localForward,localSide:localX,preparing,active:supportActive}),dynamics=easeSupportDynamics(viz.supportDynamics,rawDynamics,dt,supportActive&&preparing<.75);viz.supportDynamics=dynamics;
  const travel=sampleCourtTravel(viz.travelState,{dt,speed,localForward,localSide:localX,preparing,active:!newImpact&&actor.swing<=0&&!info.serving&&!reach&&!(actor.motion?.jump>0),split:actor.splitVisual?actor.motion?.split||0:0,feet:actor.footTargets,accelForward:balance.accelForward,accelSide:balance.accelSide});viz.travelState=travel;
- const fatigue=sampleFatiguePosture(viz.fatigueState,{fatigue:actor.motion?.fatigue,exhausted:actor.motion?.exhausted,breathPhase:actor.motion?.breathPhase,dt,speed,preparing,active:!newImpact&&actor.swing<=0&&!info.serving&&!reach&&!actor.splitVisual&&!(actor.motion?.jump>0)&&['ready','flight','point','interval','nextgame'].includes(info.phase)});viz.fatigueState=fatigue.state;
+ const recovery=actor.swing<=0&&!info.serving&&!reach?sampleRecoveryAnimation(info.recovery??actor.motion?.recovery):null;
+ const fatigue=sampleFatiguePosture(viz.fatigueState,{fatigue:actor.motion?.fatigue,exhausted:actor.motion?.exhausted,breathPhase:actor.motion?.breathPhase,dt,speed,preparing,active:!recovery&&!newImpact&&actor.swing<=0&&!info.serving&&!reach&&!actor.splitVisual&&!(actor.motion?.jump>0)&&['ready','flight','point','interval','nextgame'].includes(info.phase)});viz.fatigueState=fatigue.state;
  const highPreview=['clear','smash','jumpSmash','backhandSmash','drop','backhandDrop','rearBackhandDrop','rearBackhandSmash','rearBackhand'].includes(info.plannedContact?visualStrokeType(info.preview,info.plannedContact.y,info.plannedContact.z):info.preview)||info.preview==='forehand'&&viz.visualStroke==='clear',overheadContact=actor.swing>0&&(actor.contactPos?.y>1.75||highPreview);
  const jumpRemaining=actor.motion?.jump||0;if(jumpRemaining>0)viz.jumpLandingSeen=true;else if(actor.swing<=0)viz.jumpLandingSeen=false;
  const landing=sampleJumpLandingBlend(jumpRemaining,viz.jumpLandingSeen,actor.stroke==='jumpSmash'&&actor.swing>0&&!newImpact&&actor.swingAge>.10),baseExtension=overheadContact?.055:info.serving?-.025:-.070+(actor.swing<=0&&highPreview?.125*overheadPreparationRise(info.remaining):0),extension=baseExtension+(-.070-baseExtension)*landing;
  const service=sampleServiceLoad(viz.serviceLoad,{serving:!!info.serving,following:actor.swing>0&&actor.swingMode==='contact'&&['shortServe','flickServe'].includes(actor.stroke)&&actor.swingAge<.13,dt});viz.serviceLoad=service.load;
  const gaitLift=!newImpact&&actor.swing<=0&&gait?clamp(gait[12]*.42,-.031,.032):0,heightLift=actor.swing<=0&&!reach?balance.heightLift:0;
  bones.Hips.position.set(rest.Hips.position.x-(balance.pelvisSide+dynamics.side+travel.side+service.side)*(1-rw),Math.max(.54,actor.body.position.y+extension+gaitLift+heightLift+dynamics.height+travel.height+fatigue.hipHeight)/viz.scale,rest.Hips.position.z+(balance.pelvisForward+travel.forward+service.forward)*(1-rw));
- bones.Hips.quaternion.copy(rest.Hips.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.hipPitch+travel.hipPitch+fatigue.hipPitch+(actor.swing<=0&&gait?clamp(gait[14]*.12,-.045,.045):0),reachPitch*.76),turn(-pose.twist*hipTwist*weight-pose.hipLead+(actor.swing<=0&&gait?clamp(gait[13]*.32,-.16,.16):0)+dynamics.hipYaw+travel.hipYaw,0),turn(balance.hipRoll+dynamics.hipRoll+travel.hipRoll,0))));
- bones.Spine.quaternion.copy(rest.Spine.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.spinePitch+fatigue.spinePitch,reachPitch*.16),turn(-pose.twist*spineTwist*weight+pose.hipLead*.30,0),turn(balance.spineRoll,0))));
- bones.Chest.quaternion.copy(rest.Chest.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.chestPitch+travel.chestPitch+fatigue.chestPitch,reachPitch*.08),turn(-pose.twist*chestTwist*weight+pose.hipLead*.70+dynamics.chestYaw+travel.chestYaw,0),turn(balance.chestRoll+dynamics.chestRoll+travel.chestRoll,0))));
+ bones.Hips.quaternion.copy(rest.Hips.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.hipPitch+travel.hipPitch+fatigue.hipPitch+(recovery?.hipPitch??0)+(actor.swing<=0&&gait?clamp(gait[14]*.12,-.045,.045):0),reachPitch*.76),turn(-pose.twist*hipTwist*weight-pose.hipLead+(actor.swing<=0&&gait?clamp(gait[13]*.32,-.16,.16):0)+dynamics.hipYaw+travel.hipYaw,0),turn(balance.hipRoll+dynamics.hipRoll+travel.hipRoll,0))));
+ bones.Spine.quaternion.copy(rest.Spine.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.spinePitch+fatigue.spinePitch+(recovery?.spinePitch??0),reachPitch*.16),turn(-pose.twist*spineTwist*weight+pose.hipLead*.30,0),turn(balance.spineRoll,0))));
+ bones.Chest.quaternion.copy(rest.Chest.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.chestPitch+travel.chestPitch+fatigue.chestPitch+(recovery?.chestPitch??0),reachPitch*.08),turn(-pose.twist*chestTwist*weight+pose.hipLead*.70+dynamics.chestYaw+travel.chestYaw,0),turn(balance.chestRoll+dynamics.chestRoll+travel.chestRoll,0))));
  bones.Neck.quaternion.copy(rest.Neck.rotation);bones.Head.quaternion.copy(rest.Head.rotation);
  if(newImpact)viz.contactTorso=null;
  else if(viz.contactTorso&&actor.swing>0&&actor.swingMode==='contact') {
@@ -320,7 +322,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const chestQ=bones.Chest.getWorldQuaternion(Q()),neck=world(bones.Neck),gazeTarget=info.phase&&info.phase!=='ready'&&info.phase!=='flight'?null:info.shuttle,gazeDir=(gazeTarget?gazeTarget.clone().sub(neck):forward.clone()).applyQuaternion(chestQ.invert());
  const gaze=chestGazeAngles(gazeDir.x,gazeDir.y,gazeDir.z,viz.gazeState,dt);viz.gazeState=gaze;
  bones.Neck.quaternion.copy(rest.Neck.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(gaze.pitch*.42+fatigue.neckPitch,-.055),turn(gaze.yaw*.45,0),0)));
- bones.Head.quaternion.copy(rest.Head.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(gaze.pitch*.58+fatigue.headPitch,-.12),turn(gaze.yaw*.55,0),0)));
+ bones.Head.quaternion.copy(rest.Head.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(gaze.pitch*.58+fatigue.headPitch+(recovery?.headTilt??0),-.12),turn(gaze.yaw*.55,0),0)));
  actor.root.updateMatrixWorld(true);
  // Use authoritative visual foot-lock targets, with anatomical geared legs.
  for(const [i,side] of ['Left','Right'].entries()){const lock=actor.footTargets?.[i];let foot=lock?V(lock.position.x,lock.position.y,lock.position.z):actor.legs[i].foot.getWorldPosition(V());
@@ -366,7 +368,8 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const offSupport=pinchPoint?null:freeArmSupport({shoulder:shoulderLeft,otherShoulder:world(bones.RightUpperArm),authored:off,right,forward,upper:rest.LeftLowerArm.position.length()*viz.scale,lower:rest.LeftHand.position.length()*viz.scale,uncommitted:freeMove&&!(actor.motion?.jump>0),speed,gaitOffset:gaitArms.off,stroke:viz.visualStroke,reach:reach?.sample.name??null,swinging:actor.swing>0,remaining:info.remaining});
  if(offSupport)off=offSupport.target;
  if(fatigue.gain>0)off.add(V(0,fatigue.offDrop,0)).addScaledVector(forward,-fatigue.offBack);
- const offHigh=clamp((off.y-shoulderLeft.y+.08)/.38,0,1),offWrist=armTo(viz,'Left',off,offSupport?.hint??right.clone().multiplyScalar(-(.26+.46*offHigh)).add(V(0,-.95+offHigh*1.14,0)));
+ const recoveryHand=recovery?recoveryHandTarget(recovery,{head:bones.Head,shoulder:shoulderLeft,normal:off,forward,right,female:viz.recoveryFemale}):null;if(recoveryHand)off=recoveryHand.target;
+ const offHigh=clamp((off.y-shoulderLeft.y+.08)/.38,0,1),offWrist=armTo(viz,'Left',off,recovery?right.clone().multiplyScalar(-.75).add(V(0,-.45,0)).addScaledVector(forward,-.10):offSupport?.hint??right.clone().multiplyScalar(-(.26+.46*offHigh)).add(V(0,-.95+offHigh*1.14,0)));
  if(pinchPoint){
   const hand=bones.LeftHand,old=hand.getWorldQuaternion(Q()),current=gripPinch.clone().applyQuaternion(old).normalize(),goal=pinchPoint.clone().sub(offWrist).normalize();
   const rotation=Q().setFromUnitVectors(current,goal).multiply(old);
@@ -376,11 +379,11 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
   const armPlane=arm.clone().addScaledVector(goal,-arm.dot(goal)),palmPlane=palm.clone().addScaledVector(goal,-palm.dot(goal));
   if(armPlane.lengthSq()>.001&&palmPlane.lengthSq()>.001){armPlane.normalize();palmPlane.normalize();const delta=Math.atan2(goal.dot(palmPlane.clone().cross(armPlane)),palmPlane.dot(armPlane));rotation.premultiply(Q().setFromAxisAngle(goal,delta));}
   hand.quaternion.copy(hand.parent.getWorldQuaternion(Q()).invert().multiply(rotation));hand.updateMatrixWorld(true);viz.freeHandQ=null;
- }else{const hand=bones.LeftHand,arm=offWrist.clone().sub(world(bones.LeftLowerArm)).normalize(),rotation=freeHandOrientation(hand.getWorldQuaternion(Q()),arm,right,forward,offHigh,viz.freeHandQ,dt);viz.freeHandQ=rotation.clone();hand.quaternion.copy(hand.parent.getWorldQuaternion(Q()).invert().multiply(rotation));hand.updateMatrixWorld(true);}
+ }else{const hand=bones.LeftHand,arm=offWrist.clone().sub(world(bones.LeftLowerArm)).normalize(),baseRotation=freeHandOrientation(hand.getWorldQuaternion(Q()),arm,right,forward,offHigh,viz.freeHandQ,dt),rotation=recoveryHand?recoveryPropOrientation(baseRotation,offWrist,arm,recovery,recoveryHand):baseRotation;viz.freeHandQ=rotation.clone();hand.quaternion.copy(hand.parent.getWorldQuaternion(Q()).invert().multiply(rotation));hand.updateMatrixWorld(true);}
 
 
- let tip=local(pose.tip.map((v,i)=>v+gaitArms.tip[i]+neutralCarriage.tip[i]+(i===1?fatigue.racketDrop:i===2?fatigue.racketBack:0))),wrist;if(reach)tip.lerp(reach.point(reach.sample.tip),rw);
- const desiredHand=local(pose.hand.map((v,i)=>v+gaitArms.hand[i]+neutralCarriage.hand[i]+(i===1?fatigue.racketDrop:i===2?fatigue.racketBack:0)));if(reach)desiredHand.lerp(reach.point(reach.sample.hand),rw);const shoulder=world(bones.RightUpperArm),high=clamp((desiredHand.y-shoulder.y+.07)/.38,0,1);
+ let tip=local(pose.tip.map((v,i)=>v+gaitArms.tip[i]+neutralCarriage.tip[i]+(i===1?fatigue.racketDrop+(recovery?.racketDrop??0):i===2?fatigue.racketBack+(recovery?.racketBack??0):0))),wrist;if(reach)tip.lerp(reach.point(reach.sample.tip),rw);
+ const desiredHand=local(pose.hand.map((v,i)=>v+gaitArms.hand[i]+neutralCarriage.hand[i]+(i===1?fatigue.racketDrop+(recovery?.racketDrop??0):i===2?fatigue.racketBack+(recovery?.racketBack??0):0)));if(reach)desiredHand.lerp(reach.point(reach.sample.hand),rw);const shoulder=world(bones.RightUpperArm),high=clamp((desiredHand.y-shoulder.y+.07)/.38,0,1);
  const anatomicalHint=right.clone().multiplyScalar(.30+.50*high).add(V(0,-.95+high*1.20,0));
  const strokeHint=right.clone().multiplyScalar(pose.elbow[0]).add(V(0,pose.elbow[1],0)).addScaledVector(forward,-pose.elbow[2]);
  const hint=anatomicalHint.lerp(strokeHint,(actor.swing>0||!!info.preview)?.64:.22);if(reach)hint.lerp(reach.right.clone().multiplyScalar(.52).addScaledVector(reach.forward,.14).add(V(0,-.52,0)),rw);
@@ -424,7 +427,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  // rotates the wrist mesh; the bone origin and tip chain remain untouched.
  const gripProfile=sampleGripProfile(viz.visualStroke,{remaining:info.preview?info.remaining:null,swingAge:actor.swingAge,swinging:actor.swing>0,impact:newImpact,holding:!!holding}),grip=chooseNativeGripRoll(q,forearm,gripProfile,viz.gripRoll||0,dt);viz.gripRoll=grip.roll;
  const rightHand=bones.RightHand;rightHand.quaternion.copy(rightHand.parent.getWorldQuaternion(Q()).invert().multiply(grip.q));rightHand.updateMatrixWorld(true);
- const squeeze=newImpact?gripProfile.pressure:(viz.gripPressure??gripProfile.pressure)+(gripProfile.pressure-(viz.gripPressure??gripProfile.pressure))*(1-Math.exp(-Math.max(dt,.016)*24)),pinching=!!holding||['shortServe','flickServe'].includes(actor.stroke)&&actor.swing>0&&actor.swingAge<.035,leftRelax=pinching?0:(viz.leftRelax??1)+(1-(viz.leftRelax??1))*(1-Math.exp(-Math.max(dt,.016)*12));viz.gripPressure=squeeze;viz.leftRelax=leftRelax;setNativeHandShape(viz.handMorph,squeeze,leftRelax);
+ const squeeze=newImpact?gripProfile.pressure:(viz.gripPressure??gripProfile.pressure)+(gripProfile.pressure-(viz.gripPressure??gripProfile.pressure))*(1-Math.exp(-Math.max(dt,.016)*24)),pinching=!!holding||['shortServe','flickServe'].includes(actor.stroke)&&actor.swing>0&&actor.swingAge<.035,leftRelax=pinching?0:(viz.leftRelax??1)+(1-(viz.leftRelax??1))*(1-Math.exp(-Math.max(dt,.016)*12));viz.gripPressure=squeeze;viz.leftRelax=recovery?recovery.leftRelax:leftRelax;setNativeHandShape(viz.handMorph,squeeze,viz.leftRelax);updateRecoveryProps(viz,recovery,recoveryHand);
  if(impactQA)impactQA.nativeGrip={roll:grip.roll,wristBend:grip.wristBend,pressure:squeeze,leftRelax};
  if(newImpact){const tip=viz.racket.localToWorld(V(0,.63,0));viz.impact={seq:(viz.impactSequence=(viz.impactSequence||0)+1),age:actor.swingAge,error:tip.distanceTo(actor.contactPos),target:actor.contactPos.toArray(),racket:tip.toArray(),shoulder:world(bones.RightUpperArm).toArray(),feet:[world(bones.LeftFoot).toArray(),world(bones.RightFoot).toArray()],stroke:actor.stroke,visualStroke:viz.contactStrokeType??actor.stroke,overheadSource:isForehandOverhead(viz.contactStrokeType??actor.stroke)&&viz.overheadClip?viz.overheadSource:null};
   if(impactQA){const solvedTip=V(...impactQA.chain.solved[3]),actualWrist=world(bones.RightHand);Object.assign(impactQA,{visibleTip:tip.toArray(),visibleWrist:actualWrist.toArray(),tipMappingError:tip.distanceTo(solvedTip),visibleRacketLength:tip.distanceTo(actualWrist),visibleError:viz.impact.error});viz.impact.diagnostics=impactQA;(viz.contactQARows??=[]).push(viz.impact);if(viz.contactQARows.length>512)viz.contactQARows.shift();}
