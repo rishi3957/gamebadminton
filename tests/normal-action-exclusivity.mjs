@@ -106,3 +106,46 @@ for(const [name,stroke] of [['lunge','lungeNet'],['dive','diveNet']]){
  assert(returned,'legal doubles '+stroke+' actual return');
 }
 console.log('LOCAL DOUBLES LEGAL REACH PASS');
+
+// Local normal movement must not lose a fixed tick when the rival or AI
+// partner launches a real return. The new flight still begins at t=0.
+// This uses the actual seeded match, keyboard handlers and engine update.
+for(const mode of ['singles','doubles'])for(const seed of [5,42,321]){
+ A.startMatch({mode,target:21,difficulty:1,footwork:'manual',seed});m.hit('clear');
+ let tested=false;
+ for(let tick=0;tick<240;tick++){
+  if(tick===70)document.emit('keydown',{key:'a',repeat:false,preventDefault(){}});
+  const before=A.getSnapshot(),old=m.liveFlight();
+  m.update(dt);
+  const after=A.getSnapshot(),next=m.liveFlight();
+  if(old&&next&&old!==next&&old.from===0&&next.from===1&&!next.serve){
+   assert(m.state().moveKeys.includes('left'),'direction held on actual AI return tick');
+   const a=actor(before),b=actor(after),dist=Math.hypot(b.x-a.x,b.z-a.z);
+   assert(Math.abs(a.x)<2.5&&Math.hypot(a.vx,a.vz)>1,'moving in court interior before return');
+   assert(dist>.085&&dist<=5.6*dt+1e-9,'held direction not discarded or double-counted at AI contact');
+   assert(b.x<a.x&&Math.abs(Math.hypot(b.vx,b.vz)-dist/dt)<1e-8,'velocity matches one physical step');
+   assert(next.t===0&&after.phase==='flight'&&JSON.stringify(after.points)===JSON.stringify(before.points),'new flight remains at launch timestamp without phantom point');
+   assert(Math.abs(after.stamina-(Math.min(100,before.stamina+dt*2)-dt*3))<1e-8,'one normal movement stamina debit');
+   if(next.receiver===m.players[0]&&m.legalLanding(next))assert(after.marker.state!=='other'&&after.marker.state!=='hidden','new incoming cue refreshed');
+   console.log('LOCAL AI RETURN MOVEMENT',JSON.stringify({mode,seed,tick:after.tick,dist,speed:Math.hypot(b.vx,b.vz),marker:after.marker.state}));tested=true;break;
+  }
+ }
+ document.emit('keyup',{key:'a',preventDefault(){}});
+ assert(tested,'real AI return reached with held movement');
+}
+// Without a held direction, the existing transition remains unchanged.
+for(const mode of ['singles','doubles'])for(const footwork of ['manual','assist']){
+ A.startMatch({mode,target:21,difficulty:1,footwork,seed:5});m.hit('clear');
+ let tested=false;
+ for(let tick=0;tick<240;tick++){
+  const before=A.getSnapshot(),old=m.liveFlight();m.update(dt);
+  const after=A.getSnapshot(),next=m.liveFlight();
+  if(old&&next&&old!==next&&old.from===0&&next.from===1&&!next.serve){
+   assert(m.state().moveKeys.length===0,'no held direction');
+   assert(Math.hypot(actor(after).x-actor(before).x,actor(after).z-actor(before).z)<1e-9,'idle/assist transition not given extra movement');
+   assert(next.t===0,'new flight not advanced early');tested=true;break;
+  }
+ }
+ assert(tested,'idle/assist AI return reached');
+}
+console.log('LOCAL AI RETURN MOVEMENT CONTINUITY PASS');
