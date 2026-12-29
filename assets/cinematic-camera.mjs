@@ -10,20 +10,6 @@ export function cameraRetreat(points,{fov,aspect,safeX=.78,safeY=.78,near=.25}={
  }
  return d;
 }
-export function easeRetreat(old,required,dt,snap=false){
- const goal=Math.max(0,Number.isFinite(required)?required:0),before=Math.max(0,Number.isFinite(old)?old:0);
- return snap?goal:Math.max(goal,before*Math.exp(-4.5*clamp(dt||0,0,.2)));
-}
-export function highClearFov({height=0,lookAheadHeight=0,enabled=true}={}){
- if(!enabled)return 0;
- const h=clamp((Math.max(height,lookAheadHeight)-2.8)/2.6,0,1);
- return 3.8*h*h*(3-2*h);
-}
-export function heavySmashCue({shot,serve=false,side,speed=0,power=0,elapsed,enabled=true,reduced=false}={}){
- if(!enabled||reduced||serve||side!==0||shot!=='smash'||speed<220||power<.68||!Number.isFinite(elapsed)||elapsed<0||elapsed>=.16)return {zoom:1,pitch:0};
- const e=elapsed/.16,amp=clamp((speed-200)/100,0,.9),envelope=Math.sin(Math.PI*e);
- return {zoom:1+.025*amp*envelope,pitch:.0044*amp*envelope*Math.sin(2*Math.PI*e)};
-}
 export function winningOpportunity({points,side,target,isGameWon}={}){
  if(!Array.isArray(points)||points.length!==2||![0,1].includes(side)||typeof isGameWon!=='function')return false;
  const next=points.slice();next[side]++;
