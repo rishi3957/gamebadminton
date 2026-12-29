@@ -17,7 +17,7 @@
 .swipe-centre strong{font-size:9px;letter-spacing:.3px}.swipe-centre small{font-size:7px;color:#d3e5dc}
 .swipe-guide .selected{background:#bdf879;color:#163b22;text-shadow:none;box-shadow:0 0 0 2px #e3ffb3aa}
 .swipe-guide .selected b{color:#163b22}
-.swipe-selected{position:absolute;bottom:3px;left:4px;right:4px;text-align:center;font-size:11px;font-weight:900;color:#13281d;pointer-events:none;white-space:nowrap;text-shadow:none}
+.swipe-selected{position:absolute;bottom:3px;left:4px;right:4px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 3px;text-align:center;font-size:10px;line-height:1.1;font-weight:900;color:#13281d;pointer-events:none;white-space:normal;text-shadow:none}.swipe-selected[hidden]{display:none!important}.swipe-name{min-width:0;overflow-wrap:anywhere}.swipe-power{font-size:10px;white-space:nowrap}
 .swipe-selected:not(:empty){padding:4px;background:#befa68e8;border-radius:8px}
 #arena-swipe-pad.gesturing{border-color:#d7ffaf;box-shadow:0 0 0 2px #c9ff9c77}
 #arena-swipe-pad[data-serving=true] .swipe-centre strong{font-size:8px}
