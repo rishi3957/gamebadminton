@@ -21,6 +21,12 @@ Open http://localhost:8080. WebGL renders the 3D arena; a Canvas compatibility r
 - Four drills, local knockout tournament, virtual cosmetic shop, daily rewards, XP/history, recorded last-rally cinematic and tactical replay, and optional account-backed cloud save/restore.
 - Supabase guest multiplayer (heartbeat, bounded message queues, reconnect): private room codes, public casual matchmaking, singles and doubles. Browser-host authority is not suitable for competitive ranked results.
 
+## Free swipe controls (normal matches and practice)
+- Enable **Free swipe gestures** in Controls. Swipe anywhere on the unobstructed court; camera drag is disabled in this mode.
+- Up = clear/lift, fast down = smash when the shuttle is high enough, slow short down or up-right = controlled drop, right = drive, left = backhand, up-left = net/short touch. Low defensive contact uses a feasible return instead of a forced overhead smash.
+- Swipe angle controls lateral placement and distance controls power. The actual reachable shuttle height and side determine the low-arm, overhead, forehand/backhand or lift action; the preview is a prediction until real contact. A stationary hold does not turn a fast swipe into a soft drop.
+- Serve gestures and Buttons mode retain their established controls. Context-aware swipe routing is currently local to normal matches and practice, not an online protocol change.
+
 ## Verification and limits
 See [RELEASE-QA.md](RELEASE-QA.md), [INTEGRATION.md](INTEGRATION.md) and [MULTIPLAYER.md](MULTIPLAYER.md).
 BGL (Badminton GO) is a gameplay reference only; no proprietary source/assets are included. Exact animation, physics and graphics parity is not independently verified. Do not treat the beta as a fully verified production release.

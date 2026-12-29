@@ -1,3 +1,4 @@
+import {swipeSoftTouch} from './swipe-intent.mjs?v=63';
 /* Six distinct directional selections. Coordinates are CSS pixels, independent
    of render scale and device pixel ratio. Lower diagonals choose the nearer
    side/Smash; an actual swipe must cross the dead zone. */
@@ -61,27 +62,34 @@ export function installSwipeShotMode(actions){
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
  function paintMeter(power){const n=String(Math.round(power*100));meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';meter.querySelector('i').style.width=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
- const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;guide.textContent='SWIPE ANYWHERE · ↑ CLEAR / ↓ SMASH · ANGLE = AIM · LENGTH = POWER';stage.append(guide);
+ const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;guide.textContent='SWIPE ANYWHERE · ↑ CLEAR / ↓ SMASH / SOFT ↓ DROP · ANGLE = AIM';stage.append(guide);
  let mode='buttons';try{if(localStorage.getItem(STORE)==='swipe')mode='swipe'}catch{}
  let gesture=null,menuObserver=null;const courtTouches=new Set();
+ function hudRects(){
+  return [...doc.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,.court-chip,#chargeGauge,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label')].flatMap(el=>{
+   if(el.hidden)return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];const r=el.getBoundingClientRect();return r.width>0&&r.height>0?[r]:[];
+  });
+ }
  function blockedStart(e){
   if(e.target!==surface)return true;
   // Some informational HUD uses pointer-events:none. Do not turn a drag
   // starting on a visible HUD into a shot simply because the canvas got it.
-  const hud=doc.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,.court-chip,#chargeGauge,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label');
-  return [...hud].some(el=>{if(el.hidden)return false;const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
+  return hudRects().some(r=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom);
  }
  function positionFeedback(x,y){
-  const r=stage.getBoundingClientRect(),b=feedback.getBoundingClientRect(),w=b.width||120,h=b.height||26;
-  feedback.style.left=Math.max(5,Math.min(r.width-w-5,x-r.left-w/2))+'px';
-  feedback.style.top=Math.max(5,Math.min(r.height-h-5,y-r.top-h-20))+'px';
-  const mw=meter.offsetWidth||128,mh=meter.offsetHeight||34,mx=Math.max(5,Math.min(r.width-mw-5,x-r.left-mw/2)),ft=parseFloat(feedback.style.top)||5;
-  meter.style.left=mx+'px';meter.style.top=Math.max(5,Math.min(r.height-mh-5,ft>=mh+10?ft-mh-5:ft+h+5))+'px';
+  const r=stage.getBoundingClientRect(),b=feedback.getBoundingClientRect(),w=b.width||120,h=b.height||26,mw=meter.offsetWidth||128,mh=meter.offsetHeight||34;
+  const rects=hudRects(),total=h+mh+5,wide=Math.max(w,mw),px=x-r.left-wide/2,py=y-r.top-total-20;
+  const candidates=[[px,py],[px,y-r.top+18],[px,r.height*.35],[r.width*.5-wide/2,r.height*.36],[r.width*.5-wide/2,r.height*.50],[5,r.height*.28],[r.width-wide-5,r.height*.28]];
+  const overlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+  const opts=candidates.map(([a,b])=>{const left=clamp(a,5,Math.max(5,r.width-wide-5)),top=clamp(b,5,Math.max(5,r.height-total-5)),screen={left:left+r.left,right:left+r.left+wide,top:top+r.top,bottom:top+r.top+total};return {left,top,score:rects.reduce((sum,hud)=>sum+overlap(screen,hud),0)*1000+Math.hypot(left-px,top-py)};});
+  const best=opts.sort((a,b)=>a.score-b.score)[0];
+  feedback.style.left=(best.left+(wide-w)/2)+'px';feedback.style.top=(best.top+mh+5)+'px';
+  meter.style.left=(best.left+(wide-mw)/2)+'px';meter.style.top=best.top+'px';
  }
  function display(type){
   const label=feedback.querySelector('.swipe-name'),aimLabel=feedback.querySelector('.swipe-aim'),serving=actions.isServing();
   feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.hidden=!type;guide.hidden=mode!=='swipe'||!!type;
-  label.textContent=type?(serving?(type==='backhand'||type==='drop'||type==='net'?'SHORT SERVE':'FLICK SERVE'):actions.label(type)):'';
+  label.textContent=type?(serving?(type==='backhand'||type==='drop'||type==='net'?'SHORT SERVE':'FLICK SERVE'):actions.label(type,gesture)):'';
   if(!type){feedback.dataset.power='';feedback.dataset.aim='';aimLabel.textContent='';}
  }
  function cancel(resetTouches=true){
@@ -97,6 +105,8 @@ export function installSwipeShotMode(actions){
    g.paintPower=power=>{feedback.dataset.power=String(Math.round(power*100));paintMeter(power)};
    display(type);actions.select(type,g.started,g);
   }
+  // Refresh predicted technique as the shuttle descends or slow motion becomes evident.
+  if(!changed)display(type);
   g.paintPower(g.powerAt(now));
   const aim=g.state.serving?null:g.aim;feedback.dataset.aim=aim===null?'':String(aim);feedback.querySelector('.swipe-aim').textContent=aim===null?'':aim<-.01?'← LEFT':aim>.01?'RIGHT →':'↑ STRAIGHT';
  }
@@ -109,14 +119,22 @@ export function installSwipeShotMode(actions){
   const state=actions.begin();if(!state)return;
   if(e.cancelable)e.preventDefault();
   const width=stage.clientWidth||window.innerWidth,height=stage.clientHeight||window.innerHeight;
-  clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,deadZone:swipeDeadZone(width,height)};feedback.dataset.deadZone=String(gesture.deadZone);display(null);
+  clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,moves:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:swipeDeadZone(width,height)};feedback.dataset.deadZone=String(gesture.deadZone);display(null);
   try{surface.setPointerCapture(e.pointerId)}catch{}
+ }
+ function updateMotion(g,e,now){
+  const dx=e.clientX-g.x,dy=e.clientY-g.y;
+  g.distance=Math.hypot(dx,dy);g.aim=swipeLateralAim(dx,dy,g.deadZone);
+  if(Math.hypot(e.clientX-g.lastX,e.clientY-g.lastY)>=2){
+   g.firstMove??=now;g.lastMove=now;g.moves++;g.lastX=e.clientX;g.lastY=e.clientY;
+  }
+  g.soft=swipeSoftTouch({distance:g.distance,travelMs:(g.lastMove??now)-(g.firstMove??now),moves:g.moves,width:g.width,height:g.height});
  }
  function move(e){
   if(!gesture||gesture.id!==e.pointerId)return;
   if(e.cancelable)e.preventDefault();
   if(!actions.valid(gesture.state)){cancel();return}
-  const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y;g.distance=Math.hypot(dx,dy);g.aim=swipeLateralAim(dx,dy,g.deadZone);
+  const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y;updateMotion(g,e,gestureTime(e));
   const type=swipeDirection(dx,dy,g.deadZone,g.type);
   if(type){select(type,gestureTime(e));positionFeedback(e.clientX,e.clientY)}
   else if(g.type){actions.cancel(g);g.type=null;g.started=0;clearMeter();display(null)}
@@ -126,7 +144,7 @@ export function installSwipeShotMode(actions){
   if(e.cancelable)e.preventDefault();
   // Final displacement (not holding time) determines intensity. Returning
   // inside the dead zone or cancelling never strikes.
-  const current=gesture,now=gestureTime(e),dx=e.clientX-current.x,dy=e.clientY-current.y;current.distance=Math.hypot(dx,dy);current.aim=swipeLateralAim(dx,dy,current.deadZone);
+  const current=gesture,now=gestureTime(e),dx=e.clientX-current.x,dy=e.clientY-current.y;updateMotion(current,e,now);
   const type=swipeDirection(dx,dy,current.deadZone,current.type);
   if(type&&actions.valid(current.state)){select(type,now);current.releasedAt=now;const power=current.powerAt(now);current.paintPower(power);positionFeedback(e.clientX,e.clientY);gesture=null;actions.release(type,current.started,current,power);display(null);finishMeter()}
   else cancel();
@@ -149,7 +167,7 @@ export function installSwipeShotMode(actions){
  function addEntry(root){
   if(!root||root.querySelector('[data-arena-shot-input]'))return;
   const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref';
-  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="buttons">Buttons</option><option value="swipe">Free swipe gestures</option></select><small>Swipe anywhere on the free court: ↑ Clear · ↗ Drop · → Drive · ↓ Smash · ← Backhand · ↖ Net. Aim left or right by angling the swipe; a vertical swipe stays in the same court lane. Length controls power. Release to hit. Camera drag/zoom is locked in Swipe mode.</small>';
+  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="buttons">Buttons</option><option value="swipe">Free swipe gestures</option></select><small>Swipe anywhere on the free court: ↑ Clear · ↗ Drop · → Drive · ↓ fast Smash / slow short Drop · ← Backhand · ↖ Net. Aim left or right by angling the swipe; a vertical swipe stays in the same court lane. Length controls power. Contact height chooses overhead or low-arm technique. Release to hit. Camera drag/zoom is locked in Swipe mode.</small>';
   const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
  }
  function menus(){

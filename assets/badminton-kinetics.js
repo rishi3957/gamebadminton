@@ -103,7 +103,20 @@ const rearCarry=make([-.02,1.48,-.47],[.28,1.67,-.94],[-.47,.97,.25],.55,.16,-.8
 const rearFinish=make([.30,1.37,-.35],[.68,1.36,-.81],[-.44,1.04,.18],.08,.18,-.99,[.025,-.016,-.026],-.08,-.07,[.52,-.12,-.13]);
 const liftRight=make([.28,.88,-.04],[.44,.78,.50],[-.54,1.19,.19],.36,.29,-.42,[.035,-.041,.005],-.05,-.12,[.57,-.64,.22]);
 const liftLeft=make([-.25,.91,-.05],[-.42,.78,.49],[-.53,1.13,.20],-.32,.27,.52,[-.028,-.043,.007],.07,.10,[-.50,-.61,-.20]);
+// A gentle underarm drop uses a low, checked swing. Unlike a lift, the
+// wrist and racket finish in front just above contact, without a high arc.
 const variants={
+ forehandLowDrop:P(.34,liftRight,
+  make([.34,.88,-.24],[.56,.74,-.76],[-.53,1.16,.21],.18,.30,-.40,[.022,-.038,-.021],-.05,-.09,[.55,-.61,-.10]),
+  make([.35,1.00,-.41],[.43,1.24,-.94],[-.50,1.11,.20],.03,.25,.18,[.009,-.030,-.045],-.06,.01,[.51,-.49,-.15]),
+  make([.34,1.10,-.53],[.42,1.34,-1.06],[-.48,1.06,.15],-.02,.25,.29,[.003,-.023,-.04],-.01,.02,[.47,-.43,-.23]),
+  make([.29,1.12,-.41],[.35,1.36,-.94],[-.47,1.07,.08],-.04,.24,.23,[0,-.018,-.03],.02,.02,[.44,-.40,-.22])),
+ backhandLowDrop:P(.34,liftLeft,
+  make([-.32,.91,-.23],[-.52,.76,-.75],[-.54,1.10,.22],-.22,.29,.43,[-.023,-.038,-.021],.06,.09,[-.45,-.59,-.18]),
+  make([-.33,1.01,-.39],[-.42,1.24,-.92],[-.50,1.10,.21],-.04,.25,-.19,[-.009,-.029,-.045],.05,-.01,[-.38,-.49,-.18]),
+  make([-.29,1.10,-.51],[-.22,1.35,-1.04],[-.48,1.06,.15],.03,.25,-.28,[.003,-.022,-.039],.01,-.02,[-.28,-.42,-.25]),
+  make([-.20,1.11,-.42],[-.05,1.36,-.93],[-.46,1.07,.09],.05,.23,-.23,[.007,-.018,-.029],-.02,-.02,[-.17,-.37,-.24])),
+
  rearBackhand:P(.61,rearLoad,rearLag,rearImpact,rearCarry,rearFinish),
  rearBackhandSmash:P(.62,rearLoad,rearLag,
   make([-.31,1.73,-.29],[-.61,2.18,-.53],[-.51,1.02,.29],1.02,.12,-.59,[-.020,.032,-.042],.14,.05,[-.39,.37,-.18]),
@@ -128,6 +141,7 @@ export const visualStrokeVariants=Object.freeze(Object.keys(variants));
 export const badmintonStrokeNames=Object.freeze(Object.keys(profiles));
 export function visualStrokeType(type,height,depth){
  if(!Number.isFinite(height)||!Number.isFinite(depth))return type;
+ if(height<1.75&&['drop','backhandDrop'].includes(type))return type==='backhandDrop'?'backhandLowDrop':'forehandLowDrop';
  if(height<1.52&&['clear','forehand','backhand'].includes(type))return type==='backhand'?'backhandLift':'forehandLift';
  // The public forehand control sends a clear trajectory. At true high
  // mid/rear-court contact that same input needs an overhead clear action,

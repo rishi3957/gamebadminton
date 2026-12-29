@@ -1,7 +1,7 @@
 /* Original grip phases and native free-hand release. No changes to the
  * shuttle, exact racket-centre IK, eligibility or match state. */
 import * as THREE from '../three.module.min.js';
-import {nativeHandMorphs as DATA} from './native-hand-morphs.js?v=62';
+import {nativeHandMorphs as DATA} from './native-hand-morphs.js?v=63';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 const Y=V(0,1,0),PALM=V(.328765,.922665,.201501).normalize(),LEFT_PALM=V(-.010780,-.919853,.392115).normalize(),LEFT_NORMAL=V(-.12445735,-.38785428,-.91327945).normalize();
 export const GRIP_REST=Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(-.004664,-.941518,.33693),V(.356337,.313252,.880283),V(-.934346,.124166,.334036)));
@@ -13,7 +13,7 @@ export function setNativeHandShape(mesh,rightPressure=0,leftRelax=0){if(mesh?.mo
 // Moderate forehand V grip and thumb-side backhand grip are distinct, but
 // no handle is translated/slid through the palm. Pressure rises at release.
 export function sampleGripProfile(type,{remaining=null,swingAge=0,swinging=false,impact=false,holding=false}={}){
- const rear=type?.startsWith('rearBackhand')||type==='backhand'||type==='backhandLift',serve=type==='shortServe'||type==='flickServe',net=type==='net'||type==='lungeNet'||type==='diveNet',overhead=['clear','smash','jumpSmash','drop'].includes(type);
+ const rear=type?.startsWith('rearBackhand')||type==='backhand'||type==='backhandLift'||type==='backhandLowDrop',serve=type==='shortServe'||type==='flickServe',net=type==='net'||type==='lungeNet'||type==='diveNet'||type==='forehandLowDrop',overhead=['clear','smash','jumpSmash','drop'].includes(type);
  const prep=Number.isFinite(remaining)&&remaining<.32?smooth((.32-remaining)/.26):0,release=swinging?smooth(1-clamp(swingAge/.20,0,1)):0,phase=impact?1:Math.max(prep,release);
  const roll=rear?-.32-.10*phase:serve?-.29-.07*phase:net?-.19-.08*phase:overhead?.16-.12*phase:type==='drive'?.12:.045;
  const pressure=impact?.96:swinging?.28+.67*release:holding?.24+.36*prep:.18+.47*prep;

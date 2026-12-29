@@ -62,7 +62,7 @@ try{for(const [width,height,types,touch] of [[320,568,['forehand','drop'],true],
     await page.waitForFunction(()=>{const c=Arena.getTimingQA().current;return c&&c.delta>=-.12&&c.delta<=.06&&c.eligible},null,{timeout:10000,polling:'raf'});
     await release();release=null;
     await page.waitForFunction(()=>shots.some(e=>e.side===0&&!e.serve),null,{timeout:6000});
-    const row=await page.evaluate(()=>({shot:shots.find(e=>e.side===0&&!e.serve),timing:Arena.getTimingQA().last}));assert.equal(row.timing.shot,['forehand','backhand'].includes(type)?'clear':type);assert.equal(row.shot.stroke,type==='drop'&&row.shot.stroke==='net'?'net':type);
+    const row=await page.evaluate(()=>({shot:shots.find(e=>e.side===0&&!e.serve),timing:Arena.getTimingQA().last}));assert.equal(row.timing.swipeIntent.type,type);assert.equal(row.shot.stroke,row.timing.swipeTechnique);assert.ok(['clear','net','drop','drive','smash'].includes(row.timing.shot));
     await page.screenshot({path:path.join(out,width+'-'+type+'.png')});console.log('REAL SWIPE SHOT PASS',width,type,JSON.stringify(row));passed=true;
    }catch(e){if(release)await release();console.log('SWIPE RETRY',width,type,attempt,String(e),await page.evaluate(()=>({state:Arena.getSnapshot().phase,msg:Arena.getSnapshot().message,shots,timing:Arena.getTimingQA()})))}
   }
