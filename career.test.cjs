@@ -143,3 +143,12 @@ assert.equal(e.clarityMetrics({width:779,height:1399,cssWidth:390,cssHeight:700,
 assert.equal(e.clarityMetrics({width:780,height:1050,cssWidth:390,cssHeight:700,dpr:2}).percent,75);
 assert.equal(e.clarityMetrics({width:0,height:700,cssWidth:390,cssHeight:700,dpr:2}),null);
 assert.equal(e.clarityMetrics({width:390,height:700,cssWidth:390,cssHeight:700,dpr:NaN}),null);
+
+// Explicit demo graphics links override only this launch, not device preference.
+const oldQuality={...e.restorePrefs(storage),graphics:'low'};
+assert.equal(e.effectivePrefs(oldQuality,'?v=53&quality=high').graphics,'high');
+assert.equal(oldQuality.graphics,'low');
+assert.equal(e.effectivePrefs(oldQuality,'?quality=potato').graphics,'low');
+assert.equal(e.effectivePrefs(oldQuality,'').graphics,'low');
+assert.equal(e.effectivePrefs({...oldQuality,graphics:'high'},'?quality=auto').graphics,'auto');
+console.log('QUALITY LINK: explicit valid quality takes precedence for this launch');

@@ -27,3 +27,37 @@ export function sampleGaitDynamics(feet,{speed=0,localForward=0,localSide=0,prep
  const turn=s*(.019+.028*rear)*support*gaitGain,roll=-s*.023*support*gaitGain;
  return {height:(rise-dip)*gaitGain*heightGain,side:transfer,hipYaw:turn*.52,chestYaw:-turn,hipRoll:roll,chestRoll:-roll*.72};
 }
+
+// Original badminton travel silhouette: pelvis/torso turn toward a rear
+// corner, while chest and eyes stay available to the incoming shuttle.
+// Directional offsets are independent of the root and never shift a lock.
+export function sampleCourtTravel(previous,{dt=1/60,speed=0,localForward=0,localSide=0,preparing=0,active=true,split=0,feet=null}={}){
+ const zero={hipYaw:0,chestYaw:0,hipPitch:0,chestPitch:0,hipRoll:0,chestRoll:0,height:0,side:0,kneeGain:0,airHeight:0};
+ if(!active||preparing>=1)return zero;
+ if(split>0&&speed<.20){
+  const t=clamp(1-split/.36,0,1),load=t<.18?Math.sin(Math.PI*t/.18):t>.70?Math.sin(Math.PI*(t-.70)/.30):0;
+  return {...zero,hipPitch:.052*load,chestPitch:.016*load,height:-.012*load};
+ }
+ const gain=smooth(clamp((speed-.30)/2.15,0,1))*(1-smooth(clamp(preparing,0,1))),lateral=clamp(localSide/Math.max(.35,speed),-1,1),rear=smooth(clamp((-localForward-.25)/2.0,0,1)),forward=smooth(clamp((localForward-.20)/2.8,0,1));
+ // Fully net-facing chassé, but pronounced side-on rear-corner crossover.
+ // A pure backpedal retains a centered torso; no alternating 180° snaps.
+ const yaw=-lateral*(.14+.29*rear)*gain;
+ const target={hipYaw:yaw,chestYaw:-yaw*.43,hipPitch:(.036+.047*forward-.013*rear)*gain,chestPitch:(.014+.019*forward)*gain,hipRoll:lateral*.045*gain,chestRoll:-lateral*.023*gain,height:-(.013+.013*rear)*gain,side:lateral*.015*gain,kneeGain:gain*(.35+.45*rear)};
+ const a=1-Math.exp(-Math.max(.001,Math.min(.08,dt))*14);
+ const state=Object.fromEntries(Object.entries(target).map(([k,v])=>{const old=(previous?.[k]??0)-(k==='height'?(previous?.airHeight??0):0);return [k,old+(v-old)*a];}));state.airHeight=0;
+ // Real airborne handover only when both visual targets have actually
+ // lifted during a fast chase. The rise vanishes at either takeoff or
+ // landing; neither the root nor locked foot is translated.
+ if(feet?.every(f=>f?.swing&&f.swingStyle?.fastChase)){const air=clamp(Math.min(...feet.map(f=>f.position.y-.130)),0,.09),remaining=Math.min(...feet.map(f=>Math.max(0,(f.swingDuration??.05)-(f.swingAge??0))));state.airHeight=air*.40*smooth(clamp(remaining/.050,0,1));state.height+=state.airHeight;}
+ return state;
+}
+
+
+// Smooth dynamic support terms across an airborne-to-planted handover.
+// The raw pure phase guide remains unchanged; contact/serve/reach reset
+// this small render-only state completely.
+export function easeSupportDynamics(previous,target,dt,active=true){
+ if(!active)return target;
+ const a=1-Math.exp(-Math.max(.001,Math.min(.05,dt))*24);
+ return Object.fromEntries(Object.entries(target).map(([k,v])=>[k,(previous?.[k]??v)+(v-(previous?.[k]??v))*a]));
+}

@@ -39,16 +39,23 @@ export function sampleBodyBalance(previous,{dt=0,vx=0,vz=0,yaw=0,lean=.23,tilt=0
 // foot phase rather than a free-running sine, so recovery and stops blend
 // naturally and an upcoming stroke remains authoritative.
 export function sampleLocomotionArms(feet,{speed=0,localForward=0,localSide=0}={}){
- const none={off:[0,0,0],hand:[0,0,0],tip:[0,0,0]};
- if(speed<.25||!feet?.length)return none;
- const i=feet.findIndex(f=>f?.swing&&f.swingDuration>0);if(i<0)return none;
- const f=feet[i],u=clamp((f.swingAge||0)/Math.max(.01,f.swingDuration),0,1),wave=Math.sin(Math.PI*u),side=i===1?1:-1,amp=clamp(speed/5.5,.15,1)*wave;
- const reverse=localForward<-.25?-1:1,lateral=clamp(localSide/5.6,-1,1);
- // Opposite arm/leg, off-arm can counterbalance more than racket arm.
- // Keep racket reasonably ready rather than swinging it like a runner.
- const rear=clamp((-localForward-.2)/3,0,1),runway=clamp((f.swingDuration-.045)/.10,0,1),extra=runway*runway*(3-2*runway),rearSweep=side*rear*.036*amp*extra;
- return {off:[-(.047+.013*extra)*lateral*amp+rearSweep,(.034+.009*extra)*amp,-side*reverse*(.115+(.015+.025*rear)*extra)*amp+localForward*.005*amp],
-  hand:[-.026*lateral*amp,-.018*amp,side*reverse*.057*amp],tip:[-.037*lateral*amp,-.018*amp,side*reverse*.075*amp]};
+ const out={off:[0,0,0],hand:[0,0,0],tip:[0,0,0]};
+ if(speed<.25||!feet?.length)return out;
+ const reverse=localForward<-.25?-1:1,lateral=clamp(localSide/5.6,-1,1),rear=clamp((-localForward-.2)/3,0,1);
+ // Both real swing phases contribute, rather than switching to whichever
+ // leg appears first in the array during a short crossover. Each term
+ // vanishes at its own toe-off/landing, so handover remains continuous.
+ for(let i=0;i<feet.length;i++){
+  const f=feet[i];if(!f?.swing||!(f.swingDuration>0))continue;
+  const u=clamp((f.swingAge||0)/Math.max(.01,f.swingDuration),0,1),wave=Math.sin(Math.PI*u),side=i===1?1:-1,amp=clamp(speed/4.1,.15,1)*wave;
+  const runway=clamp((f.swingDuration-.045)/.10,0,1),extra=runway*runway*(3-2*runway),rearSweep=side*rear*.066*amp*extra;
+  const contribution={off:[-(.055+.021*extra)*lateral*amp+rearSweep,(.042+.020*extra)*amp,-side*reverse*(.125+(.045+.065*rear)*extra)*amp+localForward*.005*amp],
+   hand:[-.026*lateral*amp,-.018*amp,side*reverse*.057*amp],tip:[-.037*lateral*amp,-.018*amp,side*reverse*.075*amp]};
+  for(const k of Object.keys(out))for(let j=0;j<3;j++)out[k][j]+=contribution[k][j];
+ }
+ const bounds={off:[.11,.085,.24],hand:[.05,.038,.075],tip:[.068,.038,.10]};
+ for(const k of Object.keys(out))for(let j=0;j<3;j++)out[k][j]=clamp(out[k][j],-bounds[k][j],bounds[k][j]);
+ return out;
 }
 // Angles in the corrected athlete's +Z forward chest frame. A bounded neck
 // and head share the gaze, without aiming the spine or altering contact.
@@ -60,4 +67,13 @@ export function chestGazeAngles(x,y,z,previous=null,dt=1/60){
  // the neck/head to share a larger but bounded overhead extension.
  const yaw=clamp(Math.atan2(x,z),-.90,.90)*(y>0?clamp(horizontal/(y*.45),.35,1):1),pitch=clamp(-Math.atan2(y,Math.max(.04,horizontal)),-.88,.29),alpha=1-Math.exp(-clamp(finite(dt),.003,.1)*15);
  return previous?{yaw:previous.yaw+(yaw-previous.yaw)*alpha,pitch:previous.pitch+(pitch-previous.pitch)*alpha}:{yaw,pitch};
+}
+
+
+// Relaxed athletic neutral carriage, separate from every shot guide.
+// Off hand near waist, racket ready diagonally forward rather than upright.
+// Fade out before an actual wind-up so serving/pinch/contact are untouched.
+export function sampleNeutralCarriage({active=true,preparing=0,speed=0}={}){
+ const t=active?1-clamp(preparing/.42,0,1):0,g=t*t*(3-2*t),run=clamp(speed/5.6,0,1);
+ return {off:[(.128-.018*run)*g,-.105*g,-.085*g],hand:[.020*g,-.065*g,-.027*g],tip:[.052*g,-.145*g,-.160*g]};
 }

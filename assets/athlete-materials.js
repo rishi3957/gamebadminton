@@ -83,6 +83,26 @@ const bodyFor=(kind)=>kind==='ArenaJersey'?`
  `;
 export function makeArenaMaterial(mat,color,number){
  const tint=new THREE.Color(color),appearance=Object.fromEntries(['skinColor','hairColor','shoeColor','shortsColor'].map(k=>[k,new THREE.Vector4(0,0,0,0)]));
+ // Native MIT-licensed Rocketbox head has independent hair and skin
+ // masks in the original atlas alpha; actual eye/oral islands are untouched.
+ // Opaque output, no transparent skin or hair. Existing kit cosmetics API.
+ if(mat.name==='ArenaRocketHead'){
+  mat=mat.clone();mat.color.setRGB(1,1,1);mat.roughness=.68;mat.metalness=0;mat.transparent=false;
+  if(mat.normalScale)mat.normalScale.multiplyScalar(.78);
+  mat.onBeforeCompile=shader=>{
+   shader.uniforms.arenaFaceSkin={value:appearance.skinColor};shader.uniforms.arenaFaceHair={value:appearance.hairColor};
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform vec4 arenaFaceSkin,arenaFaceHair;').replace('#include <color_fragment>',`#include <color_fragment>
+    float mask=diffuseColor.a;
+    float hair=smoothstep(.55,.90,mask),skin=smoothstep(.08,.40,mask)*(1.-hair);
+    vec3 base=diffuseColor.rgb,skinTint=clamp(base*arenaFaceSkin.rgb/vec3(.59,.36,.27),0.,1.);
+    float lum=dot(base,vec3(.2126,.7152,.0722));
+    vec3 hairTint=arenaFaceHair.rgb*clamp(lum/.083,.19,1.55);
+    diffuseColor.rgb=mix(mix(base,skinTint,skin*arenaFaceSkin.a),hairTint,hair*arenaFaceHair.a);
+    diffuseColor.a=1.;
+   `);
+  };mat.customProgramCacheKey=()=> 'arena-v53-native-head-mask';
+  return {mat,tint,appearance};
+ }
  const kind=mat.name,slot={ArenaSkin:'skinColor',ArenaSkinHead:'skinColor',ArenaSkinPalm:'skinColor',ArenaHair:'hairColor',ArenaShoes:'shoeColor',ArenaShorts:'shortsColor'}[kind];
  mat=mat.clone();const original=mat.color?.clone()||new THREE.Color(0xffffff);
  mat.metalness=0;

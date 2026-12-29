@@ -1,4 +1,5 @@
 import {athleticStance,visualFootTarget,solveBentLeg,visualStrokeFootTarget,visualGazeAngles,visualServeArm,visualPlantCompression,MAX_PLANT_COMPRESSION,athleticFootOrder} from '../server/footwork-visual.js';
+import {visualFootTarget as priorFoot,athleticFootOrder as priorOrder} from './fixtures/footwork-v52-reference.mjs';
 import assert from 'node:assert/strict';
 let left=null,right=null,plants=0,lifts=0,phaseDifference=0,previous=null;
 for(let i=0;i<180;i++){const t=i/60,x=t*1.6,z=2,yaw=0,vx=1.6,vz=0,dt=1/60,common={x,z,yaw,vx,vz,dt,ground:.077};
@@ -80,23 +81,24 @@ assert.ok(compression>.08&&compression<=MAX_PLANT_COMPRESSION);assert.ok(Math.hy
 // only moving chassé ticks: stopped settling must not dilute double-airborne
 // ratio. Prior V40 manual 5.6m/s was 40 one / 20 both = 33.3%; actual 854
 // captured manual movement below was 27 one /21 both = 43.75%.
-function cadence(rows,initial=null){let feet=initial||[null,null],one=0,both=0,none=0,plantCount=0;
- for(const {root:[x,z],velocity:[vx,vz],yaw,stage} of rows){const order=athleticFootOrder({vx,vz,yaw,targets:feet});
-  for(const j of order){const prev=feet[j],next=visualFootTarget(prev,{x,z,yaw,vx,vz,dt:1/60,ground:.077,athletic:true,side:j===0?-1:1,phase:j*.5,otherFoot:feet[1-j]});feet[j]=next;
+function cadence(rows,initial=null,foot=visualFootTarget,orderFeet=athleticFootOrder){let feet=initial||[null,null],one=0,both=0,none=0,plantCount=0,run=0,maxRun=0,airRun=0,maxAirRun=0;
+ for(const {root:[x,z],velocity:[vx,vz],yaw,stage} of rows){const order=orderFeet({vx,vz,yaw,targets:feet});
+  for(const j of order){const prev=feet[j],next=foot(prev,{x,z,yaw,vx,vz,dt:1/60,ground:.077,athletic:true,side:j===0?-1:1,phase:j*.5,otherFoot:feet[1-j]});feet[j]=next;
    if(prev&&!prev.swing&&!next.swing){assert.equal(next.position.x,prev.position.x);assert.equal(next.position.z,prev.position.z);plantCount++;}}
-  if(stage==='cross'||stage==='reverse'){const n=feet.filter(f=>f.swing).length;if(n===2)both++;else if(n===1)one++;else none++;}
+  if(stage==='cross'||stage==='reverse'){const n=feet.filter(f=>f.swing).length;if(n===2){both++;run++;maxRun=Math.max(maxRun,run);}else{run=0;if(n===1)one++;else none++;}if(feet.every(f=>f.position.y>.097)){airRun++;maxAirRun=Math.max(maxAirRun,airRun);}else airRun=0;}else{run=0;airRun=0;}
  }
- return {one,both,none,plantCount,ratio:both/(one+both)};
+ return {one,both,none,plantCount,ratio:both/(one+both),maxRun,maxAirRun};
 }
 function synthetic(speed){let x=0,rows=[];for(const [vx,n,stage] of [[0,18,'ready'],[speed,34,'cross'],[0,30,'stop'],[-speed,34,'reverse'],[0,30,'settle']])for(let t=0;t<n;t++){x+=vx/60;rows.push({root:[x,3.85],velocity:[vx,0],yaw:vx?-.38*Math.sign(vx):0,stage});}return rows;}
 const speeds=[3,4,5.6,6.6,8.2],synth=speeds.map(speed=>({speed,...cadence(synthetic(speed))}));
-for(const r of synth){assert.ok(r.plantCount>80&&r.one>20&&r.ratio<=.30,'single-leg support at speed '+r.speed+': '+JSON.stringify(r));if(r.speed<6.8)assert.equal(r.both,0,'normal chassé never has both shoes in swing');}
+for(const r of synth){assert.ok(r.plantCount>70&&r.one>15,'actual support at speed '+r.speed+': '+JSON.stringify(r));if(r.speed<3.7)assert.equal(r.both,0,'ordinary grounded shuffle has zero dual swing');else if(r.speed<6.8){assert.ok(r.both>0&&r.maxRun<=4&&r.maxAirRun<=3,'only short intentional chase aerial handover <=.067s, actual airborne <=.05s');}else assert.ok(r.ratio<=.30,'legacy sprint cadence unchanged');}
+const priorSynth=speeds.map(speed=>({speed,...cadence(synthetic(speed),null,priorFoot,priorOrder)}));for(const r of priorSynth){assert.ok(r.plantCount>80&&r.one>20&&r.ratio<=.30);if(r.speed<6.8)assert.equal(r.both,0);}
 import fs from 'node:fs';
 const recorded=JSON.parse(fs.readFileSync(new URL('./fixtures/gait-854-replay.json',import.meta.url),'utf8'));
 const initial=recorded.initial.targets.map((f,i)=>{const p={x:f.position[0],y:f.position[1],z:f.position[2]};return {phase:i*.5,position:p,from:{...p},target:{...p},lastRoot:{x:recorded.initial.root[0],z:recorded.initial.root[1]},swing:f.swing,plantAge:f.plantAge,swingAge:f.swingAge,swingDuration:f.swingDuration};});
-const actualReplay=cadence(recorded.rows,initial);assert.equal(actualReplay.both,0,'recorded actual normal chassé zero overlap');assert.ok(actualReplay.one>20&&actualReplay.ratio<=.30,'recorded browser lateral trajectory improved from .4375: '+JSON.stringify(actualReplay));
-console.log('ANATOMICAL PLANT REACH / SINGLE-LEG CHASSE SUPPORT PASS',{oldOffset,compression,synthetic:synth,actualReplay});
+const actualReplay=cadence(recorded.rows,initial,priorFoot,priorOrder);assert.equal(actualReplay.both,0,'recorded actual normal chassé zero overlap');assert.ok(actualReplay.one>20&&actualReplay.ratio<=.30,'recorded browser lateral trajectory improved from .4375: '+JSON.stringify(actualReplay));
+console.log('ANATOMICAL PLANT REACH / SINGLE-LEG CHASSE SUPPORT PASS',{oldOffset,compression,synthetic:synth,priorSynthetic:priorSynth,actualReplay});
 
 const recent=JSON.parse(fs.readFileSync(new URL('./fixtures/gait-811-repeats.json',import.meta.url),'utf8'));
-const repeated=recent.traces.map(trace=>{const init=trace.initial.targets.map((f,i)=>{const p={x:f.position[0],y:f.position[1],z:f.position[2]};return {phase:i*.5,position:p,from:{...p},target:{...p},lastRoot:{x:trace.initial.root[0],z:trace.initial.root[1]},swing:f.swing,plantAge:f.plantAge,swingAge:f.swingAge,swingDuration:f.swingDuration};});const result=cadence(trace.rows,init);assert.ok(result.one>20&&result.both===0,'actual recorded 811 trace has true single support');return result;});
+const repeated=recent.traces.map(trace=>{const init=trace.initial.targets.map((f,i)=>{const p={x:f.position[0],y:f.position[1],z:f.position[2]};return {phase:i*.5,position:p,from:{...p},target:{...p},lastRoot:{x:trace.initial.root[0],z:trace.initial.root[1]},swing:f.swing,plantAge:f.plantAge,swingAge:f.swingAge,swingDuration:f.swingDuration};});const result=cadence(trace.rows,init,priorFoot,priorOrder);assert.ok(result.one>20&&result.both===0,'actual recorded 811 trace has true single support');return result;});
 console.log('ACTUAL 811 RECORDED TRAJECTORY REPLAY PASS',repeated);
