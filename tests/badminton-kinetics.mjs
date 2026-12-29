@@ -34,7 +34,7 @@ for(const type of badmintonStrokeNames){
  assert.deepEqual(captured,pre,type+' caller contact immutable');
  assert.deepEqual(sample(type,'post',1,{impact:captured}),neutral,type+' custom impact recovers');
 }
-assert.equal(badmintonStrokeNames.length,17);
+assert.equal(badmintonStrokeNames.length,19);
 // Clear and drop share a late-reading overhead load; drop finishes checked
 // rather than sweeping through the torso like a power stroke.
 for(let i=0;i<=50;i++)assert.ok(dist(sample('clear','prep',i/100).hand,sample('drop','prep',i/100).hand)<.001);
@@ -168,3 +168,9 @@ for(const type of ['clear','smash','jumpSmash','drop']){
 assert.ok(sample('forehand','post',.38).hand[0]<-.20&&sample('forehand','post',.38).tip[0]<-.58,'forehand fully crosses the body');
 assert.ok(sample('rearBackhand','prep',.79).elbow[1]>.65,'rear high elbow load');
 console.log('PROXIMAL-DISTAL CHAIN / BACKSCRATCH PASS',JSON.stringify({times:kt,scratch:sample('smash','prep',.57)}));
+
+const slice=sample('reverseSlice','post',.18),fake=sample('fakeSmashDrop','post',.29),full=sample('smash','post',.29);
+assert.ok(slice.tip[0]>.85&&slice.hand[0]>.45,'reverse slice has genuine outward cutting finish');
+assert.ok(fake.hand[1]-full.hand[1]>.28&&fake.tip[1]-full.tip[1]>.55,'fake smash checks the overhead whip');
+for(const t of [0,.4,.57,.79,1])assert.deepEqual(sample('fakeSmashDrop','prep',t),sample('smash','prep',t),'fake smash genuinely disguises full preparation');
+console.log('V74 DECEPTION KINETICS PASS', {slice:slice.tip,fake:fake.tip,smash:full.tip});

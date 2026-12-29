@@ -22,7 +22,7 @@ export const localMovementCost=(distance,effort='normal',motion=null)=>{
  return d*rate+turn;
 };
 export const localStrokeCost=(shot,power=.58,stroke=shot)=>{
- const cost=(stroke==='jumpSmash'||stroke==='behindBack'||stroke==='tweener')?1.9:stroke==='diveNet'?1.7:stroke==='lungeNet'?1.4:shot==='smash'?1.15:['clear','drive'].includes(shot)?.45:.18;
+ const cost=(stroke==='jumpSmash'||stroke==='behindBack'||stroke==='tweener')?1.9:stroke==='reverseSlice'?.58:stroke==='fakeSmashDrop'?.86:stroke==='diveNet'?1.7:stroke==='lungeNet'?1.4:shot==='smash'?1.15:['clear','drive'].includes(shot)?.45:.18;
  return cost*(.82+.34*clamp(power,0,1));
 };
 export const localActionCost=action=>({jump:1.05,lunge:1.10,dive:1.7,sprint:.42,split:.21}[action]||0);
@@ -158,11 +158,16 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  else if(shot==='drive'){tx=aim*choose(1.05,1.95);tz=-side*choose(3.7,5.4);duration=.94;}
  else {tx=aim*choose(.65,1.9);tz=-side*choose(5.1,5.75);duration=1.84;}
  if(tactical){tx=tactical.x;tz=tactical.z;duration=tactical.duration;}else if(mode==='doubles'&&!serve)tx*=1.22;
+ const deceptive=!serve&&isDeceptiveTrick(stroke);
+ // The armed cardinal gesture selects the deception; its direction is
+ // not a second steering vector. Reverse slice changes court lane,
+ // fake-smash checks the racket and plays a straight frontcourt drop.
+ if(deceptive&&!tactical){tx=stroke==='reverseSlice'?(start.x>=.10?-1:start.x<=-.10?1:-side)*(mode==='doubles'?2.32:1.92):clamp(start.x,-2.05,2.05);tz=-side*(stroke==='reverseSlice'?1.95:1.30);}
  // Swipe placement is court-relative. Preserve the lane on a vertical
  // stroke, blend toward the chosen sideline for diagonal/horizontal aim.
  // No post-trajectory clamp: timing and overcharge can still cause faults.
  const directed=!serve&&!tactical&&controlled&&Number.isFinite(swipeAim);
- const lateral=directed?clamp(swipeAim,-1,1):0;
+ const lateral=directed?(deceptive?(stroke==='reverseSlice'?(start.x>=.10?-1:start.x<=-.10?1:-side):0):clamp(swipeAim,-1,1)):0;
  const width=mode==='doubles'?3.05:2.59,lane=width-.45,anchor=clamp(start.x,-width+.08,width-.08);
  const sideLane=lateral>0?Math.max(anchor,lane):Math.min(anchor,-lane);
  if(directed)tx=anchor+(sideLane-anchor)*Math.abs(lateral);
@@ -183,7 +188,7 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  // Aim for a tight touch shot when the position allows it. Mistimed or
  // over/undercharged returns alter this setup and can still hit net/out.
  if(!serve&&!tactical&&(shot==='drop'||shot==='net')&&(shot==='drop'||Math.abs(start.z)<3.0)){
-  const ideal=shot==='net'?1.64:1.78,desired=ideal+clamp(viewTilt*.04,-.09,.16);
+  const ideal=stroke==='reverseSlice'?1.73:stroke==='fakeSmashDrop'?1.70:shot==='net'?1.64:1.78,desired=ideal+clamp(viewTilt*.04,-.09,.16);
   duration=tuneTouchDurationPure(start,{x:tx,y:.035,z:tz},desired,shot==='net'?.47:.55,shot==='net'?1.20:1.45);
  }
 
@@ -256,7 +261,14 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
 
 // V71: local, right-handed emergency selection. Axes are actor-relative:
 // +X racket side, +Z behind the athlete (towards their own baseline).
-export const isTrickStroke=stroke=>stroke==='behindBack'||stroke==='tweener';
+export const isRescueTrick=stroke=>stroke==='behindBack'||stroke==='tweener';
+export const isDeceptiveTrick=stroke=>stroke==='reverseSlice'||stroke==='fakeSmashDrop';
+export const isTrickStroke=stroke=>isRescueTrick(stroke)||isDeceptiveTrick(stroke);
+// These two deceptive shots require a real forehand overhead opportunity,
+// not emergency hip-height rescue geometry. No extra reach or time.
+export function deceptiveTrickEligible({localX,localZ,height,energy,remaining=0}){
+ return [localX,localZ,height,energy,remaining].every(Number.isFinite)&&energy>15&&height>=1.85&&localX>=-.20&&localX<=.85&&localZ>=-.85&&localZ<=.18&&remaining>=-.24&&remaining<=.12;
+}
 export const trickChance=difficulty=>difficulty===2?.25:difficulty===3?.50:0;
 export function emergencyTrick({localX,localZ,height,energy,speed=0,lateral=0,forward=0,lunge=false,remaining=Infinity,shuttleSpeed=0,manual=false}){
  if(![localX,localZ,height,energy,speed,lateral,forward,remaining,shuttleSpeed].every(Number.isFinite)||energy<=15)return null;

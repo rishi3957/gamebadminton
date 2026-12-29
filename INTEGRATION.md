@@ -49,3 +49,6 @@ node tests/core-regression.mjs
 
 ## V73
 Trick-shot wind-up now precedes physical launch; 22 real training cards with matching legal shot credit. See V73-TRICK-TRAINING-QA.md.
+
+## V74
+Four armed swipe directions: up Tweener, left Behind Back, right cross-court Reverse Slice, down Fake Smash Drop. Two new dedicated real training cards; see V74-DIRECTIONAL-TRICKS-QA.md.
