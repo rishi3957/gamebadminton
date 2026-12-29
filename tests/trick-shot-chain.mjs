@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import * as THREE from '../three.module.min.js';
+import {solveTrickShotChain,trickChainClearance,trickShaftTorsoClearance} from '../assets/trick-shot-chain.js';
+import {canAnimateTrick} from '../assets/pro-athlete.js';
+const V=(...x)=>new THREE.Vector3(...x),lens=[.27,.26,.582],forward=V(0,0,-1),right=V(1,0,0);
+function body(tweener=false){const hip=tweener?.72:.78,obstacles=[{a:V(0,hip+.075,0),b:V(0,tweener?.94:1.17,tweener?-.20:-.04),radius:.13},{a:V(0,tweener?.94:1.17,tweener?-.20:-.04),b:V(0,tweener?1.12:1.36,tweener?-.30:-.06),radius:.13}];for(const s of [-1,1])obstacles.push({a:V(s*.103,hip,0),b:V(s*(tweener?.28:.21),tweener?.40:.46,-.10),radius:.073},{a:V(s*(tweener?.28:.21),tweener?.40:.46,-.10),b:V(s*(tweener?.31:.27),.13,.03),radius:.054});return obstacles;}
+const examples=[{type:'behindBack',tip:V(-.43,1.05,.29),shoulder:V(.175,1.25,-.05),elbowHint:V(.34,.98,.24),wristHint:V(.18,.89,.30),obstacles:body()},{type:'tweener',tip:V(0,.62,.52),shoulder:V(.175,1.02,-.26),elbowHint:V(.34,.79,-.15),wristHint:V(.07,.57,-.10),obstacles:body(true)}];
+for(const p of examples){const route=solveTrickShotChain({...p,lens,forward,right});assert.ok(route?.safe,p.type+' collision-safe exact route');assert.ok(route.j[3].distanceTo(p.tip)<1e-12);for(let i=0;i<3;i++)assert.ok(Math.abs(route.j[i].distanceTo(route.j[i+1])-lens[i])<1e-9,'fixed links');assert.ok(trickChainClearance(route.j,p.obstacles)>=-.001);if(p.type==='behindBack')assert.ok(trickShaftTorsoClearance(route.j,p.obstacles)>=.08);console.log(p.type,route.clearance,route.j.map(x=>x.toArray()));}
+assert.ok(canAnimateTrick('behindBack',-.43,1.05,.29,null,true));assert.ok(canAnimateTrick('tweener',0,.62,.52,null,true));assert.equal(canAnimateTrick('tweener',.5,.9,.9,null,true),false);assert.equal(canAnimateTrick('behindBack',0,1.1,-.2,null,true),false);assert.equal(solveTrickShotChain({...examples[0],tip:V(0,3,2),lens,forward,right}),null);
+console.log('TRICK COLLISION CHAIN PASS');

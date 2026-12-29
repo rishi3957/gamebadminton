@@ -40,3 +40,6 @@ node tests/core-regression.mjs
 
 ## V70
 - Removed ordinary rally high-clear zoom-out, smash shake/zoom and impact hit-stop; preserved normal camera tracking and decisive-point presentation. See V70-STABLE-RALLY-CAMERA-QA.md.
+
+## V71
+- Added local behind-back and tweener emergency returns, manual swipe arming, symmetric trick stamina and higher-tier AI chances, collision-aware articulated rig, accepted-contact gold cue / cyan-gold trail and original crowd reaction. No ordinary camera effects restored. See V71-TRICK-SHOTS-QA.md.
