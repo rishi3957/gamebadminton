@@ -1,0 +1,48 @@
+import {localMovementCost,localFormatMultiplier,localActionCost,localFatigueSeverity,localFatigueSpeed,localFatigueAcceleration,localFatigueRecovery,localFatigueReach,localStrokeCost,localExhaustedShot,localBoosterAllocation,localBoosterCooldown,localBoosterAvailable,localBoosterEnergy,localShouldUseBooster,planShot} from '../server/match-rules.js';
+import fs from 'node:fs';
+import {pathToFileURL} from 'node:url';
+class E {
+ constructor(id=''){this.listeners={};this.tagName='DIV';this.id=id;this.style={};this.textContent='';this.value=id==='target'?'7':id==='difficulty'?'0':id==='games'?'1':id==='cameraMode'?'behind':'';const classes=new Set();this.classList={add(...x){x.forEach(v=>classes.add(v))},remove(...x){x.forEach(v=>classes.delete(v))},toggle(x,force){const on=force??!classes.has(x);on?classes.add(x):classes.delete(x);return on;},contains(x){return classes.has(x)}};this.attrs={};this.dataset={};this.clientWidth=390;this.clientHeight=450;this.width=390;this.height=450;}
+ addEventListener(n,fn){(this.listeners[n]??=[]).push(fn)} emit(n,e){for(const fn of this.listeners[n]||[])fn(e)} setAttribute(k,v){this.attrs[k]=v} setPointerCapture(){} querySelector(){return new E()} cloneNode(){return new E(this.id)} replaceWith(){} getContext(){return {fillRect(){},fillText(){}}} getBoundingClientRect(){return {left:0,top:0,width:116,height:116}}
+}
+const ids={};const get=id=>ids[id]??=new E(id);
+const modes=['singles','doubles','practice'].map(x=>{let b=new E();b.dataset.mode=x;return b});
+const shots=['backhand','forehand','drop','smash'].map(x=>{let b=new E();b.dataset.mobileShot=x;return b});
+const moveButtons=['up','down','left','right'].map(move=>{const b=new E();b.dataset.move=move;return b});
+globalThis.document={...new E(),activeElement:new E(),body:new E(),getElementById:get,createElement:()=>new E(),querySelector:()=>new E(),querySelectorAll:s=>s==='[data-mode]'?modes:s==='[data-move]'?moveButtons:s.includes('mobile')?shots:[],addEventListener:E.prototype.addEventListener,emit:E.prototype.emit};
+globalThis.window={addEventListener(){},devicePixelRatio:1};globalThis.location={search:'?lite=1'};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>1;globalThis.setInterval=()=>1;
+let src=fs.readFileSync(new URL('../game.js',import.meta.url),'utf8').replace("'./three.module.min.js'",JSON.stringify(new URL('../three.module.min.js',import.meta.url).href)).replace("'./assets/athlete-head.js'",JSON.stringify(new URL('../assets/athlete-head.js',import.meta.url).href)).replace("'./assets/athlete-hand.js'",JSON.stringify(new URL('../assets/athlete-hand.js',import.meta.url).href)).replace("'./assets/athlete-limbs.js'",JSON.stringify(new URL('../assets/athlete-limbs.js',import.meta.url).href)).replace(/'\.\/assets\/action-camera\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../assets/action-camera.js',import.meta.url).href)).replace(/'\.\/assets\/equipment-detail\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../assets/equipment-detail.js',import.meta.url).href)).replace(/'\.\/assets\/court-presentation\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../assets/court-presentation.js',import.meta.url).href)).replace(/'\.\/server\/shuttle-physics\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/shuttle-physics.js',import.meta.url).href)).replace(/'\.\/server\/match-rules\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/match-rules.js',import.meta.url).href)).replace(/'\.\/server\/footwork-visual\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/footwork-visual.js',import.meta.url).href));
+src += '\nexport {jump,lunge,dive,splitStep,togglePause,begin,update,hit,launch,setMode,finishPoint,menu,score,players,shuttle,trajectory,sample,netCollision,legalLanding,serverActor,skillFor,formation,interceptPlan,atMarker,inContactWindow,tryHumanHit,clearMovement,arenaSnapshot,arenaStats,launchDrillFeed,alignRacketAtContact,beginStroke,guestTick,refreshContactMarker,tacticalShot,netCrossing,setStamina,changeLocalEnergy,energyOf,exhausted,drive,requestRecovery,activateRecovery};export const liveFlight=()=>flight;export function state(){return {jumpLeft,lungeLeft,diveLeft,lungeCooldown,diveCooldown,moveKeys:[...moveKeys],joyX,joyZ,joystickTouch,joystickPointer,queued,mode,phase,points:[...points],gamesWon:[...gamesWon],server,gameNumber,partnerHits,practiceReturns,practiceFeeds,totalHits,serverActor:serverActor().label,formation,flightFrom:flight?.from,flight:flight?{...flight,receiver:flight.receiver?.label}:null,receiver:flight?.receiver?.label,stamina}}';
+const m=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+function assert(c,msg){if(!c)throw Error(msg)}
+
+
+
+const A=window.Arena,dt=1/60,events=[];A.on('breath',e=>events.push({kind:'breath',...e,tick:A.getSnapshot().tick}));A.on('fatigue',e=>events.push({kind:'state',...e,tick:A.getSnapshot().tick}));A.on('shot',e=>events.push({kind:'shot',...e,tick:A.getSnapshot().tick}));
+const read=()=>A.getSnapshot(),tick=n=>{for(let i=0;i<n;i++)m.update(dt)};
+const press=(key)=>document.emit('keydown',{key,repeat:false,preventDefault(){}}),release=(key)=>document.emit('keyup',{key,preventDefault(){}});
+const start=(games=1,mode='singles',footwork='manual',seed=42)=>{events.length=0;A.startMatch({mode,games,target:21,difficulty:1,footwork,seed,camera:'behind'});};
+// Genuine engine score progression: no point, position or hit injection.
+const boosters=[];A.on('booster',e=>boosters.push({kind:'start',tick:read().tick,...e}));A.on('boosterComplete',e=>boosters.push({kind:'done',tick:read().tick,...e}));
+const completed=()=>A.getStats().completedPoints;
+function nextPoint(){const start=completed();for(let t=0;t<3600&&completed()===start;t++){const q=read();if(q.phase==='ready'&&q.serverSlot===0)m.hit('clear',.58);m.update(dt);}assert(completed()===start+1,'one actual point completed');}
+function seedEnergy(p,value,games){const e=m.energyOf(p);m.changeLocalEnergy(p,(value-e)/(value<e?localFormatMultiplier(games):1))}
+function verifyBreak(slot,expectedRemaining){const q=read(),e=q.actors[slot].energy,game=q.gameNumber,point=completed(),score=q.points.join(),server=q.serverSlot;assert(q.phase==='recovery'&&q.actors[slot].boostersRemaining===expectedRemaining,'one charge consumed at time-out activation');
+ assert(!m.requestRecovery(),'cannot stack timeouts');m.hit('clear');assert(read().phase==='recovery'&&read().flightFrom===null,'serve blocked while recovering');
+ tick(149);let r=read();assert(r.phase==='recovery'&&r.actors[slot].energy===e&&r.points.join()===score&&completed()===point&&r.serverSlot===server,'149 ticks preserve energy/score/serve before completion');
+ tick(1);r=read();assert(r.phase!=='recovery'&&Math.abs(r.actors[slot].energy-Math.min(100,e+37.5))<1e-8&&r.points.join()===score&&completed()===point&&r.gameNumber===game&&r.serverSlot===server,'exact150 ticks +37.5 cap, resume prior score and server');
+ const b=boosters.filter(b=>b.slot===slot).slice(-2);assert(b.length===2&&b[0].kind==='start'&&b[1].kind==='done'&&b[1].tick-b[0].tick===150,'actual start/completion event timing');
+ console.log('BOOSTER ACTUAL BREAK',JSON.stringify({slot,point,game,score,energyBefore:e,energyAfter:r.actors[slot].energy,remaining:r.actors[slot].boostersRemaining,cooldown:r.actors[slot].boosterCooldown}));return r;
+}
+// Single game, two allocations; both use actual completed points. A rally
+// and initial service cannot be interrupted by an energy drink.
+A.startMatch({mode:'singles',games:1,target:21,difficulty:1,footwork:'auto',seed:321});const human=m.players[0],cpu=m.players[1];seedEnergy(human,40,1);assert(!m.requestRecovery(),'initial service no booster');m.hit('clear',.58);assert(!m.requestRecovery(),'mid-rally no booster');nextPoint();seedEnergy(human,40,1);assert(m.requestRecovery(),'between point use');verifyBreak(0,1);assert(!m.requestRecovery(),'same scored point cannot be reused');nextPoint();seedEnergy(human,90,1);assert(m.requestRecovery(),'second point allocation');verifyBreak(0,0);nextPoint();seedEnergy(human,20,1);assert(!m.requestRecovery(),'single-game charge quota exhausted');
+// Actual rival timeout is triggered automatically by an actual point.
+A.startMatch({mode:'singles',games:1,target:7,difficulty:1,footwork:'auto',seed:321});boosters.length=0;m.hit('clear',.58);seedEnergy(cpu,22,1);nextPoint();assert(read().phase==='recovery','AI invokes same recovery after scored point');verifyBreak(1,1);
+// Bo3: advance naturally through a complete game with no artificial score
+// mutation. Charge at point one; cooldown remains across game boundary.
+A.startMatch({mode:'singles',games:3,target:7,difficulty:1,footwork:'auto',seed:321});nextPoint();seedEnergy(human,40,3);assert(m.requestRecovery(),'Bo3 first charge');verifyBreak(0,4);assert(read().actors[0].boosterCooldown===6,'full cooldown');for(let i=2;i<=6;i++){nextPoint();seedEnergy(human,40,3);assert(read().actors[0].boosterCooldown===7-i&&!m.requestRecovery(),'cooldown persists after point '+i);}
+nextPoint();assert(read().actors[0].boosterCooldown===0,'six total completed points elapsed');for(let t=0;t<3600&&read().gameNumber===1;t++){const q=read();if(q.phase==='ready'&&q.serverSlot===0)m.hit('clear');m.update(dt);}assert(read().gameNumber===2,'actual game boundary');assert(read().actors[0].boostersRemaining===4&&read().actors[0].boosterCooldown===0,'quota and cooldown matchwide across game');
+// Wait a real next-game point; no synthetic score or extra recovery.
+nextPoint();seedEnergy(human,45,3);assert(m.requestRecovery(),'Bo3 available after cooldown/game boundary');verifyBreak(0,3);
+console.log('V67 ACTUAL RECOVERY BOOSTER PASS');

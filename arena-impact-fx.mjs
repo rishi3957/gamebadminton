@@ -17,6 +17,11 @@ export function impactSpec(kind,payload={},volume=50){
   if(typeof payload.reason!=='string'||!payload.reason.trim())return null;
   return {duration:.055,attack:.0015,decay:.013,filter:'lowpass',frequency:1250,q:.65,gain:vol*far*.072,resonance:260,ring:.22};
  }
+ if(kind==='booster'){
+  if(!Number.isInteger(payload.slot)||payload.slot<0||payload.slot>3||![0,1].includes(payload.side)||typeof payload.matchId!=='string'||!payload.matchId)return null;
+  // Short liquid glug + refreshing unvoiced exhale. Entirely procedural.
+  return {booster:true,duration:.64,filter:'lowpass',frequency:2400,q:.58,gain:vol*far*.21};
+ }
  if(kind==='breath'){
   if(!Number.isInteger(payload.slot)||payload.slot<0||payload.slot>3||![0,1].includes(payload.side)||typeof payload.exhausted!=='boolean'||!Number.isFinite(payload.intensity)||payload.intensity<0||payload.intensity>1)return null;
   const power=payload.intensity;
@@ -46,7 +51,22 @@ export function renderBreathNoise(spec,sampleRate,seed=1){
  }
  return out;
 }
+export function renderBoosterNoise(spec,sampleRate,seed=1){
+ if(!spec?.booster||spec.duration!==.64||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)return new Float32Array(0);
+ const n=Math.ceil(spec.duration*sampleRate),out=new Float32Array(n);let rng=(seed>>>0)||1,slow=0,mid=0,liquid=0;
+ const pulse=(t,a,b)=>{const u=(t-a)/(b-a);return u<=0||u>=1?0:Math.sin(Math.PI*u)**1.8;};
+ for(let i=0;i<n;i++){
+  rng^=rng<<13;rng^=rng>>>17;rng^=rng<<5;const w=(rng>>>0)/2147483648-1,t=i/(n-1);
+  slow=.985*slow+.015*w;mid=.78*mid+.22*w;liquid=.93*liquid+.07*w;
+  const glug=(pulse(t,.01,.16)+.82*pulse(t,.14,.29)+.45*pulse(t,.27,.39));
+  const bubbles=(liquid*2.2+slow*3.0)*glug;
+  const air=(mid-slow)*1.4*pulse(t,.32,1);
+  out[i]=clamp(bubbles+air,-.9,.9);
+ }
+ return out;
+}
 export function renderImpactNoise(spec,sampleRate,seed=1){
+ if(spec?.booster)return renderBoosterNoise(spec,sampleRate,seed);
  if(spec?.breath)return renderBreathNoise(spec,sampleRate,seed);
  if(!spec||!Number.isFinite(spec.duration)||spec.duration<=0||spec.duration>.15||!Number.isFinite(spec.attack)||spec.attack<=0||!Number.isFinite(spec.decay)||spec.decay<=0||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)return new Float32Array(0);
  const n=Math.max(2,Math.ceil(spec.duration*sampleRate)),out=new Float32Array(n);

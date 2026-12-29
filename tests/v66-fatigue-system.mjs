@@ -1,4 +1,4 @@
-import {localMovementCost,localFormatMultiplier,localActionCost,localFatigueSeverity,localFatigueSpeed,localFatigueAcceleration,localFatigueRecovery,localFatigueReach,localStrokeCost,localExhaustedShot,planShot} from '../server/match-rules.js';
+import {localMovementCost,localFormatMultiplier,localActionCost,localFatigueSeverity,localFatigueSpeed,localFatigueAcceleration,localFatigueRecovery,localFatigueReach,localStrokeCost,localExhaustedShot,localBoosterAllocation,localBoosterCooldown,localBoosterAvailable,localBoosterEnergy,localShouldUseBooster,planShot} from '../server/match-rules.js';
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
 class E {
@@ -103,6 +103,21 @@ for(const games of [1,3]){
   if(q.phase==='flight'&&q.flightFrom===1&&q.receiverSlot===0&&q.rally<6&&!['out','late'].includes(q.marker.state)&&Math.hypot(q.actors[0].x-q.marker.x,q.actors[0].z-q.marker.z)<.53){const k=pointKey+':'+q.rally;if(k!==token){token=k;m.hit(['clear','drop','drive'][sum%3],.58);}}
   last=q;m.update(dt);
  }
- const end=read();assert(five&&five[0]>40&&five[1]>40&&firstMin>30,'ordinary first five points do not exhaust either athlete');assert(end.phase==='result','full actual match completed');if(games===3)assert(carry.length>=1&&carry.some(c=>c.after[0]<85||c.after[1]<85),'actual low-energy carry through game boundary observed');console.log('FORMAT MATCH',JSON.stringify({games,firstMin,five,final:end.points,gamesWon:end.gamesWon,carry,maxRally,ordinaryPoints}));
+ const end=read();assert(five&&five[0]>=75&&five[1]>=75&&firstMin>65,'ordinary first five points preserve realistic energy');if(games===1)assert(five[0]<=90&&five[1]<=95,'ordinary singles match still spends meaningful energy');assert(end.phase==='result','full actual match completed');if(games===3)assert(carry.length>=1&&carry.some(c=>c.after[0]<85||c.after[1]<85),'actual low-energy carry through game boundary observed');console.log('FORMAT MATCH',JSON.stringify({games,firstMin,five,final:end.points,gamesWon:end.gamesWon,carry,maxRally,ordinaryPoints}));
 }
 console.log('V66 FATIGUE SYSTEM PASS');
+
+// Calibrated effort remains significant under extreme repeated attacks.
+let energy=100,min=100;for(let point=0;point<6;point++){for(let stroke=0;stroke<4;stroke++){energy=Math.max(0,energy-1.8*(localMovementCost(5,'sprint')+localActionCost('jump')+localStrokeCost('smash',1,'jumpSmash')));min=Math.min(min,energy);}energy=Math.min(100,energy+4.5)}
+assert(min===0,'repeated explosive effort can still exhaust despite point recovery');
+assert(localBoosterAllocation(1)===2&&localBoosterAllocation(3)===5&&localBoosterCooldown(1)===0&&localBoosterCooldown(3)===6,'single and Bo3 allocation/cooldown');
+const boost={totalGames:3,energy:20,used:0,completedPoints:0,lastUsedPoint:null};
+assert(localBoosterAvailable(boost)&&localBoosterEnergy(20)===57.5&&localBoosterEnergy(85)===100,'booster exact +37.5 and cap');
+assert(!localBoosterAvailable({...boost,energy:100})&&!localBoosterAvailable({...boost,used:5}),'no max-stamina or depleted quota usage');
+assert(!localBoosterAvailable({...boost,used:1,lastUsedPoint:20,completedPoints:25})&&localBoosterAvailable({...boost,used:1,lastUsedPoint:20,completedPoints:26}),'Bo3 cooldown counts total completed points');
+assert(localBoosterAvailable({...boost,totalGames:1,used:1,lastUsedPoint:0})&&!localBoosterAvailable({...boost,totalGames:1,used:2}),'single game is quota-only');
+assert(localShouldUseBooster(boost)&&!localShouldUseBooster({...boost,energy:30}),'AI waits until below 30% ordinarily');
+assert(localShouldUseBooster({...boost,energy:62.5,gameNumber:2,points:[20,17]})&&!localShouldUseBooster({...boost,energy:63,gameNumber:2,points:[20,17]}),'AI considers critical points only when full dose useful');
+assert(!localShouldUseBooster({...boost,energy:60,gameNumber:1,points:[20,17]})&&!localShouldUseBooster({...boost,energy:60,gameNumber:2,points:[20,20]})&&localShouldUseBooster({...boost,energy:60,gameNumber:3,points:[29,29]}),'late-game critical point/deuce awareness');
+assert(!localShouldUseBooster({...boost,energy:60,gameNumber:2,points:[21,17]})&&localShouldUseBooster({...boost,energy:22,gameNumber:2,points:[21,17]}),'completed game is not a critical game point, ordinary low energy still qualifies');
+console.log('V67 CALIBRATION AND BOOSTER PURE PASS', {extremeMin:min});

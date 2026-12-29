@@ -13,19 +13,35 @@ export const localFatigueAcceleration=(energy,exhausted=false)=>exhausted?.30:1-
 export const localFatigueRecovery=(energy,exhausted=false)=>exhausted?.48:1-.35*localFatigueSeverity(energy);
 export const localFatigueReach=(energy,exhausted=false)=>exhausted?.79:1-.14*localFatigueSeverity(energy);
 export const localMovementCost=(distance,effort='normal',motion=null)=>{
- const d=Math.max(0,distance),rate=effort==='sprint'?.36:effort==='reach'?.45:.22;
+ const d=Math.max(0,distance),rate=effort==='sprint'?.25:effort==='reach'?.31:.15;
  if(!motion||!d)return d*rate;
  const a=Math.hypot(motion.previousVX||0,motion.previousVZ||0),b=Math.hypot(motion.vx||0,motion.vz||0);
  const dot=a>1.5&&b>1.5?clamp(((motion.previousVX||0)*(motion.vx||0)+(motion.previousVZ||0)*(motion.vz||0))/(a*b),-1,1):1;
  // A measured change of direction, not input spam or time at a wall.
- const turn=.08*(1-dot)*clamp(Math.min(a,b)/5.2,0,1);
+ const turn=.055*(1-dot)*clamp(Math.min(a,b)/5.2,0,1);
  return d*rate+turn;
 };
 export const localStrokeCost=(shot,power=.58,stroke=shot)=>{
- const cost=stroke==='jumpSmash'?2.6:stroke==='diveNet'?2.4:stroke==='lungeNet'?2.0:shot==='smash'?1.6:['clear','drive'].includes(shot)?.67:.25;
+ const cost=stroke==='jumpSmash'?1.9:stroke==='diveNet'?1.7:stroke==='lungeNet'?1.4:shot==='smash'?1.15:['clear','drive'].includes(shot)?.45:.18;
  return cost*(.82+.34*clamp(power,0,1));
 };
-export const localActionCost=action=>({jump:1.5,lunge:1.6,dive:2.4,sprint:.60,split:.30}[action]||0);
+export const localActionCost=action=>({jump:1.05,lunge:1.10,dive:1.7,sprint:.42,split:.21}[action]||0);
+// One allocation per competitor/team over the entire match. Best-of-three
+// cooldown counts completed rallies across game boundaries, not game score.
+export const localBoosterAllocation=totalGames=>totalGames===3?5:2;
+export const localBoosterCooldown=totalGames=>totalGames===3?6:0;
+export const localBoosterEnergy=energy=>clamp(energy+37.5,0,100);
+export function localBoosterAvailable({totalGames,used=0,completedPoints=0,lastUsedPoint=null,energy=100}){
+ return energy<100&&used<localBoosterAllocation(totalGames)&&(lastUsedPoint===null||completedPoints-lastUsedPoint>=localBoosterCooldown(totalGames));
+}
+export function localShouldUseBooster({totalGames,used,completedPoints,lastUsedPoint,energy,gameNumber=1,points=[0,0],target=21}){
+ if(!localBoosterAvailable({totalGames,used,completedPoints,lastUsedPoint,energy}))return false;
+ if(energy<30)return true;
+ if(totalGames!==3||gameNumber<2||energy>62.5||[0,1].some(side=>isGameWon(points,side,target)))return false;
+ // At deuce, a tied score is not a game point; either side must actually
+ // be able to close the game with their next point (including score cap).
+ return [0,1].some(side=>isGameWon(points.map((n,i)=>n+(i===side?1:0)),side,target));
+}
 export function localExhaustedShot(shot,stroke,height,depth,exhausted){
  if(!exhausted||shot!=='smash')return null;
  const drop=height>=1.72&&Math.abs(depth)<3.3;
