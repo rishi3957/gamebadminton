@@ -37,3 +37,6 @@ node tests/core-regression.mjs
 
 ## V69
 - Native calibrated ready stance, material/racket detail, hand-parent grip, velocity-driven footwork and exhaustion posture. See V69-ATHLETE-REALISM-QA.md.
+
+## V70
+- Removed ordinary rally high-clear zoom-out, smash shake/zoom and impact hit-stop; preserved normal camera tracking and decisive-point presentation. See V70-STABLE-RALLY-CAMERA-QA.md.
