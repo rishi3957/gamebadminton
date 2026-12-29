@@ -42,3 +42,57 @@
 @media(max-height:520px) and (orientation:landscape){.arena-broadcast{width:min(94vw,700px)}.arena-broadcast .bc-team canvas{max-height:60dvh}.arena-broadcast .bc-top,.arena-broadcast .bc-bottom{min-height:0;padding:4px 10px}.arena-broadcast .bc-highlight{max-height:61dvh}.arena-broadcast .bc-name{padding:12px 10px 8px}}
 
 @media(prefers-reduced-motion:no-preference){.arena-broadcast[open] .bc-team{animation:bc-reveal .28s ease-out both}.arena-broadcast[open] .bc-away{animation-delay:.06s}@keyframes bc-reveal{from{opacity:.35;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}}
+
+/* Deliberate, between-points-only replay affordance. Position beneath the
+   central score rather than covering the right/left thumb shot controls. */
+.last-point-replay{position:absolute;z-index:7;top:104px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;min-height:40px;padding:8px 17px;border:1px solid #c3ec85;border-radius:18px;background:#1c3228ed;color:#d5f7a1;font:850 12px/1.15 system-ui,sans-serif;letter-spacing:.07em;white-space:nowrap;box-shadow:0 8px 20px #0007;cursor:pointer;touch-action:manipulation}
+.last-point-replay[hidden]{display:none!important}
+.last-point-replay:focus-visible{outline:2px solid white;outline-offset:3px}
+body.mobile-ui:not(.mobile-landscape) .last-point-replay{top:86px;left:45%;min-height:44px;padding:8px 13px;font-size:11px}
+body.mobile-landscape .last-point-replay{top:71px;min-height:40px;padding:8px 13px;font-size:10px}
+.arena-replay [data-rp-close]{white-space:nowrap}
+.arena-replay .rp-actions select{min-width:82px}
+@media(max-height:520px) and (orientation:landscape){
+ .arena-replay{max-height:96dvh;width:min(96vw,880px)}.arena-replay section{padding:8px 12px;display:grid;grid-template-columns:minmax(0,1.75fr) minmax(218px,1fr);grid-template-rows:auto auto auto auto auto auto;gap:5px 12px}
+ .arena-replay header{grid-column:1/-1;grid-row:1}.arena-replay h2{font-size:19px;margin:0}.arena-replay header small{font-size:10px}
+ .arena-replay [data-rp-score]{grid-column:2;grid-row:2;margin:3px 0}
+ .arena-replay .rp-view{grid-column:2;grid-row:3;flex-wrap:wrap;margin:2px 0}.arena-replay .rp-view button{padding:4px 6px;min-height:32px}
+ .arena-replay [data-rp-cinema],.arena-replay [data-rp-tactical]{grid-column:1;grid-row:2/7;max-height:75dvh;width:100%;height:auto;align-self:center}
+ .arena-replay .rp-infos{grid-column:2;grid-row:4;flex-wrap:wrap;margin:2px 0;font-size:12px}
+ .arena-replay section>label{grid-column:2;grid-row:5;font-size:11px}.arena-replay .rp-actions{grid-column:2;grid-row:6;flex-wrap:wrap;margin:4px 0;gap:5px}
+ .arena-replay .rp-actions button,.arena-replay .rp-actions select{min-height:38px}.arena-replay .rp-note{display:none}
+}
+.arena-broadcast [data-bc-meta]{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arena-broadcast [data-bc-skip]{background:#d6f793;min-width:116px}
+.arena-broadcast .bc-vs{font-style:italic;font-size:16px;box-shadow:0 0 22px #b5eb735c}
+.arena-broadcast .bc-team .bc-name{border-top:2px solid #c1ef7b}
+.arena-broadcast .bc-away .bc-name{border-color:#ffb397}
+@media(max-width:540px) and (orientation:portrait){.arena-broadcast [data-bc-skip]{min-width:95px}}
+@media(min-height:521px){
+ .arena-replay{width:min(94vw,900px)}
+ .arena-replay section{padding:12px 16px}
+ .arena-replay h2{margin:2px 0 4px}
+ .arena-replay p{margin:5px 0}
+ .arena-replay [data-rp-cinema],.arena-replay [data-rp-tactical]{width:auto;max-width:100%;height:auto;max-height:54dvh;margin-inline:auto}
+ .arena-replay .rp-infos,.arena-replay .rp-actions{margin:5px 0}
+ .arena-replay .rp-view{margin:5px 0}
+}
+
+.arena-broadcast .bc-team .bc-name{transition:background .2s,color .2s}.arena-broadcast .bc-intro[data-bc-motion=home] .bc-home .bc-name,.arena-broadcast .bc-intro[data-bc-motion=away] .bc-away .bc-name{background:#274440;color:#fff}
+
+@media(prefers-reduced-motion:no-preference){.arena-broadcast .bc-intro[data-bc-motion=home] .bc-home canvas,.arena-broadcast .bc-intro[data-bc-motion=away] .bc-away canvas{animation:bc-camera-ease 1s ease-out both}@keyframes bc-camera-ease{from{transform:scale(1.015)}to{transform:scale(1)}}}
+
+/* One combined original court portrait; both sides share the actual scene
+   and are framed together. Name cards sit beneath, rather than obscuring feet. */
+.arena-broadcast .bc-intro.bc-combined{display:block;background:#10282b}
+.arena-broadcast .bc-stage{overflow:hidden;background:#071a20}
+.arena-broadcast .bc-stage canvas{width:100%;height:auto;max-height:60dvh;object-fit:contain;aspect-ratio:32/15}
+.arena-broadcast .bc-roster{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#35514f}
+.arena-broadcast .bc-roster .bc-name{min-height:52px;padding:8px 14px}
+.arena-broadcast .bc-roster .bc-away .bc-name{text-align:right}
+.arena-broadcast .bc-roster .bc-vs{top:50%;left:50%;display:block}
+.arena-broadcast .bc-combined.bc-lite .bc-away{position:static;width:auto}
+.arena-broadcast .bc-combined.bc-lite .bc-away .bc-name{position:static}
+@media(max-height:520px) and (orientation:landscape){.arena-broadcast .bc-stage canvas{max-height:59dvh}.arena-broadcast .bc-roster .bc-name{min-height:42px;padding:5px 12px}}
+@media(max-width:540px) and (orientation:portrait){.arena-broadcast .bc-roster .bc-name{min-height:48px}.arena-broadcast .bc-roster .bc-vs{padding:7px}}
+@media(prefers-reduced-motion:no-preference){.arena-broadcast .bc-intro[data-bc-motion] .bc-stage canvas{animation:bc-camera-ease .8s ease-out both}}
