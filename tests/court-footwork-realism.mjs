@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {visualFootTarget,visualStrokeFootTarget,athleticFootOrder,fastChaseGait,athleticSwingStyle,sampleAthleticSwing} from '../server/footwork-visual.js';
+import {visualFootTarget as priorFoot,athleticFootOrder as priorOrder} from './fixtures/footwork-v52-reference.mjs';
+import {sampleCourtTravel,easeSupportDynamics} from '../assets/gait-dynamics.js';
+const dt=1/60,ground=.130;
+function replay(sequence,{foot=visualFootTarget,order=athleticFootOrder,grounded=false,settled=0}={}){
+ let feet=[null,null],x=0,z=0,tick=0,starts=0,dual=0,dualRun=0,maxDualRun=0,airRun=0,maxAirRun=0,maxFootSpeed=0,minSpan=Infinity,locks=0,drift=0,unsafeStarts=0,duration=0;
+ for(const [vx,vz,n,flags={}] of sequence)for(let t=0;t<n;t++,tick++){
+  const yaw=vx?-.20*Math.sign(vx):0,prev=feet.slice();x+=vx*dt;z+=vz*dt;
+  for(const i of order({vx,vz,yaw,targets:feet,recovering:flags.recovering})){
+   const p=foot(prev[i],{x,z,yaw,vx,vz,side:i?1:-1,dt,phase:i*.5,ground,athletic:true,otherFoot:feet[1-i],...flags});
+   if(prev[i]&&!prev[i].swing&&!p.swing){locks++;drift=Math.max(drift,Math.hypot(p.position.x-prev[i].position.x,p.position.y-prev[i].position.y,p.position.z-prev[i].position.z));assert.equal(p.footYaw,prev[i].footYaw);}
+   if(prev[i]&&tick>=settled&&Math.hypot(vx,vz)>.2){maxFootSpeed=Math.max(maxFootSpeed,Math.hypot(p.position.x-prev[i].position.x,p.position.y-prev[i].position.y,p.position.z-prev[i].position.z)*60);if(!prev[i].swing&&p.swing){starts++;duration+=p.swingDuration;}}
+   feet[i]=p;
+  }
+  if(feet.every(f=>f.swing)){
+   dual++;dualRun++;maxDualRun=Math.max(maxDualRun,dualRun);
+   if(!prev.every(f=>f?.swing)&&foot===visualFootTarget&&(!fastChaseGait(vx,vz,yaw,flags.recovering)||flags.split||flags.lunge||grounded))unsafeStarts++;
+   if(!prev.every(f=>f?.swing)&&feet.some(f=>f.swingDir&&(f.swingDir.x*vx+f.swingDir.z*vz)<0))unsafeStarts++;
+  }else dualRun=0;
+  if(feet.every(f=>f.position.y>ground+.02)){airRun++;maxAirRun=Math.max(maxAirRun,airRun);}else airRun=0;
+  minSpan=Math.min(minSpan,Math.hypot(feet[0].position.x-feet[1].position.x,feet[0].position.z-feet[1].position.z));
+ }
+ return {starts,meanSwing:duration/starts,maxFootSpeed,dual,maxDualRun,maxAirRun,minSpan,locks,drift,unsafeStarts};
+}
+const stable=[[0,0,30],[5.6,0,150]],base=replay(stable,{foot:priorFoot,order:priorOrder,settled:60}),candidate=replay(stable,{settled:60});
+assert.ok(candidate.starts<base.starts*.82&&candidate.meanSwing>base.meanSwing*1.5&&candidate.maxFootSpeed<base.maxFootSpeed*.83,'visible chase cadence materially slower with less foot acceleration');
+assert.ok(candidate.dual>0&&candidate.maxDualRun<=4&&candidate.maxAirRun<=3&&candidate.unsafeStarts===0&&candidate.drift===0&&candidate.minSpan>.12);
+for(const s of [1.5,2.5,3.2]){const q=replay([[0,0,20],[s,0,90],[0,0,18],[-s,0,90]]);assert.equal(q.dual,0,'ordinary shuffle no flight');assert.equal(q.drift,0);}
+const turn=replay([[0,0,24],[5.6,0,37],[-5.6,0,32],[0,0,10],[5.6,0,40],[0,0,18]]);
+assert.equal(turn.unsafeStarts,0,'no new aerial transition during stop or opposite-direction reversal');
+assert.ok(turn.maxDualRun<=4&&turn.maxAirRun<=3&&turn.drift===0);
+const recover=replay([[0,0,20],[5.6,0,45,{recovering:true}],[-5.6,0,40,{recovering:true}]],{foot:visualStrokeFootTarget,grounded:true});
+assert.equal(recover.dual,0,'grounded stroke/recovery never enters chase crossover');assert.equal(recover.drift,0);
+const splitMove=replay([[0,0,20],[5.6,0,28,{split:.2}]],{});assert.equal(splitMove.dual,0,'moving split boost does not add an independent chase aerial');
+let left=null,right=null;for(let i=0;i<45;i++){left=sampleCourtTravel(left,{dt,speed:4,localForward:-2.6,localSide:-3});right=sampleCourtTravel(right,{dt,speed:4,localForward:-2.6,localSide:3});}
+assert.ok(right.hipYaw<-.27&&left.hipYaw>.27&&right.chestYaw>0&&left.chestYaw<0,'rear corner body turns visibly and chest counterbalances');
+assert.ok(right.height<-.02&&right.kneeGain>.70);
+assert.equal(sampleCourtTravel(right,{active:false,speed:4}).hipYaw,0,'impact/serve/reach zero');
+const preload=sampleCourtTravel(null,{split:.36*(1-.09)});assert.ok(preload.height<-.01&&preload.hipPitch>.04);
+const airborne=[{swing:true,swingStyle:{fastChase:true},position:{y:.20}},{swing:true,swingStyle:{fastChase:true},position:{y:.21}}];const up=sampleCourtTravel(right,{dt,speed:5.6,localSide:5.6,feet:airborne});assert.ok(up.airHeight>.025);assert.equal(sampleCourtTravel(up,{dt,speed:5.6,localSide:5.6,feet:[airborne[0],{swing:false}]}).airHeight,0);
+const lateAir=airborne.map(f=>({...f,swingDuration:.18,swingAge:.17})),late=sampleCourtTravel(up,{dt,speed:5.6,localSide:5.6,feet:lateAir});
+assert.ok(late.airHeight<up.airHeight*.15&&late.airHeight>0,'rise eases before first shoe plants');
+const smoothSupport=easeSupportDynamics({height:.024},{height:0},dt,true);
+assert.ok(smoothSupport.height>0&&smoothSupport.height<.024);
+assert.equal(easeSupportDynamics(smoothSupport,{height:0},dt,false).height,0,'impact/serve/reach reset instantly');
+const lead=athleticSwingStyle({vx:3,vz:0,side:1}),trail=athleticSwingStyle({vx:3,vz:0,side:-1});assert.ok(lead.peak<trail.peak&&sampleAthleticSwing(lead,lead.peak,0,1).lift<sampleAthleticSwing(trail,trail.peak,0,-1).lift,'lead low first, follow heel higher later');
+console.log('COURT FOOTWORK REALISM PASS',JSON.stringify({base,candidate,turn,recover,splitMove,preload,rearYaw:right.hipYaw}));

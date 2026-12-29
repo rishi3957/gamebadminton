@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../three.module.min.js';
-import {sampleBodyBalance,chestGazeAngles} from '../assets/body-balance.js';
+import {sampleBodyBalance,chestGazeAngles,sampleNeutralCarriage} from '../assets/body-balance.js';
 const dt=1/60,base={dt,vx:0,vz:0,yaw:0,lean:.23,tilt:0};
 const ready=sampleBodyBalance(null,base),total=b=>b.hipPitch+b.spinePitch+b.chestPitch;
 assert.ok(ready.hipPitch>0&&total(ready)>.16&&total(ready)<.25);
@@ -28,4 +28,8 @@ const down=chestGazeAngles(0,-1,1);assert.ok(down.pitch>0&&down.pitch<=.29);
 const overheadLook=chestGazeAngles(.02,1,.10);assert.ok(overheadLook.pitch<-.85&&Math.abs(overheadLook.yaw)<.15,'bounded high shuttle look, no arbitrary full yaw');
 const far=chestGazeAngles(100,100,-10);assert.ok(far.yaw<=.9&&far.pitch>=-.88);
 let b=ready;for(let i=0;i<200;i++){b=sampleBodyBalance(b.state,{...base,dt:i%7===0?0:dt,vx:Math.sin(i*.3)*8,vz:Math.cos(i*.34)*8,yaw:i*.04,lean:Math.sin(i*.2)*.4});assert.ok(Object.values(b.state).every(Number.isFinite));assert.ok(Math.abs(b.pelvisForward)<.07&&Math.abs(b.pelvisSide)<=.05&&Math.abs(b.hipPitch)<=.32);}
+const carriage=sampleNeutralCarriage(),halfCarriage=sampleNeutralCarriage({preparing:.21}),zeroCarriage=sampleNeutralCarriage({active:false});
+assert.ok(carriage.off[0]>.12&&carriage.off[1]<-.10&&carriage.tip[2]<-.15);
+assert.ok(Math.abs(halfCarriage.off[0]-carriage.off[0]/2)<1e-12);
+for(const k of ['off','hand','tip'])for(const v of [...zeroCarriage[k],...sampleNeutralCarriage({preparing:.42})[k],...sampleNeutralCarriage({preparing:1})[k]])assert.ok(v===0,'neutral never overrides committed shot/serve/reach');
 console.log('BODY BALANCE PASS',JSON.stringify({ready,totalReady:total(ready),forward:total(forward),backward:total(backward),brake:total(brake),right:right.hipRoll,left:left.hipRoll}));
