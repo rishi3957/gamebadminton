@@ -2,13 +2,13 @@ import * as THREE from './three.module.min.js';
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
-import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=68';
-import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,contactBeaconHeight,landscapeSinglesFraming} from './assets/action-camera.js?v=68';
-import {cameraRetreat,easeRetreat,highClearFov,heavySmashCue,winningOpportunity,provablyUnreachable,eligibleImpactSlowMotion,slowClockStep} from './assets/cinematic-camera.mjs?v=68';
-import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=68';
-import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason,tryTapeGraze,velocityAtPosition} from './server/shuttle-physics.js?v=68';
-import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm,visualSplitTargets,automaticVisualFootwork} from './server/footwork-visual.js?v=68';
-import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,doublesServiceCourtActor,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer,localFatigueSpeed,localFatigueReach,localMovementCost,localStrokeCost,localFatigueSeverity,localFormatMultiplier,localFatigueAcceleration,localFatigueRecovery,localActionCost,localExhaustedShot,localBoosterAllocation,localBoosterCooldown,localBoosterAvailable,localBoosterEnergy,localShouldUseBooster} from './server/match-rules.js?v=68';
+import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=69';
+import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,contactBeaconHeight,landscapeSinglesFraming} from './assets/action-camera.js?v=69';
+import {cameraRetreat,easeRetreat,highClearFov,heavySmashCue,winningOpportunity,provablyUnreachable,eligibleImpactSlowMotion,slowClockStep} from './assets/cinematic-camera.mjs?v=69';
+import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=69';
+import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason,tryTapeGraze,velocityAtPosition} from './server/shuttle-physics.js?v=69';
+import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm,visualSplitTargets,automaticVisualFootwork} from './server/footwork-visual.js?v=69';
+import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,doublesServiceCourtActor,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer,localFatigueSpeed,localFatigueReach,localMovementCost,localStrokeCost,localFatigueSeverity,localFormatMultiplier,localFatigueAcceleration,localFatigueRecovery,localActionCost,localExhaustedShot,localBoosterAllocation,localBoosterCooldown,localBoosterAvailable,localBoosterEnergy,localShouldUseBooster} from './server/match-rules.js?v=69';
 let resolveSwipeStroke=null;
 const $=id=>document.getElementById(id);
 let canvas=$('court'); const stage=$('stage');
@@ -58,7 +58,7 @@ const concrete=mat(0x374756,.95), railMat=mat(0x687f90,.64), trimMat=mat(0x23364
 // lower-cost diffuse path; this is not a global shader-cost increase.
 const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor]);
 if(renderer){
- const {createPremiumCourt}=await import('./assets/premium-court.js?v=68');const maps=createPremiumCourt(crispAnisotropy);
+ const {createPremiumCourt}=await import('./assets/premium-court.js?v=69');const maps=createPremiumCourt(crispAnisotropy);
  M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.38,.38);M.court.roughness=.64;M.court.metalness=.012;
  M.outer.color.setHex(0x315780);M.outer.map=maps.outer;M.outer.roughness=.62;M.outer.metalness=.01;
  M.floor.color.setHex(0x59636c);M.floor.map=maps.walk;M.floor.roughness=.72;
@@ -88,7 +88,7 @@ const crowdHairs=[0x2c2727,0x4b352b,0x352c23,0x66605a,0x191b22];
 // geometric chairs. One batched draw per section, with offline 3D fallback.
 let crowdAtlasReady=false,crowdAtlasMaterial=null;
 if(renderer){
- const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.png?v=68',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
+ const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.png?v=69',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
  atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=crispAnisotropy;
  crowdAtlasMaterial=new THREE.MeshBasicMaterial({map:atlas,color:0xbfcbd4,side:THREE.DoubleSide,alphaTest:.40,toneMapped:false});
  crowdAtlasMaterial.name='ArenaSpectatorAtlas';
@@ -349,7 +349,7 @@ if(renderer){
  box(chairX-.39,1.675,0,.42,.028,.54,chairMat);
  for(const z of [-.24,.24])segment(scene,v(chairX-.19,1.46,z),v(chairX-.49,1.675,z),.018,.018,railMat);
  if(!new URLSearchParams(location.search).has('legacyUmpire')){
-  import('./assets/court-umpire.js?v=68').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
+  import('./assets/court-umpire.js?v=69').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
  }
 }
 for(const shell of [...sideShells,endShell,roofShell])batchStatic(shell);
@@ -1300,7 +1300,7 @@ function plantFeet(p,dt,groundedStroke=false,compression=0){
  const order=athleticFootOrder({vx:p.vx,vz:p.vz,yaw,targets:p.footTargets,recovering});
  for(const i of order){
   const leg=p.legs[i],side=i===0?-1:1;
-  const target=split.targets?.[i]||(groundedStroke?visualStrokeFootTarget:visualFootTarget)(p.footTargets[i],{x,z,yaw,vx:p.vx,vz:p.vz,side,dt,phase:i*.5,ground:(p.pro ? .130 : .077),athletic:true,serving,split:p.motion?.split||0,lunge:p.motion?.lunge||0,otherFoot:p.footTargets[1-i],recovering});p.footTargets[i]=target;
+  const target=split.targets?.[i]||(groundedStroke?visualStrokeFootTarget:visualFootTarget)(p.footTargets[i],{x,z,yaw,vx:p.vx,vz:p.vz,side,dt,phase:i*.5,ground:(p.pro ? .130 : .077),athletic:true,serving,split:p.motion?.split||0,lunge:p.motion?.lunge||0,otherFoot:p.footTargets[1-i],recovering,exhausted:!!p.motion?.exhausted});p.footTargets[i]=target;
   const hip=leg.g.getWorldPosition(v()),result=solveBentLeg(hip,target.position,{x:-Math.sin(yaw),y:0,z:-Math.cos(yaw)});
   if(!result)continue;
   const knee=v(result.knee.x,result.knee.y,result.knee.z),ankle=v(result.ankle.x,result.ankle.y,result.ankle.z);
@@ -1320,7 +1320,7 @@ function poseFor(p,dt){let mph=Math.hypot(p.vx,p.vz);p.walk+=dt*(3.8+mph*2.7);le
  p.visualAutomaticFootwork=auto.state;
  const split=Math.max(manualSplit,auto.split),lunge=Math.max(manualLunge,auto.lunge);
  p.motion={jump,split,dive,lunge,fatigue:network?0:localFatigueSeverity(energyOf(p)),exhausted:exhausted(p),breathPhase:clock+players.indexOf(p)*.41,...(p.recovery?{recovery:{elapsed:p.recovery.elapsed,side:p.recovery.side,walking:p.recovery.walking}}:{})};
- const intended=(phase==='ready'&&serverActor()===p)? .28*Math.sign(p.x||1): -localX*.43-localZ*.06;
+ const intended=(phase==='ready'&&serverActor()===p)? .28*Math.sign(p.x||1): -localX*.16-localZ*.05;
  p.relativeYaw=network?.role==='guest'?(p.netMotion?.yaw??0):p.swing>0?(p.relativeYaw||0):THREE.MathUtils.lerp(p.relativeYaw||0,intended,1-Math.exp(-Math.max(dt,.001)*12));
  const airborne=jump>0?Math.sin((1-jump/.62)*Math.PI)*.57:0;
  p.root.position.set(network?.role==='guest'?(p.visualX??p.x):p.x,airborne,network?.role==='guest'?(p.visualZ??p.z):p.z);p.root.rotation.set(0,p.face+p.relativeYaw,0);
@@ -1971,8 +1971,8 @@ tapControl($('sprint'),sprint);tapControl($('split'),splitStep);tapControl($('ju
 // The gesture owner is private metadata, never a synthetic button click.
 const swipeOwner={dataset:{mobileShot:''}};
 const swipeAvailable=typeof document.querySelector('.touch-shots')?.append==='function';
-if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=68')).resolveSwipeStroke;
-const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=68')).installSwipeShotMode({
+if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=69')).resolveSwipeStroke;
+const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=69')).installSwipeShotMode({
  canSwitch:()=>phase==='menu'||phase==='result'||paused&&!broadcastLock,
  begin:()=>canControl()&&!broadcastLock&&!activeCharge&&(phase==='flight'||humanServing())?{matchId,phase,flight,serving:phase==='ready'&&humanServing(),fixedServe:!!network,localFatigue:!network}:null,
  valid:g=>canControl()&&!broadcastLock&&g.matchId===matchId&&g.phase===phase&&(phase==='flight'?g.flight===flight:g.serving&&humanServing()),
@@ -2143,14 +2143,21 @@ function renderLiteIntro(target){
 // Recorded, renderer-only replay frames. Never mutate the authoritative x/z,
 // flight, points, stamina, clocks, input state or animation counters.
 const poseRecord=o=>({p:o.position.toArray(),q:o.quaternion.toArray()});
+// Preserve the historical root-local racket pose contract as well as the
+// new bone-local pose, so native QA and older replay frames remain valid.
+const rootRacketPose=p=>({p:p.root.worldToLocal(p.pro.racket.getWorldPosition(v())).toArray(),q:p.root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(p.pro.racket.getWorldQuaternion(new THREE.Quaternion())).toArray()});
 function getReplayVisual(visibleOnly=false){if(!renderer||proModelStatus!=='ready')return null;return {
  shuttle:poseRecord(shuttle),shadow:birdShadow.position.toArray(),actors:players.map(p=>({
  visible:p.root.visible,root:poseRecord(p.root),shadow:p.shadow.position.toArray(),shadowScale:p.shadow.scale.toArray(),
- handShape:p.pro?.handMorph?.morphTargetInfluences&&(!visibleOnly||p.root.visible)?p.pro.handMorph.morphTargetInfluences.slice(0,2):null,group:p.pro&&(!visibleOnly||p.root.visible)?poseRecord(p.pro.group):null,racket:p.pro&&(!visibleOnly||p.root.visible)?poseRecord(p.pro.racket):null,bones:p.pro&&(!visibleOnly||p.root.visible)?Object.fromEntries(Object.entries(p.pro.bones).map(([name,b])=>[name,poseRecord(b)])):null
+ handShape:p.pro?.handMorph?.morphTargetInfluences&&(!visibleOnly||p.root.visible)?p.pro.handMorph.morphTargetInfluences.slice(0,2):null,group:p.pro&&(!visibleOnly||p.root.visible)?poseRecord(p.pro.group):null,racket:p.pro&&(!visibleOnly||p.root.visible)?rootRacketPose(p):null,racketHand:p.pro&&(!visibleOnly||p.root.visible)?poseRecord(p.pro.racket):null,bones:p.pro&&(!visibleOnly||p.root.visible)?Object.fromEntries(Object.entries(p.pro.bones).map(([name,b])=>[name,poseRecord(b)])):null
  }))};}
 function applyReplayPose(o,a,b,t){if(!o||!a)return;o.position.fromArray(a.p);o.quaternion.fromArray(a.q);if(b&&t>0){o.position.lerp(v(...b.p),t);o.quaternion.slerp(new THREE.Quaternion().fromArray(b.q),t);}}
 function applyReplayVisual(a,b=null,t=0){applyReplayPose(shuttle,a.shuttle,b?.shuttle,t);birdShadow.position.fromArray(a.shadow);if(b&&t>0)birdShadow.position.lerp(v(...b.shadow),t);
- for(let i=0;i<players.length;i++){const p=players[i],q=a.actors[i],next=b?.actors[i];if(!q)continue;p.root.visible=p.shadow.visible=q.visible;applyReplayPose(p.root,q.root,next?.root,t);p.shadow.position.fromArray(q.shadow);p.shadow.scale.fromArray(q.shadowScale);if(next&&t>0){p.shadow.position.lerp(v(...next.shadow),t);p.shadow.scale.lerp(v(...next.shadowScale),t);}if(p.pro&&q.bones){applyReplayPose(p.pro.group,q.group,next?.group,t);for(const [name,pose] of Object.entries(q.bones))applyReplayPose(p.pro.bones[name],pose,next?.bones?.[name],t);applyReplayPose(p.pro.racket,q.racket,next?.racket,t);if(p.pro.handMorph?.morphTargetInfluences){for(let j=0;j<2;j++){const old=q.handShape?.[j]??0,after=next?.handShape?.[j]??old;p.pro.handMorph.morphTargetInfluences[j]=old+(after-old)*t;}}}}
+ for(let i=0;i<players.length;i++){const p=players[i],q=a.actors[i],next=b?.actors[i];if(!q)continue;p.root.visible=p.shadow.visible=q.visible;applyReplayPose(p.root,q.root,next?.root,t);p.shadow.position.fromArray(q.shadow);p.shadow.scale.fromArray(q.shadowScale);if(next&&t>0){p.shadow.position.lerp(v(...next.shadow),t);p.shadow.scale.lerp(v(...next.shadowScale),t);}if(p.pro&&q.bones){applyReplayPose(p.pro.group,q.group,next?.group,t);for(const [name,pose] of Object.entries(q.bones))applyReplayPose(p.pro.bones[name],pose,next?.bones?.[name],t);if(q.racketHand)applyReplayPose(p.pro.racket,q.racketHand,next?.racketHand,t);else if(q.racket){
+ const r=p.pro.racket,localPos=v(...q.racket.p),localQ=new THREE.Quaternion().fromArray(q.racket.q);
+ if(next?.racket&&t>0){localPos.lerp(v(...next.racket.p),t);localQ.slerp(new THREE.Quaternion().fromArray(next.racket.q),t);}
+ p.root.updateMatrixWorld(true);r.position.copy(r.parent.worldToLocal(p.root.localToWorld(localPos)));r.quaternion.copy(r.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(p.root.getWorldQuaternion(new THREE.Quaternion())).multiply(localQ));
+ }if(p.pro.handMorph?.morphTargetInfluences){for(let j=0;j<2;j++){const old=q.handShape?.[j]??0,after=next?.handShape?.[j]??old;p.pro.handMorph.morphTargetInfluences[j]=old+(after-old)*t;}}}}
  scene.updateMatrixWorld(true);
 }
 let replayCamera=null,introStageScene=null;
@@ -2234,13 +2241,13 @@ async function switchAthleteModel(model,{initial=false}={}){
  proModelStatus='loading';if(!initial)arenaEmit('modelReady',{status:'loading'});
  try{
   if(!humanVariants[model]){
-   const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=68');
+   const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=69');
    const template=await loadFemaleAthlete(maleAthleteTemplate.sportsMotion);configureAthleteTemplate(template);
    // Construct once. Other players and all physical proxy transforms remain untouched.
    humanVariants[model]=makeVariantAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');configureArenaCast(humanVariants[model]);
   }
   const old=human.pro,next=humanVariants[model];
-  if(old!==next){human.root.remove(old.group,old.racket);human.root.add(next.group,next.racket);human.pro=next;}
+  if(old!==next){human.root.remove(old.group);human.root.add(next.group);human.pro=next;}
   humanVariant=model;try{localStorage.setItem(ATHLETE_MODEL_KEY,model);}catch{}
   setCosmetics(Object.fromEntries(cosmeticKeys.map(k=>[k,human[cosmeticProps[k]]??null])));animatePlayer(human,0);return true;
  }catch(e){console.warn('Optional athlete unavailable',e);return false;}
@@ -2295,10 +2302,10 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 // Full skinned athlete and its motion library must load before WebGL play.
 async function prepareProAthletes(){
  if(!renderer)return;
- try{const {loadProAthlete,makeProAthlete,updateProAthlete}=await import('./assets/pro-athlete.js?v=68');const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;
+ try{const {loadProAthlete,makeProAthlete,updateProAthlete}=await import('./assets/pro-athlete.js?v=69');const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;let requestedAthlete='male';try{requestedAthlete=localStorage.getItem(ATHLETE_MODEL_KEY)||'male';}catch{}if(requestedAthlete==='female'){const ok=await switchAthleteModel('female',{initial:true});if(!ok){try{localStorage.removeItem(ATHLETE_MODEL_KEY);}catch{}}}
   if(!new URLSearchParams(location.search).has('legacyShadow')){try{groundShadowModule=await import('./assets/player-ground-shadow.js');for(const p of players)p.groundShadow=groundShadowModule.createGroundShadow(THREE,scene);}catch{groundShadowModule=null;}}proModelStatus='ready';applyProAppearance();for(const p of players)if(p.root.visible)animatePlayer(p,0);arenaEmit('modelReady',{status:'ready'});
- }catch(e){proModelStatus='error';for(const p of players){if(p.pro){p.root.remove(p.pro.group,p.pro.racket);p.body.visible=true;p.pro=null;}}console.error('Arena athlete load failed',e);arenaEmit('modelReady',{status:'error'});}
+ }catch(e){proModelStatus='error';for(const p of players){if(p.pro){p.root.remove(p.pro.group);p.body.visible=true;p.pro=null;}}console.error('Arena athlete load failed',e);arenaEmit('modelReady',{status:'error'});}
 }
 void prepareProAthletes();

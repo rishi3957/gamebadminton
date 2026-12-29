@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {visualFootTarget,visualStrokeFootTarget,athleticFootOrder,fastChaseGait,athleticSwingStyle,sampleAthleticSwing,sampleVisualSplit} from '../server/footwork-visual.js';
+import {visualFootTarget,visualStrokeFootTarget,athleticFootOrder,fastChaseGait,classifyCourtTravel,athleticSwingStyle,sampleAthleticSwing,sampleVisualSplit} from '../server/footwork-visual.js';
 import {visualFootTarget as priorFoot,athleticFootOrder as priorOrder} from './fixtures/footwork-v52-reference.mjs';
 import {sampleCourtTravel,easeSupportDynamics} from '../assets/gait-dynamics.js';
 const dt=1/60,ground=.130;
@@ -101,3 +101,17 @@ for(let i=1;i<=6;i++){
 assert.ok(autoAir>=2&&autoHop>.05,'automatic opponent-strike split reaches an actual foot-hop apex before acceleration');
 assert.equal(automaticVisualFootwork(null,{clock:.12,splitUntil:.36}).split,0,'automatic reaction hop is finished before chase');
 console.log('AUTOMATIC QUICK SPLIT HOP PASS',{autoHop,autoAir});
+
+// Four-direction net-facing travel distinguishes straight front/rear paths
+// from diagonals using measured local velocity, not stale input flags.
+for(const [vx,vz,expected] of [[0,-5.6,'forwardSprint'],[2.8,-3.8,'forwardDiagonal'],[4.5,.7,'shuffle'],[-4.5,-.7,'shuffle'],[0,5.6,'backpedal'],[-2.8,3.8,'rearCross']]){
+ const t=classifyCourtTravel({vx,vz,yaw:0});assert.equal(t.name,expected);
+ const turn=.32,wx=vx*Math.cos(turn)+vz*Math.sin(turn),wz=-vx*Math.sin(turn)+vz*Math.cos(turn);assert.equal(classifyCourtTravel({vx:wx,vz:wz,yaw:turn}).name,expected,'rotation preserves direction in local frame');
+ const p=athleticSwingStyle({vx,vz,yaw:0,side:vx>=0?1:-1});assert.ok(p.name===expected||expected==='shuffle'&&p.name==='chasseLead');
+ for(const q of [0,1]){const a=sampleAthleticSwing(p,q,0,1);assert.ok(Math.abs(a.x)+Math.abs(a.z)+Math.abs(a.lift)+Math.abs(a.pitch)<1e-8,'toe-off and landing stay at lock');}
+ const run=replay([[0,0,20],[vx,vz,60],[0,0,20],[-vx,-vz,60]]);assert.equal(run.drift,0,'all directional support locks remain exact');assert.ok(run.minSpan>=.12);
+}
+const frontSprint=athleticSwingStyle({vx:0,vz:-5.6,side:1}),plainRear=athleticSwingStyle({vx:0,vz:5.6,side:1});assert.ok(frontSprint.lift>plainRear.lift+.05&&frontSprint.pitch>plainRear.pitch+.10,'sprint heel folds while backpedal remains low');
+let lateralPose=null,diagonalPose=null;for(let i=0;i<60;i++){lateralPose=sampleCourtTravel(lateralPose,{speed:5.6,localSide:5.6});diagonalPose=sampleCourtTravel(diagonalPose,{speed:4,localSide:3,localForward:-2.6});}
+assert.ok(Math.abs(lateralPose.hipYaw+lateralPose.chestYaw)<.04&&Math.abs(diagonalPose.hipYaw+diagonalPose.chestYaw)<.10,'chest counterturn stays available to net while hip opens');
+console.log('V69 VELOCITY-PROFILE LOCKS PASS', {lateral:lateralPose.hipYaw+lateralPose.chestYaw,rearDiagonal:diagonalPose.hipYaw+diagonalPose.chestYaw});

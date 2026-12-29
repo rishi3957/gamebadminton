@@ -77,3 +77,27 @@ export function sampleNeutralCarriage({active=true,preparing=0,speed=0}={}){
  const t=active?1-clamp(preparing/.42,0,1):0,g=t*t*(3-2*t),run=clamp(speed/5.6,0,1);
  return {off:[(.128-.018*run)*g,-.105*g,-.085*g],hand:[.020*g,-.065*g,-.027*g],tip:[.052*g,-.145*g,-.160*g]};
 }
+
+// The settled ready pose is calibrated against the actual two-link legs
+// and the immutable planted ankle positions, not a fixed arbitrary hip Y.
+// It yields a modest 22.5-degree knee flexion without moving either shoe.
+export function readyStanceGain({speed=0,preparing=0,active=true,fatigue=0}={}){
+ if(!active)return 0;
+ const smooth=t=>t*t*(3-2*t);
+ return (1-smooth(clamp(speed/.72,0,1)))*(1-smooth(clamp(preparing/.42,0,1)))*(1-smooth(clamp(fatigue/.42,0,1)));
+}
+export function readyPelvisCorrection(legs,{flexDegrees=22.5,maxRaise=.14,maxLower=.085}={}){
+ const target=clamp(flexDegrees,16,32)*Math.PI/180,offsets=[];
+ for(const {hip,ankle,upper,lower} of legs||[]){
+  if(!hip||!ankle||!(upper>0&&lower>0))continue;
+  const planar=Math.hypot(hip.x-ankle.x,hip.z-ankle.z),reach=Math.sqrt(upper*upper+lower*lower+2*upper*lower*Math.cos(target));
+  if(planar>=reach-.008)continue;
+  offsets.push(ankle.y+Math.sqrt(Math.max(0,reach*reach-planar*planar))-hip.y);
+ }
+ if(!offsets.length)return 0;
+ return clamp(offsets.reduce((a,b)=>a+b,0)/offsets.length,-maxLower,maxRaise);
+}
+export function readyArmGuides({gain=0,hand,tip,off}){
+ const g=clamp(gain,0,1),blend=(a,b)=>a.map((n,i)=>n+(b[i]-n)*g);
+ return {hand:blend(hand,[.29,1.23,-.38]),tip:blend(tip,[.40,1.74,-.61]),off:blend(off,[-.32,1.20,-.33])};
+}
