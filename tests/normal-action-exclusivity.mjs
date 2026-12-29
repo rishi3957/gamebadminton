@@ -125,7 +125,7 @@ for(const mode of ['singles','doubles'])for(const seed of [5,42,321]){
    assert(dist>.085&&dist<=5.6*dt+1e-9,'held direction not discarded or double-counted at AI contact');
    assert(b.x<a.x&&Math.abs(Math.hypot(b.vx,b.vz)-dist/dt)<1e-8,'velocity matches one physical step');
    assert(next.t===0&&after.phase==='flight'&&JSON.stringify(after.points)===JSON.stringify(before.points),'new flight remains at launch timestamp without phantom point');
-   assert(Math.abs(after.stamina-(Math.min(100,before.stamina+dt*2)-dt*3))<1e-8,'one normal movement stamina debit');
+   assert(Math.abs(after.stamina-(before.stamina-dt*.20-dist*.44))<1e-8,'one normal movement stamina debit');
    if(next.receiver===m.players[0]&&m.legalLanding(next))assert(after.marker.state!=='other'&&after.marker.state!=='hidden','new incoming cue refreshed');
    console.log('LOCAL AI RETURN MOVEMENT',JSON.stringify({mode,seed,tick:after.tick,dist,speed:Math.hypot(b.vx,b.vz),marker:after.marker.state}));tested=true;break;
   }

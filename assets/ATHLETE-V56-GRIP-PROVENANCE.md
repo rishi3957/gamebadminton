@@ -1,0 +1,12 @@
+# V56 native racket grip contact refit
+Exact live base: V55 main `c667bab23c58b9c3e2f4c21a8b504cfb4d833f7c`, tree `f39643990ed9907d8c843454ffab4eb8114f8e2d`. No new third-party assets. Existing original CC0 body/palm described in ATHLETE-V48-PROVENANCE.md; retained original/MIT V53/V54 heads. No new runtime pose logic, physics, controls or contact solver changes in this asset patch.
+
+Native shaft-facing finger/palm contact pads are reshaped conservatively to follow the tapered handle more closely. Both models: 729 original native racket-finger vertices move ≤3.052mm, 460 existing generated palm pad vertices move ≤4.557mm. Actual original distal skin/finger topology, nails, UVs, skin weights, all animation and rig data, all unrelated mesh primitives, left hand/forearm, original hand morph source topology, and proximal wrist/forearm geometry/normals are retained exactly. V55 pressure morph deltas regenerated; V55 left relaxed/pinch deltas and mapping signature unchanged. No new finger rig or external material.
+
+The old generated proximal wrist bulb remains. Both aggressive and conservative wrist contour/weight variants were evaluated; actual native macro renders revealed a new folded scar or angular lip at the old native wrist cut edge. Those changes were **rejected**, not merged into final assets. Final patch deliberately retains all wrist weights and geometry before shaft-local y=37mm unchanged. The original palm/finger-root construction can still show a small seam at very close macro angles.
+
+Final SHA256:
+- Male `a3f7b8e7915c86beaeb1922b81e18ade4586f94d81c89c42b162caf45b1e961a`
+- Female `e4bc6325f0c419d8d4f0025f2ef273926b135cec828ec9cc010e2388b0332d40`
+
+Reproduce: `tools/athlete-v56/refit-grip.py OLD NEW` for exact V55 male/female, then `tools/athlete-v55/build-hand-morphs.py` after installing both. `tools/athlete-v56/audit-grip.py OLD NEW` asserts exact rig/mesh and all original proximal geometry/weights, positive handle triangle clearance and unchanged native wrist overlap in 15 representative independent wrist rotations ±75°. Continuous native V55 regenerated nine-pressure digit clearance ≥1.678mm; all generated palm sampled triangle clearance ≥1.606mm. No sampled penetration. Actual game input and same-pose comparison are separate tests: `tests/browser-v56-grip-exact.cjs` and `tests/browser-v56-grip-samepose.cjs`. No BGL-level claim, mobile FPS unmeasured.

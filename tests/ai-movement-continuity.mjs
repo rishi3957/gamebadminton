@@ -12,8 +12,9 @@ const moveButtons=['up','down','left','right'].map(move=>{const b=new E();b.data
 globalThis.document={...new E(),activeElement:new E(),body:new E(),getElementById:get,createElement:()=>new E(),querySelector:()=>new E(),querySelectorAll:s=>s==='[data-mode]'?modes:s==='[data-move]'?moveButtons:s.includes('mobile')?shots:[],addEventListener:E.prototype.addEventListener,emit:E.prototype.emit};
 globalThis.window={addEventListener(){},devicePixelRatio:1};globalThis.location={search:'?lite=1'};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>1;globalThis.setInterval=()=>1;
 let src=fs.readFileSync(new URL('../game.js',import.meta.url),'utf8').replace("'./three.module.min.js'",JSON.stringify(new URL('../three.module.min.js',import.meta.url).href)).replace("'./assets/athlete-head.js'",JSON.stringify(new URL('../assets/athlete-head.js',import.meta.url).href)).replace("'./assets/athlete-hand.js'",JSON.stringify(new URL('../assets/athlete-hand.js',import.meta.url).href)).replace("'./assets/athlete-limbs.js'",JSON.stringify(new URL('../assets/athlete-limbs.js',import.meta.url).href)).replace(/'\.\/assets\/action-camera\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../assets/action-camera.js',import.meta.url).href)).replace(/'\.\/assets\/equipment-detail\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../assets/equipment-detail.js',import.meta.url).href)).replace(/'\.\/assets\/court-presentation\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../assets/court-presentation.js',import.meta.url).href)).replace(/'\.\/server\/shuttle-physics\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/shuttle-physics.js',import.meta.url).href)).replace(/'\.\/server\/match-rules\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/match-rules.js',import.meta.url).href)).replace(/'\.\/server\/footwork-visual\.js(?:\?v=\d+)?'/,JSON.stringify(new URL('../server/footwork-visual.js',import.meta.url).href));
-if(!src.includes('function drive(p,x,z,dt,speed){moveActor(p,x,z,dt,speed,mode);}'))throw Error('drive instrumentation anchor missing');
-src=src.replace('function drive(p,x,z,dt,speed){moveActor(p,x,z,dt,speed,mode);}', 'function drive(p,x,z,dt,speed){const beforeX=p.x,beforeZ=p.z;moveActor(p,x,z,dt,speed,mode);globalThis.__drivePath[players.indexOf(p)]+=Math.hypot(p.x-beforeX,p.z-beforeZ);}');
+const driveAnchor='moveActor(p,x,z,dt,speed,mode);';
+if(!src.includes('function drive(p,x,z,dt,speed){const beforeX=p.x,beforeZ=p.z;'+driveAnchor))throw Error('drive instrumentation anchor missing');
+src=src.replace(driveAnchor,driveAnchor+'globalThis.__drivePath[players.indexOf(p)]+=Math.hypot(p.x-beforeX,p.z-beforeZ);');
 globalThis.__drivePath=[0,0,0,0];
 src += '\nexport {update,hit,players,legalLanding,skillFor};export const liveFlight=()=>flight;';
 const m=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
@@ -33,12 +34,13 @@ for(const mode of ['singles','doubles'])for(const difficulty of [0,1,2])for(cons
  const before=API.getSnapshot();const old=m.liveFlight();
  const eligible=old&&old.receiver!==m.players[0]&&!old.missed&&m.legalLanding(old);
  if(eligible&&!seenFlights.has(old)){seenFlights.add(old);eligibleFlights++;}
- globalThis.__drivePath.fill(0);m.update(dt);const after=API.getSnapshot(),nf=m.liveFlight();
+ const speedBefore=m.players.map(p=>m.skillFor(p).speed);globalThis.__drivePath.fill(0);m.update(dt);const after=API.getSnapshot(),nf=m.liveFlight();
  if(before.phase==='flight'&&after.phase==='flight'&&sum===after.points[0]+after.points[1]){
  if(mode==='doubles'){for(const [i,j] of [[0,2],[1,3]]){const a=after.actors[i],b=after.actors[j],d=Math.hypot(a.x-b.x,a.z-b.z);overlapTicks++;if(d<.78)overlap++;if(d<.4)overlapDeep++;}}
  for(let i of mode==='doubles'?[1,2,3]:[1]){
  const a=before.actors[i],b=after.actors[i],speed=Math.hypot(a.x-b.x,a.z-b.z)/dt;max[i]=Math.max(max[i],speed);
- const limit=m.skillFor(m.players[i]).speed;
+ // Movement already spent this tick precedes a stroke/distance debit.
+ const limit=Math.max(speedBefore[i],m.skillFor(m.players[i]).speed);
  if(globalThis.__drivePath[i]/dt>limit+.01)pathOver++;
  if(Math.hypot((b.x-a.x)/dt-b.vx,(b.z-a.z)/dt-b.vz)>.01)velMismatch++;
  if(speed>limit+.01){over++;if(!example)example={i,frame,speed,limit,from:before.flightFrom,receiver:before.receiverSlot,a:{x:a.x,z:a.z},b:{x:b.x,z:b.z},other:before.actors[i===1?3:1]};}
