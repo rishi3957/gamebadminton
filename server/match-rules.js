@@ -97,7 +97,7 @@ export function servicePositionLegal(actor,score,mode){
  return x>.02&&x<=width+.022&&z>=1.98-.022&&z<=(mode==='doubles'?5.94:6.70)+.022;
 }
 export function isGameWon(points,winner,target){const cap=target===21?30:target+4;return (points[winner]>=target&&points[winner]-points[1-winner]>=2)||points[winner]>=cap;}
-export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,random}){
+export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,random}){
  let nextEnergy=energy;
  let tx=0,tz=0,duration=0;
  const choose=(a,b)=>a+random()*(b-a);
@@ -108,13 +108,21 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  else if(shot==='drive'){tx=aim*choose(1.05,1.95);tz=-side*choose(3.7,5.4);duration=.94;}
  else {tx=aim*choose(.65,1.9);tz=-side*choose(5.1,5.75);duration=1.84;}
  if(tactical){tx=tactical.x;tz=tactical.z;duration=tactical.duration;}else if(mode==='doubles'&&!serve)tx*=1.22;
+ // Swipe placement is court-relative. Preserve the lane on a vertical
+ // stroke, blend toward the chosen sideline for diagonal/horizontal aim.
+ // No post-trajectory clamp: timing and overcharge can still cause faults.
+ const directed=!serve&&!tactical&&controlled&&Number.isFinite(swipeAim);
+ const lateral=directed?clamp(swipeAim,-1,1):0;
+ const width=mode==='doubles'?3.05:2.59,lane=width-.45,anchor=clamp(start.x,-width+.08,width-.08);
+ const sideLane=lateral>0?Math.max(anchor,lane):Math.min(anchor,-lane);
+ if(directed)tx=anchor+(sideLane-anchor)*Math.abs(lateral);
  // Low serve should skim the tape rather than float a metre above it.
  // Solve the real drag trajectory against the low net-clearance target.
  if(serve&&shot==='drop'&&!tactical)duration=tuneTouchDurationPure(start,{x:tx,y:.035,z:tz},1.64,.48,1.70);
  if(stroke==='forehand'&&power<.70&&start.y>1.2){tz*=.82;duration*=.92;}
  if(!serve&&!tactical&&stroke==='forehand'&&controlled&&power<.38){tz=-side*choose(3.4,4.0);duration=tuneTouchDurationPure(start,{x:tx,y:.035,z:tz},1.79,.65,1.42);}if(stroke==='backhand'){tz*=power<.70?.82:.94;duration*=1.04;}
  if(stroke==='backhandSmash'){duration*=1.14;tz*=.94;}
- if(stroke==='backhandDrop'){duration*=1.07;tx*=.91;}
+ if(stroke==='backhandDrop'){duration*=1.07;if(!directed)tx*=.91;}
  if(stroke==='net'||stroke==='lungeNet'||stroke==='diveNet'){tz=-side*Math.min(Math.abs(tz),1.55);}
  // Aim for a tight touch shot when the position allows it. Mistimed or
  // over/undercharged returns alter this setup and can still hit net/out.
@@ -128,7 +136,13 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  // Lower contact on a smash produces a flatter downward shot and may hit the tape.
  if(controlled){
    const q=serve?1:quality,hard=serve?0:power-.58,over=serve?0:Math.max(0,power-.8),sweet=!serve&&power>=.54&&power<=.76,error=serve?0:(1-q)*(sweet?.69:1)+over*1.50;
-   tx+=aim*(hard*.78+error*.92);tz-=side*(hard*(['drop','net'].includes(shot)?1.5:3.45)+error*.84);
+   if(directed){
+    // Deliberate steering already supplies lateral displacement. Do not
+    // compound normal touch timing with a second full cross-court error.
+    // Full error returns as a player overcharges, so OUT remains possible.
+    const sensitivity=.35+.65*clamp((power-.76)/.20,0,1),offset=(hard*.78+error*.92)*sensitivity;
+    tx+=Math.sign(lateral)*Math.max(-.4*Math.abs(tx-anchor),offset*Math.abs(lateral));
+   }else tx+=aim*(hard*.78+error*.92);tz-=side*(hard*(['drop','net'].includes(shot)?1.5:3.45)+error*.84);
    duration*=1-hard*.24;
    if(!serve){duration*=1-error*.14;if(shot==='smash'&&sweet)duration*=.94;const cost=(shot==='smash'?7:shot==='drive'?4:2)*(1+Math.max(0,hard)*.5+(over>0?.30:0));nextEnergy=clamp(energy-cost,0,100);if(nextEnergy<22){duration*=1.07;tz+=side*.55;}}
 

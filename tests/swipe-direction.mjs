@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {swipeDirection,SWIPE_DIRECTIONS,swipeDeadZone,swipePower,swipeEventTime} from '../assets/swipe-shot.mjs';
+import {swipeDirection,SWIPE_DIRECTIONS,swipeDeadZone,swipePower,swipeEventTime,swipeLateralAim} from '../assets/swipe-shot.mjs';
 for(const [type,x,y] of SWIPE_DIRECTIONS)assert.equal(swipeDirection(x*60,y*60),type);
 for(const [x,y] of [[0,0],[5,4],[-12,4],[17,0]])assert.equal(swipeDirection(x,y),null);
 assert.equal(swipeDirection(NaN,20),null);
@@ -53,4 +53,35 @@ for(const [size,distance] of [[240,80],[320,100],[356,100]]){
   }
  }
  assert.ok(ordinaryFaults<=9,'modest gesture must avoid accidental overcharge');assert.ok(longFaults>400,'deliberate overcharge remains risky');console.log('Compact swipe calibration',size,distance,p.toFixed(3),ordinaryFaults,longFaults);
+}
+
+// Explicit placement is independent of shot family. A vertical stroke
+// follows the contact lane; left/right angle steers identical stroke
+// and power to opposite sides without changing the physics solver.
+for(const [x,y] of [[0,-70],[3,100],[-5,-100]])assert.equal(Math.abs(swipeLateralAim(x,y)),0);
+assert.equal(swipeLateralAim(6,3),null);assert.equal(swipeLateralAim(60,0),1);assert.equal(swipeLateralAim(-60,0),-1);
+assert.ok(swipeLateralAim(30,-90)>0&&swipeLateralAim(30,-90)<swipeLateralAim(60,-60));
+for(const mode of ['singles','doubles'])for(const [shot,stroke,y,z] of [['clear','forehand',2.1,3.5],['clear','backhand',2.1,3.5],['drop','drop',2.55,3.1],['net','net',1.55,1.4],['drive','drive',1.85,2.4],['smash','smash',2.9,3.5]]){
+ const p={start:{x:.45,y,z},side:1,shot,stroke,serve:false,quality:1,power:.58,aim:-1,controlled:true,jumping:false,energy:100,difficulty:1,mode,from:0,random:()=>.5};
+ const r=[-1,-.5,0,.5,1].map(swipeAim=>planShot({...p,swipeAim}));
+ const x=r.map(a=>a.velocity.landing.x);
+ assert.ok(x.every((v,i)=>i===0||v>x[i-1]),stroke+' lateral direction monotonic');
+ assert.ok(x[0]<-1.5&&x[4]>1.5&&Math.abs(x[2]-.45)<.025,stroke+' explicit sides/straight lane');
+ assert.ok(r.every(q=>legalLandingPure({a:p.start,b:q.velocity.landing,...q.velocity,duration:q.duration,serve:false,serviceLegal:true},mode)),stroke+' ordinary aimed returns legal');
+ const serve={...p,shot:'drop',stroke:'shortServe',serve:true};
+ assert.deepEqual(planShot({...serve,swipeAim:-1}),planShot({...serve,swipeAim:1}),'serve diagonal is not overridden');
+ assert.deepEqual(planShot(p),planShot({...p,swipeAim:null}),'non-swipe legacy behavior unchanged');
+}
+console.log('Independent left/straight/right aim with all six stroke families, both formats, legal serve and legacy controls PASS');
+
+// Steering must not revive the V60 short-swipe OUT problem. Compare a
+// representative grid of contact lanes, heights, timing and shot families.
+for(const distance of [35,80,100,160]){
+ let faults=0,total=0;const power=swipePower(distance,{width:844,height:356});
+ for(const [shot,stroke] of [['clear','forehand'],['clear','backhand'],['drive','drive'],['smash','smash'],['drop','drop'],['net','net']])for(const y of [1.4,1.9,2.4])for(const z of [1.5,3.5,5.5])for(const x of [-2.2,0,2.2])for(const quality of [.25,.45,.65,.85,1])for(const swipeAim of [-1,0,1]){
+  const a={x,y,z},p=planShot({start:a,shot,stroke,side:1,serve:false,quality,power,aim:1,controlled:true,jumping:false,energy:100,difficulty:1,mode:'singles',from:0,random:()=>.5,swipeAim});
+  total++;if(!legalLandingPure({a,b:p.velocity.landing,...p.velocity,duration:p.duration,serve:false,serviceLegal:true},'singles'))faults++;
+ }
+ if(distance<=100)assert.equal(faults,0,'ordinary directed swipes retain V61 calibration');else assert.ok(faults>200,'overcharged aimed shots can still go OUT');
+ console.log('Directed swipe fault grid',distance,power.toFixed(3),faults+'/'+total);
 }
