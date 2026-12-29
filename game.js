@@ -1007,6 +1007,9 @@ function drive(p,x,z,dt,speed,freeDirection=false){const beforeX=p.x,beforeZ=p.z
   const w=mode==='doubles'?3:2.75;const tx=freeDirection?x:clamp(x,-w,w),tz=freeDirection?z:p.side*clamp(z*p.side,.85,6.55);
   const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);
   if((p.impactHoldUntil||0)>clock&&(p!==human||clock>=manualUntil))speed=0;
+  // The tiny automatic receiving load completes before explosive chase.
+  // A held direction or explicit action always remains responsive.
+  else if(!freeDirection&&p.swing<=0&&(p.autoSplitUntil||0)-clock>.275&&!(p===human&&(jumpLeft||lungeLeft||diveLeft||splitLeft)))speed=0;
   else if(d>.001&&speed>0&&Math.hypot(p.vx,p.vz)<.001){
    const previous=Math.max(0,((p.previousVX||0)*dx+(p.previousVZ||0)*dz)/d);
    // Fast push-off, then braking distance determines approach speed.
@@ -1252,7 +1255,7 @@ function update(dt){
  const inBounds=legalLanding(f);
  if(!network&&mode!=='practice'&&inBounds&&f.receiver){
   const r=f.receiver,remaining=f.plan.t*f.duration-f.t,wide=Math.abs(f.plan.c.x)>1.75&&f.plan.c.y<1.65&&(f.plan.c.z-r.z)*r.side<.32,low=f.plan.c.y<1.28;
-  if((wide||low)&&remaining<=.22&&remaining>=-.14&&Math.hypot(r.x-f.plan.zone.x,r.z-f.plan.zone.z)<.82&&energyOf(r)>=8&&!(r===human&&(jumpLeft||lungeLeft||diveLeft))&&!f.autoLungeStarted){r.autoLungeUntil=clock+.34;f.autoLungeStarted=true;}
+  if((wide||low)&&remaining<=.30&&remaining>=-.14&&Math.hypot(r.x-f.plan.zone.x,r.z-f.plan.zone.z)<1.15&&energyOf(r)>=8&&!(r===human&&(jumpLeft||lungeLeft||diveLeft))&&!f.autoLungeStarted){r.autoLungeUntil=clock+.34;f.autoLungeStarted=true;}
  }
  refreshContactMarker(f);
  if(mode==='practice'&&f.from===0){

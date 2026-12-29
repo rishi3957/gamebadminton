@@ -337,7 +337,9 @@ export function automaticVisualFootwork(previous,{clock=0,dt=0,splitUntil=0,lung
  const zero={split:0,lunge:0,state:null};
  if(!eligible||manual)return zero;
  const t=clamp(dt,0,.05),cue=Number.isFinite(lungeUntil)&&lungeUntil>0;
- let state=previous,split=!swinging?clamp(splitUntil-clock,0,.36):0;
+ // The automatic reaction hop is compressed into the first 100ms of the cue;
+ // a long stationary manual split keeps its original .36s animation.
+ let state=previous,split=!swinging?clamp((splitUntil-clock-.26)*3.6,0,.36):0;
  if(!cue)return {...zero,split};
  if(state?.until!==lungeUntil&&!(state&&swinging&&impactHoldUntil>clock)){
   if(lungeUntil<=clock)return {...zero,split};

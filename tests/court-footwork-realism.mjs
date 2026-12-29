@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {visualFootTarget,visualStrokeFootTarget,athleticFootOrder,fastChaseGait,athleticSwingStyle,sampleAthleticSwing} from '../server/footwork-visual.js';
+import {visualFootTarget,visualStrokeFootTarget,athleticFootOrder,fastChaseGait,athleticSwingStyle,sampleAthleticSwing,sampleVisualSplit} from '../server/footwork-visual.js';
 import {visualFootTarget as priorFoot,athleticFootOrder as priorOrder} from './fixtures/footwork-v52-reference.mjs';
 import {sampleCourtTravel,easeSupportDynamics} from '../assets/gait-dynamics.js';
 const dt=1/60,ground=.130;
@@ -90,3 +90,14 @@ for(let i=9;i<=12;i++)auto=automaticVisualFootwork(auto.state,{clock:2+i/60,dt:1
 assert.equal(auto.lunge,before,'true impact hold freezes only the existing low plant, even when timer extends');
 for(let i=13;i<=30;i++)auto=automaticVisualFootwork(auto.state,{clock:2+i/60,dt:1/60,lungeUntil:2.39,swinging:true});
 assert.equal(auto.lunge,0,'automatic lunge recovers to neutral, hold bounded');
+// Auto reaction fits inside four fixed stationary ticks, not the full
+// manual .36s action. Physically visible airborne targets exist before chase.
+let autoHop=0,autoAir=0;
+for(let i=1;i<=6;i++){
+ const cue=automaticVisualFootwork(null,{clock:i/60,dt:1/60,splitUntil:.36});
+ const visual=sampleVisualSplit(cue.split);
+ autoHop=Math.max(autoHop,visual.hop);if(visual.air)autoAir++;
+}
+assert.ok(autoAir>=2&&autoHop>.05,'automatic opponent-strike split reaches an actual foot-hop apex before acceleration');
+assert.equal(automaticVisualFootwork(null,{clock:.12,splitUntil:.36}).split,0,'automatic reaction hop is finished before chase');
+console.log('AUTOMATIC QUICK SPLIT HOP PASS',{autoHop,autoAir});
