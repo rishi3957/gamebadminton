@@ -28,14 +28,14 @@ const profiles={
   make([.39,1.07,.21],[.72,.95,.68],[-.45,1.27,-.17],.45,.18,-.55,[.028,-.02,.027],.08,-.08,[.78,-.38,.45]),
   make([.24,.91,.30],[.02,.77,.82],[-.49,1.18,-.18],.60,.22,-.68,[.018,-.025,.032],.12,-.09,[.79,-.43,.54]),
   make([.18,.89,.30],[-.19,.78,.728],[-.50,1.10,-.20],.52,.23,-.24,[.012,-.025,.025],.08,-.07,[.72,-.39,.50]),
-  make([.23,1.00,.24],[-.19,1.12,.64],[-.45,1.04,-.12],.27,.20,.21,[.005,-.015,.014],.02,-.03,[.62,-.36,.27]),
-  make([.37,1.03,.04],[.64,1.35,-.38],[-.42,1.06,-.16],.10,.20,.08,[0,-.01,0],0,0,[.63,-.32,.10])),
+  make([.18,.99,.29],[-.33,1.23,.34],[-.47,1.23,-.23],.58,.23,.30,[.008,-.018,.014],.06,-.055,[.72,-.38,.48]),
+  make([.38,1.03,.20],[.72,1.38,.55],[-.42,1.08,-.20],.25,.20,.08,[0,-.01,0],0,0,[.67,-.32,.33])),
  tweener:P(.34,
   make([.35,.94,.12],[.52,.57,.53],[-.48,1.27,-.13],.22,.32,-.22,[.018,-.043,.020],.02,-.06,[.78,-.64,.14]),
   make([.18,.72,-.13],[.05,.43,.36],[-.51,1.22,-.20],.14,.37,-.32,[.005,-.050,.012],-.04,-.04,[.64,-.78,.19]),
   make([.08,.61,-.12],[.00,.45,.44],[-.48,1.12,-.25],.09,.39,.12,[0,-.052,.012],-.02,-.03,[.51,-.82,.13]),
-  make([.15,.80,-.16],[.07,.66,.41],[-.45,1.10,-.14],.02,.30,.34,[.004,-.031,.007],0,-.02,[.58,-.65,.07]),
-  make([.31,1.00,-.24],[.39,1.32,-.72],[-.42,1.09,-.16],0,.23,.10,[0,-.01,0],0,0,[.59,-.40,-.10])),
+  make([.12,.68,-.04],[.04,.78,.53],[-.51,1.16,-.23],.08,.38,.34,[.004,-.038,.009],0,-.025,[.58,-.76,.13]),
+  make([.36,.91,-.18],[.56,1.09,.34],[-.44,1.10,-.18],0,.27,.10,[0,-.018,0],0,0,[.62,-.48,.02])),
 
  clear:P(.35,ohLoad,ohLag,ohImpact,
   make([.19,1.66,-.48],[-.10,2.04,-.88],[-.40,1.05,.04],-.38,.12,1.02,[-.02,.015,-.045],-.035,.12,[.45,.05,-.42]),
@@ -227,7 +227,7 @@ const compact=new Set(['drive','backhandDrive','net','lungeNet','diveNet','short
 // rapid downward sweep; clear extends upward longer; drop and net check
 // quickly; lift/flick accelerate upward. Contact and recovery endpoints
 // remain exact. The keys preserve the original shot-specific pose guides.
-const RELEASE_KEYS={behindBack:[0,.20,.43,.76,1],tweener:[0,.16,.39,.73,1],clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.26,.50,.78,1],drive:[0,.11,.29,.61,1],backhandDrive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.25,.49,.77,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.13,.32,.71,1],rearBackhandDrop:[0,.25,.49,.77,1]};
+const RELEASE_KEYS={behindBack:[0,.31,.57,.83,1],tweener:[0,.33,.59,.85,1],clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.26,.50,.78,1],drive:[0,.11,.29,.61,1],backhandDrive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.25,.49,.77,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.13,.32,.71,1],rearBackhandDrop:[0,.25,.49,.77,1]};
 export function strokeReleaseKeys(type){return [...(RELEASE_KEYS[type]??RELEASE_KEYS.clear)];}
 // Keep the distinctive first release vector attached to the exact captured
 // contact rather than snapping immediately back to the generic authoring
@@ -253,7 +253,19 @@ export function sampleBadmintonStroke({type='clear',phase='prep',t=0,base=DEFAUL
   // Carry is partially anchored to the live IK result, so the deliberate
   // upward/checked/downward follow-through survives varying contact height.
   // Preserve authored recovery as the athlete comes back to ready.
-  const carry=impact?anchoredRelease(s.carry,s.impact,hit,.28):s.carry;
+  let carry=impact?anchoredRelease(s.carry,s.impact,hit,.28):s.carry;
+  // Genuine special returns keep the racket in the real rear/leg corridor
+  // during the release. Move the actual stringbed up, rather than immediately
+  // lerping to an unrelated authored wrist position. The collision solver
+  // still decides whether each visual frame is anatomically possible.
+  const actualTrick=impact&&hit.tip[2]>.16&&hit.hand[1]<1.35&&['behindBack','tweener'].includes(type);
+  if(actualTrick){
+   carry=copy(hit);const rear=type==='behindBack',dh=rear?[.025,.055,.025]:[0,.014,-.013],dt=rear?[-.025,.21,.025]:[0,.115,.035];
+   carry.hand=hit.hand.map((n,i)=>n+dh[i]);
+   const shaft=unit(hit.tip.map((n,i)=>n+dt[i]-carry.hand[i])),len=length(racketDir(hit));carry.tip=carry.hand.map((n,i)=>n+shaft[i]*len);
+   carry.twist=rear?hit.twist+.10:hit.twist;carry.lean=hit.lean;carry.roll=hit.roll+.23;
+   carry.off=rear?[-.47,1.22,-.24]:[-.51,1.18,-.25];
+  }
   const finish=impact?anchoredRelease(s.finish,s.impact,hit,.08):s.finish;
   const recovery=blendStrokePose(finish,neutral,.72);
   return interpolate(keys,[hit,carry,finish,recovery,neutral],t,{phase:'post',full:!compact.has(type)});

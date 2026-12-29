@@ -43,3 +43,6 @@ node tests/core-regression.mjs
 
 ## V71
 - Added local behind-back and tweener emergency returns, manual swipe arming, symmetric trick stamina and higher-tier AI chances, collision-aware articulated rig, accepted-contact gold cue / cyan-gold trail and original crowd reaction. No ordinary camera effects restored. See V71-TRICK-SHOTS-QA.md.
+
+## V72
+- Made both trick-shot actions visually distinguishable via longer continuous actual-contact-anchored flick/crouch and recovery, earlier visual anticipation, and named cue. Preserved normal camera and V71 gameplay timing. See V72-TRICK-ANIMATION-QA.md.
