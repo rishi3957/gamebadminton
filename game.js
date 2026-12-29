@@ -2,12 +2,12 @@ import * as THREE from './three.module.min.js';
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
-import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=56';
-import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,contactBeaconHeight,landscapeSinglesFraming} from './assets/action-camera.js?v=56';
-import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=56';
-import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason} from './server/shuttle-physics.js?v=56';
-import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm,visualSplitTargets} from './server/footwork-visual.js?v=56';
-import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,doublesServiceCourtActor,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer} from './server/match-rules.js?v=56';
+import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=57';
+import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,contactBeaconHeight,landscapeSinglesFraming} from './assets/action-camera.js?v=57';
+import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=57';
+import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason} from './server/shuttle-physics.js?v=57';
+import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm,visualSplitTargets} from './server/footwork-visual.js?v=57';
+import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,doublesServiceCourtActor,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer} from './server/match-rules.js?v=57';
 const $=id=>document.getElementById(id);
 let canvas=$('court'); const stage=$('stage');
 const mobileUI=document.body.classList.contains('mobile-ui');
@@ -56,7 +56,7 @@ const concrete=mat(0x374756,.95), railMat=mat(0x687f90,.64), trimMat=mat(0x23364
 // lower-cost diffuse path; this is not a global shader-cost increase.
 const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor]);
 if(renderer){
- const {createPremiumCourt}=await import('./assets/premium-court.js?v=56');const maps=createPremiumCourt(crispAnisotropy);
+ const {createPremiumCourt}=await import('./assets/premium-court.js?v=57');const maps=createPremiumCourt(crispAnisotropy);
  M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.38,.38);M.court.roughness=.64;M.court.metalness=.012;
  M.outer.color.setHex(0x315780);M.outer.map=maps.outer;M.outer.roughness=.62;M.outer.metalness=.01;
  M.floor.color.setHex(0x59636c);M.floor.map=maps.walk;M.floor.roughness=.72;
@@ -86,7 +86,7 @@ const crowdHairs=[0x2c2727,0x4b352b,0x352c23,0x66605a,0x191b22];
 // geometric chairs. One batched draw per section, with offline 3D fallback.
 let crowdAtlasReady=false,crowdAtlasMaterial=null;
 if(renderer){
- const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.png?v=56',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
+ const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.png?v=57',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
  atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=crispAnisotropy;
  crowdAtlasMaterial=new THREE.MeshBasicMaterial({map:atlas,color:0xbfcbd4,side:THREE.DoubleSide,alphaTest:.40,toneMapped:false});
  crowdAtlasMaterial.name='ArenaSpectatorAtlas';
@@ -347,7 +347,7 @@ if(renderer){
  box(chairX-.39,1.675,0,.42,.028,.54,chairMat);
  for(const z of [-.24,.24])segment(scene,v(chairX-.19,1.46,z),v(chairX-.49,1.675,z),.018,.018,railMat);
  if(!new URLSearchParams(location.search).has('legacyUmpire')){
-  import('./assets/court-umpire.js?v=56').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
+  import('./assets/court-umpire.js?v=57').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
  }
 }
 for(const shell of [...sideShells,endShell,roofShell])batchStatic(shell);
@@ -658,7 +658,12 @@ const SKILLS=[
  {name:'HARD',speed:5.85,reaction:.14,reach:1.16,contact:2.39,precision:.18,error:.035,aggression:.82},
  {name:'EXPERT',speed:6.65,reaction:.075,reach:1.23,contact:2.42,precision:.085,error:.012,aggression:.92}
 ];
-const assistSpeed=()=>[6.8,5.9,4.65,3.8][difficulty]||6.8;
+// Auto footwork is an input aid, not a second hidden difficulty penalty.
+ // Local normal play must be at least as fast as ordinary manual movement;
+ // difficulty still controls the opponent, while online/practice stay exact.
+const localNormalAssist=()=>!network&&mode!=='practice';
+const assistSpeed=()=>((localNormalAssist()?[6.8,5.9,5.6,5.6]:[6.8,5.9,4.65,3.8])[difficulty]||6.8);
+const assistReaction=()=>((localNormalAssist()?[0,.07,.07,.07]:[0,.07,.19,.24])[difficulty]||0);
 const assistReach=()=>[1.55,1.42,1.14,.96][difficulty]||1.55;
 const controlledActor=p=>p===human||isRemoteActor(p);
 const baseSkillFor=p=>isRemoteActor(p)?{speed:remoteControls.get(players.indexOf(p))?.assist?assistSpeed():5.6,reaction:.10,reach:assistReach(),contact:GROUND_CONTACT_HEIGHT,error:0,precision:.16,aggression:.62}:p===partner?SKILLS[2]:p===human?{speed:assist?assistSpeed():5.6,reaction:.10,reach:assist?assistReach():1.04,contact:GROUND_CONTACT_HEIGHT,precision:.16,error:.03,aggression:.62}:SKILLS[difficulty]||SKILLS[0];
@@ -779,7 +784,7 @@ function meter(grade,power,height,hint){const release=releasePresentation(grade,
 const qualityFor=timingQuality,atMarker=atContactMarker,timingQAEnabled=new URLSearchParams(location.search).has('timingqa');
 let timingQALast=null,timingQASequence=0;
 function inContactWindow(actor,f,ball,t){const remote=remoteControls.get(players.indexOf(actor)),manual=controlledActor(actor);const maxY=manual?contactHeight(actor===human?jumpLeft:Math.max(0,(remote?.jumpUntil||0)-clock)):skillFor(actor).contact;return contactEligible(actor,f,ball,t,{manual,maxY});}
-function interceptPlan(actor,f){const cfg=skillFor(actor);return planInterception(actor,f,{mode,cfg,manual:controlledActor(actor),reaction:actor===human?([0,.07,.19,.24][difficulty]||0):cfg.reaction});}
+function interceptPlan(actor,f){const cfg=skillFor(actor);return planInterception(actor,f,{mode,cfg,manual:controlledActor(actor),reaction:actor===human?(assist?assistReaction():([0,.07,.19,.24][difficulty]||0)):cfg.reaction,stanceAligned:!network&&actor===human&&mode!=='practice'&&assist});}
 function assignReceiver(f){
  const receiving=1-f.from,available=f.serviceReceiverSlot!=null?[players[f.serviceReceiverSlot]]:mode==='doubles'?team(receiving):[receiving===0?human:cpu];
  const ranked=available.map(p=>({p,plan:interceptPlan(p,f)})).sort((a,b)=>a.plan.cost-b.plan.cost);
@@ -1128,6 +1133,19 @@ function moveManual(dt){
  if(Math.hypot(dx,dz)>.08){const sx=dx,sz=dz;dx=sx*Math.cos(actualYaw)+sz*Math.sin(actualYaw);dz=sz*Math.cos(actualYaw)-sx*Math.sin(actualYaw);manualUntil=clock+.40;if(network)setStamina(stamina-dt*(sprintLeft>0?10:3));let n=Math.hypot(dx,dz),beforeX=human.x,beforeZ=human.z;drive(human,human.x+dx/n*10,human.z+dz/n*10,dt,(lungeLeft>0?9:sprintLeft>0?8.2:splitLeft>0?6.6:5.6)*(.65+.35*stamina/100)*Math.min(1,n));lessonManualMove(Math.hypot(human.x-beforeX,human.z-beforeZ));return true;}
  return false;
 }
+// Actual assisted movement and interception planning share the same
+ // speed/reaction policy. No snap or expanded contact radius is involved.
+function moveAssisted(dt){
+ if(!assist||clock<manualUntil||phase!=='flight'||!flight)return false;
+ if(flight.from===1){
+  const c=flight.plan.c;
+  if(mode==='doubles'&&flight.receiver===partner&&!queued){const b=coverPosition(human,partner,c,flight.shot==='clear');drive(human,b.x,b.z,dt,4.2*(network?1:fatigueSpeed(human)));}
+  else if(legalLanding(flight)&&flight.t>=assistReaction())drive(human,flight.plan.zone.x,flight.plan.zone.z,dt,(assistSpeed()+(splitLeft>0?1.2:0))*(network?1:fatigueSpeed(human)));
+  else return false;
+ }else if(mode==='doubles'){const b=(flight.sendBase||pairBase(0,flight.shot!=='clear')).get(human);drive(human,b.x,b.z,dt,4.0*(network?1:fatigueSpeed(human)));}
+ else drive(human,clamp(flight.a.x*.24,-.65,.65),3.6,dt,3.7*(network?1:fatigueSpeed(human)));
+ return true;
+}
 function update(dt){
  if(network?.role==='host'&&!networkConnected)return;
  sprintLeft=Math.max(0,sprintLeft-dt);sprintCooldown=Math.max(0,sprintCooldown-dt);splitLeft=Math.max(0,splitLeft-dt);splitCooldown=Math.max(0,splitCooldown-dt);$('sprint').classList.toggle('active',sprintLeft>0);syncSplitFeedback();
@@ -1158,7 +1176,7 @@ function update(dt){
      // Launch and choose the new flight first, preserving the existing contact
      // physics and AI decisions. Advance only the held local manual movement
      // once, then paint the new flight cue and the moved athlete in this tick.
-     if(!network&&mode!=='practice'&&phase==='flight'&&moveManual(dt)){refreshContactMarker(flight,true);animatePlayer(human,dt);}
+     if(!network&&mode!=='practice'&&phase==='flight'&&(moveManual(dt)||moveAssisted(dt))){refreshContactMarker(flight,true);animatePlayer(human,dt);}
      return;
    }
 
@@ -1170,13 +1188,7 @@ function update(dt){
  if(!network&&phase==='ready'){const restRate=mode==='practice'?9:6;if(!manuallyMoving&&!jumpLeft&&!lungeLeft&&!diveLeft&&!sprintLeft&&!splitLeft)changeLocalEnergy(human,restRate*dt);for(const p of players)if(p!==human&&p.root.visible)changeLocalEnergy(p,restRate*dt);}
  if(manuallyMoving){}
  else if(lungeLeft>0&&flight&&flight.from===1&&(network||!wrongServiceReceiver(flight,human))){const c=flight.plan.zone;drive(human,c.x,c.z,dt,10);}
- else if(assist&&clock>=manualUntil&&phase==='flight'&&flight){
-  if(flight.from===1){
-   const c=flight.plan.c;const assistDelay=[0,.07,.19,.24][difficulty]||0;
-   if(mode==='doubles'&&flight.receiver===partner&&!queued){const b=coverPosition(human,partner,c,flight.shot==='clear');drive(human,b.x,b.z,dt,4.2*(network?1:fatigueSpeed(human)));}
-   else if(legalLanding(flight)&&flight.t>=assistDelay)drive(human,flight.plan.zone.x,flight.plan.zone.z,dt,(assistSpeed()+(splitLeft>0?1.2:0))*(network?1:fatigueSpeed(human)));
-  }else if(mode==='doubles'){const b=(flight.sendBase||pairBase(0,flight.shot!=='clear')).get(human);drive(human,b.x,b.z,dt,4.0*(network?1:fatigueSpeed(human)));}else drive(human,clamp(flight.a.x*.24,-.65,.65),3.6,dt,3.7*(network?1:fatigueSpeed(human)));
- }
+ else moveAssisted(dt);
  if(phase==='ready'&&humanServing())positionBird();
  if(phase==='flight'&&flight.from===1&&queued){tryHumanHit();}
  }
@@ -1867,7 +1879,7 @@ async function switchAthleteModel(model,{initial=false}={}){
  proModelStatus='loading';if(!initial)arenaEmit('modelReady',{status:'loading'});
  try{
   if(!humanVariants[model]){
-   const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=56');
+   const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=57');
    const template=await loadFemaleAthlete(maleAthleteTemplate.sportsMotion);configureAthleteTemplate(template);
    // Construct once. Other players and all physical proxy transforms remain untouched.
    humanVariants[model]=makeVariantAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');configureArenaCast(humanVariants[model]);
@@ -1928,7 +1940,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 // Full skinned athlete and its motion library must load before WebGL play.
 async function prepareProAthletes(){
  if(!renderer)return;
- try{const {loadProAthlete,makeProAthlete,updateProAthlete}=await import('./assets/pro-athlete.js?v=56');const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;
+ try{const {loadProAthlete,makeProAthlete,updateProAthlete}=await import('./assets/pro-athlete.js?v=57');const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;let requestedAthlete='male';try{requestedAthlete=localStorage.getItem(ATHLETE_MODEL_KEY)||'male';}catch{}if(requestedAthlete==='female'){const ok=await switchAthleteModel('female',{initial:true});if(!ok){try{localStorage.removeItem(ATHLETE_MODEL_KEY);}catch{}}}
   if(!new URLSearchParams(location.search).has('legacyShadow')){try{groundShadowModule=await import('./assets/player-ground-shadow.js');for(const p of players)p.groundShadow=groundShadowModule.createGroundShadow(THREE,scene);}catch{groundShadowModule=null;}}proModelStatus='ready';applyProAppearance();for(const p of players)if(p.root.visible)animatePlayer(p,0);arenaEmit('modelReady',{status:'ready'});

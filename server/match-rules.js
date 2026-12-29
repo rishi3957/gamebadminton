@@ -25,6 +25,34 @@ export function moveActor(p,x,z,dt,speed,mode){
  p.x=clamp(p.x+dx*k,mode==='doubles'?-3:-2.75,mode==='doubles'?3:2.75);p.z=p.side>0?clamp(p.z+dz*k,.85,6.55):clamp(p.z+dz*k,-6.55,-.85);p.vx=(p.x-ox)/Math.max(dt,.001);p.vz=(p.z-oz)/Math.max(dt,.001);
 }
 export function zoneForPosition(c,actor,mode){const width=mode==='doubles'?3:2.75;return {x:clamp(c.x,-width,width),z:actor.side*clamp(Math.abs(c.z)+.13,.85,6.55)};}
+// Plan the receiver's standing location under the actual right shoulder,
+// not directly under the shuttle. At low contacts the ordinary court
+// marker is unchanged; higher overhead balls progressively need this
+// small anatomical offset. This changes the guide, never the hit radius.
+export function contactStanceZone(c,actor,mode){
+ const zone=zoneForPosition(c,actor,mode),width=mode==='doubles'?3:2.75,gain=clamp((c.y-1.85)/.48,0,1);
+ return {...zone,x:clamp(zone.x-actor.side*.17*gain,-width,width)};
+}
+// Exact minimum distance from the player's root to a feasible point in
+// the intersection of the marker's reserved inner disk and the existing
+// shoulder/ball reach disks. Using ring radius alone overstates left-side
+// slack at high contact. Keep a planning margin (80% of the legal ring),
+// but do not alter contactEligible or the authoritative reach limit.
+export function contactApproachDistance(actor,c,zone,maxY,ring=HIT_ZONE_RADIUS*.8){
+ const dy=c.y-(1.31+Math.max(0,maxY-GROUND_CONTACT_HEIGHT)),r2=1.18**2-dy**2;
+ if(r2<0)return Infinity;
+ const circles=[{x:zone.x,z:zone.z,r:ring},{x:c.x-actor.side*.17,z:c.z+actor.side*.06,r:Math.sqrt(r2)},{x:c.x,z:c.z,r:1.24}],inside=p=>circles.every(q=>Math.hypot(p.x-q.x,p.z-q.z)<=q.r+1e-9);
+ if(inside(actor))return 0;
+ const choices=[];
+ for(const q of circles){const dx=actor.x-q.x,dz=actor.z-q.z,d=Math.hypot(dx,dz);if(d>1e-9)choices.push({x:q.x+dx*q.r/d,z:q.z+dz*q.r/d});choices.push({x:q.x,z:q.z});}
+ for(let i=0;i<circles.length;i++)for(let j=i+1;j<circles.length;j++){
+  const a=circles[i],b=circles[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
+  if(d<1e-9||d>a.r+b.r+1e-9||d<Math.abs(a.r-b.r)-1e-9)continue;
+  const u=(a.r*a.r-b.r*b.r+d*d)/(2*d),h=Math.sqrt(Math.max(0,a.r*a.r-u*u)),x=a.x+dx*u/d,z=a.z+dz*u/d;
+  choices.push({x:x-dz*h/d,z:z+dx*h/d},{x:x+dz*h/d,z:z-dx*h/d});
+ }
+ return Math.min(Infinity,...choices.filter(inside).map(q=>Math.hypot(actor.x-q.x,actor.z-q.z)));
+}
 export function atContactMarker(actor,f){return Math.hypot(actor.x-f.plan.zone.x,actor.z-f.plan.zone.z)<=HIT_ZONE_RADIUS;}
 export function contactEligible(actor,f,ball,t,{manual,maxY}){
  const delta=(t-f.plan.t)*f.duration,early=manual?.16:.09,late=manual?.24:.15;
@@ -41,17 +69,24 @@ export function markerFeedback({legal=true,incoming=true,selected=true,inside=fa
  if(remaining>early)return {state:'wait',color:0x4acfff};
  return {state:'reach',color:0xffb347};
 }
-export function planInterception(actor,f,{mode,cfg,manual,reaction}){
+export function planInterception(actor,f,{mode,cfg,manual,reaction,stanceAligned=false}){
  let best=null;
  for(let t=Math.max(manual?.55:.40,(f.t||0)/f.duration+.015);t<=.94;t+=.02){const c=samplePosition(f,t),seconds=t*f.duration;
   if(c.z*actor.side<.82||c.y<.48||c.y>cfg.contact||Math.abs(c.x)>3.15)continue;
-  const zone=zoneForPosition(c,actor,mode);if(!withinPhysicalReach({...actor,x:zone.x,z:zone.z},c,cfg.contact))continue;const d=Math.hypot(actor.x-zone.x,actor.z-zone.z);
+  const zone=stanceAligned?contactStanceZone(c,actor,mode):zoneForPosition(c,actor,mode);if(!withinPhysicalReach({...actor,x:zone.x,z:zone.z},c,cfg.contact))continue;// An overhead guide should not advertise a ring edge that is unreachable
+  // at its intended contact time. Prefer the next genuine lower sample
+  // rather than asking for a late adjustment while already inside the ring.
+  if(stanceAligned&&c.y>1.85){
+   const shoulderOffset=Math.hypot(zone.x-(c.x-actor.side*.17),zone.z-(c.z+actor.side*.06)),dy=c.y-(1.31+Math.max(0,cfg.contact-GROUND_CONTACT_HEIGHT));
+   if(Math.hypot(dy,shoulderOffset+HIT_ZONE_RADIUS)>1.18)continue;
+  }
+  const d=Math.hypot(actor.x-zone.x,actor.z-zone.z),approach=stanceAligned?contactApproachDistance(actor,c,zone,cfg.contact):Math.max(0,d-HIT_ZONE_RADIUS*.8);if(!Number.isFinite(approach))continue;
   const delay=(f.t||0)>0?0:reaction;
-  const slack=Math.max(0,seconds-(f.t||0)-delay)*cfg.speed+HIT_ZONE_RADIUS*.8-d;
+  const slack=stanceAligned?Math.max(0,seconds-(f.t||0)-delay)*cfg.speed-approach:Math.max(0,seconds-(f.t||0)-delay)*cfg.speed+HIT_ZONE_RADIUS*.8-d;
   const cost=t*1.65+Math.max(0,-slack)*4.5-Math.min(2.9,c.y)*.105+d*.06;
   if(!best||cost<best.cost)best={t,c,zone,slack,cost};
  }
- if(best)return best;const c=samplePosition(f,.86);return {t:.86,c,zone:zoneForPosition(c,actor,mode),slack:-10,cost:10+Math.hypot(actor.x-c.x,actor.z-c.z)};
+ if(best)return best;const c=samplePosition(f,.86);return {t:.86,c,zone:stanceAligned?contactStanceZone(c,actor,mode):zoneForPosition(c,actor,mode),slack:-10,cost:10+Math.hypot(actor.x-c.x,actor.z-c.z)};
 }
 export function serviceSign(side,score){return side*(score%2===0?1:-1);}
 // In doubles the receiver is the player in the diagonally opposite service
