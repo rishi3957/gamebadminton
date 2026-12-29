@@ -1,7 +1,7 @@
 /* Original procedural court sound effects: no samples, outside services, or
  * simulation randomness. Render-only transients and a quiet non-musical room bed. */
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-const strokeHeavy=/smash/i,strokeSoft=/net|drop|serve/i;
+const strokeHeavy=/smash/i,strokeSoft=/net|drop|serve|reverseSlice/i;
 export function impactSpec(kind,payload={},volume=50){
  if(!payload||typeof payload!=='object'||!Number.isFinite(volume)||volume<=0)return null;
  const vol=clamp(volume,0,100)/100,far=payload.side===1?.72:1;
@@ -72,7 +72,7 @@ export function heartbeatSpec(payload,volume=50){
  return {heartbeat:true,duration:.43,filter:'lowpass',frequency:235,q:.62,gain:clamp(volume,0,100)/100*(.060+payload.intensity*.043+(payload.exhausted?.012:0))};
 }
 export function smashHapticDuration(payload){
- return payload?.slot===0&&payload.side===0&&typeof payload.matchId==='string'&&!!payload.matchId&&!payload.serve&&typeof payload.stroke==='string'&&strokeHeavy.test(payload.stroke)&&Number.isFinite(payload.speed)&&payload.speed>0?40:0;
+ return payload?.slot===0&&payload.side===0&&typeof payload.matchId==='string'&&!!payload.matchId&&!payload.serve&&typeof payload.stroke==='string'&&strokeHeavy.test(payload.stroke)&&!strokeSoft.test(payload.stroke)&&Number.isFinite(payload.speed)&&payload.speed>0?40:0;
 }
 export function renderHeartbeatNoise(spec,sampleRate,seed=1){
  if(!spec?.heartbeat||spec.duration!==.43||!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)return new Float32Array(0);

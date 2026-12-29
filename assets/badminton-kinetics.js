@@ -52,6 +52,19 @@ const profiles={
   make([.31,1.77,-.27],[.34,2.31,-.52],[-.46,1.17,.02],-.06,.03,.29,[.005,.038,-.038],-.14,.07,[.53,.29,.10]),
   make([.30,1.63,-.43],[.22,1.92,-.94],[-.39,1.09,.00],-.15,.15,.52,[.001,.01,-.047],.02,.06,[.57,.00,-.18]),
   make([.18,1.39,-.43],[.05,1.48,-1.00],[-.37,1.05,.01],-.20,.19,.55,[-.008,-.004,-.035],.04,.04,[.42,-.21,-.31])),
+ // Reverse slice: load like a conventional overhead, then cut outward
+ // across the shuttle with a supinating face and a high lateral exit.
+ reverseSlice:P(.35,ohLoad,
+  make([.43,1.75,-.055],[.76,1.62,.43],[-.22,1.78,-.32],.42,-.025,-.63,[.025,.016,.01],-.19,-.10,[.82,.55,.08]),
+  make([.43,1.78,-.27],[.70,2.27,-.47],[-.47,1.13,.06],-.10,.06,-.82,[.018,.038,-.035],-.10,.05,[.76,.29,.08]),
+  make([.52,1.61,-.35],[.96,1.80,-.70],[-.46,1.10,.01],-.06,.12,-1.15,[.023,.012,-.036],.02,.04,[.80,.13,-.12]),
+  make([.43,1.34,-.36],[.94,1.42,-.65],[-.40,1.07,.03],-.12,.18,-.64,[.006,-.006,-.024],.04,.05,[.72,-.18,-.08])),
+ // Fake smash: retain the full smash loading and impact seed, brake the
+ // shoulder and elbow after the deceptive contact instead of a full whip.
+ fakeSmashDrop:P(.35,ohLoad,ohLag,
+  make([.41,1.78,-.34],[.40,2.22,-.75],[-.45,1.01,.16],-.25,.15,.49,[.015,.046,-.065],-.16,.13,[.56,.30,-.24]),
+  make([.36,1.67,-.40],[.29,2.02,-.85],[-.41,1.08,.01],-.28,.16,.64,[.008,.019,-.046],-.03,.11,[.61,.18,-.17]),
+  make([.28,1.45,-.42],[.14,1.66,-.95],[-.39,1.07,.02],-.25,.18,.68,[.001,.003,-.033],.03,.07,[.49,-.12,-.24])),
  backhandSmash:P(.35,bhLoad,bhLag,
   make([-.27,1.69,-.27],[-.57,2.12,-.53],[-.38,1.10,.05],.15,.04,-.52,[-.02,.035,-.035],.14,-.10,[-.31,.34,-.16]),
   make([.15,1.45,-.49],[.47,1.50,-.98],[-.42,1.02,.07],.39,.23,-1.04,[.017,.0,-.04],-.02,-.13,[.27,.01,-.35]),
@@ -227,7 +240,7 @@ const compact=new Set(['drive','backhandDrive','net','lungeNet','diveNet','short
 // rapid downward sweep; clear extends upward longer; drop and net check
 // quickly; lift/flick accelerate upward. Contact and recovery endpoints
 // remain exact. The keys preserve the original shot-specific pose guides.
-const RELEASE_KEYS={behindBack:[0,.31,.57,.83,1],tweener:[0,.33,.59,.85,1],clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.26,.50,.78,1],drive:[0,.11,.29,.61,1],backhandDrive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.25,.49,.77,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.13,.32,.71,1],rearBackhandDrop:[0,.25,.49,.77,1]};
+const RELEASE_KEYS={behindBack:[0,.31,.57,.83,1],tweener:[0,.33,.59,.85,1],clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.26,.50,.78,1],reverseSlice:[0,.18,.44,.76,1],fakeSmashDrop:[0,.29,.55,.80,1],drive:[0,.11,.29,.61,1],backhandDrive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.25,.49,.77,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.13,.32,.71,1],rearBackhandDrop:[0,.25,.49,.77,1]};
 export function strokeReleaseKeys(type){return [...(RELEASE_KEYS[type]??RELEASE_KEYS.clear)];}
 // Keep the distinctive first release vector attached to the exact captured
 // contact rather than snapping immediately back to the generic authoring
@@ -278,7 +291,7 @@ export function sampleBadmintonStroke({type='clear',phase='prep',t=0,base=DEFAUL
 // Preserve authored stroke differences, exact contact endpoints and all
 // planted foot/authoritative physics constraints. Transfer only bounded
 // curvature in wrists, counterbalance and torso from a selected real clip.
-export const isForehandOverhead=type=>['clear','drop','smash','jumpSmash'].includes(type);
+export const isForehandOverhead=type=>['clear','drop','smash','jumpSmash','reverseSlice','fakeSmashDrop'].includes(type);
 export const recordedOverheadNames=Object.freeze(['overheadControl','overheadFast','overheadLongPrep','overheadHighReach','overheadCompact']);
 const bounded=(v,limit)=>limit*Math.tanh(v/limit);
 function frameAt(clip,index){const f=clip?.frames;if(!Array.isArray(f)||f.length<3)return null;const s=clamp(index,0,f.length-1),i=Math.floor(s),j=Math.min(i+1,f.length-1),k=s-i;if(!f[i]?.slice(0,15).every(Number.isFinite)||f[i].length<15||!f[j]?.slice(0,15).every(Number.isFinite)||f[j].length<15)return null;return f[i].map((n,c)=>n+(f[j][c]-n)*k);}

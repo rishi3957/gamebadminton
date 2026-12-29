@@ -1,4 +1,4 @@
-import {swipeSoftTouch} from './swipe-intent.mjs?v=73';
+import {swipeSoftTouch} from './swipe-intent.mjs?v=74';
 /* Six distinct directional selections. Coordinates are CSS pixels, independent
    of render scale and device pixel ratio. Lower diagonals choose the nearer
    side/Smash; an actual swipe must cross the dead zone. */
@@ -6,7 +6,12 @@ export const SWIPE_DIRECTIONS=Object.freeze([
  ['forehand',0,-1,'↑','CLEAR'],['drop',1,-1,'↗','DROP'],['drive',1,0,'→','DRIVE'],
  ['smash',0,1,'↓','SMASH'],['backhand',-1,0,'←','BH'],['net',-1,-1,'↖','NET']
 ]);
+export const TRICK_DIRECTIONS=Object.freeze([['tweener',0,-1,'↑','TWEENER'],['behindBack',-1,0,'←','BEHIND THE BACK'],['reverseSlice',1,0,'→','REVERSE SLICE'],['fakeSmashDrop',0,1,'↓','FAKE SMASH DROP']]);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+// Armed gestures select a separate four-cardinal action, not the ordinary
+// six-sector shot family. This leaves distance, swipe aim and normal input unchanged.
+export function trickDirection(dx,dy,deadZone=18,previous=null){const length=Math.hypot(dx,dy);if(!Number.isFinite(length)||length<deadZone||length===0)return null;let selected=null,best=-Infinity;for(const [type,x,y] of TRICK_DIRECTIONS){const d=dx*x+dy*y;if(d>best){best=d;selected=type;}}if(previous&&previous!==selected){const prior=TRICK_DIRECTIONS.find(d=>d[0]===previous);if(prior){const d=dx*prior[1]+dy*prior[2];if(Math.acos(clamp(d/length,-1,1))-Math.acos(clamp(best/length,-1,1))<8*Math.PI/180)return previous;}}return selected;}
+const trickName=type=>{const d=TRICK_DIRECTIONS.find(x=>x[0]===type);return d?d[3]+' '+d[4]:'';};
 // Native event time survives a slow render frame. Older browser events
 // may use epoch time; normalize both and reject stale/future bad timestamps.
 export function swipeEventTime(stamp,now,origin){
@@ -68,7 +73,7 @@ export function installSwipeShotMode(actions){
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
  function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing(),caption=serving?'SERVE POWER':'SWIPE POWER';meter.querySelector('.swipe-power-caption').textContent=caption;meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));meter.dataset.zone=serving?'serve':power<.27?'net-risk':power>.86?'out-risk':'normal';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';meter.querySelector('i').style.width=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
- const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const guideDefault='SWIPE ANYWHERE · ↑ CLEAR / ↓ SMASH / SOFT ↓ DROP · ANGLE = AIM · TAP-TAP OR HOLD FOR TRICK';guide.textContent=guideDefault;stage.append(guide);
+ const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const guideDefault='SWIPE · ↑ CLEAR / ↓ SMASH · HOLD OR DOUBLE-TAP FOR TRICKS',guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault;stage.append(guide);
  let mode='buttons';try{if(localStorage.getItem(STORE)==='swipe')mode='swipe'}catch{}
  let gesture=null,menuObserver=null,lastTap=null,holdTimer=null,tapTimer=null;const courtTouches=new Set();
  function clearTap(){clearTimeout(tapTimer);tapTimer=null;lastTap=null;guide.textContent=guideDefault}
@@ -97,9 +102,9 @@ export function installSwipeShotMode(actions){
  }
  function display(type){
   const label=feedback.querySelector('.swipe-name'),aimLabel=feedback.querySelector('.swipe-aim'),serving=actions.isServing();
-  feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.dataset.trickRequested=String(!!type&&!!gesture?.trickRequested);feedback.hidden=!type;guide.hidden=mode!=='swipe'||!!type;
+  feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.dataset.trickRequested=String(!!type&&!!gesture?.requestedTrickType);feedback.dataset.requestedTrickType=type?gesture?.requestedTrickType||'':'';feedback.hidden=!type;guide.hidden=mode!=='swipe'||!!type;
   const normal=type?(serving?(type==='backhand'||type==='drop'||type==='net'?'SHORT SERVE':'FLICK SERVE'):actions.label(type,gesture)):'';
-  label.textContent=type&&gesture?.trickRequested&&!/TRICK/i.test(normal)?'TRICK · '+normal:normal;
+  label.textContent=type&&gesture?.requestedTrickType?trickName(gesture.requestedTrickType):normal;
   if(!type){feedback.dataset.power='';feedback.dataset.aim='';aimLabel.textContent='';}
  }
  function cancel(resetTouches=true,preserveTap=false){
@@ -118,7 +123,7 @@ export function installSwipeShotMode(actions){
   // Refresh predicted technique as the shuttle descends or slow motion becomes evident.
   if(!changed)display(type);
   g.paintPower(g.powerAt(now));
-  const aim=g.state.serving?null:g.aim;feedback.dataset.aim=aim===null?'':String(aim);feedback.querySelector('.swipe-aim').textContent=aim===null?'':aim<-.01?'← LEFT':aim>.01?'RIGHT →':'↑ STRAIGHT';
+  const aim=g.state.serving?null:g.aim;feedback.dataset.aim=aim===null?'':String(aim);feedback.querySelector('.swipe-aim').textContent=g.requestedTrickType==='reverseSlice'?'CROSS-COURT DROP':g.requestedTrickType==='fakeSmashDrop'?'SOFT DROP':g.requestedTrickType?'TRICK INTENT':aim===null?'':aim<-.01?'← LEFT':aim>.01?'RIGHT →':'↑ STRAIGHT';
  }
  function begin(e){
   if(mode!=='swipe'||e.button!==0&&e.pointerType!=='touch')return;
@@ -130,15 +135,16 @@ export function installSwipeShotMode(actions){
   if(e.cancelable)e.preventDefault();
   const width=stage.clientWidth||window.innerWidth,height=stage.clientHeight||window.innerHeight;
   const downAt=gestureTime(e),eligible=(state.trickEligible??state.localFatigue)&&!state.serving&&['touch','mouse'].includes(e.pointerType),tapArmed=!!(eligible&&lastTap&&actions.valid(lastTap.state)&&trickTapMatches(lastTap,{time:downAt,x:e.clientX,y:e.clientY},{width,height}));
-  clearTap();clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,moves:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,trickMotionAt:null,peakDistance:0};feedback.dataset.deadZone=String(gesture.deadZone);display(null);
-  if(tapArmed){guide.textContent='TRICK READY · SWIPE NOW';actions.armTrick?.(true,state);}
-  else if(eligible){const g=gesture;holdTimer=setTimeout(()=>{if(gesture===g&&g.trickMotionAt===null&&actions.valid(g.state)){guide.textContent='TRICK READY · SWIPE NOW';actions.armTrick?.(true,g.state);}},TRICK_GESTURE.holdMs)}
+  clearTap();clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,moves:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,requestedTrickType:null,trickMotionAt:null,peakDistance:0};feedback.dataset.deadZone=String(gesture.deadZone);display(null);
+  if(tapArmed){guide.textContent=guideArmed;actions.armTrick?.(true,state,null);}
+  else if(eligible){const g=gesture;holdTimer=setTimeout(()=>{if(gesture===g&&g.trickMotionAt===null&&actions.valid(g.state)){guide.textContent=guideArmed;actions.armTrick?.(true,g.state,null);}},TRICK_GESTURE.holdMs)}
   try{surface.setPointerCapture(e.pointerId)}catch{}
  }
  function updateMotion(g,e,now){
   const dx=e.clientX-g.x,dy=e.clientY-g.y;
   g.distance=Math.hypot(dx,dy);g.peakDistance=Math.max(g.peakDistance,g.distance);g.aim=swipeLateralAim(dx,dy,g.deadZone);
-  if(g.trickMotionAt===null&&g.peakDistance>=Math.min(TRICK_GESTURE.maxTapTravel,g.deadZone*.65)){g.trickMotionAt=now;clearHold();g.trickRequested=!!(g.eligible&&(g.tapArmed||trickHoldQualifies(g.downAt,now)));actions.armTrick?.(g.trickRequested,g.state);if(!g.trickRequested)guide.textContent=guideDefault}
+  if(g.trickMotionAt===null&&g.peakDistance>=Math.min(TRICK_GESTURE.maxTapTravel,g.deadZone*.65)){g.trickMotionAt=now;clearHold();g.trickRequested=!!(g.eligible&&(g.tapArmed||trickHoldQualifies(g.downAt,now)));if(!g.trickRequested){actions.armTrick?.(false,g.state,null);guide.textContent=guideDefault}}
+  const requested=g.trickRequested?trickDirection(dx,dy,g.deadZone,g.requestedTrickType):null;if(g.requestedTrickType!==requested){g.requestedTrickType=requested;actions.armTrick?.(!!requested,g.state,requested);}
   if(Math.hypot(e.clientX-g.lastX,e.clientY-g.lastY)>=2){
    g.firstMove??=now;g.lastMove=now;g.moves++;g.lastX=e.clientX;g.lastY=e.clientY;
   }
@@ -185,7 +191,7 @@ export function installSwipeShotMode(actions){
  function addEntry(root){
   if(!root||root.querySelector('[data-arena-shot-input]'))return;
   const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref';
-  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="buttons">Buttons</option><option value="swipe">Free swipe gestures</option></select><small>Swipe anywhere on the free court: ↑ Clear · ↗ Drop · → Drive · ↓ fast Smash / slow short Drop · ← Backhand · ↖ Net. Aim left or right by angling the swipe; a vertical swipe stays in the same court lane. Length controls shot and serve power. Short stays low, flick stays high. Contact height chooses overhead or low-arm technique. Release to hit. For a trick, double-tap then swipe (or hold the court briefly before swiping); single taps and holds alone do not hit. Camera drag/zoom is locked in Swipe mode.</small>';
+  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="buttons">Buttons</option><option value="swipe">Free swipe gestures</option></select><small>Swipe anywhere on the free court: ↑ Clear · ↗ Drop · → Drive · ↓ fast Smash / slow short Drop · ← Backhand · ↖ Net. Aim left or right by angling the swipe; a vertical swipe stays in the same court lane. Length controls shot and serve power. Short stays low, flick stays high. Contact height chooses overhead or low-arm technique. Release to hit. For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. Camera drag/zoom is locked in Swipe mode.</small>';
   const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
  }
  function menus(){

@@ -53,3 +53,5 @@ assert.equal(cheer.duration,.58);assert.equal(gasp.duration,.36);assert.equal(cr
 for(const cue of [cheer,gasp]){const a=renderCrowdNoise(cue,48000,13);assert.equal(a.length,Math.ceil(cue.duration*48000));assert.ok(a.some(x=>Math.abs(x)>.1));assert.ok(a.every(x=>Number.isFinite(x)&&Math.abs(x)<=.9));assert.deepEqual(a,renderCrowdNoise(cue,48000,13));assert.notDeepEqual(a,renderCrowdNoise(cue,48000,14));}
 for(const invalid of [{trick:false},{serve:true},{side:2},{slot:4},{reaction:'none'},{matchId:''},{speed:NaN}])assert.equal(crowdReactionSpec({...trickEvent,...invalid},100),null);assert.equal(crowdReactionSpec(trickEvent,0),null);
 console.log('TRICK CROWD FX PASS');
+
+for(const stroke of ['reverseSlice','fakeSmashDrop']){const e={...smashEvent,stroke,speed:55,trick:true};assert.equal(smashHapticDuration(e),0);assert.deepEqual(impactSpec('shot',e,50),impactSpec('shot',{...e,stroke:'drop'},50));}

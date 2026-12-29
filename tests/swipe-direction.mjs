@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
-import {swipeDirection,SWIPE_DIRECTIONS,swipeDeadZone,swipePower,swipeEventTime,swipeLateralAim} from '../assets/swipe-shot.mjs';
+import {swipeDirection,SWIPE_DIRECTIONS,swipeDeadZone,swipePower,swipeEventTime,swipeLateralAim,trickDirection,TRICK_DIRECTIONS} from '../assets/swipe-shot.mjs';
 for(const [type,x,y] of SWIPE_DIRECTIONS)assert.equal(swipeDirection(x*60,y*60),type);
 for(const [x,y] of [[0,0],[5,4],[-12,4],[17,0]])assert.equal(swipeDirection(x,y),null);
 assert.equal(swipeDirection(NaN,20),null);
 assert.equal(swipeDirection(0,20),'smash');
 assert.equal(swipeDirection(60,40),'drive');assert.equal(swipeDirection(-40,60),'smash');
 console.log('Six swipe directions, dead zone and boundary PASS');
+for(const [type,x,y] of TRICK_DIRECTIONS)assert.equal(trickDirection(x*60,y*60),type);
+for(const [x,y] of [[0,0],[5,4],[-12,4],[17,0],[NaN,20]])assert.equal(trickDirection(x,y),null);
+assert.equal(trickDirection(50,-48,18,'tweener'),'tweener');assert.equal(trickDirection(75,-20,18,'tweener'),'reverseSlice');console.log('Four armed trick directions and boundary hysteresis PASS');
 
 assert.equal(swipeDeadZone(100,80),10);assert.equal(swipeDeadZone(844,390),10.92);assert.equal(swipeDeadZone(800,700),18);
 assert.equal(swipeDirection(11,0,swipeDeadZone(100,80)),'drive');assert.equal(swipeDirection(13,0,swipeDeadZone(800,700)),null);
