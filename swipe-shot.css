@@ -1,43 +1,15 @@
-/* A dedicated right-thumb surface: camera swipes outside it are unchanged. */
-#arena-swipe-pad[hidden]{display:none!important}
-#arena-swipe-pad{position:absolute;right:0;bottom:0;width:min(100%,155px);height:100%;z-index:2;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;border:1px solid #a3dfd0aa;border-radius:24px;background:radial-gradient(ellipse at center,#203d48b2 5%,#102b37a6 78%);box-shadow:inset 0 0 12px #10233188,0 3px 8px #07191f66;color:#edfff6}
+/* Swipe mode has no visible pad, reserved region, or virtual shot buttons.
+   Empty court surface accepts free gestures; live gameplay controls remain. */
 .arena-swipe-mode .touch-shots>.touch-shot{visibility:hidden!important;pointer-events:none!important}
-.swipe-guide{position:absolute;inset:4px;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));align-items:stretch;pointer-events:none}
-.swipe-guide span{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;border-radius:12px;gap:1px;line-height:1;color:#e4f5ef;text-shadow:0 1px 3px #000}
-.swipe-guide b{font-size:19px;line-height:1;color:#b9efd1}
-.swipe-guide small{font-size:9px;font-weight:900;line-height:1.12;letter-spacing:0}
-.swipe-guide [data-swipe-choice=net]{grid-row:1;grid-column:1}
-.swipe-guide [data-swipe-choice=forehand]{grid-row:1;grid-column:2}
-.swipe-guide [data-swipe-choice=drop]{grid-row:1;grid-column:3}
-.swipe-guide [data-swipe-choice=backhand]{grid-row:2;grid-column:1}
-.swipe-guide [data-swipe-choice=drive]{grid-row:2;grid-column:3}
-.swipe-guide [data-swipe-choice=smash]{grid-row:3;grid-column:2}
-.swipe-guide [data-swipe-choice=smash] b{color:#befa68}
-.swipe-guide .swipe-centre{grid-row:2;grid-column:2;background:#183e45a8;border:1px dashed #b7f0c799;color:#c8f8dc;padding:2px}
-.swipe-centre strong{font-size:9px;letter-spacing:.3px}.swipe-centre small{font-size:7px;color:#d3e5dc}
-.swipe-guide .selected{background:#bdf879;color:#163b22;text-shadow:none;box-shadow:0 0 0 2px #e3ffb3aa}
-.swipe-guide .selected b{color:#163b22}
-.swipe-selected{position:absolute;bottom:3px;left:4px;right:4px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 3px;text-align:center;font-size:10px;line-height:1.1;font-weight:900;color:#13281d;pointer-events:none;white-space:normal;text-shadow:none}.swipe-selected[hidden]{display:none!important}.swipe-name{min-width:0;overflow-wrap:anywhere}.swipe-power{font-size:10px;white-space:nowrap}
-.swipe-selected:not(:empty){padding:4px;background:#befa68e8;border-radius:8px}
-#arena-swipe-pad.gesturing{border-color:#d7ffaf;box-shadow:0 0 0 2px #c9ff9c77}
-#arena-swipe-pad[data-serving=true] .swipe-centre strong{font-size:8px}
-#arena-swipe-pad[data-serving=true] .swipe-centre strong::after{content:" SERVE"}
+#arena-swipe-feedback{position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;gap:4px;padding:5px 8px;border:1px solid #d1f69dcc;border-radius:9px;background:#102c36ec;color:#d6ffad;font-size:10px;font-weight:900;white-space:nowrap;pointer-events:none;user-select:none;-webkit-user-select:none;max-width:calc(100% - 10px);box-shadow:0 2px 6px #09202b66}
+#arena-swipe-feedback[hidden]{display:none!important}
+#arena-swipe-feedback .swipe-power{color:#e4fff0;font-size:10px}
 .arena-shot-input-pref{display:flex;flex-direction:column;gap:6px;text-align:left;margin-top:9px;padding:9px;border:1px solid #5a7b8290;border-radius:10px;background:#102b354d;color:#d5ebe5;font-size:12px;font-weight:800}
 .arena-shot-input-pref select{font:inherit;font-size:16px;background:#1b313c;color:#edf9ef;padding:7px;border:1px solid #557b82;border-radius:7px;min-height:38px;touch-action:manipulation}
 .arena-shot-input-pref small{font-size:10px;font-weight:600;line-height:1.35;color:#b3cccc}
-body.mobile-landscape #arena-swipe-pad{width:min(100%,192px);border-radius:18px}
-body.mobile-landscape .swipe-guide{inset:3px}.mobile-landscape .swipe-guide b{font-size:15px}
-@media(max-width:360px) and (orientation:portrait){body.mobile-ui #arena-swipe-pad{width:min(100%,129px)}.swipe-guide small{font-size:8px}}
-/* Desktop users can opt in to the same pointer pad without losing the keyboard
-   or the original mouse/camera gestures. Leave the bottom-right timing HUD clear. */
-body.arena-swipe-mode:not(.mobile-ui) footer{position:relative}
-body.arena-swipe-mode:not(.mobile-ui) .mobile-controls{display:block;position:absolute;right:16px;bottom:calc(100% + 103px);z-index:4;pointer-events:none}
-body.arena-swipe-mode:not(.mobile-ui) .mobile-controls .left-thumb{display:none}
-body.arena-swipe-mode:not(.mobile-ui) .mobile-controls .right-thumb{width:204px;pointer-events:none}
-body.arena-swipe-mode:not(.mobile-ui) .mobile-controls .shot-heading{display:flex;justify-content:flex-end;gap:8px}
-body.arena-swipe-mode:not(.mobile-ui) .mobile-controls .shot-heading button{pointer-events:auto}
-body.arena-swipe-mode:not(.mobile-ui) .touch-shots{position:relative;height:145px;padding:0!important}
-body.arena-swipe-mode:not(.mobile-ui) #arena-swipe-pad{width:204px;height:145px}
-@media(max-height:520px){body.arena-swipe-mode:not(.mobile-ui) .mobile-controls{bottom:calc(100% + 88px)}body.arena-swipe-mode:not(.mobile-ui) .touch-shots,body.arena-swipe-mode:not(.mobile-ui) #arena-swipe-pad{height:112px}}
-#arena-swipe-pad[data-serving=true] .swipe-guide [data-swipe-choice]:not([data-swipe-choice=forehand]):not([data-swipe-choice=backhand]):not(.selected){opacity:.35}
-body.arena-swipe-mode:not(.mobile-ui):has(#desktopBhToggle) .mobile-controls #bhToggle{display:none!important}
+body.arena-swipe-mode #centerCam{opacity:.42;cursor:not-allowed}
+
+#arena-swipe-guide{position:absolute;right:12px;bottom:10px;max-width:42%;text-align:right;line-height:1.25;color:#e0f7eb;font-size:9px;font-weight:850;letter-spacing:.15px;text-shadow:0 1px 4px #000;pointer-events:none;user-select:none;-webkit-user-select:none;opacity:.84}
+#arena-swipe-guide[hidden]{display:none!important}
+body:not(.mobile-ui) #arena-swipe-guide{bottom:110px;max-width:36%}
+body.arena-swipe-mode #cameraToggle{opacity:.42;cursor:not-allowed}

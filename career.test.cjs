@@ -55,7 +55,7 @@ console.log('CIRCUIT PASS: city/class, 21-point best-of-three, full game scores,
 const prefs=e.restorePrefs(storage);
 assert.equal(prefs.mode,'singles');
 assert.equal(prefs.target,21);
-assert.equal(prefs.footwork,'manual');
+assert.equal(prefs.footwork,'assist');
 assert.equal(prefs.trainingFootwork,'assist');
 assert.ok(e.savePrefs({...prefs,mode:'doubles',target:15,trainingFootwork:'manual'},storage));
 assert.equal(e.restorePrefs(storage).mode,'doubles');
@@ -65,6 +65,10 @@ storage[e.PREF_KEY]=JSON.stringify({mode:'invalid',target:'15',cupVenue:'tokyo',
 assert.equal(e.restorePrefs(storage).mode,'singles');
 assert.equal(e.restorePrefs(storage).target,21);
 assert.equal(e.restorePrefs(storage).cupVenue,'tokyo');
+// Upgrade only the two changed default match options on existing devices.
+storage[e.PREF_KEY]=JSON.stringify({mode:'doubles',target:7,footwork:'manual',graphics:'low',camera:'tv',trainingFootwork:'manual'});
+const upgraded=e.restorePrefs(storage);assert.equal(upgraded.target,21);assert.equal(upgraded.footwork,'assist');assert.equal(upgraded.mode,'doubles');assert.equal(upgraded.graphics,'low');assert.equal(upgraded.camera,'tv');assert.equal(upgraded.trainingFootwork,'manual');
+assert.ok(e.savePrefs({...upgraded,target:7,footwork:'manual'},storage));assert.equal(e.restorePrefs(storage).target,7);assert.equal(e.restorePrefs(storage).footwork,'manual');
 
 const training=e.fresh();
 const drill={mode:'practice',source:'training',drill:'smash'};

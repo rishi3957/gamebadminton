@@ -19,27 +19,34 @@ try{for(const [width,height,types,touch] of [[320,568,['forehand','drop'],true],
  await page.locator('[data-pref=broadcastIntro]').selectOption('off');await page.locator('[data-pref=broadcastReplay]').selectOption('off');
  await boot();assert.equal(await page.evaluate(()=>ArenaSwipeMode.get()),'swipe');
  await page.evaluate(()=>{window.shots=[];Arena.on('shot',x=>shots.push(x))});
- const pad=page.locator('#arena-swipe-pad');
+ const feedback=page.locator('#arena-swipe-feedback');
+ let pointCounter=0;const freePoint=async()=>{const p=await page.evaluate(n=>{const c=document.querySelector('#court'),r=c.getBoundingClientRect(),hud=[...document.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,.court-chip,#chargeGauge,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label')],points=[];for(const fy of [.44,.55,.65,.35,.75])for(const fx of [.30,.64,.48,.20,.80]){const x=r.left+r.width*fx,y=r.top+r.height*fy;if(document.elementFromPoint(x,y)!==c||hud.some(e=>{const b=e.getBoundingClientRect(),s=getComputedStyle(e);return !e.hidden&&s.display!=='none'&&s.visibility!=='hidden'&&b.width&&b.height&&x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom}))continue;points.push({x,y})}return points.length?points[n%points.length]:null},pointCounter++);assert.ok(p,'free court start point');return p};
  const start=async(type,joystick=false)=>{
-  const r=await pad.boundingBox();assert.ok(r&&r.x>=0&&r.y>=0&&r.x+r.width<=width+.5&&r.y+r.height<=height+.5,JSON.stringify(r));
-  const p={x:r.x+r.width/2,y:r.y+r.height/2,id:2},d=dirs[type],dest={...p,x:p.x+d[0]*30,y:p.y+d[1]*30};let j;
+  const point=await freePoint();
+  const p={...point,id:2},d=dirs[type],dest={...p,x:p.x+d[0]*30,y:p.y+d[1]*30};let j;
   if(touch){if(joystick){const q=await page.locator('#joystick').boundingBox();j={x:q.x+q.width*.56,y:q.y+q.height*.5,id:1};await press('touchStart',[j])}await press('touchStart',j?[j,p]:[p]);await press('touchMove',j?[j,dest]:[dest]);}
   else{await page.mouse.move(p.x,p.y);await page.mouse.down();await page.mouse.move(dest.x,dest.y,{steps:3})}
-  await page.waitForFunction(t=>document.querySelector('#arena-swipe-pad').dataset.selected===t,type,{timeout:4000});return async()=>{if(touch)await press('touchEnd',[]);else await page.mouse.up()};
+  await page.waitForFunction(t=>document.querySelector('#arena-swipe-feedback').dataset.selected===t,type,{timeout:4000});return async()=>{if(touch)await press('touchEnd',[]);else await page.mouse.up()};
  };
  // Real Quick Play via home entry and physical swipe serve.
  await page.locator('.ac-primary[data-action=start]').click();await page.waitForFunction(()=>Arena.getStats().phase==='ready');
- const r=await pad.boundingBox();const inspect=await page.evaluate(()=>{const r=document.querySelector('#arena-swipe-pad').getBoundingClientRect();return {visible:!document.querySelector('#arena-swipe-pad').hidden,hit:document.querySelector('#arena-swipe-pad').contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),buttons:[...document.querySelectorAll('[data-mobile-shot]')].filter(e=>getComputedStyle(e).visibility!=='hidden'&&e.offsetWidth).length,overlap:[...document.querySelectorAll('#joystick,#assist,#bhToggle,#jump')].filter(e=>e.offsetWidth&&getComputedStyle(e).visibility!=='hidden').some(e=>{const b=e.getBoundingClientRect();return Math.min(r.right,b.right)-Math.max(r.left,b.left)>1&&Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top)>1})}});assert.ok(inspect.visible&&inspect.hit&&inspect.buttons===0&&!inspect.overlap,JSON.stringify(inspect));
- // Tap shorter than the dead zone must not serve.
- if(touch){const q={x:r.x+r.width/2,y:r.y+r.height/2,id:4};await press('touchStart',[q]);await press('touchEnd',[])}else await page.mouse.click(r.x+r.width/2,r.y+r.height/2);
+ const inspect=await page.evaluate(()=>({pad:!!document.querySelector('#arena-swipe-pad'),guide:!document.querySelector('#arena-swipe-guide').hidden,buttons:[...document.querySelectorAll('[data-mobile-shot]')].filter(e=>getComputedStyle(e).visibility!=='hidden'&&e.offsetWidth).length,cameraLocked:document.querySelector('#centerCam').disabled}));assert.ok(!inspect.pad&&inspect.guide&&inspect.buttons===0&&inspect.cameraLocked,JSON.stringify(inspect));
+ const p0=await freePoint();
+ // Tap/tiny displacement and a start on actual HUD cannot strike.
+ if(touch){const q={...p0,id:4};await press('touchStart',[q]);await press('touchEnd',[])}else await page.mouse.click(p0.x,p0.y);
  assert.equal(await page.evaluate(()=>shots.length),0);
- // A tiny diagonal move stays inside the directional dead zone.
- if(touch){const q={x:r.x+r.width/2,y:r.y+r.height/2,id:5};await press('touchStart',[q]);await press('touchMove',[{...q,x:q.x+8,y:q.y-7}]);await press('touchEnd',[])}
- else{await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.mouse.move(r.x+r.width/2+8,r.y+r.height/2-7);await page.mouse.up()}
+ if(touch){const q={...p0,id:5};await press('touchStart',[q]);await press('touchMove',[{...q,x:q.x+3,y:q.y-4}]);await press('touchEnd',[])}
+ else{await page.mouse.move(p0.x,p0.y);await page.mouse.down();await page.mouse.move(p0.x+3,p0.y-4);await page.mouse.up()}
  assert.equal(await page.evaluate(()=>shots.length),0);
- if(touch){await start('drive');await press('touchCancel',[]);assert.equal(await page.evaluate(()=>shots.length),0);await page.waitForFunction(()=>document.querySelector('#arena-swipe-pad').dataset.selected==='')}
+ const score=await page.locator('.scoreboard').boundingBox(),h={x:score.x+score.width/2,y:score.y+score.height/2,id:6};
+ if(touch){await press('touchStart',[h]);await press('touchMove',[{...h,y:h.y+45}]);await press('touchEnd',[])}else{await page.mouse.move(h.x,h.y);await page.mouse.down();await page.mouse.move(h.x,h.y+45);await page.mouse.up()}
+ assert.equal(await page.evaluate(()=>shots.length),0);
+ if(touch){await start('drive');await press('touchCancel',[]);assert.equal(await page.evaluate(()=>shots.length),0);await page.waitForFunction(()=>document.querySelector('#arena-swipe-feedback').dataset.selected==='');
+  // Two canvas fingers are a pinch: cancel first rather than play a shot.
+  const a={...await freePoint(),id:10},b={...await freePoint(),id:11};await press('touchStart',[a]);await press('touchStart',[a,b]);await press('touchMove',[{...a,x:a.x-25},{...b,x:b.x+25}]);await press('touchEnd',[]);assert.equal(await page.evaluate(()=>shots.length),0)}
+ const zoom=await page.evaluate(()=>Arena.getGraphics().cameraZoom);await page.mouse.move(p0.x,p0.y);await page.mouse.wheel(0,-220);assert.equal(await page.evaluate(()=>Arena.getGraphics().cameraZoom),zoom);
  // Cancel an in-progress direction with Pause: releasing after Pause cannot serve.
- const cancelServe=await start('backhand');await page.keyboard.press('Escape');await page.waitForFunction(()=>Arena.isPaused());await cancelServe();assert.equal(await page.evaluate(()=>shots.length),0);assert.equal(await page.locator('#arena-swipe-pad').getAttribute('data-selected'),'');await page.locator('#resume').click();await page.waitForFunction(()=>!Arena.isPaused());
+ const cancelServe=await start('backhand');await page.keyboard.press('Escape');await page.waitForFunction(()=>Arena.isPaused());await cancelServe();assert.equal(await page.evaluate(()=>shots.length),0);assert.equal(await feedback.getAttribute('data-selected'),'');await page.locator('#resume').click();await page.waitForFunction(()=>!Arena.isPaused());
  const finishServe=await start('forehand',touch);await page.waitForFunction(()=>!document.querySelector('#chargeGauge').hidden);await page.screenshot({path:path.join(out,width+'-serve-held.png')});await finishServe();
  await page.waitForFunction(()=>shots.some(e=>e.side===0&&e.serve));assert.equal(await page.evaluate(()=>shots.find(e=>e.side===0&&e.serve).stroke),'flickServe');
  await page.waitForFunction(()=>Arena.getStats().phase==='flight');await page.screenshot({path:path.join(out,width+'-quick-flight.png')});
@@ -62,7 +69,13 @@ try{for(const [width,height,types,touch] of [[320,568,['forehand','drop'],true],
   assert.ok(passed,'No real return for '+type);
  }
  // Mode toggle from paused match, no hidden pads or broken button settings.
- await page.locator('#pause').click();await page.locator('#pauseOverlay [data-arena-shot-input]').selectOption('buttons');assert.equal(await page.evaluate(()=>ArenaSwipeMode.get()),'buttons');assert.equal(await pad.isVisible(),false);assert.equal(await page.evaluate(()=>Arena.isPaused()),true);if(savedLayout)assert.deepEqual(await page.evaluate(()=>ArenaTouchLayout.get()),savedLayout);
+ await page.locator('#pause').click();await page.locator('#pauseOverlay [data-arena-shot-input]').selectOption('buttons');assert.equal(await page.evaluate(()=>ArenaSwipeMode.get()),'buttons');assert.equal(await feedback.isVisible(),false);assert.equal(await page.locator('#centerCam').isDisabled(),false);assert.equal(await page.evaluate(()=>Arena.isPaused()),true);if(savedLayout)assert.deepEqual(await page.evaluate(()=>ArenaTouchLayout.get()),savedLayout);
  await page.locator('#resume').click();assert.equal(await page.evaluate(()=>Arena.isPaused()),false);if(touch)assert.ok(await page.locator('[data-mobile-shot=forehand]').isVisible());
+ // Buttons mode restores the ordinary manual camera drag/wheel.
+ await page.evaluate(()=>{Arena.openMenu();Arena.startMatch({mode:'singles',target:21,difficulty:1,footwork:'manual',camera:'action',graphics:'low',seed:5})});await page.waitForFunction(()=>Arena.getStats().phase==='ready');
+ const cp=await freePoint(),before=await page.evaluate(()=>Arena.getCameraProfile().position);
+ if(touch){const q={...cp,id:12};await press('touchStart',[q]);await press('touchMove',[{...q,x:q.x+45,y:q.y+20}]);await press('touchEnd',[])}else{await page.mouse.move(cp.x,cp.y);await page.mouse.down();await page.mouse.move(cp.x+45,cp.y+20,{steps:3});await page.mouse.up()}
+ await page.waitForTimeout(250);const after=await page.evaluate(()=>Arena.getCameraProfile().position);assert.ok(Math.hypot(...after.map((v,i)=>v-before[i]))>.01,'manual drag restored');
+ await page.mouse.move(cp.x,cp.y);await page.mouse.wheel(0,-150);await page.waitForFunction(()=>Arena.getGraphics().cameraZoom>1.01);
  assert.deepEqual(errors,[]);await ctx.close();
 }}finally{await browser.close();server.close()}})().catch(e=>{console.error(e);process.exitCode=1});

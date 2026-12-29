@@ -113,7 +113,7 @@ body.mobile-ui footer,body.mobile-ui .mobile-controls,body.mobile-ui .left-thumb
 .arena-layout-sizing input{flex:1;min-width:25px;accent-color:#befa68;touch-action:none}
 .arena-layout-tools .arena-layout-help{font-size:10px;margin:5px 0 0;max-width:none;line-height:1.2}
 .arena-layout-control[data-selected=true]{border-color:#befa68;box-shadow:0 0 0 2px #befa685f}
-.arena-layout-control[data-key="arena-swipe-pad"]{border-radius:18px;background:radial-gradient(ellipse at center,#2d625b,#173743)}
+
 @media(orientation:landscape){.arena-layout-tools{max-width:500px;margin:auto}.arena-layout-toolbar button{min-height:30px}}
 @media(max-width:360px){.arena-layout-toolbar strong{font-size:11px}.arena-layout-toolbar button{padding:5px 6px}.arena-layout-tools{padding:5px 6px}}
 /* Unlike overflow:hidden, clip cannot be programmatically scrolled to one

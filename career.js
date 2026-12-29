@@ -3,12 +3,16 @@
 'use strict';
 const KEY='onlybadminton.career.v1';
 const PREF_KEY='onlybadminton.preferences.v1';
-const defaultPrefs=()=>({mode:'singles',difficulty:1,target:21,games:1,camera:'action',footwork:'manual',graphics:'auto',cupVenue:'delhi',cupClass:'club',trainingFootwork:'assist',previewYaw:0,previewZoom:1,cueSound:'on',cueVolume:50,broadcastIntro:'on',broadcastReplay:'on',historyFilter:'all'});
+const MATCH_DEFAULTS_VERSION=60;
+const defaultPrefs=()=>({matchDefaultsVersion:MATCH_DEFAULTS_VERSION,mode:'singles',difficulty:1,target:21,games:1,camera:'action',footwork:'assist',graphics:'auto',cupVenue:'delhi',cupClass:'club',trainingFootwork:'assist',previewYaw:0,previewZoom:1,cueSound:'on',cueVolume:50,broadcastIntro:'on',broadcastReplay:'on',historyFilter:'all'});
 const prefOptions={mode:['singles','doubles'],difficulty:[0,1,2,3],target:[7,15,21],games:[1,3],camera:['behind','action','tv','high','free'],footwork:['manual','assist'],graphics:['auto','high','low'],cupVenue:['delhi','jakarta','seoul','tokyo'],cupClass:['club','national','world'],trainingFootwork:['manual','assist'],cueSound:['off','on'],cueVolume:[0,25,50,75,100],broadcastIntro:['on','off'],broadcastReplay:['on','off'],historyFilter:['all','singles','doubles','cup','practice']};
 function restorePrefs(storage=globalThis.localStorage){
- const p=defaultPrefs();try{const graphics=storage.getItem('arena.graphics');if(prefOptions.graphics.includes(graphics))p.graphics=graphics;const x=JSON.parse(storage.getItem(PREF_KEY));for(const [k,values] of Object.entries(prefOptions))if(values.includes(x?.[k]))p[k]=x[k];if(Number.isFinite(x?.previewYaw)&&x.previewYaw>=-180&&x.previewYaw<=180)p.previewYaw=x.previewYaw;if(Number.isFinite(x?.previewZoom)&&x.previewZoom>=.8&&x.previewZoom<=1.4)p.previewZoom=x.previewZoom;}catch{}return p;
+ const p=defaultPrefs();try{const graphics=storage.getItem('arena.graphics');if(prefOptions.graphics.includes(graphics))p.graphics=graphics;const x=JSON.parse(storage.getItem(PREF_KEY));for(const [k,values] of Object.entries(prefOptions))if(values.includes(x?.[k]))p[k]=x[k];if(Number.isFinite(x?.previewYaw)&&x.previewYaw>=-180&&x.previewYaw<=180)p.previewYaw=x.previewYaw;if(Number.isFinite(x?.previewZoom)&&x.previewZoom>=.8&&x.previewZoom<=1.4)p.previewZoom=x.previewZoom;
+ // Apply the requested new normal-match defaults once to old device profiles.
+ // Subsequent explicit manual or shorter-match choices persist normally.
+ if(x&&x.matchDefaultsVersion!==MATCH_DEFAULTS_VERSION){p.footwork='assist';p.target=21;storage.setItem(PREF_KEY,JSON.stringify(p));}}catch{}return p;
 }
-function savePrefs(p,storage=globalThis.localStorage){try{storage.setItem(PREF_KEY,JSON.stringify(p));return true;}catch{return false;}}
+function savePrefs(p,storage=globalThis.localStorage){try{storage.setItem(PREF_KEY,JSON.stringify({...p,matchDefaultsVersion:MATCH_DEFAULTS_VERSION}));return true;}catch{return false;}}
 function linkQuality(search){try{const q=new URLSearchParams(search).get('quality');return prefOptions.graphics.includes(q)?q:null;}catch{return null;}}
 function effectivePrefs(saved,search){const q=linkQuality(search);return q?{...saved,graphics:q}:saved;}
 function filterHistory(rows,filter='all'){

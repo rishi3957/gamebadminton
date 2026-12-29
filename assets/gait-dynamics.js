@@ -31,8 +31,8 @@ export function sampleGaitDynamics(feet,{speed=0,localForward=0,localSide=0,prep
 // Original badminton travel silhouette: pelvis/torso turn toward a rear
 // corner, while chest and eyes stay available to the incoming shuttle.
 // Directional offsets are independent of the root and never shift a lock.
-export function sampleCourtTravel(previous,{dt=1/60,speed=0,localForward=0,localSide=0,preparing=0,active=true,split=0,feet=null}={}){
- const zero={hipYaw:0,chestYaw:0,hipPitch:0,chestPitch:0,hipRoll:0,chestRoll:0,height:0,side:0,kneeGain:0,airHeight:0};
+export function sampleCourtTravel(previous,{dt=1/60,speed=0,localForward=0,localSide=0,preparing=0,active=true,split=0,feet=null,accelForward=0,accelSide=0}={}){
+ const zero={hipYaw:0,chestYaw:0,hipPitch:0,chestPitch:0,hipRoll:0,chestRoll:0,height:0,side:0,kneeGain:0,airHeight:0,forward:0,load:0,lastSpeed:0};
  if(!active||preparing>=1)return zero;
  if(split>0&&speed<.20){
   const t=clamp(1-split/.36,0,1),load=t<.18?Math.sin(Math.PI*t/.18):t>.70?Math.sin(Math.PI*(t-.70)/.30):0;
@@ -42,9 +42,19 @@ export function sampleCourtTravel(previous,{dt=1/60,speed=0,localForward=0,local
  // Fully net-facing chassé, but pronounced side-on rear-corner crossover.
  // A pure backpedal retains a centered torso; no alternating 180° snaps.
  const yaw=-lateral*(.14+.29*rear)*gain;
- const target={hipYaw:yaw,chestYaw:-yaw*.43,hipPitch:(.036+.047*forward-.013*rear)*gain,chestPitch:(.014+.019*forward)*gain,hipRoll:lateral*.045*gain,chestRoll:-lateral*.023*gain,height:-(.013+.013*rear)*gain,side:lateral*.015*gain,kneeGain:gain*(.35+.45*rear)};
+ // Deceleration and redirection load the knee/hip before the next
+ // support transfer. Unlike a speed-proportional bob this persists even
+ // when the root has just stopped, and fades through its actual settling step.
+ const previousSpeed=previous?.lastSpeed??speed,instantBrake=(previousSpeed-speed)/Math.max(.001,Math.min(.08,dt))/16;
+ const braking=clamp(Math.max(instantBrake,-(localForward*accelForward+localSide*accelSide)/Math.max(.55,speed)/16),0,1);
+ const redirect=clamp(Math.abs(localForward*accelSide-localSide*accelForward)/Math.max(.55,speed)/18,0,1);
+ const settling=feet?.some(f=>f?.swing)?1:0,stopReserve=speed<.8?settling*.35:0;
+ const loadTarget=Math.max(braking,redirect*.65,stopReserve)*(1-smooth(clamp(preparing,0,1)));
+ const load=(previous?.load??0)+(loadTarget-(previous?.load??0))*(1-Math.exp(-Math.max(.001,Math.min(.08,dt))*(loadTarget>(previous?.load??0)?18:9)));
+ const pushForward=clamp(accelForward/18,-1,1),pushSide=clamp(accelSide/18,-1,1);
+ const target={hipYaw:yaw,chestYaw:-yaw*.43,hipPitch:(.036+.047*forward-.013*rear)*gain+.044*load+.028*pushForward*gain,chestPitch:(.014+.019*forward)*gain+.018*load+.013*pushForward*gain,hipRoll:lateral*.045*gain+.035*pushSide*gain,chestRoll:-lateral*.023*gain-.022*pushSide*gain,height:-(.013+.013*rear)*gain-.040*load,side:lateral*.015*gain+.012*pushSide*gain,forward:.024*pushForward*gain,kneeGain:gain*(.35+.45*rear)+.15*load};
  const a=1-Math.exp(-Math.max(.001,Math.min(.08,dt))*14);
- const state=Object.fromEntries(Object.entries(target).map(([k,v])=>{const old=(previous?.[k]??0)-(k==='height'?(previous?.airHeight??0):0);return [k,old+(v-old)*a];}));state.airHeight=0;
+ const state=Object.fromEntries(Object.entries(target).map(([k,v])=>{const old=(previous?.[k]??0)-(k==='height'?(previous?.airHeight??0):0);return [k,old+(v-old)*a];}));state.airHeight=0;state.load=load;state.lastSpeed=speed;
  // Real airborne handover only when both visual targets have actually
  // lifted during a fast chase. The rise vanishes at either takeoff or
  // landing; neither the root nor locked foot is translated.
