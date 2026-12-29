@@ -2,7 +2,7 @@
  * datums, shoe sole and common runtime pose solver as the default athlete. */
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 export async function loadFemaleAthlete(sharedMotion){
- const template=await new GLTFLoader().loadAsync(new URL('./court-athlete-female.glb?v=59',import.meta.url).href);
+ const template=await new GLTFLoader().loadAsync(new URL('./court-athlete-female.glb?v=60',import.meta.url).href);
  template.sportsMotion=sharedMotion;
  return template;
 }

@@ -7,22 +7,36 @@ assert.equal(swipeDirection(0,20),'smash');
 assert.equal(swipeDirection(60,40),'drive');assert.equal(swipeDirection(-40,60),'smash');
 console.log('Six swipe directions, dead zone and boundary PASS');
 
-assert.equal(swipeDeadZone(100,80),12);assert.equal(swipeDeadZone(200,200),19);assert.equal(swipeDeadZone(800,500),24);
-assert.equal(swipeDirection(13,0,swipeDeadZone(100,80)),'drive');assert.equal(swipeDirection(13,0,swipeDeadZone(250,250)),null);
+assert.equal(swipeDeadZone(100,80),10);assert.equal(swipeDeadZone(844,390),10.92);assert.equal(swipeDeadZone(800,700),18);
+assert.equal(swipeDirection(11,0,swipeDeadZone(100,80)),'drive');assert.equal(swipeDirection(13,0,swipeDeadZone(800,700)),null);
 const v=(deg,r=80)=>[r*Math.sin(deg*Math.PI/180),-r*Math.cos(deg*Math.PI/180)];
 assert.equal(swipeDirection(...v(24),18,'forehand'),'forehand','small boundary tremor preserves selection');
 assert.equal(swipeDirection(...v(36),18,'forehand'),'drop','intentional turn changes selection');
-for(const stamina of [0,15,30,59,60,100])for(const [type] of SWIPE_DIRECTIONS)for(const backhand of [false,true]){
- const c={type,stamina,backhand},p=swipePower(0,c),cap=stamina>=60?1:.56+.44*stamina/60;
- let prior=p;for(let ms=1;ms<=1300;ms++){const n=swipePower(ms,c);assert.ok(n>=prior-1e-12&&n<=cap+1e-12);prior=n;}
- assert.equal(swipePower(81,c),swipePower(82,c));assert.equal(swipePower(1300,c),cap);
- assert.equal(p,Math.min(type==='forehand'&&!backhand?.32:.58,cap));
- assert.equal(swipePower(1200,{...c,serving:true}),.58);
+for(const [width,height] of [[320,568],[844,390],[390,844],[960,640],[360,360]])for(const stamina of [0,15,30,59,60,100])for(const [type] of SWIPE_DIRECTIONS)for(const backhand of [false,true]){
+ const c={width,height,type,stamina,backhand},dead=swipeDeadZone(width,height),cap=stamina>=60?1:.56+.44*stamina/60,size=Math.min(width,height);
+ let prior=swipePower(dead,c);assert.equal(prior,.18);
+ for(let px=dead;px<=size;px+=1){const n=swipePower(px,c);assert.ok(n>=prior-1e-12&&n<=cap+1e-12);prior=n;}
+ assert.ok(Math.abs(swipePower(size*.4,c)-cap)<1e-12);
+ assert.ok(swipePower(size*.10,c)<swipePower(size*.30,c));
+ assert.equal(swipePower(size,{...c,serving:true}),.58);
 }
-console.log('Scaled dead zones, direction hysteresis, monotonic swipe-only power, stamina cap and fixed serves PASS');
+assert.equal(swipePower(90,{width:390,height:844}),swipePower(90,{width:844,height:390}));
+console.log('Viewport-scaled dead zone, directional hysteresis, distance-only monotonic intensity, stamina cap and fixed serves PASS');
 
 assert.equal(swipeEventTime(470,500,1700000000000),470);
 assert.equal(swipeEventTime(1700000000470,500,1700000000000),470);
 for(const bad of [NaN,-5,600,1700000000600])assert.equal(swipeEventTime(bad,500,1700000000000),500);
 assert.equal(swipeEventTime(0,20000,1700000000000),20000);
 console.log('Monotonic and epoch event timestamps with bounded fallback PASS');
+
+// Same physical contact, aim and seed: changing only gesture length really
+// changes shuttle landing depth through the authoritative match-rule path.
+const {planShot}=await import('../server/match-rules.js');
+const {legalLandingPure}=await import('../server/shuttle-physics.js');
+for(const [stroke,shot,y,z] of [['forehand','clear',2.1,3.5],['backhand','clear',2.1,3.5],['drop','drop',2.55,3.1],['net','net',1.55,1.4],['drive','drive',1.85,2.4],['smash','smash',2.9,3.5]]){
+ const depths=[];for(const distance of [35,90]){
+  const power=swipePower(distance,{width:320,height:568}),a={x:.8,y,z},p=planShot({start:a,side:1,shot,stroke,serve:false,quality:1,power,aim:1,controlled:true,jumping:false,energy:100,difficulty:1,mode:'singles',from:0,random:()=>.5});
+  const f={a,b:p.velocity.landing,...p.velocity,duration:p.duration,serve:false,serviceLegal:true};assert.ok(legalLandingPure(f,'singles'),stroke+' legal representative return');depths.push(-f.b.z);
+ }
+ assert.ok(depths[1]>depths[0]+.4,stroke+' longer swipe lands farther');console.log(stroke,depths.map(d=>d.toFixed(3)).join('m → ')+'m');
+}

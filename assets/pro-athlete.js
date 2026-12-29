@@ -2,19 +2,19 @@
  * original badminton-specific world-space contact/pose choreography.
  * Renderer only: the established game engine remains authoritative. */
 import * as THREE from '../three.module.min.js';
-import {makeArenaMaterial} from './athlete-materials.js?v=59';
+import {makeArenaMaterial} from './athlete-materials.js?v=60';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {clone} from './vendor/SkeletonUtils.js';
-import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=59';
-import {solveVisualContactChain,anatomicalGripChain} from './contact-chain.js?v=59';
-import {racketFaceOrientation,refineContactFaceChain,continuousGripChain} from './racket-face.js?v=59';
-import {installNativeHandMorphs,setNativeHandShape,sampleGripProfile,chooseNativeGripRoll,freeHandOrientation} from './hand-biomechanics.js?v=59';
-import {freeArmSupport} from './off-arm-kinetics.js?v=59';
-import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=59';
-import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=59';
-import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms,sampleNeutralCarriage} from './body-balance.js?v=59';
-import {sampleGaitDynamics,sampleCourtTravel,easeSupportDynamics} from './gait-dynamics.js?v=59';
-import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance,sampleJumpLandingBlend,sampleServiceLoad} from './badminton-kinetics.js?v=59';
+import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=60';
+import {solveVisualContactChain,anatomicalGripChain} from './contact-chain.js?v=60';
+import {racketFaceOrientation,refineContactFaceChain,continuousGripChain} from './racket-face.js?v=60';
+import {installNativeHandMorphs,setNativeHandShape,sampleGripProfile,chooseNativeGripRoll,freeHandOrientation} from './hand-biomechanics.js?v=60';
+import {freeArmSupport} from './off-arm-kinetics.js?v=60';
+import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=60';
+import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=60';
+import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms,sampleNeutralCarriage} from './body-balance.js?v=60';
+import {sampleGaitDynamics,sampleCourtTravel,easeSupportDynamics} from './gait-dynamics.js?v=60';
+import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance,sampleJumpLandingBlend,sampleServiceLoad} from './badminton-kinetics.js?v=60';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Query-only impact instrumentation. No normal-play allocations or solver changes.
 const CONTACT_QA=typeof location!=='undefined'&&new URLSearchParams(location.search).has('contactqa');
@@ -24,7 +24,7 @@ const service={hand:[.25,.76,.055],tip:[.16,1.08,-.42],off:[-.10,1.25,-.29],twis
 const supportedStrokes=new Set(badmintonStrokeNames);
 export async function loadProAthlete(){
  const read=async path=>{const r=await fetch(new URL(path,import.meta.url));if(!r.ok)throw Error('Sports motion unavailable');return r.json();};
- const [template,footwork,overhead]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb?v=59',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null)]);template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
+ const [template,footwork,overhead]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb?v=60',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null)]);template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
 }
 function rootless(clip,hips){const q=clip.clone();for(const track of q.tracks){if(track.name==='Hips.position'){for(let i=0;i<track.values.length;i+=3){track.values[i]=hips.x;track.values[i+2]=hips.z;}}}return q;}
 // v2 athlete uses actual independently skinned kit, skin and hair materials.
@@ -208,13 +208,13 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const balance=sampleBodyBalance(viz.balanceState,{dt,vx:actor.vx,vz:actor.vz,yaw:facingYaw,lean:pose.lean,tilt:pose.tilt,serving:info.serving,preparing,ankleLift:viz.soleProbe&&!info.serving&&(info.phase==='ready'||info.phase==='flight')?.050:0,swinging:actor.swing>0,impact:newImpact,supportForward:-support.x*Math.sin(facingYaw)-support.z*Math.cos(facingYaw),supportSide:support.x*Math.cos(facingYaw)-support.z*Math.sin(facingYaw)});viz.balanceState=balance.state;
  const localX=balance.localSide,localForward=balance.localForward;
  const supportActive=!newImpact&&actor.swing<=0&&!info.serving&&!reach&&!actor.splitVisual&&!(actor.motion?.jump>0),rawDynamics=sampleGaitDynamics(actor.footTargets,{speed,localForward,localSide:localX,preparing,active:supportActive}),dynamics=easeSupportDynamics(viz.supportDynamics,rawDynamics,dt,supportActive&&preparing<.75);viz.supportDynamics=dynamics;
- const travel=sampleCourtTravel(viz.travelState,{dt,speed,localForward,localSide:localX,preparing,active:!newImpact&&actor.swing<=0&&!info.serving&&!reach&&!(actor.motion?.jump>0),split:actor.splitVisual?actor.motion?.split||0:0,feet:actor.footTargets});viz.travelState=travel;
+ const travel=sampleCourtTravel(viz.travelState,{dt,speed,localForward,localSide:localX,preparing,active:!newImpact&&actor.swing<=0&&!info.serving&&!reach&&!(actor.motion?.jump>0),split:actor.splitVisual?actor.motion?.split||0:0,feet:actor.footTargets,accelForward:balance.accelForward,accelSide:balance.accelSide});viz.travelState=travel;
  const highPreview=['clear','smash','jumpSmash','backhandSmash','drop','backhandDrop'].includes(info.preview)||info.preview==='forehand'&&viz.visualStroke==='clear',overheadContact=actor.swing>0&&(actor.contactPos?.y>1.75||highPreview);
  const jumpRemaining=actor.motion?.jump||0;if(jumpRemaining>0)viz.jumpLandingSeen=true;else if(actor.swing<=0)viz.jumpLandingSeen=false;
  const landing=sampleJumpLandingBlend(jumpRemaining,viz.jumpLandingSeen,actor.stroke==='jumpSmash'&&actor.swing>0&&!newImpact&&actor.swingAge>.10),baseExtension=overheadContact?.055:info.serving?-.025:-.070+(actor.swing<=0&&highPreview?.125*overheadPreparationRise(info.remaining):0),extension=baseExtension+(-.070-baseExtension)*landing;
  const service=sampleServiceLoad(viz.serviceLoad,{serving:!!info.serving,following:actor.swing>0&&actor.swingMode==='contact'&&['shortServe','flickServe'].includes(actor.stroke)&&actor.swingAge<.13,dt});viz.serviceLoad=service.load;
  const gaitLift=!newImpact&&actor.swing<=0&&gait?clamp(gait[12]*.42,-.031,.032):0,heightLift=actor.swing<=0&&!reach?balance.heightLift:0;
- bones.Hips.position.set(rest.Hips.position.x-(balance.pelvisSide+dynamics.side+travel.side+service.side)*(1-rw),Math.max(.54,actor.body.position.y+extension+gaitLift+heightLift+dynamics.height+travel.height)/viz.scale,rest.Hips.position.z+(balance.pelvisForward+service.forward)*(1-rw));
+ bones.Hips.position.set(rest.Hips.position.x-(balance.pelvisSide+dynamics.side+travel.side+service.side)*(1-rw),Math.max(.54,actor.body.position.y+extension+gaitLift+heightLift+dynamics.height+travel.height)/viz.scale,rest.Hips.position.z+(balance.pelvisForward+travel.forward+service.forward)*(1-rw));
  bones.Hips.quaternion.copy(rest.Hips.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.hipPitch+travel.hipPitch+(actor.swing<=0&&gait?clamp(gait[14]*.12,-.045,.045):0),reachPitch*.76),turn(-pose.twist*hipTwist*weight-pose.hipLead+(actor.swing<=0&&gait?clamp(gait[13]*.32,-.16,.16):0)+dynamics.hipYaw+travel.hipYaw,0),turn(balance.hipRoll+dynamics.hipRoll+travel.hipRoll,0))));
  bones.Spine.quaternion.copy(rest.Spine.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.spinePitch,reachPitch*.16),turn(-pose.twist*spineTwist*weight+pose.hipLead*.30,0),turn(balance.spineRoll,0))));
  bones.Chest.quaternion.copy(rest.Chest.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.chestPitch+travel.chestPitch,reachPitch*.08),turn(-pose.twist*chestTwist*weight+pose.hipLead*.70+dynamics.chestYaw+travel.chestYaw,0),turn(balance.chestRoll+dynamics.chestRoll+travel.chestRoll,0))));

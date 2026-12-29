@@ -53,3 +53,13 @@ assert.ok(Math.PI-corner.yaw>.8&&corner.lift>.15,'rear corner opens the leading 
 const contactLead=athleticSwingStyle({vx:5.6,vz:0,side:1,groundedStroke:true});
 assert.ok(Math.PI-contactLead.yaw<.43&&contactLead.lift<=.12,'grounded stroke styles remain protected');
 console.log('COURT FOOTWORK REALISM PASS',JSON.stringify({base,candidate,turn,recover,splitMove,preload,rearYaw:right.hipYaw}));
+
+// Rounded ankle lift at genuine toe-off/landing retains exact end points
+// while suppressing the prior instantaneous vertical velocity at takeoff.
+for(const input of [{vx:3,vz:0,side:1},{vx:5.6,vz:0,side:-1},{vx:0,vz:-4,side:1},{vx:0,vz:4,side:-1}]){
+ const style=athleticSwingStyle({...input,side:input.side??1});
+ assert.ok(style.natural);
+ const eps=1e-5,a=sampleAthleticSwing(style,eps,0,1),b=sampleAthleticSwing(style,1-eps,0,1);
+ assert.ok(a.lift/eps<.08&&b.lift/eps<.08,'rounded vertical velocity at toe-off/landing');
+ assert.ok(Math.abs(sampleAthleticSwing(style,style.peak??.5,0,1).lift-style.lift)<1e-9);
+}

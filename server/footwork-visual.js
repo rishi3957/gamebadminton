@@ -75,11 +75,11 @@ export function athleticSwingStyle({vx=0,vz=0,yaw=0,side=1,recovering=false,spli
  if(speed<=.20)return {name:'settle',yaw: yaw+Math.PI-side*.12,lift:.065,backArc:0,crossArc:0,pitch:.13};
  const share=Math.abs(lateral)/speed,back=along<-.18,fastChase=fastChaseGait(vx,vz,yaw,recovering)&&!split&&!lunge&&!groundedStroke,measured=!recovering&&!groundedStroke&&(speed<4.45||fastChase),rearTravel=back&&speed>=3.7&&speed<6.8&&!recovering&&!split&&!lunge&&!groundedStroke;
  if(share>.68&&!back)return {name:lead?'chasseLead':'chasseTrail',yaw:yaw+Math.PI-side*.11-Math.sign(lateral)*(fastChase?(lead?.83:.31):lead?.30:.09),
-  lift:fastChase?(lead?.142:.192):lead?clamp(.055+speed*.010,.07,.12):clamp(.084+speed*.016,.11,.178),backArc:lead?-.022:clamp(.05+speed*.012,.07,measured?.125:.115),crossArc:0,pitch:fastChase?(lead?.32:.68):lead?.25:measured?.55:.49,peak:fastChase?(lead?.40:.46):measured?(lead?.42:.53):null,fastChase};
+  lift:fastChase?(lead?.142:.192):lead?clamp(.055+speed*.010,.07,.12):clamp(.084+speed*.016,.11,.178),backArc:lead?-.022:clamp(.05+speed*.012,.07,measured?.125:.115),crossArc:0,pitch:fastChase?(lead?.32:.68):lead?.25:measured?.55:.49,peak:fastChase?(lead?.40:.46):measured?(lead?.42:.53):null,fastChase,natural:!recovering&&!groundedStroke&&!split&&!lunge};
  if(back)return {name:'rearCross',yaw:yaw+Math.PI-side*.12-Math.sign(lateral||side)*(rearTravel&&share>.32?(lead?.85:.58):measured&&share>.32?.38:.20),
-  lift:rearTravel?(share>.32?(lead?.165:.195):.108):clamp(.085+speed*.017,.115,.194),backArc:clamp(.045+speed*.008,.045,.105),crossArc:share>.32&&!lead?-.045:0,pitch:rearTravel?(share>.32?.66:.32):measured?.58:.53,peak:rearTravel?.43:measured?.47:null,fastChase};
+  lift:rearTravel?(share>.32?(lead?.165:.195):.108):clamp(.085+speed*.017,.115,.194),backArc:clamp(.045+speed*.008,.045,.105),crossArc:share>.32&&!lead?-.045:0,pitch:rearTravel?(share>.32?.66:.32):measured?.58:.53,peak:rearTravel?.43:measured?.47:null,fastChase,natural:!recovering&&!groundedStroke&&!split&&!lunge};
  return {name:recovering?'recovery':'forward',yaw:yaw+Math.PI-side*.11-Math.sign(lateral)*.10,
-  lift:clamp(.078+speed*.014,.085,.174),backArc:recovering?.035:0,crossArc:0,pitch:recovering?.37:.30,peak:measured?.44:null,fastChase};
+  lift:clamp(.078+speed*.014,.085,.174),backArc:recovering?.035:0,crossArc:0,pitch:recovering?.37:.30,peak:measured?.44:null,fastChase,natural:!recovering&&!groundedStroke&&!split&&!lunge};
 }
 // Close chassé/crossover may pass near the support shoe. Only move the
 // airborne trajectory, never the planted partner. A short depth detour
@@ -105,9 +105,10 @@ export function sampleAthleticSwing(style,q,yaw,side){
  // Heel rises rapidly after toe-off, ankle extends while airborne; mild
  // toe-up prepares flat touchdown. Both pitch and arcs are exactly zero
  // at take-off/landing, so they cannot move or rotate a planted shoe.
- const pitch=style.pitch*wave*(1-smooth(landing))-.085*Math.sin(Math.PI*landing);
+ const ankleWave=style.natural?wave**1.35:wave;
+ const pitch=style.pitch*ankleWave*(1-smooth(landing))-.085*Math.sin(Math.PI*landing)**(style.natural?1.5:1);
  const rx=Math.cos(yaw),rz=-Math.sin(yaw),fx=-Math.sin(yaw),fz=-Math.cos(yaw);
- return {lift:style.lift*Math.pow(Math.max(0,wave),p?1.14:.84),pitch,
+ return {lift:style.lift*Math.pow(Math.max(0,wave),style.natural?1.45:p?1.14:.84),pitch,
   x:-fx*style.backArc*arc+rx*side*style.crossArc*arc,z:-fz*style.backArc*arc+rz*side*style.crossArc*arc};
 }
 // Athletic locomotion: a visible stance shoe is immutable in world space.

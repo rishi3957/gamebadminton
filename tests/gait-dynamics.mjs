@@ -29,3 +29,26 @@ assert.ok(Math.abs(k.height)<Math.abs(j.height)*.35&&Math.abs(k.side)<Math.abs(j
 const a=sampleLocomotionArms(swing(0,.5),{speed:5.6,localForward:-5,localSide:1}),b=sampleLocomotionArms(swing(1,.5),{speed:5.6,localForward:-5,localSide:1});
 assert.ok(a.off[2]*b.off[2]<0&&Math.abs(a.off[2])>Math.abs(a.hand[2])*1.8,'opposite arm, off-arm wider with racket ready');
 console.log('GAIT DYNAMICS PASS',JSON.stringify({range,maxDelta,rearArms:[a,b]}));
+
+// Directional braking/turning loads persist through the actual stop/settle
+// interval instead of immediately standing upright when speed reaches zero.
+const {sampleCourtTravel}=await import('../assets/gait-dynamics.js');
+let locomotion=null,base=null;
+for(let i=0;i<24;i++)locomotion=sampleCourtTravel(locomotion,{speed:4,localForward:4,feet:swing(0,.3)});
+base=locomotion;
+for(let i=0;i<6;i++)locomotion=sampleCourtTravel(locomotion,{speed:4-i*.55,localForward:4-i*.55,accelForward:-20,feet:swing(0,.35+i*.05)});
+assert.ok(locomotion.load>.70&&locomotion.height<base.height-.017,'visible brake load during deceleration');
+const brake=locomotion;
+locomotion=sampleCourtTravel(locomotion,{speed:0,feet:swing(0,.8)});
+assert.ok(locomotion.load>.5&&locomotion.height<-.02,'load persists at stop');
+for(let i=0;i<45;i++)locomotion=sampleCourtTravel(locomotion,{speed:0,feet:swing(-1,0)});
+assert.ok(locomotion.load<.003&&Math.abs(locomotion.height)<.001,'no endless post-stop crouch');
+const direction={speed:3.5,localForward:3.5,accelSide:20};
+let turn=null;for(let i=0;i<10;i++)turn=sampleCourtTravel(turn,direction);
+assert.ok(turn.load>.5&&turn.hipRoll>.02&&turn.side>.007,'lean into actual directional acceleration');
+const inactive=sampleCourtTravel(turn,{...direction,active:false});
+assert.ok(Object.values(inactive).every(x=>x===0),'action/contact owns pose');
+console.log('BRAKING AND REDIRECTION PASS',JSON.stringify({base,brake,turn,settled:locomotion}));
+let instant=null;for(let i=0;i<30;i++)instant=sampleCourtTravel(instant,{speed:5.6,localForward:5.6});
+instant=sampleCourtTravel(instant,{speed:0,feet:swing(0,.6)});
+assert.ok(instant.load>.25&&instant.lastSpeed===0,'actual instant key release triggers brake load even with zero current velocity');

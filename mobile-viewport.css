@@ -1,0 +1,47 @@
+/* The same visible rectangle is used for gameplay, menus, and the editor.
+   Keep V59's intentional non-scrollable clipping, but clip at the REAL
+   visible edge rather than behind the Android toolbar/navigation bar. */
+body.arena-vv-mobile .app {
+ position:absolute;inset:auto;
+ left:var(--arena-vv-left,0px);top:var(--arena-vv-top,0px);
+ width:var(--arena-vv-width,100vw);height:var(--arena-vv-height,100dvh);
+ max-width:none;max-height:var(--arena-vv-height,100dvh);margin:0;
+ padding-top:env(safe-area-inset-top,0px);
+ overflow:clip;
+}
+body.arena-vv-mobile .app main{min-height:0}
+body.arena-vv-mobile #arena-career,
+body.arena-vv-mobile #arena-layout-editor,
+body.arena-vv-mobile #arena-boot {
+ position:fixed;inset:auto;top:var(--arena-vv-top,0px);left:var(--arena-vv-left,0px);
+ width:var(--arena-vv-width,100vw);height:var(--arena-vv-height,100dvh);
+ max-height:var(--arena-vv-height,100dvh);
+}
+body.arena-vv-mobile #arena-career{overscroll-behavior:contain;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body.arena-vv-mobile #arena-layout-editor{overflow:clip}
+body.arena-vv-mobile dialog[open] {
+ position:fixed;inset:auto;margin:0;
+ left:calc(var(--arena-vv-left,0px) + (var(--arena-vv-width,100vw) + max(12px,env(safe-area-inset-left,0px)) - max(12px,env(safe-area-inset-right,0px)))/2);
+ top:calc(var(--arena-vv-top,0px) + (var(--arena-vv-height,100dvh) + max(6px,env(safe-area-inset-top,0px)) - max(6px,env(safe-area-inset-bottom,0px)))/2);
+ transform:translate(-50%,-50%);
+ max-width:calc(var(--arena-vv-width,100vw) - max(12px,env(safe-area-inset-left,0px)) - max(12px,env(safe-area-inset-right,0px)));
+ max-height:calc(var(--arena-vv-height,100dvh) - max(6px,env(safe-area-inset-top,0px)) - max(6px,env(safe-area-inset-bottom,0px)));
+ overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+}
+body.arena-vv-mobile .arena-replay [data-rp-cinema],
+body.arena-vv-mobile .arena-replay [data-rp-tactical]{max-height:calc(var(--arena-vv-height,100dvh)*.51)}
+body.arena-vv-mobile.mobile-landscape .arena-replay [data-rp-cinema],
+body.arena-vv-mobile.mobile-landscape .arena-replay [data-rp-tactical]{max-height:calc(var(--arena-vv-height,100dvh)*.66)}
+body.arena-vv-mobile .arena-broadcast .bc-stage canvas{max-height:calc(var(--arena-vv-height,100dvh)*.54)}
+/* A landscape browser can expose its toolbar and leave only 240–300px.
+   Fit the ordinary bottom-anchored defaults before custom layout is applied;
+   retain genuine touch areas, not a uniform app zoom. */
+body.arena-vv-mobile.arena-vv-short.mobile-landscape .left-thumb{
+ --joy-size:84px;--act-h:32px;--act-w:49px;--act-gap:5px;width:105px
+}
+body.arena-vv-mobile.arena-vv-short.mobile-landscape .right-thumb{
+ --shot-w:54px;--shot-h:52px;--smash-size:62px;--shot-gap:6px;width:202px
+}
+body.arena-vv-mobile.arena-vv-short.mobile-landscape .shot-heading{height:32px;min-height:32px;margin-bottom:3px}
+body.arena-vv-mobile.arena-vv-short.mobile-landscape .shot-heading .jump-key,
+body.arena-vv-mobile.arena-vv-short.mobile-landscape .shot-heading .combo-toggle{height:32px!important;min-height:32px!important}
