@@ -120,3 +120,25 @@ body.mobile-ui footer,body.mobile-ui .mobile-controls,body.mobile-ui .left-thumb
    transformed descendant by focus/scrollIntoView. Keep the game coordinates
    anchored even when a moved control is focused or the pause menu is opened. */
 body.mobile-ui .app{overflow:clip}
+
+/* V77: sprint is part of the movement stick. The threshold ring is purely
+   visual, never another touch surface and never a collision obstacle. */
+body.mobile-ui #sprint{display:none!important}
+body.mobile-ui #joystick,.arena-layout-control[data-key=joystick]{--joy-sprint-radius:115%;--joy-sprint-edge:-7.5%;overflow:visible}
+body.mobile-ui #joystick::after,.arena-layout-control[data-key=joystick]::after{content:"";position:absolute;left:50%;top:50%;width:var(--joy-sprint-radius);height:var(--joy-sprint-radius);transform:translate(-50%,-50%);border:1px dashed #b9ed9d77;border-radius:50%;pointer-events:none;box-sizing:border-box}
+body.mobile-ui #joystick::before,.arena-layout-control[data-key=joystick]::before{content:"SPRINT";position:absolute;left:50%;top:var(--joy-sprint-edge);transform:translate(-50%,-60%);font-size:8px;line-height:1;font-weight:900;color:#ddf6d5;padding:3px 4px;background:#173a34de;border:1px solid #b9ed9d99;border-radius:5px;pointer-events:none;white-space:nowrap;z-index:1}
+:is(#joystick,.arena-layout-control[data-key=joystick])[data-sprint-direction=down]::before{top:auto;bottom:var(--joy-sprint-edge);transform:translate(-50%,60%)}
+:is(#joystick,.arena-layout-control[data-key=joystick])[data-sprint-direction=left]::before{left:var(--joy-sprint-edge);top:50%;transform:translate(-60%,-50%)}
+:is(#joystick,.arena-layout-control[data-key=joystick])[data-sprint-direction=right]::before{left:auto;right:var(--joy-sprint-edge);top:50%;transform:translate(60%,-50%)}
+body.mobile-ui #joystick[data-sprint-state=active]::after{border:2px solid #befa68;box-shadow:0 0 10px #befa6877}
+body.mobile-ui #joystick[data-sprint-state=active]::before{content:"SPRINT ON";background:#befa68;color:#142a19;border-color:#d9ffb2}
+body.mobile-ui #joystick[data-sprint-state=blocked]::before{content:"WAIT";background:#422c25;color:#ffd7bf;border-color:#dfaa8a}
+body.mobile-ui #joystick[data-sprint-state=requested]::before{content:"SPRINT";background:#577b44;color:#eaffd2}
+.arena-layout-control[data-key=joystick][data-selected=true]::after{border-color:#befa68;border-width:2px}
+.arena-layout-sprint[hidden]{display:none!important}
+.arena-layout-sprint{display:flex;gap:7px;align-items:center;border-top:1px solid #86c3ae44;padding-top:5px;margin-top:5px}
+.arena-layout-sprint label{font-size:10px;color:#d9f6ed;display:flex;gap:4px;align-items:center;min-width:0;white-space:nowrap}
+.arena-layout-sprint label:first-child{flex:1}
+.arena-layout-sprint output{font-variant-numeric:tabular-nums;min-width:31px;color:#befa68}
+.arena-layout-sprint input{min-width:24px;flex:1;accent-color:#befa68;touch-action:none}
+.arena-layout-sprint select{font-size:12px;background:#173944;color:#effdf9;border:1px solid #85b6ad;border-radius:7px;padding:3px;min-height:28px}

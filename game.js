@@ -725,6 +725,11 @@ function cinematicDelta(dt,wall=dt){
 let armedTrickFlight=null,armedTrickType=null;
 let queuedTechnique=null,queuedSwipeAim=null,queuedSwipeIntent=null,bhMode=false,diveLeft=0,diveCooldown=0,shotPower=.58,shotInputT=.6,activeCharge=null,lastGrade='READY',mode='singles',selectedMode='singles',gamesMax=1,gamesWon=[0,0],gameNumber=1,stamina=100,partnerHits=0,practiceReturns=0,practiceFeeds=0,cameraMode='action',lastStamina=-1;
 const inputResetters=new Set();let joystickTouch=null;let joyX=0,joyZ=0,joystickPointer=null,jumpLeft=0,lungeLeft=0,lungeCooldown=0,strokeAim=0;
+// The joystick owns a held local sprint independently of the existing
+// keyboard/button burst. A single crossing pays the ordinary activation
+// cost; actual movement keeps paying the sprint distance-fatigue rate.
+let joySprintActive=false,joySprintLatched=false,joySprintBurstOwned=false,joySprintRequested=false;
+const isSprinting=()=>sprintLeft>0||joySprintActive;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const SKILLS=[
  {name:'EASY',speed:3.85,reaction:.31,reach:.93,contact:2.20,precision:.46,error:.20,aggression:.18},
@@ -750,7 +755,7 @@ const resetFatigue=p=>{p.exhausted=false;p.exhaustUntil=0;p.exhaustDeadline=0;p.
 function beginExhaustion(p){
  if(network||p.exhausted)return;
  p.exhausted=true;p.exhaustUntil=clock+3;p.exhaustDeadline=clock+3.5;p.breathAt=Math.max(p.breathAt||0,clock);p.autoSplitUntil=p.autoLungeUntil=p.impactHoldUntil=p.trickCueUntil=0;
- if(p===human){sprintLeft=splitLeft=lungeLeft=diveLeft=0;message('OUT OF BREATH • recover');}
+ if(p===human){sprintLeft=splitLeft=lungeLeft=diveLeft=0;stopJoystickSprint(false);message('OUT OF BREATH • recover');}
  arenaEmit('fatigue',{slot:players.indexOf(p),side:p.side>0?0:1,exhausted:true,energy:0});
 }
 const changeLocalEnergy=(p,delta)=>{
@@ -1341,7 +1346,7 @@ function drive(p,x,z,dt,speed,freeDirection=false){const beforeX=p.x,beforeZ=p.z
  // Charge actual displacement, not held input against a boundary or a
  // second time for a contact-transition tick. Boost costs replace the
  // normal distance rate; dedicated action debit stays at activation.
- if(!network&&['ready','flight'].includes(phase)){const distance=Math.hypot(p.x-beforeX,p.z-beforeZ);if(distance>0){const reach=(p===human&&(lungeLeft>0||diveLeft>0))||(p.autoLungeUntil||0)>clock,effort=reach?'reach':((p===human&&sprintLeft>0)||Math.hypot(p.vx,p.vz)>6.2)?'sprint':'normal';changeLocalEnergy(p,-localMovementCost(distance,effort,{previousVX:p.previousVX,previousVZ:p.previousVZ,vx:p.vx,vz:p.vz}));p.idleSeconds=0;}}
+ if(!network&&['ready','flight'].includes(phase)){const distance=Math.hypot(p.x-beforeX,p.z-beforeZ);if(distance>0){const reach=(p===human&&(lungeLeft>0||diveLeft>0))||(p.autoLungeUntil||0)>clock,effort=reach?'reach':((p===human&&isSprinting())||Math.hypot(p.vx,p.vz)>6.2)?'sprint':'normal';changeLocalEnergy(p,-localMovementCost(distance,effort,{previousVX:p.previousVX,previousVZ:p.previousVZ,vx:p.vx,vz:p.vz}));p.idleSeconds=0;}}
 }
 // Joint-specific procedural keyframes: shoulder X/Z, shoulder twist, elbow
 // flex, wrist turn, torso twist/lean, off-hand and knee compression.
@@ -1551,7 +1556,7 @@ function refreshContactMarker(f,paint=false){
 // A contact-transition tick must not discard a held local direction.
 function moveManual(dt){
  let dx=joyX+(moveKeys.has('right')?1:0)-(moveKeys.has('left')?1:0),dz=joyZ+(moveKeys.has('down')?1:0)-(moveKeys.has('up')?1:0);
- if(Math.hypot(dx,dz)>.08){const sx=dx,sz=dz;dx=sx*Math.cos(actualYaw)+sz*Math.sin(actualYaw);dz=sz*Math.cos(actualYaw)-sx*Math.sin(actualYaw);manualUntil=clock+.40;if(network)setStamina(stamina-dt*(sprintLeft>0?10:3));let n=Math.hypot(dx,dz),beforeX=human.x,beforeZ=human.z;drive(human,human.x+dx/n*10,human.z+dz/n*10,dt,(lungeLeft>0?9:sprintLeft>0?8.2:splitLeft>0?6.6:5.6)*(network?(.65+.35*stamina/100):fatigueSpeed(human))*Math.min(1,n),true);lessonManualMove(Math.hypot(human.x-beforeX,human.z-beforeZ));return true;}
+ if(Math.hypot(dx,dz)>.08){const sx=dx,sz=dz;dx=sx*Math.cos(actualYaw)+sz*Math.sin(actualYaw);dz=sz*Math.cos(actualYaw)-sx*Math.sin(actualYaw);manualUntil=clock+.40;if(network)setStamina(stamina-dt*(isSprinting()?10:3));let n=Math.hypot(dx,dz),beforeX=human.x,beforeZ=human.z;drive(human,human.x+dx/n*10,human.z+dz/n*10,dt,(lungeLeft>0?9:isSprinting()?8.2:splitLeft>0?6.6:5.6)*(network?(.65+.35*stamina/100):fatigueSpeed(human))*Math.min(1,n),true);lessonManualMove(Math.hypot(human.x-beforeX,human.z-beforeZ));return true;}
  return false;
 }
 // Actual assisted movement and interception planning share the same
@@ -1570,7 +1575,7 @@ function moveAssisted(dt){
 function update(dt){
  if(paused)return;
  if(network?.role==='host'&&!networkConnected)return;
- sprintLeft=Math.max(0,sprintLeft-dt);sprintCooldown=Math.max(0,sprintCooldown-dt);splitLeft=Math.max(0,splitLeft-dt);splitCooldown=Math.max(0,splitCooldown-dt);$('sprint').classList.toggle('active',sprintLeft>0);syncSplitFeedback();
+ sprintLeft=Math.max(0,sprintLeft-dt);sprintCooldown=Math.max(0,sprintCooldown-dt);splitLeft=Math.max(0,splitLeft-dt);splitCooldown=Math.max(0,splitCooldown-dt);$('sprint').classList.toggle('active',isSprinting());if(joySprintBurstOwned&&sprintLeft<=0){joySprintBurstOwned=false;paintJoystickSprint();}syncSplitFeedback();
  clock+=dt;simulationTick++;if(!['menu','result'].includes(phase))elapsedGame+=dt;if(phase==='recovery'&&tickRecovery(dt))return;if(network)setStamina(stamina+dt*(phase==='flight'?2.0:8));else localEnergyTick(dt);const wasJumping=jumpLeft>0;jumpLeft=Math.max(0,jumpLeft-dt);if(wasJumping&&jumpLeft===0)syncTouchLabels();lungeLeft=Math.max(0,lungeLeft-dt);lungeCooldown=Math.max(0,lungeCooldown-dt);diveLeft=Math.max(0,diveLeft-dt);diveCooldown=Math.max(0,diveCooldown-dt);for(const p of players){p.previousVX=p.vx;p.previousVZ=p.vz;p.vx=p.vz=0;}
  if(paused)return;
  if(phase==='ready'){
@@ -2001,13 +2006,22 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetCinema
 document.addEventListener('keydown',e=>{if(broadcastLock)return;let k=e.key.toLowerCase();if(['input','select','textarea'].includes(document.activeElement.tagName.toLowerCase()))return;if(mapping[k]){e.preventDefault();if(!network&&webglRecovery)webglCancelledKeys.add(k);else if(network||!e.repeat||!webglCancelledKeys.has(k)){webglCancelledKeys.delete(k);setMovementSource('key:'+k,mapping[k]);}}if(e.repeat)return;if(k===' '){e.preventDefault();if(mouseGesture&&!mouseGesture.dragged&&mouseGesture.button===0&&phase==='flight'){mouseGesture.combo='backhandSmash';return;}if(phase==='ready'&&humanServing()&&!paused)hit('clear');else jump();}if(k==='q'&&mouseGesture&&!mouseGesture.dragged&&mouseGesture.button===0&&phase==='flight'){e.preventDefault();mouseGesture.combo='backhandDrop';return;}if(keyShots[k]&&canControl()){e.preventDefault();if(!keyboardCharge){keyboardCharge={key:k,type:keyShots[k],started:performance.now(),token:phase==='flight'?flight:'serve'};paintPower(chargePower(0,false));}}if(k==='b'){e.preventDefault();toggleBackhandMode();}if(k==='h'&&!mobileUI){e.preventDefault();toggleDesktopControls();}if(k==='c')lunge();if(k==='z')dive();if(k==='shift')sprint();if(k==='x'||k==='tab'&&canControl()){if(k==='tab')e.preventDefault();splitStep();}if(k==='g')centerView();if(k==='p'&&!network)window.ArenaReplay?.open();if(k==='escape')togglePause();});
 document.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(mapping[k]){webglCancelledKeys.delete(k);setMovementSource('key:'+k,null);}if(keyShots[k])releaseKeyboardShot(k);});window.addEventListener('blur',clearMovement);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearMovement();if(document.hidden&&!network&&!paused&&['flight','ready'].includes(phase))togglePause();});
 
-function clearJoystick(){joyX=joyZ=0;joystickPointer=null;joystickTouch=null;const knob=$('joyKnob');if(knob)knob.style.transform='translate(-50%,-50%)';}
+function paintJoystickSprint(){const el=$('joystick');if(!el)return;const active=joySprintActive||joySprintBurstOwned&&sprintLeft>0,state=active?'active':joySprintRequested?'requested':joySprintLatched?'blocked':'idle';if(el.dataset.sprintState!==state)el.dataset.sprintState=state;}
+function stopJoystickSprint(resetLatch=true){if(joySprintBurstOwned)sprintLeft=0;joySprintActive=joySprintBurstOwned=joySprintRequested=false;if(resetLatch)joySprintLatched=false;paintJoystickSprint();}
+function clearJoystick(){joyX=joyZ=0;joystickPointer=null;joystickTouch=null;stopJoystickSprint();const knob=$('joyKnob');if(knob)knob.style.transform='translate(-50%,-50%)';}
 function resetServeChargeMeter(){if(phase==='ready'&&humanServing()&&!network){setText('shotGrade','READY');paintPower(.58);paintChargeGauge(null);}}
 function clearMovement(){movementSources.clear();moveKeys.clear();clearJoystick();activeCharge=null;keyboardCharge=null;for(const reset of inputResetters)reset();resetServeChargeMeter();}
 const joystick=$('joystick');
 const touchBy=(list,id)=>Array.from(list||[]).find(t=>t.identifier===id);
 const consume=e=>{if(e.cancelable)e.preventDefault();};
-function updateJoystick(e){let rect=joystick.getBoundingClientRect(),rx=e.clientX-(rect.left+rect.width/2),rz=e.clientY-(rect.top+rect.height/2),max=rect.width*.31,len=Math.hypot(rx,rz)||1,k=Math.min(1,max/len);let x=rx*k,y=rz*k;joyX=Math.abs(x/max)>.10?x/max:0;joyZ=Math.abs(y/max)>.10?y/max:0;const localScale=(joystick.offsetWidth||rect.width)/Math.max(1,rect.width);$('joyKnob').style.transform='translate(calc(-50% + '+(x*localScale)+'px),calc(-50% + '+(y*localScale)+'px))';}
+function updateJoystick(e){let rect=joystick.getBoundingClientRect(),rx=e.clientX-(rect.left+rect.width/2),rz=e.clientY-(rect.top+rect.height/2),max=rect.width*.31,raw=Math.hypot(rx,rz),len=raw||1,k=Math.min(1,max/len);if(!(max>0)){clearJoystick();return;}let x=rx*k,y=rz*k;joyX=Math.abs(x/max)>.10?x/max:0;joyZ=Math.abs(y/max)>.10?y/max:0;const localScale=(joystick.offsetWidth||rect.width)/Math.max(1,rect.width);$('joyKnob').style.transform='translate(calc(-50% + '+(x*localScale)+'px),calc(-50% + '+(y*localScale)+'px))';
+ const radius=clamp(Number(joystick.dataset.sprintRadius)||115,85,180)/100,ratio=raw/(Math.min(rect.width,rect.height)*.5||1),direction=joystick.dataset.sprintDirection||'any',axis={up:-rz/len,down:rz/len,left:-rx/len,right:rx/len}[direction]??1;
+ // A release band of 16% of the visual radius and wider angle on exit
+ // suppress tremor at the threshold. An unsuccessful crossing (cooldown,
+ // low stamina) stays latched until the player deliberately pulls inside.
+ if(joySprintLatched){if(ratio<radius-.16||axis<.34)stopJoystickSprint(true);return;}
+ if(ratio>=radius&&axis>=.57){joySprintLatched=true;if(sprint('joystick')){if(network?.role==='guest')joySprintRequested=true;else if(network)joySprintBurstOwned=true;}paintJoystickSprint();}
+}
 function canControl(){return !paused&&['flight','ready'].includes(phase);}
 $('energyDrink')?.addEventListener('click',requestRecovery);
 joystick.addEventListener('touchstart',e=>{if(!canControl()||joystickTouch!==null)return;const t=e.changedTouches[0];if(!t)return;consume(e);clearJoystick();joystickTouch=t.identifier;updateJoystick(t);},{passive:false});
@@ -2016,6 +2030,7 @@ for(const event of ['touchend','touchcancel'])document.addEventListener(event,e=
 joystick.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||!canControl())return;consume(e);clearJoystick();joystickPointer=e.pointerId;try{joystick.setPointerCapture(e.pointerId);}catch{}updateJoystick(e);});
 document.addEventListener('pointermove',e=>{if(e.pointerId===joystickPointer){if(e.buttons===0){clearJoystick();return;}consume(e);updateJoystick(e);}},{passive:false,capture:true});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,e=>{if(e.pointerId===joystickPointer)clearJoystick();},{capture:true});
+window.addEventListener('resize',clearJoystick);window.addEventListener('arena-viewport-resize',clearJoystick);document.addEventListener('arena:shot-input',clearJoystick);
 function mobileShot(type,power=.58,swipeAim=null,swipeIntent=null){
  if(phase==='ready'&&humanServing()){hit(type==='backhand'||type==='drop'||type==='net'?'drop':'clear',power);return;}
  const contextual=contextSwipe(swipeIntent);if(contextual){hit(contextual.shot,power,contextual.technique,swipeAim,swipeIntent);return;}
@@ -2031,7 +2046,7 @@ function normalJumpOrReachActive(){return !network&&mode!=='practice'&&(jumpLeft
 function jump(){if(network?.role==='guest'){network.sendInput?.({action:'jump'});return;}if(!paused&&['flight','ready'].includes(phase)&&jumpLeft===0&&!normalReachActive()){const cost=network?8:localActionCost('jump');if(exhausted(human)||stamina<cost){message('OUT OF BREATH • recover stamina');return;}if(network)setStamina(stamina-cost);else changeLocalEnergy(human,-cost);jumpLeft=.62;syncTouchLabels();message(window.ArenaSwipeMode?.get()==='swipe'?'JUMP • swipe ↓ Smash for aerial attack':'JUMP • tap smash for an aerial attack');}}
 function lunge(){if(network?.role==='guest'){network.sendInput?.({action:'lunge'});return;}if(paused||phase!=='flight'||!flight||flight.from!==1||lungeCooldown>0||normalJumpOrReachActive())return;const cost=network?6:localActionCost('lunge');if(exhausted(human)||stamina<cost){message('Recover stamina');return;}if(network)setStamina(stamina-cost);else changeLocalEnergy(human,-cost);lungeLeft=.52;lungeCooldown=1.15;hit('net',.58,'lungeNet');message('LUNGE • reach for the shuttle');}
 function dive(){if(network?.role==='guest'){network.sendInput?.({action:'dive'});return;}if(paused||phase!=='flight'||flight.from!==1||diveCooldown>0||exhausted(human)||stamina<(network?12:localActionCost('dive'))||normalJumpOrReachActive())return;if(network)setStamina(stamina-12);else changeLocalEnergy(human,-localActionCost('dive'));diveLeft=.72;diveCooldown=2.2;lungeLeft=.62;hit('net',.58,'diveNet');message('DIVE SAVE • recover after landing');}
-function sprint(){if(!canControl())return;if(network?.role==='guest'){network.sendInput?.({action:'sprint'});return;}if(sprintCooldown>0||exhausted(human)||stamina<(network?7:localActionCost('sprint')))return;sprintLeft=.78;sprintCooldown=1.05;if(network)setStamina(stamina-4);else changeLocalEnergy(human,-localActionCost('sprint'));message('SPRINT • move to reach the shuttle');}
+function sprint(source='button'){if(!canControl()||joySprintActive)return false;if(network?.role==='guest'){if(source==='joystick'&&stamina<7)return false;network.sendInput?.({action:'sprint'});return true;}if(sprintCooldown>0||exhausted(human)||stamina<(network?7:localActionCost('sprint'))||source==='joystick'&&(lungeLeft>0||diveLeft>0))return false;if(source==='joystick'&&!network)joySprintActive=true;else sprintLeft=.78;sprintCooldown=1.05;if(network)setStamina(stamina-4);else changeLocalEnergy(human,-localActionCost('sprint'));message('SPRINT • move to reach the shuttle');return true;}
 // Split is a short movement boost, not an automatic move. A native tap
 // should show acknowledgement immediately, even before the next fixed tick.
 function syncSplitFeedback(){
