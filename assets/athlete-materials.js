@@ -5,7 +5,7 @@
 import * as THREE from '../three.module.min.js';
 import {APPAREL_GLSL} from './athlete-apparel.mjs?v=86';
 import {ORGANIC_CLOTH_GLSL} from './athlete-organic.mjs?v=86';
-import {courtAppearance} from './court-athlete-style.js?v=86';
+import {courtAppearance} from './court-athlete-style.js?v=88';
 import {PREMIUM_ATHLETE_GLSL} from './athlete-premium.mjs?v=88';
 let irisTexture=null;
 function originalIris(){

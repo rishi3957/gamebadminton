@@ -64,7 +64,7 @@ const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor,M.line]);
 let premiumMaps=null,stadiumReflection=null,stadiumReflectionFactory=null;const premiumDetail=[];
 let walkoutModule=null;if(renderer)try{walkoutModule=await import('./assets/match-walkout.mjs?v=86');}catch(e){console.warn('Walk-out animation unavailable',e);}
 if(renderer){
- const {createPremiumCourt,createStadiumReflection}=await import('./assets/premium-court.js?v=86');const maps=premiumMaps=createPremiumCourt(crispAnisotropy);stadiumReflectionFactory=createStadiumReflection;
+ const {createPremiumCourt,createStadiumReflection}=await import('./assets/premium-court.js?v=88');const maps=premiumMaps=createPremiumCourt(crispAnisotropy);stadiumReflectionFactory=createStadiumReflection;
  M.court.name='ArenaSportMatPVC';M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.30,.30);M.court.roughness=.78;M.court.metalness=.005;
  M.outer.name='ArenaSafetyApron';M.outer.color.setHex(0x234c78);M.outer.map=maps.outer;M.outer.roughness=.72;M.outer.metalness=.005;
  M.floor.name='ArenaEngineeredMaple';M.floor.color.setHex(0xdacdc0);M.floor.map=maps.walk;M.floor.roughness=.76;M.floor.metalness=0;
@@ -2770,7 +2770,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 // Full skinned athlete and its motion library must load before WebGL play.
 async function prepareProAthletes(){
  if(!renderer)return;
- try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=86'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
+ try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=88'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;
   let requestedAthlete;
