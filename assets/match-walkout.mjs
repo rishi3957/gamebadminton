@@ -13,7 +13,7 @@ const toward=(a,b)=>Math.atan2(-(b[0]-a[0]),-(b[1]-a[1]));
 // a hard position cut. Integrate a linearly ramped velocity profile.
 function travel(u,edge=.12){u=clamp(u);if(u<edge)return .5*u*u/edge/(1-edge);if(u>1-edge)return 1-.5*(1-u)**2/edge/(1-edge);return (u-.5*edge)/(1-edge);}
 export const WALKOUT_BEATS=Object.freeze({bench:1.55,departBench:2.65,net:5.40,departNet:6.25,service:8.65,end:WALKOUT_SECONDS});
-export function sampleWalkout(seconds,slot,service,doubles=false){
+export function sampleWalkout(seconds,slot,service,doubles=false,predict=true){
  const t=clamp(seconds,0,WALKOUT_SECONDS),side=slot%2===0?1:-1,mate=slot>=2,serviceYaw=Number.isFinite(service.yaw)?service.yaw:side===1?0:Math.PI;
  const entry=[-side*(mate?3.81:3.95),side*(mate?1.82:2.90)],bench=[-side*(mate?2.94:3.24),side*(mate?3.70:4.36)],pairX=doubles?(mate?1.0:-.80):0,net=[pairX,side*.76],end=[service.x,service.z];
  const wait=mate?.08:0,arrival=WALKOUT_BEATS.bench,depart=WALKOUT_BEATS.departBench,netAt=WALKOUT_BEATS.net,jogAt=WALKOUT_BEATS.departNet,jogEnd=WALKOUT_BEATS.service;
@@ -32,16 +32,18 @@ export function sampleWalkout(seconds,slot,service,doubles=false){
  const adjust=ramp(t,3.07,3.33)*(1-ramp(t,3.66,3.92)),shirt=ramp(t,4.03,4.26)*(1-ramp(t,4.44,4.70));
  const nod=ramp(t,5.39,5.60)*(1-ramp(t,5.78,5.99)),tap=ramp(t,5.37,5.66)*(1-ramp(t,5.83,6.05)),official=ramp(t,5.91,6.03)*(1-ramp(t,6.08,6.23));
  const warmT=clamp((t-8.65)/1.13),warmGain=ramp(t,8.65,8.76)*(1-ramp(t,9.64,9.78)),warmSwing=Math.sin(warmT*4*Math.PI)*warmGain,warmBounce=Math.sin(warmT*4*Math.PI)**2*warmGain;
- const settle=ramp(t,9.75,WALKOUT_SECONDS);
- return {t,position,yaw,side,pairX,walk,jog,move:walk+jog,wave,nod,tap,fist,adjust,shirt,official,warmSwing,warmBounce,settle,stage,path:{from:path[0],to:path[1],fraction:path[2]},gaitDistance:Math.hypot(path[1][0]-path[0][0],path[1][1]-path[0][1])*path[2],gaitYaw:legYaw};
+ const settle=ramp(t,9.75,WALKOUT_SECONDS),lead=delta=>Math.atan2(Math.sin(delta-yaw),Math.cos(delta-yaw));
+ const shoulderLead=predict?clamp(lead(sampleWalkout(t+.08,slot,service,doubles,false).yaw),-.24,.24):0,headLead=predict?clamp(lead(sampleWalkout(t+.16,slot,service,doubles,false).yaw),-.46,.46):0;
+ return {t,position,yaw,shoulderLead,headLead,side,pairX,walk,jog,move:walk+jog,wave,nod,tap,fist,adjust,shirt,official,warmSwing,warmBounce,settle,stage,path:{from:path[0],to:path[1],fraction:path[2]},gaitDistance:Math.hypot(path[1][0]-path[0][0],path[1][1]-path[0][1])*path[2],gaitYaw:legYaw};
 }
-export function sampleCoach(seconds,side){
+export function sampleCoach(seconds,side,predict=true){
  const t=clamp(seconds,0,WALKOUT_SECONDS),entry=[-side*4.07,side*2.15],bench=[-side*3.87,side*4.36],seat=[-side*3.91,side*4.57],arrival=1.55;
  const u=travel(clamp(t/arrival),.14),walk=ramp(t,0,.18)*(1-ramp(t,1.30,arrival));
  const seatProgress=ramp(t,2.23,2.63),position=t<arrival?[lerp(entry[0],bench[0],u),lerp(entry[1],bench[1],u)]:[lerp(bench[0],seat[0],seatProgress),lerp(bench[1],seat[1],seatProgress)];
  const facing=-side*Math.PI/2,entryYaw=toward(entry,bench),yaw=yawBetween(entryYaw,facing,ramp(t,1.14,arrival));
  const drop=ramp(t,1.56,1.93),crouch=ramp(t,1.50,1.80)*(1-ramp(t,1.95,2.08)),fist=ramp(t,1.91,2.08)*(1-ramp(t,2.20,2.39)),sit=ramp(t,2.38,2.75);
- return {t,side,position,yaw,walk,move:walk,jog:0,drop,fist,sit,gaitDistance:Math.hypot(bench[0]-entry[0],bench[1]-entry[1])*u,gaitYaw:entryYaw,crouch,bagPosition:[-side*3.89,.20,side*5.25]};
+ const future=dt=>{const a=sampleCoach(t+dt,side,false).yaw;return Math.atan2(Math.sin(a-yaw),Math.cos(a-yaw));};
+ return {t,side,position,yaw,shoulderLead:predict?clamp(future(.08),-.22,.22):0,headLead:predict?clamp(future(.16),-.42,.42):0,walk,move:walk,jog:0,drop,fist,sit,gaitDistance:Math.hypot(bench[0]-entry[0],bench[1]-entry[1])*u,gaitYaw:entryYaw,crouch,bagPosition:[-side*3.89,.20,side*5.25]};
 }
 export function walkoutCamera(seconds,gamePosition,gameLook,gameFov,aspect=2.13){
  const t=clamp(seconds,0,WALKOUT_SECONDS),entry=[-2.74,1.76,5.92],entryEnd=[-2.08,1.85,6.05],bench=[-1.58,1.82,5.84],net=[-3.84,2.08,1.22],crane=[-5.25,5.12,4.65];
@@ -57,6 +59,9 @@ const world=o=>o.getWorldPosition(V());
 function aim(bone,child,end){const a=world(bone),old=world(child).sub(a).normalize(),d=end.clone().sub(a).normalize();if(old.lengthSq()<.5||d.lengthSq()<.5)return;const w=Q().setFromUnitVectors(old,d).multiply(bone.getWorldQuaternion(Q()));bone.quaternion.copy(bone.parent.getWorldQuaternion(Q()).invert().multiply(w));bone.updateMatrixWorld(true);}
 function solve(a,b,len1,len2,hint){const axis=b.clone().sub(a),raw=axis.length();if(raw<1e-5)axis.set(0,-1,0);else axis.divideScalar(raw);const d=clamp(raw,Math.abs(len1-len2)+.006,len1+len2-.005);let normal=hint.clone().addScaledVector(axis,-hint.dot(axis));if(normal.lengthSq()<1e-5){normal=V(0,0,1).addScaledVector(axis,-axis.z);if(normal.lengthSq()<1e-5)normal=V(1,0,0).addScaledVector(axis,-axis.x);}normal.normalize();const p=(d*d+len1*len1-len2*len2)/(2*d),h=Math.sqrt(Math.max(0,len1*len1-p*p));return [a.clone().addScaledVector(axis,p).addScaledVector(normal,h),a.clone().addScaledVector(axis,d)];}
 function limb(pro,upper,lower,last,target,hint){const a=pro.bones[upper],b=pro.bones[lower],c=pro.bones[last];const [joint,end]=solve(world(a),target,pro.rest[lower].position.length()*pro.scale,pro.rest[last].position.length()*pro.scale,hint);aim(a,b,joint);aim(b,c,end);return c;}
+// The visible head leads the upcoming turn, followed by upper torso. Hips
+// remain at the current heading and feet continue to obey planted targets.
+function turnLead(b,s){const chest=s.shoulderLead||0,head=(s.headLead||0)-chest;if(Math.abs(chest)>.0001){b.Spine.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,chest*.38,0)));b.Chest.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,chest*.62,0)));}if(Math.abs(head)>.0001){b.Neck.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,head*.42,0)));b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,head*.58,0)));}}
 function setWorldQ(o,q){o.quaternion.copy(o.parent.getWorldQuaternion(Q()).invert().multiply(q));o.updateMatrixWorld(true);}
 function footGuide(s,left){
  const dir=V(-Math.sin(s.gaitYaw),0,-Math.cos(s.gaitYaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw));
@@ -87,7 +92,7 @@ export function poseWalkout(actor,s,saved){
  // The world-space foot guides below keep the stance foot planted.
  for(const [name,rest] of Object.entries(pro.rest)){const joint=b[name],track=clip?.tracks?.[name];joint.position.copy(rest.position);const q=track?Q().fromArray(track.evaluate(clipTime)):rest.rotation;joint.quaternion.copy(rest.rotation).slerp(q,s.move);}
  const bob=.018*Math.cos(s.gaitDistance/cycle*4*Math.PI)*s.move+.025*s.jog;
- b.Hips.position.y=(.89-.035*s.move+bob+.025*s.warmBounce)/pro.scale;
+ b.Hips.position.y=(.89-.035*s.move+bob+.025*s.warmBounce)/pro.scale;turnLead(b,s);
  const forward=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw));
  root.updateMatrixWorld(true);
  // The stationary salute uses both flat shoes; approach and departure use
@@ -164,7 +169,7 @@ function poseCoach(coach,s,bag,strap){if(!coach?.pro)return null;const pro=coach
  root.position.set(s.position[0],0,s.position[1]);root.rotation.set(0,s.yaw,0);pro.group.rotation.set(0,Math.PI,0);coach.shadow.position.set(root.position.x,.05,root.position.z);
  const clip=pro.motions.walk??pro.motions['idle-subtle'],cycle=1.22,clipTime=clip?.duration?((s.gaitDistance/cycle)%1)*clip.duration:0;
  for(const [name,rest] of Object.entries(pro.rest)){const joint=b[name],track=clip?.tracks?.[name];joint.position.copy(rest.position);joint.quaternion.copy(rest.rotation).slerp(track?Q().fromArray(track.evaluate(clipTime)):rest.rotation,s.move);}
- const bob=.015*Math.cos(s.gaitDistance/cycle*4*Math.PI)*s.move;b.Hips.position.y=(.885-.36*s.sit+.025*s.move+bob-.275*s.crouch)/pro.scale;
+ turnLead(b,s);const bob=.015*Math.cos(s.gaitDistance/cycle*4*Math.PI)*s.move;b.Hips.position.y=(.885-.36*s.sit+.025*s.move+bob-.275*s.crouch)/pro.scale;
  const fwd=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw)),at=(x,y,z)=>root.position.clone().addScaledVector(right,x).add(V(0,y,0)).addScaledVector(fwd,z);
  if(s.crouch>0)b.Hips.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.34*s.crouch,0,0)));root.updateMatrixWorld(true);
  for(const left of [true,false]){const side=left?'Left':'Right',guide=footGuide(s,left),seated=at(left?-.13:.13,.13,.37),target=guide.target.lerp(seated,s.sit),foot=limb(pro,side+'UpperLeg',side+'LowerLeg',side+'Foot',target,fwd.clone().addScaledVector(right,left?-.08:.08));setWorldQ(foot,Q().setFromAxisAngle(Y,s.yaw+Math.PI));}
