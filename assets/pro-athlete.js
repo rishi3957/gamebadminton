@@ -270,10 +270,17 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  // The orienting reflex is an independent, bounded visual layer. A new
  // gaze intent passes through head, shoulders then pelvis with overlap;
  // existing actual foot locks and every committed stroke still win.
- const livingActive=!newImpact&&actor.swing<=0&&!info.preview&&!info.serving&&!reach&&!recovery&&!actor.splitVisual&&!(actor.motion?.jump>0)&&!actor.motion?.exhausted&&['ready','flight','point','interval','nextgame','menu'].includes(info.phase);
+ const quietService=!!info.serving&&!(info.serveCharge>.001),idlePreparation=info.preview&&!info.serving?clamp(1-preparing/.20,0,1):1;
+ const livingActive=!newImpact&&actor.swing<=0&&idlePreparation>0&&(!info.serving||quietService)&&!reach&&!recovery&&!actor.splitVisual&&!(actor.motion?.jump>0)&&!actor.motion?.exhausted&&['ready','flight','point','interval','nextgame','menu'].includes(info.phase);
  const look=info.phase==='flight'||info.phase==='ready'?info.shuttle:info.opponent;
  const gx=(look?.x??actor.x)-actor.x,gz=(look?.z??actor.z)-actor.z,lookLocal=[gx*Math.cos(facingYaw)-gz*Math.sin(facingYaw),-gx*Math.sin(facingYaw)-gz*Math.cos(facingYaw)];
- const living=sampleLivingMotion(viz.livingState,{dt,seed:(viz.livingSeed??=((actor.side===1?.43:1.62)+Math.abs(actor.x)*.05)),speed,active:livingActive,yawIntent:Math.atan2(lookLocal[0],Math.max(.40,lookLocal[1]))});viz.livingState=living.state;
+ const living=sampleLivingMotion(viz.livingState,{dt,seed:(viz.livingSeed??=((actor.side===1?.43:1.62)+Math.abs(actor.x)*.05)),speed,active:livingActive,weight:quietService?.65:idlePreparation,yawIntent:Math.atan2(lookLocal[0],Math.max(.40,lookLocal[1]))});viz.livingState=living.state;
+ if(quietService){
+  // The serving hand remains an exact left pinch and the grip does not
+  // slip. Only the upper trunk and attentive head breathe in waiting.
+  for(const k of ['hipYaw','spineYaw','chestYaw','hipSide','hipHeight','pressure','leftRelax'])living[k]=0;
+  living.hand=[0,0,0];living.tip=[0,0,0];living.off=[0,0,0];
+ }
  const readyActive=!newImpact&&actor.swing<=0&&!info.serving&&!reach&&!recovery&&!actor.splitVisual&&!(actor.motion?.jump>0)&&!actor.motion?.exhausted&&['ready','flight'].includes(info.phase);
  const readyWanted=readyStanceGain({speed,preparing,active:readyActive,fatigue:fatigue.gain});
  // Fade the ready carriage into velocity-driven locomotion, rather than

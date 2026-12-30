@@ -83,11 +83,11 @@ export const ORGANIC_CLOTH_GLSL=`
 // Independent first-order stages follow the same intent with different
 // time constants. Head leads, shoulders overlap, pelvis trails; planted
 // shoes are never generated here. All amplitudes taper before a stroke.
-export function sampleLivingMotion(previous,{dt=0,seed=0,speed=0,active=false,yawIntent=0}={}){
+export function sampleLivingMotion(previous,{dt=0,seed=0,speed=0,active=false,weight=1,yawIntent=0}={}){
  dt=clamp(Number.isFinite(dt)?dt:0,0,.10);speed=Math.max(0,Number.isFinite(speed)?speed:0);
  const p=previous??{phase:seed*1.37,gate:0,head:0,shoulder:0,hip:0};
  const t=p.phase+dt,expo=(a,b,k)=>a+(b-a)*(1-Math.exp(-dt*k));
- const gate=active?expo(p.gate,1,8):0; // instant authority handover, eased re-entry
+ const gate=active?Math.min(clamp(weight),expo(p.gate,1,8)):0; // instant authority handover, eased re-entry
  const intent=clamp(yawIntent,-.65,.65)*gate;
  const head=active?expo(p.head,intent,19):0,shoulder=active?expo(p.shoulder,head,8.5):0,hip=active?expo(p.hip,shoulder,4.4):0;
  const still=1-smooth(.30,1.55,speed),quiet=gate*still;
