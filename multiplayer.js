@@ -280,7 +280,7 @@ class ArenaNetwork {
       this.resultUnsubscribe?.();this.resultPayload=this.resultState=null;this.lastResultCheck=0;this.resultErrors=0;this.activeMatchId=null;this.receiptRoundClosed=false;
       if(this.resultReceipts&&this.arena.on)this.resultUnsubscribe=this.arena.on('matchEnd',stats=>{void this.submitResult(stats);});
       this.arena.connectNetwork({
-        role:this.role,localSlot:this.member.slot,remoteSlots:this.room.members.filter(m=>m.slot!==this.member.slot).map(m=>m.slot),
+        role:this.role,localSlot:this.member.slot,members:this.room.members.map(m=>({slot:m.slot,name:m.name})),remoteSlots:this.room.members.filter(m=>m.slot!==this.member.slot).map(m=>m.slot),
         cancelInput:()=>this.inputQueue.clear(),
         sendInput:payload=>{if(this.active&&this.readyTransport&&this.role==='guest'){const clean=sanitizeArenaInput(payload);if(clean)return this.inputQueue.enqueue(clean,!!clean.action);}},
         sendSnapshot:snapshot=>{if(this.active&&this.readyTransport&&this.role==='host'){if(typeof snapshot.matchId==='string')this.activeMatchId=snapshot.matchId;return this.snapshotQueue.enqueue(this.receiptRoundClosed?{...snapshot,receiptEligible:false}:snapshot);}}
