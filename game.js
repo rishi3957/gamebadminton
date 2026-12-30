@@ -2444,14 +2444,15 @@ function drawAvatarPreview(target,options={}){
  const p=human,cam=new THREE.PerspectiveCamera(35,desired,.1,65);
  const wide=target.width>target.height;
  cam.position.set(.55,wide?1.52:1.65,wide?-3.15:-3.72);cam.lookAt(0,wide?1.24:1.01,0);const zoom=Number.isFinite(options?.zoom)?clamp(options.zoom,.8,1.4):1,yaw=Number.isFinite(options?.yawDegrees)?clamp(options.yawDegrees,-180,180):0;cam.zoom=zoom;cam.updateProjectionMatrix();
- const parent=p.root.parent,originalPosition=p.root.position.clone(),originalRotation=p.root.quaternion.clone(),tag=p.nameTag?.visible,oldViewport=renderer.getViewport(new THREE.Vector4());
+ const parent=p.root.parent,originalPosition=p.root.position.clone(),originalRotation=p.root.quaternion.clone(),tag=p.nameTag?.visible,oldViewport=renderer.getViewport(new THREE.Vector4()),oldExposure=renderer.toneMappingExposure;
  try{
+  renderer.toneMappingExposure=1.10;
   avatarScene.add(p.root);p.root.position.set(0,0,0);p.root.rotation.set(0,.20+yaw*Math.PI/180,0);if(p.nameTag)p.nameTag.visible=false;
   renderer.setViewport(vx,vy,vw,vh);renderer.render(avatarScene,cam);
   ctx.clearRect(0,0,target.width,target.height);
   ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);
   return true;
- }catch{return false;}finally{renderer.setViewport(oldViewport);parent.add(p.root);p.root.position.copy(originalPosition);p.root.quaternion.copy(originalRotation);if(p.nameTag)p.nameTag.visible=tag;}
+ }catch{return false;}finally{renderer.toneMappingExposure=oldExposure;renderer.setViewport(oldViewport);parent.add(p.root);p.root.position.copy(originalPosition);p.root.quaternion.copy(originalRotation);if(p.nameTag)p.nameTag.visible=tag;}
 }
 // Local presentation intermission. No simulation, game events, or player inputs are replayed.
 function getBroadcastOptions(){return network||mode==='practice'?{intro:false,replay:false}:{...broadcastOptions};}
