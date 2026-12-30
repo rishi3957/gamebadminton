@@ -30,16 +30,24 @@ export const CANONICAL_PLAYER_JOINTS=Object.freeze({
 export const PROCEDURAL_GRIP_REST=Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(-.004664,-.941518,.33693),V(.356337,.313252,.880283),V(-.934346,.124166,.334036))).normalize();
 const gripOrigin=.04/.98;
 function mat(name,color,roughness=.78,metalness=0){const m=new THREE.MeshStandardMaterial({color,roughness,metalness});m.name=name;return m;}
-function mesh(parent,name,geo,material,pos=V(),q=null){const m=new THREE.Mesh(geo,material);m.name=name;m.position.copy(pos);if(q)m.quaternion.copy(q);parent.add(m);m.castShadow=false;m.receiveShadow=false;return m;}
+function mesh(parent,name,geo,material,pos=V(),q=null){const m=new THREE.Mesh(geo,material);m.name=name;m.position.copy(pos);if(q)m.quaternion.copy(q);parent.add(m);m.castShadow=true;m.receiveShadow=false;return m;}
 function oval(parent,name,radii,material,pos,quaternion=null,detail=24){const g=new THREE.SphereGeometry(1,detail,Math.max(12,detail/2));g.scale(...radii);return mesh(parent,name,g,material,V(...pos),quaternion);}
 function group(parent,name,pos=V(),q=null){const p=new THREE.Group();p.name=name;p.position.copy(pos);if(q)p.quaternion.copy(q);parent.add(p);return p;}
 // Elliptical cross-section surface with deliberately placed muscular/cloth
 // landmarks. Coordinates are baked; smooth normals are computed per ring.
 // Rows = y, side radius, depth radius, center z [,center x].
 function profile(rows,segments=32,subdiv=3){
- const rings=[];for(let j=0;j<rows.length-1;j++){for(let k=0;k<subdiv;k++){const t=k/subdiv,a=rows[j],b=rows[j+1];rings.push(Array.from({length:5},(_,i)=>(a[i]||0)+((b[i]||0)-(a[i]||0))*t));}}rings.push(rows.at(-1));
+ const rings=[];for(let j=0;j<rows.length-1;j++){for(let k=0;k<subdiv;k++){
+  const t=k/subdiv,a=rows[j],b=rows[j+1],prev=rows[Math.max(0,j-1)],next=rows[Math.min(rows.length-1,j+2)],d=b[0]-a[0],t2=t*t,t3=t2*t;
+  rings.push(Array.from({length:5},(_,i)=>{if(i===0)return a[0]+d*t;const p=a[i]||0,q=b[i]||0,m0=(q-(prev[i]||0))*d/Math.max(1e-6,b[0]-prev[0]),m1=((next[i]||0)-p)*d/Math.max(1e-6,next[0]-a[0]);const value=(2*t3-3*t2+1)*p+(t3-2*t2+t)*m0+(-2*t3+3*t2)*q+(t3-t2)*m1;return i<3?Math.max(0,value):value;}));
+ }}rings.push(rows.at(-1));
  const p=[],uv=[],ix=[];for(let j=0;j<rings.length;j++){const [y,rx,rz,z=0,x=0]=rings[j];for(let k=0;k<segments;k++){const a=2*PI*k/segments;p.push(x+Math.cos(a)*rx,y,z+Math.sin(a)*rz);uv.push(k/segments,j/(rings.length-1));}}
  for(let j=0;j<rings.length-1;j++)for(let k=0;k<segments;k++){const a=j*segments+k,b=(j+1)*segments+k,c=(j+1)*segments+(k+1)%segments,d=j*segments+(k+1)%segments;ix.push(a,b,c,a,c,d);}
+ // Explicit end caps make rigid sections watertight even when the joint
+ // overlap opens during deep knee/elbow flexion.
+ for(const j of [0,rings.length-1]){const [y,, ,z=0,x=0]=rings[j];const c=p.length/3;p.push(x,y,z);uv.push(.5,.5);
+  for(let k=0;k<segments;k++){const a=j*segments+k,b=j*segments+(k+1)%segments;if(j===0)ix.push(c,a,b);else ix.push(c,b,a);}
+ }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g;
 }
 function surface(parent,name,rows,material){return mesh(parent,name,profile(rows),material);}
@@ -65,22 +73,22 @@ function addHead(head,materials,{visor=false}){
  surface(head,'Anatomical head',[
   [-.031,.001,.004,.020],[-.021,.042,.041,.025],[.001,.055,.062,.015],[.028,.070,.071,.006],[.055,.078,.078,.002],[.085,.078,.078,-.003],[.116,.072,.073,-.006],[.144,.059,.060,-.008],[.163,.039,.043,-.008],[.174,.001,.001,-.008]
  ],skin);
- oval(head,'Nose bridge',[.012,.024,.012],skin,[0,.068,.078]);oval(head,'Nose tip',[.016,.012,.019],skin,[0,.047,.083]);
+ oval(head,'Nose bridge',[.010,.023,.008],skin,[0,.068,.076]);oval(head,'Nose tip',[.014,.010,.013],skin,[0,.047,.083]);
  for(const sign of [-1,1]){
   oval(head,'Ear',[.012,.026,.016],skin,[sign*.077,.053,-.005],Q().setFromAxisAngle(V(0,0,1),sign*.09));oval(head,'Ear concha',[.006,.014,.010],skinShade,[sign*.083,.051,.004]);
-  oval(head,'Eye socket',[.025,.014,.014],skinShade,[sign*.035,.087,.068]);
-  oval(head,'Eye',[.019,.009,.011],white,[sign*.035,.088,.078]);oval(head,'Iris',[.008,.008,.004],iris,[sign*.035,.088,.087]);oval(head,'Pupil',[.0035,.005,.002],pupil,[sign*.035,.088,.090]);oval(head,'Catchlight',[.0018,.0018,.001],white,[sign*.033,.090,.092]);
-  line(head,'Upper eyelid',[[sign*.017,.090,.080],[sign*.034,.096,.086],[sign*.052,.090,.076]],.0018,skinShade);
-  line(head,'Athlete eyebrow',[[sign*.015,.105,.074],[sign*.034,.110,.075],[sign*.052,.105,.065]],.0037,hair);
-  oval(head,'Nostril',[.006,.003,.004],skinShade,[sign*.010,.040,.094]);
+  oval(head,'Eye socket',[.020,.010,.008],skin,[sign*.035,.087,.069]);
+  oval(head,'Eye',[.016,.0065,.007],white,[sign*.035,.088,.075]);oval(head,'Iris',[.0057,.006,.0028],iris,[sign*.035,.088,.0803]);oval(head,'Pupil',[.0028,.0034,.0017],pupil,[sign*.035,.088,.0824]);oval(head,'Catchlight',[.0012,.0012,.0009],white,[sign*.033,.090,.084]);
+  line(head,'Upper eyelid',[[sign*.020,.089,.074],[sign*.034,.0935,.080],[sign*.050,.089,.071]],.0015,skinShade);
+  line(head,'Athlete eyebrow',[[sign*.019,.102,.073],[sign*.034,.106,.071],[sign*.050,.102,.064]],.0024,hair);
+  oval(head,'Nostril',[.006,.003,.004],skinShade,[sign*.009,.040,.089]);
  }
- line(head,'Upper lip',[[-.022,.018,.070],[-.011,.019,.077],[0,.017,.079],[.011,.019,.077],[.022,.018,.070]],.0028,lip);
- line(head,'Lower lip',[[-.019,.015,.072],[0,.011,.081],[.019,.015,.072]],.0024,skinShade);
+ line(head,'Upper lip',[[-.022,.018,.070],[-.011,.019,.077],[0,.017,.079],[.011,.019,.077],[.022,.018,.070]],.0019,lip);
+ line(head,'Lower lip',[[-.019,.015,.072],[0,.011,.081],[.019,.015,.072]],.0015,skinShade);
  // Hair cap is a custom surface cropped above the brows with a lower
  // nape, not a helmet sphere. Curved strand ridges are baked geometry.
  const segments=48,ringCount=14,verts=[],idx=[];
  for(let j=0;j<=ringCount;j++)for(let k=0;k<segments;k++){
-  const a=2*PI*k/segments,front=Math.max(0,Math.sin(a)),back=Math.max(0,-Math.sin(a)),t=j/ringCount,theta=(.75+.82*back+.15*(1-front-back))*t,rx=.081,rz=.083,ruffle=1+.023*Math.sin(13*a+theta*8)*Math.sin(t*PI);
+  const a=2*PI*k/segments,front=Math.max(0,Math.sin(a)),back=Math.max(0,-Math.sin(a)),t=j/ringCount,theta=(1.05+.57*back+.12*(1-front-back))*t,rx=.084,rz=.087,ruffle=1+.023*Math.sin(13*a+theta*8)*Math.sin(t*PI);
   verts.push(Math.cos(a)*Math.sin(theta)*rx*ruffle,.091+Math.cos(theta)*.091, -.010+Math.sin(a)*Math.sin(theta)*rz*ruffle);
  }
  for(let j=0;j<ringCount;j++)for(let k=0;k<segments;k++){const a=j*segments+k,b=a+segments,c=(j+1)*segments+(k+1)%segments,d=j*segments+(k+1)%segments;idx.push(a,c,b,a,d,c);}
@@ -95,7 +103,7 @@ function addHead(head,materials,{visor=false}){
 function addShoe(foot,materials){
  const {shoes,sole,rubber,white,trim}=materials;
  // Canonical ankle height is about .119m; soles reach exactly -ankle.
- const rows=[[-.117,.047,.120,.048],[-.111,.056,.130,.049],[-.097,.057,.130,.049],[-.085,.052,.125,.051],[-.084,0,0,.049]];
+ const rows=[[-.125,.047,.120,.048],[-.117,.056,.130,.049],[-.097,.057,.130,.049],[-.085,.052,.125,.051],[-.084,0,0,.049]];
  const outsole=shapeSole(foot,'Gum outsole',rows,rubber);outsole.userData.precisionSole=true;shapeSole(foot,'Cushion midsole',[[-.101,.057,.129,.049],[-.090,.059,.131,.050],[-.075,.056,.127,.051],[-.068,.051,.120,.051],[-.067,0,0,.051]],white);
  surface(foot,'Sculpted lateral support upper',[[-.090,.051,.125,.050],[-.065,.055,.123,.051],[-.036,.052,.115,.044],[-.013,.046,.082,.013],[.010,.037,.046,-.007],[.024,.032,.040,-.009],[.026,0,0,-.009]],shoes);
  for(const s of [-1,1]){
@@ -183,9 +191,9 @@ export function createBadmintonPlayer({shirtColor=0x28a4c8,skinColor=0xbc865f,ha
  const b=bones,{shirt,shorts,skin,trim,white}=materials;
  // Tapered hips, lower jersey and chest overlap at their actual pivots.
  surface(b.Hips,'Athletic pelvis/waist',[[-.126,.095,.076,-.012],[-.095,.174,.100,-.007],[-.044,.184,.106,-.001],[.045,.173,.100,.005],[.086,.158,.088,.006],[.094,.001,.001,.004]],shorts);
- surface(b.Hips,'Jersey lower hem',[[.033,.161,.086,.004],[.045,.165,.089,.004],[.078,.160,.088,.004],[.153,.139,.083,.004],[.197,.137,.085,.003]],shirt);
- surface(b.Spine,'Tapered waist',[[ -.040,.143,.087,.006],[.020,.143,.091,.008],[.095,.155,.098,.012],[.188,.181,.111,.010],[.220,.183,.108,.009]],shirt);
- surface(b.Chest,'Athletic ribcage and shoulder yoke',[[-.070,.159,.095,.008],[-.034,.178,.109,.010],[.042,.198,.118,.010],[.089,.207,.113,.007],[.136,.190,.099,.002],[.173,.145,.081,.000],[.214,.084,.057,.013],[.228,.063,.053,.018],[.230,.001,.001,.018]],shirt);
+ surface(b.Hips,'Jersey lower hem',[[.033,.150,.079,.004],[.045,.165,.089,.004],[.078,.160,.088,.004],[.153,.139,.083,.004],[.197,.137,.085,.003]],shirt);
+ surface(b.Spine,'Tapered waist',[[ -.040,.124,.071,.006],[.020,.143,.091,.008],[.095,.155,.098,.012],[.188,.181,.111,.010],[.220,.183,.108,.009]],shirt);
+ surface(b.Chest,'Athletic ribcage and shoulder yoke',[[-.070,.137,.079,.008],[-.034,.169,.103,.010],[.042,.198,.118,.010],[.089,.207,.113,.007],[.136,.190,.099,.002],[.173,.145,.081,.000],[.214,.084,.057,.013],[.228,.063,.053,.018],[.230,.001,.001,.018]],shirt);
  // Rib-knit neckline and subtle piping contrast, garment geometry follows
  // chest/spine pivot and retains natural folds in front and shoulder seams.
  const collar=[];for(let i=0;i<=40;i++){const a=2*PI*i/40;collar.push([Math.cos(a)*.059,.220-.013*Math.max(0,Math.sin(a)),.018+Math.sin(a)*.053]);}line(b.Chest,'Rib-knit collar',collar,.006,trim);
@@ -206,17 +214,17 @@ export function createBadmintonPlayer({shirtColor=0x28a4c8,skinColor=0xbc865f,ha
   limb(upper,side+' deltoid and fitted sleeve',lower.position,[[-.18,0,0],[ -.10,.055,.052],[.04,.074,.065],[.15,.077,.060],[.32,.064,.056],[.43,.061,.054],[.46,.058,.052]],shirt);
   limb(upper,side+' sleeve binding',lower.position,[[.373,.064,.057],[.415,.064,.057],[.444,.060,.054]],trim);
   limb(upper,side+' biceps and triceps',lower.position,[[.29,.052,.049],[.43,.060,.052],[.56,.057,.049],[.78,.044,.039],[.99,.034,.032],[1.06,.028,.029]],skin);
-  oval(lower,side+' elbow contour',[.034,.036,.035],skin,[0,0,0]);
-  limb(lower,side+' tapered forearm',hand.position,[[-.08,.031,.032],[.05,.037,.037],[.21,.048,.043],[.38,.046,.040],[.61,.036,.032],[.83,.026,.026],[1.04,.023,.025]],skin);
+  oval(lower,side+' elbow contour',[.031,.034,.031],skin,[0,0,0]);
+  limb(lower,side+' tapered forearm',hand.position,[[-.08,.027,.028],[.05,.034,.034],[.21,.048,.043],[.38,.046,.040],[.61,.036,.032],[.83,.026,.026],[1.04,.023,.025]],skin);
   limb(lower,side+' wrist sweatband',hand.position,[[.69,.031,.029],[.73,.035,.033],[.86,.032,.030],[.91,.027,.026]],trim);
   limb(lower,side+' sweatband accent',hand.position,[[.78,.035,.033],[.82,.034,.032]],white);
   // The tailored shorts wrap each upper leg, allowing a genuine pivot
   // at the hip and knee. Skin geometry overlaps organic joint contours.
-  limb(thigh,side+' shorts leg',shin.position,[[-.15,.089,.082],[-.05,.104,.096],[.2,.104,.099],[.38,.093,.086],[.48,.086,.083],[.53,.083,.077]],shorts);
+  limb(thigh,side+' shorts leg',shin.position,[[-.15,.064,.061],[-.05,.094,.088],[.2,.104,.099],[.38,.093,.086],[.48,.086,.083],[.53,.083,.077]],shorts);
   limb(thigh,side+' vent trim',shin.position,[[.46,.089,.084],[.49,.088,.084],[.53,.084,.079]],trim);
   limb(thigh,side+' quadriceps',shin.position,[[.24,.088,.084],[.45,.084,.081],[.60,.073,.076],[.82,.054,.058],[1,.045,.050],[1.08,.039,.041]],skin);
-  oval(shin,side+' knee contour',[.049,.052,.050],skin,[0,0,0]);
-  limb(shin,side+' calf and tapered shin',foot.position,[[-.08,.043,.048],[.08,.052,.055],[.26,.065,.067],[.40,.061,.064],[.58,.044,.047],[.82,.031,.037],[1.06,.029,.034]],skin);
+  oval(shin,side+' knee contour',[.044,.049,.045],skin,[0,0,0]);
+  limb(shin,side+' calf and tapered shin',foot.position,[[-.08,.037,.040],[.08,.048,.052],[.26,.065,.067],[.40,.061,.064],[.58,.044,.047],[.82,.031,.037],[1.06,.029,.034]],skin);
   limb(shin,side+' court sock',foot.position,[[.70,.031,.039],[.74,.035,.042],[.89,.035,.037],[1.09,.031,.034]],white);
   limb(shin,side+' sock stripe',foot.position,[[.76,.036,.043],[.79,.036,.042]],trim);
   soleMeshes[side]=addShoe(foot,materials);
@@ -224,9 +232,11 @@ export function createBadmintonPlayer({shirtColor=0x28a4c8,skinColor=0xbc865f,ha
  const right=addHand(b.RightHand,materials,true),left=addHand(b.LeftHand,materials,false);
  const racketSocket=right.socket;
  if(!arenaRig){racketSocket.quaternion.copy(PROCEDURAL_GRIP_REST);racketSocket.position.copy(Y.clone().multiplyScalar(gripOrigin).applyQuaternion(PROCEDURAL_GRIP_REST));}
+ // Anatomically coincident pivots share aliases rather than nested zero-length
+ // pseudo-limbs: elbow is the forearm joint, wrist the hand, knee the shin.
  const player={root,bones,materials,racketSocket,pelvis:b.Hips,torso:b.Chest,spine:b.Spine,chest:b.Chest,neck:b.Neck,head:b.Head,rightFingers:right.flex,leftFingers:left.flex,arenaRig,soleMeshes,leftThumb:left.thumb,pinchIndex:left.pinchIndex,pinchThumb:left.pinchThumb,gripState:[1,1],anim:{clock:0,gait:0,speed:0,stroke:null,time:0},rest:Object.fromEntries(Object.entries(b).map(([k,g])=>[k,{position:g.position.clone(),quaternion:g.quaternion.clone()}]))};
  for(const side of ['left','right']){const S=side[0].toUpperCase()+side.slice(1),assign=(names,g)=>names.forEach(n=>player[side+n]=g);
-  assign(['Shoulder','UpperArm'],b[S+'UpperArm']);assign(['Elbow','Forearm','LowerArm'],b[S+'LowerArm']);assign(['Wrist','Hand'],b[S+'Hand']);assign(['Hip','Thigh','UpperLeg'],b[S+'UpperLeg']);assign(['Knee','Shin','LowerLeg'],b[S+'LowerLeg']);assign(['Ankle','Foot'],b[S+'Foot']);
+  assign(['Shoulder','UpperArm'],b[S+'UpperArm']);assign(['Elbow','Forearm','LowerArm'],b[S+'LowerArm']);assign(['Wrist','Hand'],b[S+'Hand']);assign(['Hip','Thigh','UpperLeg'],b[S+'UpperLeg']);assign(['Knee','Shin','LowerLeg'],b[S+'LowerLeg']);assign(['Ankle','Foot','Shoe'],b[S+'Foot']);
  }
  player.setHandShape=(rightPressure,leftRelax)=>setProceduralHandShape(player,rightPressure,leftRelax);
  // Batch only rigid meshes sharing an immediate joint + material. Never
@@ -241,6 +251,14 @@ export function createBadmintonPlayer({shirtColor=0x28a4c8,skinColor=0xbc865f,ha
 function applyAngles(player,angles,dt,speed=14){
  for(const [name,e] of Object.entries(angles)){const bone=player.bones[name];if(!bone)continue;bone.quaternion.slerp(Q().setFromEuler(new THREE.Euler(...e,'YXZ')),1-Math.exp(-dt*speed));}
 }
+function groundStandalone(player){
+ if(player.arenaRig)return;
+ const {root,pelvis,soleMeshes}=player;root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),point=V();let min=Infinity;
+ for(const sole of Object.values(soleMeshes)){const transform=inv.clone().multiply(sole.matrixWorld),pos=sole.geometry.attributes.position;
+  for(let i=0;i<pos.count;i++)min=Math.min(min,point.fromBufferAttribute(pos,i).applyMatrix4(transform).y);
+ }
+ if(Number.isFinite(min)){pelvis.position.y-=min;root.updateMatrixWorld(true);}
+}
 function animationDt(dt){return Math.max(0,Math.min(.10,Number.isFinite(dt)?dt:1/60));}
 function readyAngles(t=0,weight=0){
  const breath=Math.sin(t*2.3),shift=Math.sin(t*1.45)*.035;
@@ -251,11 +269,11 @@ function readyAngles(t=0,weight=0){
 export function updateIdle(player,dt=1/60,{lookYaw=0}={}){
  dt=animationDt(dt);const a=player.anim;a.clock+=dt;a.speed=damp(a.speed,0,dt,9);const pose=readyAngles(a.clock);
  pose.Head[1]+=clamp(lookYaw,-.65,.65)*.72;pose.Chest[1]=clamp(lookYaw,-.65,.65)*.15;pose.Hips[1]=clamp(lookYaw,-.65,.65)*.07;
- applyAngles(player,pose,dt);setProceduralHandShape(player,.43+.04*Math.sin(a.clock*2.7),.83+.10*Math.sin(a.clock*1.9));return player;
+ applyAngles(player,pose,dt);groundStandalone(player);setProceduralHandShape(player,.43+.04*Math.sin(a.clock*2.7),.83+.10*Math.sin(a.clock*1.9));return player;
 }
 export function updateFootwork(player,dt=1/60,{vx=0,vz=0,speed=Math.hypot(vx,vz),sprint=false}={}){
- dt=animationDt(dt);const a=player.anim;a.clock+=dt;a.speed=damp(a.speed,clamp(speed/3.2),dt,9);
- if(a.speed<.012)return updateIdle(player,dt);
+ dt=animationDt(dt);const a=player.anim;a.speed=damp(a.speed,clamp(speed/3.2),dt,9);
+ if(a.speed<.012)return updateIdle(player,dt);a.clock+=dt;
  a.gait+=dt*(6+6*a.speed+(sprint?2:0));const phase=a.gait,w=a.speed,pose=readyAngles(a.clock,w),stride=Math.sin(phase)*w;
  // Opposite shoulder and hip drive, knee swing peaks after stride,
  // dorsiflexion on swing and plantar extension during push-off.
@@ -266,7 +284,7 @@ export function updateFootwork(player,dt=1/60,{vx=0,vz=0,speed=Math.hypot(vx,vz)
   pose[side+'Foot']=[-.13-.27*Math.sin(f-.75)*w,0,0];pose[side+'UpperArm'][0]=-.38-.45*s;pose[side+'LowerArm'][0]=-.68-.18*Math.sin(f-.34)*w;
  }
  // Root translation can be owned by caller; dt motion stays explicit.
- applyAngles(player,pose,dt,18);setProceduralHandShape(player,.53,.9);return player;
+ applyAngles(player,pose,dt,18);groundStandalone(player);setProceduralHandShape(player,.53,.9);return player;
 }
 const swings={
  forehand:{turn:-.66,wind:[-.56,-.65,-.88],elbow:[-1.45,.10,.06],wrist:[.25,.35,-.38],strike:[-2.22,.24,-.07],end:[-.55,.65,.56],duration:.68},
@@ -274,11 +292,12 @@ const swings={
  smash:{turn:-.88,wind:[-.67,-.79,-1.06],elbow:[-1.60,.10,.08],wrist:[.38,.40,-.52],strike:[-2.48,.20,.15],end:[-.38,.76,.79],duration:.59}
 };
 function phaseBlend(t,wind,strike,end,base,delay,duration){
- const u=clamp(t-delay/duration),lerp=(a,b,k)=>a.map((x,i)=>x+(b[i]-x)*k);
- if(u<.35)return lerp(base,wind,1-(1-u/.35)**2);
- if(u<.55){const k=(u-.35)/.20;return lerp(wind,strike,k*k*k);}
- if(u<.76){const k=1-(1-(u-.55)/.21)**3;return lerp(strike,end,k);}
- return lerp(end,base,smooth((u-.76)/.20));
+ const lag=delay/duration,windEnd=.30+lag*.22,peak=.42+lag*.60,followEnd=.72+lag*.35;
+ const u=clamp(t),lerp=(a,b,k)=>a.map((x,i)=>x+(b[i]-x)*k);
+ if(u<windEnd)return lerp(base,wind,1-(1-u/windEnd)**2);
+ if(u<peak){const k=(u-windEnd)/(peak-windEnd);return lerp(wind,strike,k*k*k);}
+ if(u<followEnd){const k=1-(1-(u-peak)/(followEnd-peak))**3;return lerp(strike,end,k);}
+ return lerp(end,base,smooth((u-followEnd)/(1-followEnd)));
 }
 function playSwing(player,type,dt=1/60,{restart=false}={}){
  dt=animationDt(dt);const a=player.anim,s=swings[type];
@@ -292,7 +311,7 @@ function playSwing(player,type,dt=1/60,{restart=false}={}){
  pose.RightLowerArm=phaseBlend(t,s.elbow,[-.16,0,-.03],[-.85,.06,.15],pose.RightLowerArm,.095,s.duration);
  pose.RightHand=phaseBlend(t,s.wrist,[type==='backhand'?-.50:-.70,type==='backhand'?.60:-.45,.19],[.10,.17,.13],pose.RightHand,.125,s.duration);
  pose.LeftUpperArm=phaseBlend(t,[-.98,0,.26],[-.32,-.2,.3],[-.19,0,.14],pose.LeftUpperArm,.025,s.duration);
- applyAngles(player,pose,dt,32);setProceduralHandShape(player,.47+.52*Math.exp(-(((t-.55)/.085)**2)),.85);
+ applyAngles(player,pose,dt,32);groundStandalone(player);setProceduralHandShape(player,.47+.52*Math.exp(-(((t-.55)/.085)**2)),.85);
  if(t>=1){a.stroke=null;a.time=0;}return t;
 }
 export const playForehandSwing=(player,dt,options)=>playSwing(player,'forehand',dt,options);
