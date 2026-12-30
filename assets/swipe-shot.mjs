@@ -159,9 +159,10 @@ export function installSwipeShotMode(actions){
  function positionFeedback(){
   if(feedback.hidden)return;const court=stage.getBoundingClientRect(),card=feedback.getBoundingClientRect(),w=card.width,h=card.height;
   const blockers=[...doc.querySelectorAll(titleObstacles)].flatMap(el=>{if(el.hidden)return[];const css=getComputedStyle(el),b=el.getBoundingClientRect();return css.display!=='none'&&css.visibility!=='hidden'&&b.width&&b.height?[b]:[]});
-  const maxX=Math.max(8,court.width-w-6),maxY=Math.max(8,court.height-h-6),ys=[8,maxY,...blockers.flatMap(b=>[b.bottom-court.top+6,b.top-court.top-h-6])],xs=[8,maxX,...blockers.flatMap(b=>[b.right-court.left+6,b.left-court.left-w-6])];
-  let best={left:8,top:8,cost:Infinity};
-  for(const x of xs)for(const y of ys){const left=clamp(x,8,maxX),top=clamp(y,8,maxY),r={left:court.left+left,top:court.top+top,right:court.left+left+w,bottom:court.top+top+h};const overlap=blockers.reduce((n,b)=>n+Math.max(0,Math.min(r.right+3,b.right)-Math.max(r.left-3,b.left))*Math.max(0,Math.min(r.bottom+3,b.bottom)-Math.max(r.top-3,b.top)),0);const cost=overlap*10000+top+left*2.5;if(cost<best.cost)best={left,top,cost};}
+  const score=doc.querySelector('.scoreboard'),defaultScore=score&&!score.hidden&&getComputedStyle(score).visibility!=='hidden'&&!score.style.translate&&!score.style.scale;
+  const maxX=Math.max(8,court.width-w-6),maxY=Math.max(8,court.height-h-6),minY=defaultScore?clamp(score.getBoundingClientRect().bottom-court.top+6,8,maxY):8,ys=[minY,maxY,...blockers.flatMap(b=>[b.bottom-court.top+6,b.top-court.top-h-6])],xs=[8,maxX,...blockers.flatMap(b=>[b.right-court.left+6,b.left-court.left-w-6])];
+  let best={left:8,top:minY,cost:Infinity};
+  for(const x of xs)for(const y of ys){const left=clamp(x,8,maxX),top=clamp(y,minY,maxY),r={left:court.left+left,top:court.top+top,right:court.left+left+w,bottom:court.top+top+h};const overlap=blockers.reduce((n,b)=>n+Math.max(0,Math.min(r.right+3,b.right)-Math.max(r.left-3,b.left))*Math.max(0,Math.min(r.bottom+3,b.bottom)-Math.max(r.top-3,b.top)),0);const cost=overlap*10000+(left>8.1?1000:0)+top+left*2.5;if(cost<best.cost)best={left,top,cost};}
   if(feedback.style.left!==best.left+'px')feedback.style.left=best.left+'px';if(feedback.style.top!==best.top+'px')feedback.style.top=best.top+'px';
  }
  if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(positionFeedback);for(const el of [stage,feedback,...doc.querySelectorAll(titleObstacles)])ro.observe(el);}
