@@ -1,6 +1,16 @@
 /* Independent Supabase multiplayer transport. Casual/unranked; no simulated opponents. */
 const actionSet=new Set(['shot','jump','lunge','dive','sprint','split']);
 const shotSet=new Set(['clear','forehand','backhand','drive','drop','net','smash']);
+// Invite links contain only a room code, never a token or player identity.
+function parseArenaRoomCode(value,base=globalThis.location?.href){
+ const text=String(value??'').trim();if(!text)return null;
+ if(/^\d{6}$/.test(text))return text;
+ try{const u=new URL(text,base),code=u.searchParams.get('room');return ['https:','http:'].includes(u.protocol)&&/^\d{6}$/.test(code||'')?code:null;}catch{return null;}
+}
+function arenaRoomInviteLink(code,base=globalThis.location?.href){
+ if(!/^\d{6}$/.test(String(code)))return null;
+ try{const u=new URL(base);if(!['https:','http:'].includes(u.protocol))return null;u.search='';u.hash='';u.searchParams.set('room',code);return u.href;}catch{return null;}
+}
 // Core validates technique against named strokes; only a bounded identifier reaches it.
 function sanitizeArenaInput(payload,requireSeq=false) {
   if(!payload||typeof payload!=='object'||Array.isArray(payload))return null;
@@ -240,17 +250,28 @@ class ArenaNetwork {
     })();
     try{await this.repairPromise;}catch(e){this.repairDelay=Math.min(this.repairDelay*2,15000);throw e;}finally{this.repairPromise=null;if(!this.readyTransport)this.scheduleRepair();}
   }
+  gameReady(){
+    if(!this.arena?.connectNetwork||!this.arena?.startMatch)return false;
+    const graphics=this.arena.getGraphics?.();
+    return !graphics?.webgl||graphics.modelStatus==='ready';
+  }
   async ready(value=true){
     await this.ensureTransport();
+    if(value&&!this.gameReady())throw Error('Your game is still loading. Wait for the athlete model or switch to Lite mode.');
     this.room=await this.rpc('arena_set_ready',{p_code:this.room.code,p_ready:value});this.member=this.room.members.find(m=>m.id===this.user.id);this.onRoom(this.room,this.member,this.role);return this.room;
   }
   async start(){
     if(this.role!=='host')throw Error('Only the host can start');await this.ensureTransport();
+    if(!this.gameReady())throw Error('Your game is still loading. Wait for the athlete model or switch to Lite mode.');
     this.room=await this.rpc('arena_start_room',{p_code:this.room.code});this.activate();return this.room;
   }
   activate(){
     if(this.active||!this.readyTransport) return;
     if(!this.arena?.connectNetwork||!this.arena?.startMatch)throw Error('Game does not support multiplayer integration');
+    // A guest can receive the host's start while its native assets are
+    // loading. Keep the subscribed room/pending snapshot and let polling
+    // retry; never announce PLAYING for an engine that failed to start.
+    if(!this.gameReady()){this.status('connecting','Room started • waiting for your athlete model…');return false;}
     this.active=true;
     try{
       this.resultUnsubscribe?.();this.resultPayload=this.resultState=null;this.lastResultCheck=0;this.resultErrors=0;
@@ -261,10 +282,10 @@ class ArenaNetwork {
         sendSnapshot:snapshot=>{if(this.active&&this.readyTransport&&this.role==='host')return this.snapshotQueue.enqueue(snapshot);}
 
       });
-      this.arena.startMatch({...this.room.options,mode:this.room.mode,multiplayer:true});
+      if(this.arena.startMatch({...this.room.options,mode:this.room.mode,multiplayer:true})===false)throw Error('Game could not start. Wait for model loading and reconnect.');
       if(this.role==='guest'&&this.pendingSnapshot){try{this.arena.applySnapshot(this.pendingSnapshot);}catch(e){this.onError(e);}this.pendingSnapshot=null;}
       this.status('playing','Live match connected');this.onRoom(this.room,this.member,this.role);
-    }catch(e){this.active=false;this.status('error',e.message);throw e;}
+    }catch(e){this.active=false;this.resultUnsubscribe?.();this.resultUnsubscribe=null;this.arena?.disconnectNetwork?.();this.status('error',e.message);throw e;}
   }
   async send(channel,event,payload){
     if(!channel||!this.readyTransport||!this.subscribed.has(channel))return false;
@@ -291,5 +312,5 @@ async function createArenaNetwork(options={}){
   }
   return new ArenaNetwork({resultReceipts:globalThis.ARENA_SUPABASE_CONFIG?.resultReceipts===true,...options,client});
 }
-if(typeof module!=='undefined')module.exports={ArenaNetwork,createArenaNetwork,LatestQueue,sanitizeArenaInput};
-if(typeof window!=='undefined')window.ArenaNetwork={ArenaNetwork,createArenaNetwork};
+if(typeof module!=='undefined')module.exports={ArenaNetwork,createArenaNetwork,LatestQueue,sanitizeArenaInput,parseArenaRoomCode,arenaRoomInviteLink};
+if(typeof window!=='undefined')window.ArenaNetwork={ArenaNetwork,createArenaNetwork,parseArenaRoomCode,arenaRoomInviteLink};

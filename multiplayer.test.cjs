@@ -120,3 +120,29 @@ test('casual receipt converts guest score to canonical side and never awards rat
  assert.equal(updates.at(-1).status,'pending');await net.checkResult();
  assert.equal(updates.at(-1).status,'agreed');assert.equal(updates.at(-1).ranked,false);
 });
+test('private room invitation links are code-only and validate pasted invite',()=>{
+ const {parseArenaRoomCode,arenaRoomInviteLink}=require('./multiplayer.js');
+ const base='https://rishi3957.github.io/gamebadminton/?lite=1&debug=yes#locker';
+ assert.equal(arenaRoomInviteLink('001234',base),'https://rishi3957.github.io/gamebadminton/?room=001234');
+ assert.equal(parseArenaRoomCode(' 001234 ',base),'001234');
+ assert.equal(parseArenaRoomCode('https://game.onlybadminton.com/?room=001234',base),'001234');
+ assert.equal(parseArenaRoomCode('',base),null);
+ assert.equal(parseArenaRoomCode('12345',base),null);
+ assert.equal(parseArenaRoomCode('?room=1234567',base),null);
+ assert.equal(parseArenaRoomCode('javascript:alert(1)?room=123456',base),null);
+ assert.equal(arenaRoomInviteLink('12x456',base),null);
+});
+test('player cannot claim ready or start while the native athlete is still loading',async()=>{
+ const server=makeServer(),arena=game();let modelStatus='loading';arena.getGraphics=()=>({webgl:true,modelStatus});
+ const player=new ArenaNetwork({client:server.client('host'),arena,pollMs:10});
+ try{
+  await player.enter('create');await assert.rejects(()=>player.ready(),/still loading/);
+  await assert.rejects(()=>player.start(),/still loading/);assert.equal(player.active,false);
+  modelStatus='ready';await player.ready();assert.equal(player.member.ready,true);
+ }finally{if(player.room)await player.leave(false);}
+});
+test('failed native start never announces a live engine and disconnects partial setup',()=>{
+ const arena=game(),net=new ArenaNetwork({client:{},arena});arena.startMatch=()=>false;
+ net.room={mode:'singles',options:{},members:[{id:'h',slot:0}]};net.member=net.room.members[0];net.role='host';net.readyTransport=true;
+ assert.throws(()=>net.activate(),/could not start/);assert.equal(net.active,false);assert.equal(arena.disconnects,1);assert.equal(net.state,'error');
+});
