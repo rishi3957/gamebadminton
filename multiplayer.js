@@ -61,7 +61,7 @@ class LatestQueue {
 
 class ArenaNetwork {
   constructor({client,arena=globalThis.Arena,onStatus=()=>{},onRoom=()=>{},onError=()=>{},onResult=()=>{},resultReceipts=false,pollMs=1200,heartbeatMs=10000,autoReconnect=true}={}) {
-    this.client=client; this.arena=arena; this.onStatus=onStatus; this.onRoom=onRoom; this.onError=onError; this.onResult=onResult;this.resultReceipts=!!resultReceipts;this.resultState=null;this.resultPayload=null;this.resultPromise=null;this.lastResultCheck=0;this.resultUnsubscribe=null;this.resultErrors=0;this.activeMatchId=null;this.receiptRoundClosed=false;this.pollMs=pollMs;
+    this.client=client; this.arena=arena; this.onStatus=onStatus; this.onRoom=onRoom; this.onError=onError; this.onResult=onResult;this.resultReceipts=!!resultReceipts;this.resultState=null;this.resultPayload=null;this.resultPromise=null;this.lastResultCheck=0;this.resultUnsubscribe=null;this.resultErrors=0;this.activeMatchId=null;this.lastAcceptedSnapshotSeq=-1;this.roomPollMisses=0;this.receiptRoundClosed=false;this.pollMs=pollMs;
     this.inputSeq=0; this.sendFailures=0;this.heartbeatMs=heartbeatMs;this.autoReconnect=autoReconnect;
     this.lastHeartbeat=0;this.lastSnapshotAt=0;this.lastInputAt=new Map();this.clockBySlot=new Map();this.rateBySlot=new Map();this.repairDelay=1000;this.repairTimer=null;
     this.snapshotQueue=new LatestQueue(payload=>this.send(this.stateChannel,'snapshot',payload),{maxAge:500});
@@ -113,12 +113,17 @@ class ArenaNetwork {
   }
   async auth(){
     let {data,error}=await this.client.auth.getSession(); if(error) throw error;
-    if(!data.session){({data,error}=await this.client.auth.signInAnonymously()); if(error) throw error;}
+    if(!data.session){
+      // A lost refresh/session must not replace a live anonymous identity.
+      if(this.room&&this.user?.id)throw Error('Room session temporarily unavailable');
+      ({data,error}=await this.client.auth.signInAnonymously()); if(error) throw error;
+    }
     if(!data.session?.access_token) throw Error('Unable to establish guest session');
+    if(this.room&&this.user?.id&&this.user.id!==data.session.user?.id)throw Error('Room session identity changed');
     this.user=data.session.user; await this.client.realtime.setAuth(data.session.access_token);
     if(!this.authSubscription){
       const {data:subscription}=this.client.auth.onAuthStateChange?.((event,session)=>{
-        if(session?.access_token) setTimeout(()=>this.client.realtime.setAuth(session.access_token),0);
+        if(session?.access_token) setTimeout(()=>{if(this.room&&this.user?.id!==session.user?.id)return;this.client.realtime.setAuth(session.access_token);},0);
       })||{};
       this.authSubscription=subscription?.subscription;
     }
@@ -170,11 +175,8 @@ class ArenaNetwork {
     const topic='arena:'+this.room.code;
     this.stateChannel=await this.subscribe(topic+':state',this.role==='guest'?'snapshot':null,payload=>{
       if(!payload||typeof payload!=='object'||!Number.isSafeInteger(payload.seq))return;
-      if(this.active&&typeof payload.matchId==='string'&&this.activeMatchId!==payload.matchId){this.inputQueue.clear();this.activeMatchId=payload.matchId;}
-      if(payload.receiptEligible===false)this.receiptRoundClosed=true;
-      this.lastSnapshotAt=Date.now();
       if(!this.active){if(!this.pendingSnapshot||payload.seq>this.pendingSnapshot.seq)this.pendingSnapshot=payload;return;}
-      try{this.arena.applySnapshot(payload);}catch(e){this.onError(e);}
+      this.applyLiveSnapshot(payload);
 
     });
     if(this.leaving||!this.room)throw Error('Room left');
@@ -190,6 +192,27 @@ class ArenaNetwork {
     if(this.room.status==='playing') this.activate();
     }finally{this.setupInFlight=false;}
   }
+  applyLiveSnapshot(payload){
+    // A delayed old-round packet cannot change the current input epoch or
+    // make the watchdog believe a frozen guest received a fresh snapshot.
+    if(payload.seq<=this.lastAcceptedSnapshotSeq)return false;
+    try{if(this.arena.applySnapshot(payload)===false)return false;}catch(e){this.onError(e);return false;}
+    this.lastAcceptedSnapshotSeq=payload.seq;this.lastSnapshotAt=Date.now();
+    if(typeof payload.matchId==='string'&&this.activeMatchId!==payload.matchId){this.inputQueue.clear();this.activeMatchId=payload.matchId;}
+    if(payload.receiptEligible===false)this.receiptRoundClosed=true;
+    return true;
+  }
+  isRoomRecord(data,code){return data&&data.code===code&&Array.isArray(data.members)&&['lobby','playing','closed'].includes(data.status);}
+  async closeFromServer(code,gen,message){
+    if(!this.room||this.room.code!==code||gen!==this.generation)return;
+    // Hold the live court and scoreboard instead of silently switching to
+    // an offline bot or sending the player back to the Home/Join screens.
+    const preserveGame=this.active&&['ready','flight','point','ending','nextgame','interval','recovery'].includes(this.arena.getStats?.()?.phase);
+    if(preserveGame){this.readyTransport=false;this.arena?.setNetworkConnected?.(false);}
+    if(this.resultPayload)await Promise.race([this.checkResult(),new Promise(resolve=>setTimeout(resolve,1500))]);
+    if(!this.room||this.room.code!==code||gen!==this.generation)return;
+    await this.leave(false,{preserveGame});this.status('closed',message);
+  }
   poll(){
     clearTimeout(this.pollTimer);
     const gen=++this.generation;
@@ -204,13 +227,41 @@ class ArenaNetwork {
         }
         if(data===undefined)data=await this.rpc('arena_room_json',{p_code:this.room.code});
         if(gen!==this.generation)return;
-        if(!data||data.status==='closed'){if(this.resultPayload)await this.checkResult();await this.leave(false);this.status('closed','Room closed or expired after a player disconnected.');return;}
+        const code=this.room.code;
+        if(this.isRoomRecord(data,code)&&data.status==='closed'){await this.closeFromServer(code,gen,'Room closed by a player or expired after a disconnection.');return;}
+        if(!this.isRoomRecord(data,code)||!data.members.some(m=>m.id===this.user.id)){
+          // Null can also mean auth unavailable. Confirm repeated misses
+          // with a fresh authenticated direct query, never one ambiguous
+          // poll. The existing realtime game keeps running if healthy.
+          this.roomPollMisses++;
+          if(this.readyTransport&&this.state!=='checking')this.status('checking','Checking room connection…');
+          if(this.roomPollMisses>=3){
+            await this.auth();
+            // Supabase getSession is local; getUser verifies the token and
+            // identity with Auth before interpreting a null room RPC.
+            if(typeof this.client.auth.getUser==='function'){
+              const {data:verified,error}=await this.client.auth.getUser();
+              if(error||verified?.user?.id!==this.user.id)throw Error('Room authentication could not be verified');
+            }
+            if(!this.room||this.room.code!==code||gen!==this.generation)return;
+            const confirmed=await this.rpc('arena_room_json',{p_code:code});
+            if(!this.room||this.room.code!==code||gen!==this.generation)return;
+            if(confirmed===null||this.isRoomRecord(confirmed,code)&&(confirmed.status==='closed'||!confirmed.members.some(m=>m.id===this.user.id))){await this.closeFromServer(code,gen,'Room no longer available to this session.');return;}
+            if(this.isRoomRecord(confirmed,code)&&confirmed.members.some(m=>m.id===this.user.id))data=confirmed;
+            else throw Error('Room status temporarily unavailable');
+          }else{
+            if(this.room&&gen===this.generation)this.pollTimer=setTimeout(tick,this.pollMs);
+            return;
+          }
+        }
+        this.roomPollMisses=0;
         this.room=data;this.member=data.members.find(m=>m.id===this.user.id);this.onRoom(this.room,this.member,this.role);
-        if(!this.member){await this.leave(false);this.status('closed','You are no longer a member of this room.');return;}
+        if(this.state==='checking'&&this.readyTransport)this.status(this.active?'playing':'lobby',this.active?'Live room confirmed':'Live connection established');
         if(data.status==='playing'&&!this.active && this.readyTransport) this.activate();
         if(this.resultPayload&&now-this.lastResultCheck>3000)await this.checkResult();
+        if(!this.room||gen!==this.generation)return;
         if(this.active&&this.role==='guest'&&this.readyTransport&&this.lastSnapshotAt&&now-this.lastSnapshotAt>10000)this.interrupted('No live game update received; retrying…');
-      } catch(e){this.onError(e);if(this.room)this.interrupted('Lobby connection interrupted; retrying…');}
+      } catch(e){this.onError(e);if(this.room&&gen===this.generation)this.interrupted('Lobby connection interrupted; retrying…');}
       if(this.room&&gen===this.generation)this.pollTimer=setTimeout(tick,this.pollMs);
     };this.pollTimer=setTimeout(tick,this.pollMs);
   }
@@ -277,7 +328,7 @@ class ArenaNetwork {
     if(!this.gameReady()){this.status('connecting','Room started • waiting for your athlete model…');return false;}
     this.active=true;
     try{
-      this.resultUnsubscribe?.();this.resultPayload=this.resultState=null;this.lastResultCheck=0;this.resultErrors=0;this.activeMatchId=null;this.receiptRoundClosed=false;
+      this.resultUnsubscribe?.();this.resultPayload=this.resultState=null;this.lastResultCheck=0;this.resultErrors=0;this.activeMatchId=null;this.lastAcceptedSnapshotSeq=-1;this.receiptRoundClosed=false;
       if(this.resultReceipts&&this.arena.on)this.resultUnsubscribe=this.arena.on('matchEnd',stats=>{void this.submitResult(stats);});
       this.arena.connectNetwork({
         role:this.role,localSlot:this.member.slot,members:this.room.members.map(m=>({slot:m.slot,name:m.name})),remoteSlots:this.room.members.filter(m=>m.slot!==this.member.slot).map(m=>m.slot),
@@ -287,7 +338,7 @@ class ArenaNetwork {
 
       });
       if(this.arena.startMatch({...this.room.options,mode:this.room.mode,multiplayer:true})===false)throw Error('Game could not start. Wait for model loading and reconnect.');
-      if(this.role==='guest'&&this.pendingSnapshot){this.activeMatchId=this.pendingSnapshot.matchId??null;this.receiptRoundClosed=this.pendingSnapshot.receiptEligible===false;try{this.arena.applySnapshot(this.pendingSnapshot);}catch(e){this.onError(e);}this.pendingSnapshot=null;}
+      if(this.role==='guest'&&this.pendingSnapshot){this.applyLiveSnapshot(this.pendingSnapshot);this.pendingSnapshot=null;}
       this.status('playing','Live match connected');this.onRoom(this.room,this.member,this.role);
     }catch(e){this.active=false;this.resultUnsubscribe?.();this.resultUnsubscribe=null;this.arena?.disconnectNetwork?.();this.status('error',e.message);throw e;}
   }
@@ -307,14 +358,14 @@ class ArenaNetwork {
     try{const result=await channel.send({type:'broadcast',event,payload});if(result!=='ok')throw Error('Send failed: '+result);if(!this.channels.includes(channel)||this.leaving)return false;this.sendFailures=0;return true;}
     catch(e){if(!this.channels.includes(channel)||this.leaving)return false;this.onError(e);if(++this.sendFailures>=3&&this.readyTransport)this.interrupted('Connection interrupted; retrying…');return false;}
   }
-  async leave(notify=true){
+  async leave(notify=true,{preserveGame=false}={}){
     this.leaving=true;this.closing=true;this.generation++;clearTimeout(this.pollTimer);clearTimeout(this.repairTimer);this.repairTimer=null;this.snapshotQueue.clear();this.inputQueue.clear();this.readyTransport=false;
     if(this.resultPromise)await Promise.race([this.resultPromise,new Promise(resolve=>setTimeout(resolve,1500))]);
     if(notify&&this.room){try{await this.rpc('arena_leave_room',{p_code:this.room.code});}catch(e){this.onError(e);}}
     this.active=false;this.readyTransport=false;this.resultUnsubscribe?.();this.resultUnsubscribe=null;this.resultPayload=null;this.activeMatchId=null;this.receiptRoundClosed=false;
-    if(this.arena?.disconnectNetwork)this.arena.disconnectNetwork();
+    if(!preserveGame&&this.arena?.disconnectNetwork)this.arena.disconnectNetwork();
     await Promise.allSettled(this.channels.splice(0).map(c=>this.client.removeChannel(c)));
-    this.channels=[];this.subscribed.clear();this.expectedChannels=0;this.room=null;this.member=null;this.pendingSnapshot=null;this.role=null;this.inputSeq=0;this.rateBySlot.clear();this.lastInputAt.clear();this.clockBySlot.clear();this.lastHeartbeat=0;this.lastSnapshotAt=0;this.closing=false;this.leaving=false;this.status('idle','Not in a room');this.onRoom(null,null,null);
+    this.channels=[];this.subscribed.clear();this.expectedChannels=0;this.room=null;this.member=null;this.pendingSnapshot=null;this.role=null;this.inputSeq=0;this.rateBySlot.clear();this.lastInputAt.clear();this.clockBySlot.clear();this.lastHeartbeat=0;this.lastSnapshotAt=0;this.roomPollMisses=0;this.lastAcceptedSnapshotSeq=-1;this.closing=false;this.leaving=false;this.status('idle','Not in a room');this.onRoom(null,null,null);
   }
 }
 async function createArenaNetwork(options={}){

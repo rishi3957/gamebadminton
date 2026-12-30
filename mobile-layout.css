@@ -191,3 +191,9 @@ body.mobile-ui #stage.layout-measure-energy #energyDrinkPanel[hidden]{
 .arena-layout-tools [data-layout-contact-marker]{min-height:26px;padding:4px 7px;font-size:10px;line-height:1.15;white-space:nowrap;color:#ddede5}
 .arena-layout-tools [data-layout-contact-marker][aria-pressed=true]{border-color:#9ccc8e;background:#355b42;color:#e9fae0}
 .arena-layout-tools [data-layout-contact-marker][aria-pressed=false]{border-color:#839399;background:#23353c;color:#d4dfe1}
+
+/* Reach mode is a direct consequence of the shown controls, not a second
+   independent switch. Keep the warning visible while editing either one. */
+.arena-layout-reach-notice{margin:5px 0 0;padding:3px 6px;border-radius:6px;border:1px solid #6c977f78;background:#29483a85;color:#cce8bd;font-size:10px;line-height:1.18;font-weight:750}
+.arena-layout-reach-notice[data-mode=manual]{border-color:#d7a470a0;background:#5639239e;color:#ffe1b4}
+@media(orientation:landscape){.arena-layout-reach-notice{margin-top:3px;padding:2px 5px}}

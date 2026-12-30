@@ -61,7 +61,25 @@
     });
   }
   let explicitRoomOptions=false;
-  const setStatus=(state,message)=>{status.textContent=message;status.dataset.state=state;if(state==='playing'&&overlay.open&&!explicitRoomOptions){window.ArenaCareer?.hide();overlay.close();}if(state==='closed'&&window.Arena?.getStats?.()?.phase!=='result'){window.Arena?.openMenu();if(!overlay.open)overlay.showModal();}};
+  const notice=document.createElement('aside');notice.id='onlineConnectionNotice';notice.hidden=true;
+  notice.innerHTML='<span role="status" aria-live="polite"></span><div><button type="button" data-connection-action="reconnect">RECONNECT</button><button type="button" data-connection-action="exit">LEAVE MATCH</button></div>';
+  document.querySelector('#stage')?.append(notice);
+  const noticeText=notice.querySelector('[role=status]'),reconnect=notice.querySelector('[data-connection-action=reconnect]'),exit=notice.querySelector('[data-connection-action=exit]');
+  const liveCourt=()=>['ready','flight','point','ending','nextgame','interval','recovery'].includes(window.Arena?.getStats?.()?.phase);
+  function paintConnection(state,message){
+    const waiting=['checking','reconnecting','connecting','error'].includes(state),closed=state==='closed';
+    notice.hidden=!(liveCourt()&&(closed||waiting&&network?.active));if(notice.hidden)return;
+    notice.dataset.state=state;noticeText.textContent=closed?'ROOM CLOSED · '+message:state==='checking'?'Checking room connection… Match continues if connected.':message||'Reconnecting live match…';
+    reconnect.hidden=closed||state==='checking';exit.textContent=closed?'MAIN MENU':'LEAVE MATCH';exit.hidden=state==='checking';
+  }
+  reconnect.onclick=()=>{if(!network?.room)return;reconnect.disabled=true;Promise.resolve(network.ensureTransport(true)).catch(e=>setStatus('reconnecting',e.message)).finally(()=>{reconnect.disabled=false;});};
+  exit.onclick=()=>{notice.hidden=true;window.Arena?.openMenu();};
+  const setStatus=(state,message)=>{
+    status.textContent=message;status.dataset.state=state;paintConnection(state,message);
+    if(state==='playing'&&overlay.open&&!explicitRoomOptions){window.ArenaCareer?.hide();overlay.close();}
+    // Losing a transport or a room is not permission to navigate the player
+    // away from their live court. The notice offers explicit actions instead.
+  };
   const renderResult=record=>{
     const el=document.getElementById('onlineResultStatus');if(!el)return;
     const state=record?.status;
@@ -95,6 +113,7 @@
    if(network)return network;
    if(!networkPromise)networkPromise=(async()=>{
      const arena=await waitForArena();
+     arena.on?.('menu',()=>{notice.hidden=true;});arena.on?.('matchStart',()=>{notice.hidden=true;});arena.on?.('matchEnd',()=>{notice.hidden=true;});
      if(!window.ArenaNetwork?.createArenaNetwork)throw Error('Online module unavailable. Refresh and try again.');
      network=await window.ArenaNetwork.createArenaNetwork({arena,onStatus:setStatus,onRoom:renderRoom,onResult:renderResult,onError:e=>console.error('Arena online:',e.message)});
      return network;
@@ -126,7 +145,7 @@
   overlay.addEventListener('close',()=>{explicitRoomOptions=false;});
   window.ArenaMultiplayer={
     open(options={}){
-      const {graphics,inviteCode,fromMatch,...rules}=options;if(fromMatch)explicitRoomOptions=true;
+      const {graphics,inviteCode,fromMatch,...rules}=options;if(fromMatch||network?.active)explicitRoomOptions=true;
       if(Object.keys(rules).length)matchOptions=rules;
       const invited=roomCode(inviteCode??inviteRoom);
       if(invited&&!network?.room)setInvite(invited);

@@ -173,3 +173,54 @@ test('same-room restart keeps channels, input high water and immutable first rec
   assert.equal(records.at(-1).status,'rematch_casual');assert.equal(h.resultPayload.p_match_id,'round-one');
  }finally{if(g.room)await g.leave(false);if(h.room)await h.leave(false);}
 });
+
+test('ambiguous room poll recovers without leaving, changing score authority, or disconnecting',async()=>{
+ const server=makeServer(),hgame=game(),ggame=game(),states=[],client=server.client('h');
+ hgame.getStats=()=>({phase:'flight',matchId:'live'});
+ const rpc=client.rpc;let faults=[],leaveCalls=0;
+ client.rpc=async(name,args)=>{if(name==='arena_leave_room')leaveCalls++;if(['arena_room_json','arena_heartbeat'].includes(name)&&faults.length)return {data:faults.shift()};return rpc(name,args);};
+ const h=new ArenaNetwork({client,arena:hgame,pollMs:15,onStatus:state=>states.push(state)}),g=new ArenaNetwork({client:server.client('g'),arena:ggame,pollMs:15});
+ try{
+  await h.enter('create');await g.enter('join',{code:h.room.code});await h.ready();await g.ready();await h.start();await waitFor(()=>g.active);
+  const code=h.room.code,channels=server.channels().slice();
+  faults=[null,{code,status:'playing',members:[]}];
+  await waitFor(()=>states.includes('checking'));await waitFor(()=>h.state==='playing'&&faults.length===0);
+  assert.equal(h.room.code,code);assert.equal(h.active,true);assert.equal(h.readyTransport,true);assert.equal(hgame.disconnects,0);assert.equal(leaveCalls,0);assert.deepEqual(server.channels(),channels);assert.equal(hgame.starts.length,1);
+  // A verified server closure freezes the actual live engine, then clears
+  // transport only; it cannot silently convert into an offline AI match.
+  await g.leave();await waitFor(()=>h.state==='closed');assert.equal(h.room,null);assert.equal(hgame.connection.at(-1),false);assert.equal(hgame.disconnects,0);assert.equal(leaveCalls,0);
+ }finally{if(g.room)await g.leave(false);if(h.room)await h.leave(false);}
+});
+
+test('missing auth in an active room never creates a fresh anonymous identity',async()=>{
+ let created=0;const net=new ArenaNetwork({client:{auth:{getSession:async()=>({data:{session:null}}),signInAnonymously:async()=>{created++;throw Error('new identity');}},realtime:{}},arena:{}});
+ net.room={code:'123456'};net.user={id:'original'};
+ await assert.rejects(()=>net.auth(),/temporarily unavailable/);assert.equal(created,0);assert.equal(net.user.id,'original');assert.equal(net.room.code,'123456');
+});
+
+test('old or rejected snapshots never replace a new round input epoch or watchdog timestamp',()=>{
+ const accepted=[],net=new ArenaNetwork({client:{},arena:{applySnapshot(p){if(p.reject)return false;accepted.push(p);}}});
+ assert.equal(net.applyLiveSnapshot({seq:10,matchId:'new'}),true);
+ const time=net.lastSnapshotAt;
+ assert.equal(net.applyLiveSnapshot({seq:9,matchId:'old',receiptEligible:false}),false);
+ assert.equal(net.applyLiveSnapshot({seq:11,matchId:'invalid',reject:true}),false);
+ assert.equal(net.activeMatchId,'new');assert.equal(net.lastAcceptedSnapshotSeq,10);assert.equal(net.lastSnapshotAt,time);assert.equal(net.receiptRoundClosed,false);assert.equal(accepted.length,1);
+ assert.equal(net.applyLiveSnapshot({seq:12,matchId:'new'}),true);assert.equal(net.lastAcceptedSnapshotSeq,12);
+});
+
+test('repeated null polls require verified auth before confirming missing membership',async()=>{
+ const server=makeServer(),hgame=game(),ggame=game(),client=server.client('h');let mode='good',authChecks=0;
+ hgame.getStats=()=>({phase:'flight'});
+ const original=client.rpc;
+ client.rpc=async(name,args)=>mode!=='good'&&['arena_room_json','arena_heartbeat'].includes(name)?{data:null}:original(name,args);
+ client.auth.getUser=async()=>{authChecks++;return mode==='bad-auth'?{data:null,error:{message:'temporary Auth failure'}}:{data:{user:{id:'h'}}};};
+ const h=new ArenaNetwork({client,arena:hgame,pollMs:15,autoReconnect:false}),g=new ArenaNetwork({client:server.client('g'),arena:ggame,pollMs:15});
+ try{
+  await h.enter('create');await g.enter('join',{code:h.room.code});await h.ready();await g.ready();await h.start();await waitFor(()=>g.active);
+  mode='bad-auth';await waitFor(()=>h.state==='reconnecting'&&authChecks>0);
+  assert.equal(h.room.code,'123456');assert.equal(h.active,true);assert.equal(hgame.disconnects,0);
+  mode='good';await h.ensureTransport(true);await waitFor(()=>h.roomPollMisses===0);assert.equal(h.active,true);
+  const checks=authChecks;mode='absent';await waitFor(()=>h.state==='closed');assert(authChecks>checks);
+  assert.equal(h.room,null);assert.equal(hgame.connection.at(-1),false);assert.equal(hgame.disconnects,0);
+ }finally{if(g.room)await g.leave(false);if(h.room)await h.leave(false);}
+});
