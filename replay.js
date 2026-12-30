@@ -19,7 +19,7 @@
 
  const angleNames={behind:'broadcast',cinematic:'net',follow:'follow',overhead:'overhead',baseline:'behind',impact:'impact',reverse:'reverse',umpire:'umpire',tape:'tape','player-pov':'player-pov','opponent-pov':'opponent-pov',corner:'corner',cable:'cable'};
  function paintTransport(){
-  const complete=ended(),status=playing?'PLAYING':complete?(kind==='full'?'MATCH COMPLETE • PAUSED':'POINT COMPLETE • PAUSED'):'PAUSED';
+  const complete=ended(),status=playing?'PLAYING':complete?(kind==='full'?'MATCH COMPLETE':'POINT COMPLETE • PAUSED'):'PAUSED';
   const text=playing?'Ⅱ PAUSE':complete?'↻ PLAY AGAIN':'▶︎ PLAY',label=playing?'Pause replay':complete?'Play replay again':'Play replay';
   if(play.textContent!==text)play.textContent=text;play.setAttribute('aria-label',label);
   const state=q('[data-rp-state]');if(state.textContent!==status)state.textContent=status;
@@ -73,13 +73,13 @@
     const p=f.shuttle.position;ctx.beginPath();ctx.arc(x(p[0]),z(p[2]),5+Math.min(5,p[1]),0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#f9d385';ctx.stroke();
   }
 
- function draw(ms=playTime){
+ function draw(ms=playTime,forceTactical=false){
   const pick=timelineSample(active,ms);if(!pick)return false;
   const {clip}=pick.segment,continuous=!!active.continuous,source=continuous?active.frames:clip.frames;
   const absolute=continuous?active.origin+pick.at:source[0].t+pick.local;
   const at=replayTimeSample(source,absolute);if(!at)return false;
   const {index:i,a,b}=at,gap=continuousGapAt(active,absolute),hold=gap||continuousGapBetween(active,a.t,b.t),alpha=hold?0:at.alpha;index=i;
-  const native=!!a.visual&&!arena.getRuntimeStatus?.()?.webglContextLost;
+  const native=!forceTactical&&!!a.visual&&!arena.getRuntimeStatus?.()?.webglContextLost;
   const chapter=archive.clips.findIndex(c=>c.number===clip.number);
   if(chapter!==chapterIndex){chapterIndex=chapter;paintChapterSelection();}
   if(modal.dataset.replayNative!==String(native))syncView(native);
@@ -105,8 +105,24 @@
   range.style.setProperty('--rp-progress',(duration()?100*time/duration():100)+'%');
   return true;
  }
- function stop(){
-  playing=false;cancelAnimationFrame(raf);raf=0;paintTransport();
+ function drawTransport(ms=playTime){
+  try{return draw(ms);}
+  catch(error){
+   // A recoverable native view failure is not a user pause. Keep the
+   // same recorded timestamp, render it tactically and continue.
+   try{const drawn=draw(ms,true);if(playing)last=performance.now();return drawn;}
+   catch(fallbackError){console.warn('Replay render interrupted',error,fallbackError);if(playing)stop();return false;}
+  }
+ }
+ function stop({paint=true}={}){
+  playing=false;cancelAnimationFrame(raf);raf=0;if(paint)paintTransport();
+ }
+ function schedulePlayback(){
+  cancelAnimationFrame(raf);raf=0;
+  if(!playing||!modal.open)return;
+  // Time spent synchronously seeking/drawing a frame is not an extra
+  // serve or between-point pause in the recording.
+  last=performance.now();lastDraw=0;raf=requestAnimationFrame(loop);
  }
  function advanceTime(now){
   // A blocked GPU/framebuffer copy is not viewed play time. On weak
@@ -119,20 +135,27 @@
   if(!playing||!modal.open)return;
   try{
    advanceTime(now);
-   if(ended()){draw();stop();return;}
+   if(ended()){drawTransport();stop();return;}
    // Reserve event-loop space after expensive framebuffer copies. Playback
    // time remains wall-clock interpolated; mobile targets 30 visual fps.
-   if(now-lastDraw>=(matchMedia('(pointer:coarse)').matches?25:12)){draw();lastDraw=performance.now();}
-   raf=requestAnimationFrame(loop);
-  }catch{stop();syncView(false);draw();}
+   if(now-lastDraw>=(matchMedia('(pointer:coarse)').matches?25:12)){drawTransport();lastDraw=performance.now();}
+   if(playing&&modal.open)raf=requestAnimationFrame(loop);
+  }catch(error){console.warn('Replay transport interrupted',error);stop();}
  }
- function seek(ms){
-  if(!active||!modal.open)return;stop();playTime=Math.min(duration(),Math.max(0,Number(ms)||0));draw();paintTransport();
+ function seek(ms,continuePlaying=false){
+  if(!active||!modal.open)return;
+  const resume=continuePlaying&&playing;
+  cancelAnimationFrame(raf);raf=0;playTime=Math.min(duration(),Math.max(0,Number(ms)||0));
+  playing=resume&&!ended();paintTransport();
+  drawTransport();
+  if(playing)schedulePlayback();
  }
  function startPlaying(){
-  if(!active||!modal.open||playing)return;
-  if(ended()){playTime=0;draw();}
-  playing=true;last=performance.now();lastDraw=0;paintTransport();raf=requestAnimationFrame(loop);
+  if(!active||!modal.open||playing||duration()<=0)return;
+  const restart=ended();if(restart)playTime=0;
+  // Paint PLAYING before any potentially expensive native first frame.
+  // This is one transport transition, not a PAUSED → PLAYING flash.
+  playing=true;paintTransport();if(restart)drawTransport();schedulePlayback();
  }
  function releaseReplay(){
   stop();const old=replayLock;replayLock=null;active=null;kind='last';document.body.classList.remove('arena-replaying');
@@ -160,9 +183,9 @@
   });
  }
  function selectPlayback(which,point=-1,autoplay=false){
-  stop();kind=which;chapterIndex=-1;
   const clips=which==='full'?archive.clips:which==='winning'?[archive.winning]:which==='point'?[archive.clips[point]]:[lastClip()];
   if(!clips.length||clips.some(c=>!c?.frames?.length))return false;
+  stop({paint:false});kind=which;chapterIndex=-1;
   active=which==='full'?continuousReplayTimeline(clips,archive.gaps):replayTimeline(clips);
   // Full playback uses real time, while isolated points keep their original
   // rally-only duration (a timeout may have one static frame).
@@ -172,8 +195,11 @@
   q('[data-rp-title]').textContent=titles[which];modal.setAttribute('aria-label',titles[which]);
   q('.rp-chapters').hidden=arena.getStats().phase!=='result'||!archive.clips.length;
   q('[data-rp-all]').disabled=which==='full';
-  q('.rp-note').textContent=which==='last'?'Recorded point · up to 30 seconds · simulation paused':which==='full'?'Continuous recording · serves, breaks & rallies · '+(archive.partial||archive.clips.length<resultPointCount?'Partial recording ('+archive.clips.length+'/'+resultPointCount+' points; gaps marked)':'every scored point included'):'Recorded point clip · select any camera or seek to contact';
-  syncView();draw();paintTransport();if(autoplay)startPlaying();return true;
+  q('.rp-note').textContent=which==='last'?'Recorded point · up to 30 seconds · simulation paused':which==='full'?'Continuous timeline · serves, rallies & between-point action · '+(archive.partial||archive.clips.length<resultPointCount?'Partial recording ('+archive.clips.length+'/'+resultPointCount+' points; gaps marked)':'every scored point included'):'Recorded point clip · select any camera or seek to contact';
+  // Switching into Play All or another autoplay clip must never emit
+  // an intermediate paused transport state or stop at a point boundary.
+  playing=autoplay&&!ended();paintTransport();syncView();drawTransport();
+  if(playing)schedulePlayback();return true;
  }
  q('[data-rp-all]').onclick=()=>selectPlayback('full',-1,true);
  q('[data-rp-prev]').onclick=()=>{if(chapterIndex>0)selectPlayback('point',chapterIndex-1,true);};
@@ -189,12 +215,12 @@
    modal.showModal();selectPlayback(which,-1,true);syncButtons();return true;
   }catch{closeReplay();return false;}
  }
- play.onclick=()=>{if(playing){advanceTime(performance.now());stop();draw();}else startPlaying();};
+ play.onclick=()=>{if(playing){advanceTime(performance.now());stop();drawTransport();}else startPlaying();};
  selector.onchange=()=>{if(playing)advanceTime(performance.now());speed=Number(selector.value)||1;};
- q('[data-rp-restart]').onclick=()=>seek(0);range.oninput=()=>seek(range.value);q('[data-rp-close]').onclick=closeReplay;
+ q('[data-rp-restart]').onclick=()=>seek(0);range.oninput=()=>seek(range.value,kind==='full');q('[data-rp-close]').onclick=closeReplay;
  modal.addEventListener('cancel',e=>{e.preventDefault();closeReplay();});modal.addEventListener('close',()=>{if(!modal.open)releaseReplay();});
  modal.addEventListener('keydown',e=>{if(e.target===range||e.target===selector||e.target.tagName==='BUTTON')return;if(e.code==='Space'){e.preventDefault();e.stopPropagation();play.click();}});
- for(const b of modal.querySelectorAll('[data-rp-view]'))b.onclick=()=>{preferredView=b.dataset.rpView;syncView();draw();};
+ for(const b of modal.querySelectorAll('[data-rp-view]'))b.onclick=()=>{preferredView=b.dataset.rpView;syncView();drawTransport();};
  document.addEventListener('click',e=>{const button=e.target.closest('[data-arena-replay],[data-match-replay]');if(button)open(button.dataset.replayKind||'last');});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){stop();}});
  function bind(){
