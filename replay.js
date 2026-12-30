@@ -51,7 +51,7 @@
   const options=arena.getBroadcastOptions?.(),paused=arena.isPaused?.(),phase=arena.getStats().phase;
   for(const b of document.querySelectorAll('[data-arena-replay],[data-match-replay]')){
    const show=available(b.dataset.replayKind||'last')&&(!b.hasAttribute('data-last-point-replay')||!!options?.replay&&!paused&&phase!=='result');
-   if(b.hidden===show)b.hidden=!show;if(b.disabled===show)b.disabled=!show;
+   if(b.hidden===show)b.hidden=!show;if(b.disabled===show)b.disabled=!show;if(b.inert===show)b.inert=!show;
   }
  }
  function currentVisualSample(){

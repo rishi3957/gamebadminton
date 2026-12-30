@@ -855,12 +855,41 @@ body.mobile-ui .left-thumb>.touch-label{display:none!important}
 #powerDock{--dock-assist-width:90px;--dock-assist-height:38px}
 body.mobile-ui #powerDock{--dock-assist-width:54px;--dock-assist-height:42px}
 body.mobile-landscape #powerDock{--dock-assist-width:79px;--dock-assist-height:33px}
-#powerDock:has(>#assist:not([data-layout-hidden=true])):not(:has(>.last-point-replay:not([hidden]),>#contactFeedback:not([hidden]))){width:min(var(--dock-assist-width),calc(50% - 14px))}
+
 #powerDock>#assist{grid-area:3/1;justify-self:end;position:relative;z-index:1;min-width:0;width:var(--dock-assist-width);max-width:100%;height:var(--dock-assist-height);min-height:var(--dock-assist-height);margin:5px 0 0;padding:4px 2px;border-radius:9px;background:#132d3be8;border:1px solid #acc9d2ac;color:#e3f6ef;font:800 9px/1.12 system-ui,sans-serif;text-align:center;white-space:normal;pointer-events:auto;touch-action:manipulation}
 #powerDock>#assist[aria-pressed=true]{border-color:#befa68;color:#e2ffaf}
-#powerDock:not(:has(>.last-point-replay:not([hidden])))>#assist{grid-area:2/1;margin-top:8px}
-#powerDock:has(>#contactFeedback:not([hidden])):not(:has(>.last-point-replay:not([hidden])))>#assist{margin-top:5px}
+
+
 #powerDock:has(>#assist:not([data-layout-hidden=true]))>#contactFeedback{grid-area:4/1}
-#powerDock:has(>#assist:not([data-layout-hidden=true])):not(:has(>.last-point-replay:not([hidden])))>#contactFeedback{grid-area:3/1}
+
 #stage:not(.layout-measure-energy) #powerDock>#assist[data-layout-hidden=true]{display:none!important}
 #stage.layout-measure-energy #powerDock>#assist{max-width:none}
+
+/* Stable default right dock: keep the Replay row and the transient contact
+   card's footprint even when hidden. The Auto control never jumps into the
+   empty Replay slot; hiding a card still removes its input/visibility. */
+#powerDock:has(>#assist:not([data-layout-hidden=true])){
+ --dock-replay-height:40px;--dock-feedback-height:52px;
+ width:min(92px,calc(50% - 14px));row-gap:5px
+}
+#powerDock:has(>#assist:not([data-layout-hidden=true]))>.last-point-replay{
+ grid-area:2/1;height:var(--dock-replay-height);min-height:var(--dock-replay-height)
+}
+#powerDock:has(>#assist:not([data-layout-hidden=true]))>.last-point-replay[hidden]{
+ display:flex!important;visibility:hidden;pointer-events:none
+}
+#powerDock:has(>#assist:not([data-layout-hidden=true]))>#assist{
+ grid-area:3/1;margin-top:5px
+}
+#powerDock:has(>#assist:not([data-layout-hidden=true]))>#contactFeedback{
+ grid-area:4/1;height:var(--dock-feedback-height);box-sizing:border-box;justify-content:center
+}
+#powerDock:has(>#assist:not([data-layout-hidden=true]))>#contactFeedback[hidden]{
+ display:flex!important;visibility:hidden;pointer-events:none
+}
+@media(max-width:360px) and (orientation:portrait){
+ #powerDock:has(>#assist:not([data-layout-hidden=true])){width:min(76px,calc(50% - 14px))}
+}
+@media(max-height:360px) and (orientation:landscape){
+ body.mobile-ui #powerDock:has(>#assist:not([data-layout-hidden=true])){--dock-replay-height:34px}
+}

@@ -121,12 +121,17 @@ export function installSwipeShotMode(actions){
    if(el.hidden||powerDock.contains(el))return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];
    const b=el.getBoundingClientRect();return b.width>0&&b.height>0&&b.right>r.left+minX?[b]:[];
   });
-  const ys=[preferred,minY,maxY,...blocked.flatMap(b=>[b.top-r.top-d.height-3,b.bottom-r.top+3])];
-  const xs=[maxX,minX,...blocked.flatMap(b=>[b.left-r.left-d.width-3,b.right-r.left+3])];
+  // A slim meter above wider rows does not occupy the empty left
+  // corners of its bounding grid. Include reserved replay/feedback rows
+  // in the collision footprint, even while their visibility is hidden.
+  const reserved=powerDock.querySelector(':scope > #assist:not([data-layout-hidden=true])');
+  const shapes=reserved?[...powerDock.children].filter(el=>!el.matches('#chargeGauge,#arena-swipe-power-meter')).map(el=>el.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0).map(b=>({left:b.left-d.left,right:b.right-d.left,top:b.top-d.top,bottom:b.bottom-d.top})): [{left:0,right:d.width,top:0,bottom:d.height}];
+  const ys=[preferred,minY,maxY,...blocked.flatMap(b=>shapes.flatMap(q=>[b.top-r.top-q.bottom-3,b.bottom-r.top-q.top+3]))];
+  const xs=[maxX,minX,...blocked.flatMap(b=>shapes.flatMap(q=>[b.left-r.left-q.right-3,b.right-r.left-q.left+3]))];
   let best={top:clamp(preferred,minY,maxY),left:maxX,score:Infinity};
   for(const y of ys)for(const x of xs){
    const top=clamp(y,minY,maxY),left=clamp(x,minX,maxX);
-   const overlap=blocked.reduce((sum,b)=>sum+Math.max(0,Math.min(r.top+top+d.height+2,b.bottom)-Math.max(r.top+top-2,b.top))*Math.max(0,Math.min(r.left+left+d.width+2,b.right)-Math.max(r.left+left-2,b.left)),0);
+    const overlap=blocked.reduce((sum,b)=>sum+shapes.reduce((n,q)=>n+Math.max(0,Math.min(r.top+top+q.bottom+2,b.bottom)-Math.max(r.top+top+q.top-2,b.top))*Math.max(0,Math.min(r.left+left+q.right+2,b.right)-Math.max(r.left+left+q.left-2,b.left)),0),0);
    const score=overlap*1000+Math.abs(top-preferred)+1.6*Math.abs(left-maxX);
    if(score<best.score)best={top,left,score};
   }
