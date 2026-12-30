@@ -19,7 +19,7 @@ function gripConstraint(q,d,forearm,maxBend){
  const delta=Math.sign(theta)*Math.max(0,Math.abs(theta)-bound);return Q().setFromAxisAngle(d,delta).multiply(q).normalize();
 }
 const planeError=(q,n)=>Math.acos(clamp(Math.abs(Z.clone().applyQuaternion(q).dot(n)),-1,1));
-export function racketFaceOrientation({shaft,forearm,forward,right,roll=0,previous=null,impulse=null,aimWeight=1,contact=false,dt=1/60,maxWrist=72}){
+export function racketFaceOrientation({shaft,forearm,forward,right,roll=0,previous=null,impulse=null,aimWeight=1,contact=false,dt=1/60,maxWrist=72,whip=0}){
  const d=shaft.clone().normalize(),f=forearm.clone().normalize(),old=transported(previous,d);if(d.lengthSq()<.5||f.lengthSq()<.5)return {q:old||Q(),planeError:null,impulseProjection:0,wristBend:0};
  let ref=project(forward,d),strength=ref.length();const priorNormal=old?Z.clone().applyQuaternion(old):null;
  if(strength<.24){const fallback=priorNormal||project(right,d).normalize();if(ref.lengthSq()<1e-7)ref=fallback.clone();else{ref.normalize();if(ref.dot(fallback)<0)ref.negate();ref.lerp(fallback,1-clamp(strength/.24,0,1));}}
@@ -30,7 +30,7 @@ export function racketFaceOrientation({shaft,forearm,forward,right,roll=0,previo
  let q=candidates[0],best=Infinity;for(const candidate of candidates){const err=planeError(candidate,target),continuity=old?old.angleTo(candidate):desired.angleTo(candidate),score=err*(contact?1.9:.85)+continuity*(contact?.22:.62);if(score<best){q=candidate;best=score;}}
  // Smooth the non-impact roll on the transported shaft, not the shaft
  // itself. At true contact the best feasible stringbed plane owns the roll.
- if(!contact&&old){const step=Math.max(.016,Math.min(.05,dt)),angle=old.angleTo(q),alpha=Math.min(1-Math.exp(-step*28),angle>1e-7?.34*(step/(1/60))/angle:1);q=gripConstraint(old.clone().slerp(q,alpha),d,f,cap);}
+ if(!contact&&old){const step=Math.max(.016,Math.min(.05,dt)),angle=old.angleTo(q),quick=clamp(whip,0,1),alpha=Math.min(1-Math.exp(-step*(28+14*quick)),angle>1e-7?(.34+.14*quick)*(step/(1/60))/angle:1);q=gripConstraint(old.clone().slerp(q,alpha),d,f,cap);}
  const wristBend=f.angleTo(PALM.clone().applyQuaternion(q));return {q,planeError:contact&&impulseProjection>.055?planeError(q,target):null,impulseProjection,wristBend};
 }
 
@@ -38,11 +38,12 @@ export function racketFaceOrientation({shaft,forearm,forward,right,roll=0,previo
 // alone cannot present a reasonable stringbed plane. Keep the shoulder,
 // exact solved contact, and all three link lengths; only choose another
 // elbow on its circle and a nearby wrist on the racket-length sphere.
-export function refineContactFaceChain(j,lens,{impulse,forward,right,previous=null,maxWrist=72,maxWristTravel=.18,maxElbowTravel=.23}={}){
+export function refineContactFaceChain(j,lens,{impulse,forward,right,previous=null,maxWrist=72,maxWristTravel=.18,maxElbowTravel=.23,preferClosed=false}={}){
  const [a,e,w,t]=j,[upper,lower,racket]=lens;if(!impulse?.lengthSq()||!forward||!right)return {j,face:null,changed:false};
  const shaft=t.clone().sub(w).normalize(),forearm=w.clone().sub(e).normalize(),base=racketFaceOrientation({shaft,forearm,forward,right,previous,impulse,contact:true,maxWrist});
- if(base.planeError==null||base.planeError<.28&&base.wristBend<=(maxWrist+.5)*Math.PI/180)return {j,face:base,changed:false};
- const cap=maxWrist*Math.PI/180,score=(face,wd,ed)=> (face.planeError??Math.PI/2)*1.7+Math.max(0,face.wristBend-cap)*3+wd*1.35+ed*.65+(previous?previous.angleTo(face.q)*.07:0);
+ const closedCost=face=>{if(!preferClosed)return 0;const n=Z.clone().applyQuaternion(face.q);if(n.dot(impulse)<0)n.negate();return Math.max(0,n.y+.04);};
+ if(base.planeError==null||base.planeError<.28&&base.wristBend<=(maxWrist+.5)*Math.PI/180&&closedCost(base)<.005)return {j,face:base,changed:false};
+ const cap=maxWrist*Math.PI/180,score=(face,wd,ed)=> (face.planeError??Math.PI/2)*1.7+Math.max(0,face.wristBend-cap)*3+wd*1.35+ed*.65+(previous?previous.angleTo(face.q)*.07:0)+closedCost(face)*3.6+(preferClosed?1-face.impulseProjection:0);
  let best={j,face:base,changed:false},bestScore=score(base,0,0),axis1=project(right,shaft);if(axis1.lengthSq()<.001)axis1=project(forward,shaft);if(axis1.lengthSq()<.001)axis1=project(V(0,1,0),shaft);axis1.normalize();const axis2=shaft.clone().cross(axis1).normalize();
  for(const angle of [0,4,8,12,16,18]){const theta=angle*Math.PI/180,azimuths=angle===0?1:12;for(let k=0;k<azimuths;k++){
   const az=k*Math.PI*2/azimuths,d=shaft.clone().multiplyScalar(Math.cos(theta)).addScaledVector(axis1,Math.sin(theta)*Math.cos(az)).addScaledVector(axis2,Math.sin(theta)*Math.sin(az)).normalize(),wrist=t.clone().addScaledVector(d,-racket),wd=wrist.distanceTo(w);if(wd>maxWristTravel)continue;

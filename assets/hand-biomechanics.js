@@ -1,7 +1,7 @@
 /* Original grip phases and native free-hand release. No changes to the
  * shuttle, exact racket-centre IK, eligibility or match state. */
 import * as THREE from '../three.module.min.js';
-import {nativeHandMorphs as DATA} from './native-hand-morphs.js?v=80';
+import {nativeHandMorphs as DATA} from './native-hand-morphs.js?v=81';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 const Y=V(0,1,0),PALM=V(.328765,.922665,.201501).normalize(),LEFT_PALM=V(-.010780,-.919853,.392115).normalize(),LEFT_NORMAL=V(-.12445735,-.38785428,-.91327945).normalize();
 export const GRIP_REST=Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(-.004664,-.941518,.33693),V(.356337,.313252,.880283),V(-.934346,.124166,.334036)));
