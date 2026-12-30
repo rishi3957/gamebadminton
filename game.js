@@ -2774,7 +2774,7 @@ function applySnapshot(s){if(network?.role!=='guest'||!s||!Number.isFinite(s.seq
  const newMatch=typeof s.matchId==='string'&&s.matchId!==matchId;
  const nextReadyReceiver=Number.isInteger(s.readyReceiverSlot)&&s.readyReceiverSlot>=0&&s.readyReceiverSlot<4?s.readyReceiverSlot:null;
  const readyChange=s.phase==='ready'&&(newMatch||phase!=='ready'||guestServerSlot!==s.serverSlot||guestReadyReceiverSlot!==nextReadyReceiver||points[server]!==s.points[s.server]||gameNumber!==s.gameNumber||courtEnd!==(s.courtEnd??courtEnd));
- if(!newMatch&&broadcastLock?.kind==='replay'&&phase==='result'){guestLastSeq=s.seq;return true;}
+ if(!newMatch&&['replay','ceremony'].includes(broadcastLock?.kind)&&phase==='result'){guestLastSeq=s.seq;return true;}
  if(newMatch){clearContactFeedback();guestContactSequence=0;broadcastLock=null;guestReplayPoint=0;guestReplayLastTick=null;lastRecordedPoint=null;setOnlineOptions(false);clearMovement();resetCinematics();$('setup').classList.add('hidden');$('result').classList.add('hidden');$('onlineResultStatus').hidden=true;for(const p of players){p.footTargets=null;p.lastPose=null;clearRacketRibbon(p.whipRibbon);}guestShuttleTarget=null;guestFlightSide=null;completedPoints=0;matchStartedAt=Date.now();}
  guestLastSeq=s.seq;const map=guestMapping(network.localSlot),turn=network.localSlot%2===0?1:-1,prevPhase=phase;setMode(s.mode==='doubles'?'doubles':'singles');if(newMatch)applyMatchNames();setFormation(s.formation||'READY');phase=s.phase;paused=false;guestServerSlot=s.serverSlot;guestReadyReceiverSlot=nextReadyReceiver;guestServiceCountdown=Number.isInteger(s.serviceCountdown)&&s.serviceCountdown>=0&&s.serviceCountdown<=10?s.serviceCountdown:null;server=turn===1?s.server:1-s.server;points=turn===1?s.points.slice():s.points.slice().reverse();gamesWon=turn===1?s.gamesWon.slice():s.gamesWon.slice().reverse();gameNumber=s.gameNumber;target=s.target;difficulty=s.difficulty;if(typeof s.matchId==='string')matchId=s.matchId;if(s.gamesMax===1||s.gamesMax===3)gamesMax=s.gamesMax;gameScores=Array.isArray(s.gameScores)?s.gameScores.map(x=>turn===1?[...x]:[...x].reverse()):gameScores;courtEnd=s.courtEnd??courtEnd;longest=s.longest??longest;elapsedGame=s.elapsedGame??elapsedGame;const own=s.actors[map[0]],ally=s.actors[map[2]];stamina=own.energy??s.stamina;totalHits=own.hits??0;partnerHits=ally.hits??0;rally=s.rally;best=own.topSmash??s.best;flight=null;paintShuttleTelemetry(phase==='ready'?null:s.liveShuttleMetrics);
  for(let i=0;i<4;i++){const p=players[i],a=s.actors[map[i]];if(!a)continue;p.x=a.x*turn;p.z=a.z*turn;if(readyChange){p.footTargets=null;p.splitVisual=null;p.backhandPivot=null;p.lastPose=null;p.gaze=undefined;p.visualAutomaticFootwork=null;}if(readyChange||newMatch||s.phase!==prevPhase||!Number.isFinite(p.visualX)||Math.hypot(p.x-p.visualX,p.z-p.visualZ)>2.1||(a.swingMode==='contact'&&a.swingAge<.10)){p.visualX=p.x;p.visualZ=p.z;}p.vx=a.vx*turn;p.vz=a.vz*turn;p.stroke=Object.hasOwn(STROKES,a.stroke)?a.stroke:'ready';p.swing=a.swing;p.swingAge=a.swingAge;p.strokeDuration=a.strokeDuration;p.swingMode=a.swingMode;p.netMotion=a.motion||null;p.netPreview=a.preview&&Object.hasOwn(STROKES,a.preview.stroke)?a.preview:null;p.contactPos=Array.isArray(a.contact)&&a.contact.length===3?v(a.contact[0]*turn,a.contact[1],a.contact[2]*turn):null;p.root.visible=p.shadow.visible=a.visible;animatePlayer(p,0);}
@@ -2919,10 +2919,30 @@ function drawAvatarPreview(target,options={}){
 // simulation, game events, or player inputs are replayed.
 function getBroadcastOptions(){return network||mode==='practice'?{intro:false,replay:false}:{...broadcastOptions};}
 function canReviewLastPoint(){return !decisiveHighlight&&slowRemaining<=0&&(!network||phase==='result')&&!broadcastLock&&!webglContextLost&&!webglRecovery&&(mode==='practice'?paused&&!['recovery','menu'].includes(phase):['point','ready','ending','nextgame','interval','result'].includes(phase));}
+function canVictoryCeremony(){return phase==='result'&&mode!=='practice'&&gamesWon[0]!==gamesWon[1]&&!broadcastLock;}
+function getVictoryCeremonyInfo(){
+ if(phase!=='result'||mode==='practice'||gamesWon[0]===gamesWon[1])return null;
+ const winner=gamesWon[0]>gamesWon[1]?0:1,roster=side=>team(side).filter(p=>p.root.visible).map(p=>({slot:players.indexOf(p),name:p.label}));
+ return {matchId,mode,winner,winners:roster(winner),finalists:roster(1-winner),score:gamesMax>1?gamesWon.slice():points.slice(),gamesWon:gamesWon.slice(),points:points.slice(),available:canVictoryCeremony()};
+}
+let ceremonyModule=null,ceremonyLoading=null;
+async function prepareVictoryCeremony(){
+ if(!renderer||webglContextLost||proModelStatus!=='ready')return false;
+ if(!ceremonyModule){
+  if(!ceremonyLoading)ceremonyLoading=import('./assets/victory-ceremony.mjs?v=101').then(m=>{ceremonyModule=m;return true;}).catch(()=>false);
+  return ceremonyLoading;
+ }
+ return true;
+}
+function renderVictoryCeremony(target,seconds,still=false){
+ if(!ceremonyModule||!renderer||webglContextLost||renderer.getContext().isContextLost()||broadcastLock?.kind!=='ceremony'||phase!=='result'||!paused)return false;
+ const info=getVictoryCeremonyInfo();if(!info)return false;
+ try{return ceremonyModule.renderVictoryFrame(renderer,canvas,target,info.winners.map(a=>players[a.slot]),info.finalists.map(a=>players[a.slot]),seconds,still);}catch(error){console.warn('Award ceremony native view unavailable',error);return false;}
+}
 function setBroadcastLock(kind,active,id){
- if(id!==matchId||!['intro','replay'].includes(kind))return false;
+ if(id!==matchId||!['intro','replay','ceremony'].includes(kind))return false;
  if(active){
-  if(network&&(kind!=='replay'||phase!=='result')||broadcastLock||webglContextLost||kind==='intro'&&(mode==='practice'||paused||phase!=='ready')||kind==='replay'&&!canReviewLastPoint())return false;
+  if(network&&(!['replay','ceremony'].includes(kind)||phase!=='result')||broadcastLock||webglContextLost&&kind!=='ceremony'||kind==='intro'&&(mode==='practice'||paused||phase!=='ready')||kind==='replay'&&!canReviewLastPoint()||kind==='ceremony'&&!canVictoryCeremony())return false;
   broadcastLock={kind,id,priorPaused:paused};paused=true;clearMovement();
   if(kind==='intro')for(const p of players)if(p.root.visible)animatePlayer(p,0);
  }else{
@@ -3254,6 +3274,7 @@ for(const event of ['matchStart','menu','matchEnd'])ArenaAPI.on(event,()=>swipeM
 ArenaAPI.on('matchStart',()=>seatWalkoutCoaches(!network&&mode!=='practice'));
 ArenaAPI.on('menu',()=>seatWalkoutCoaches(false));
 ArenaAPI.getRuntimeStatus=()=>({...runtimeStatus,phase,tick:simulationTick,webglContextLost,webglRecovery,simulationBlocked:runtimeSimulationBlocked(),lastError:runtimeStatus.lastError?{...runtimeStatus.lastError}:null});
+ArenaAPI.getVictoryCeremonyInfo=getVictoryCeremonyInfo;ArenaAPI.prepareVictoryCeremony=prepareVictoryCeremony;ArenaAPI.renderVictoryCeremony=renderVictoryCeremony;
 ArenaAPI.getWalkoutCoaches=()=>renderer?walkoutCoachState.map(t=>{const team=walkoutDressing?.teams.find(x=>x.side===t.side),active=!!walkoutDressing?.root.visible;return {...t,visible:active&&!!team?.coach?.root.visible,bagVisible:active&&!!team?.bag.visible,chairVisible:active&&!!team?.chair.visible};}):(!network&&mode!=='practice'&&phase!=='menu'?[1,-1].map(side=>({side,seated:true,dropped:true,bag:[-side*3.89,.20,side*5.25],visible:true,bagVisible:true,chairVisible:true,compatibility:true})):[]);
 if(typeof window!=='undefined'){ArenaAPI.renderMatchIntro=renderMatchIntro;
 window.Arena=ArenaAPI;try{window.dispatchEvent(new CustomEvent('arena-ready',{detail:ArenaAPI}));}catch{}}
