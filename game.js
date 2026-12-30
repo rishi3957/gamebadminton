@@ -640,7 +640,17 @@ const markerCenter=mesh(new THREE.RingGeometry(.057,.093,24),new THREE.MeshBasic
 // RingGeometry emits two triangles per angular segment; change draw range only.
 const markerSweep=mesh(new THREE.RingGeometry(.395,.455,64,1,Math.PI/2),new THREE.MeshBasicMaterial({color:0xf4fcff,transparent:true,opacity:.90,depthWrite:false,toneMapped:false,side:THREE.DoubleSide}),0,0,.006,marker);
 let markerTimingFraction=0;
+// User preference gates ONLY drawing. The marker's world visibility,
+// contact radius, position, timing sweep, network state and camera tracking
+// remain authoritative; all material visibility is restored on Show.
+const contactMarkerVisible=()=>window.ArenaTouchLayout?.getContactMarkerVisible?.()!==false;
+function syncContactMarkerPresentation(){
+ const shown=contactMarkerVisible();marker.material.visible=markerFill.material.visible=shown;
+ for(const child of marker.children)if(child.material)child.material.visible=shown;
+}
+window.addEventListener('arena-contact-marker-visibility',syncContactMarkerPresentation);syncContactMarkerPresentation();
 function paintContactTarget(state,remaining,height=1.1){
+ syncContactMarkerPresentation();
  // Pure presentation: contextual accents are driven only by an actual
  // valid contact cue, not a predicted or fabricated action availability.
  if(mobileUI){const shots=document.querySelector('.touch-shots'),cue=state==='hit'?(shuttle.position.y<1.8?(Math.abs(human.z)<3?'net':'soft'):'attack'):'none';if(shots.dataset.contactCue!==cue)shots.dataset.contactCue=cue;if(!shots.classList.contains('serve-state'))setText('touchLabel',['soft','net'].includes(cue)?'SOFT NOW':cue==='attack'?'HIT NOW':'SHOTS');}
@@ -1921,7 +1931,7 @@ function drawSoftware(){
  if(serverRing.visible)drawCourtRing(serverRing,.49,'#9deaff',true);
  if(landingRing.visible){const color='#'+landingRing.material.color.getHexString();drawCourtRing(landingRing,.37,color);ellipseAt(landingRing.position.x,landingRing.position.z,.075,.075,color);}
  for(let p of players.filter(p=>p.root.visible))ellipseAt(p.x,p.z,.52,.33,'#0c262b72');
- if(marker.visible){const color=guestMarkerColor&&network?.role==='guest'?guestMarkerColor:'#'+marker.material.color.getHexString();ellipseAt(marker.position.x,marker.position.z,.60,.60,color+'44');const a=[];for(let i=0;i<=32;i++){let t=i/32*Math.PI*2;a.push(project(marker.position.x+.60*Math.cos(t),.046,marker.position.z+.60*Math.sin(t)));}poly(a,null,color,3.4);if(markerCenter.visible){const x=marker.position.x,z=marker.position.z;ellipseAt(x,z,.085,.085,'#f4fcff');if(markerSweep.visible&&markerTimingFraction>0){const arc=[];for(let i=0;i<=Math.ceil(32*markerTimingFraction);i++){const t=Math.PI/2+i/32*Math.PI*2;arc.push(project(marker.position.x+.425*Math.cos(t),.052,marker.position.z+.425*Math.sin(t)));}ctx.beginPath();arc.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.strokeStyle='#f4fcff';ctx.lineWidth=1.8;ctx.stroke();}}}
+ if(marker.visible&&contactMarkerVisible()){const color=guestMarkerColor&&network?.role==='guest'?guestMarkerColor:'#'+marker.material.color.getHexString();ellipseAt(marker.position.x,marker.position.z,.60,.60,color+'44');const a=[];for(let i=0;i<=32;i++){let t=i/32*Math.PI*2;a.push(project(marker.position.x+.60*Math.cos(t),.046,marker.position.z+.60*Math.sin(t)));}poly(a,null,color,3.4);if(markerCenter.visible){const x=marker.position.x,z=marker.position.z;ellipseAt(x,z,.085,.085,'#f4fcff');if(markerSweep.visible&&markerTimingFraction>0){const arc=[];for(let i=0;i<=Math.ceil(32*markerTimingFraction);i++){const t=Math.PI/2+i/32*Math.PI*2;arc.push(project(marker.position.x+.425*Math.cos(t),.052,marker.position.z+.425*Math.sin(t)));}ctx.beginPath();arc.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.strokeStyle='#f4fcff';ctx.lineWidth=1.8;ctx.stroke();}}}
  ellipseAt(shuttle.position.x,shuttle.position.z,.10,.10,'#132b21aa');
  for(const p of players.filter(p=>p.root.visible))p.root.updateMatrixWorld(true);
  function drawPlayer(p,shirt,skin){

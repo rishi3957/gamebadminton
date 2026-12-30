@@ -13,7 +13,7 @@
  const finite=Number.isFinite,gap=3;
  const overlaps=(a,b,g=gap)=>a.x<b.x+b.w+g&&a.x+a.w+g>b.x&&a.y<b.y+b.h+g&&a.y+a.h+g>b.y;
  const getSaved=()=>{try{const p=JSON.parse(localStorage.getItem(STORE));if(!p||typeof p!=='object'||Array.isArray(p))return {};if(!p.swipe){const migrated={};for(const o of ['portrait','landscape']){const v=p[o];if(v&&typeof v==='object'){const keep=Object.fromEntries(Object.entries(v).filter(([k,a])=>['joystick','lunge','dive','sprint','split','bhToggle','jump','assist'].includes(k)&&Array.isArray(a)&&a.length===2));if(Object.keys(keep).length)migrated[o]=keep}}if(Object.keys(migrated).length)p.swipe=migrated}return p}catch{return {}}};
- let saved=getSaved(),editor,draft,model,drag,opener,resizeId,selectedKey,drafts,draftSprint,sprintDrafts,draftAppearance,appearanceDrafts;
+ let saved=getSaved(),editor,draft,model,drag,opener,resizeId,selectedKey,drafts,draftSprint,sprintDrafts,draftAppearance,appearanceDrafts,draftMarkerVisible,markerDrafts;
  const slot=m=>m.mode+':'+m.orientation,measurements=new Map(),hiddenState=new WeakMap();
  const MIN_SPRINT=24,MAX_SPRINT=240;
  const baseSprint=m=>Math.round(Math.min(m?.base?.joystick?.w||116,m?.base?.joystick?.h||116)*.5*1.15);
@@ -50,6 +50,16 @@
  }
  const safeLook=(v,k)=>({opacity:finite(v?.opacity)?Math.round(Math.max(25,Math.min(100,v.opacity))):100,hidden:typeof v?.hidden==='boolean'?v.hidden:k==='split'});
  const storedAppearance=m=>saved.controlSettings?.[m.mode]?.[m.orientation]||{};
+ // The shot/contact ring is a world-space aid, not a movable control.
+ // Its local visual preference is independent of size/opacity and of
+ // every other mode/orientation, with shown as the original default.
+ const storedMarker=m=>saved.contactMarkerSettings?.[m.mode]?.[m.orientation]!==false;
+ function storeMarker(m,shown){saved={...saved,contactMarkerSettings:{...saved.contactMarkerSettings,[m.mode]:{...saved.contactMarkerSettings?.[m.mode],[m.orientation]:shown!==false}}};}
+ const contactMarkerVisible=()=>!document.body.classList.contains('mobile-ui')||storedMarker({mode:mode(),orientation:orientation()});
+ let publishedMarker;
+ function publishMarker(){const shown=contactMarkerVisible();if(publishedMarker===shown)return;publishedMarker=shown;window.dispatchEvent(new CustomEvent('arena-contact-marker-visibility',{detail:shown}));}
+ function paintMarkerToggle(){const b=editor.querySelector('[data-layout-contact-marker]');b.textContent='Contact marker: '+(draftMarkerVisible?'ON':'OFF');b.setAttribute('aria-pressed',String(draftMarkerVisible));}
+
  function storeAppearance(m,value){saved={...saved,controlSettings:{...saved.controlSettings,[m.mode]:{...saved.controlSettings?.[m.mode],[m.orientation]:value}}};}
  function safeAppearance(m,raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return {};
@@ -140,7 +150,7 @@
   paintSprint(document.querySelector('#joystick'),sprint,m);
  }
  function apply(){
-  if(editor&&!editor.hidden)return;
+  publishMarker();if(editor&&!editor.hidden)return;
   if(!document.body.classList.contains('mobile-ui')){for(const e of allControls()){paintLook(e,null);e.style.removeProperty('translate');e.style.removeProperty('scale')}return;}
   const m=measure();if(m){measurements.set(slot(m),m);migrateSprint(m);paint(m,safeLayout(m,stored(m)))}
  }
@@ -172,17 +182,17 @@
   for(const o of model.obstacles){const el=document.createElement('div');el.className='arena-layout-obstacle';el.textContent=o.name;setRect(el,o.rect);area.append(el)}
   for(const k of Object.keys(model.base)){const e=document.createElement('button');e.type='button';e.className='arena-layout-control';e.dataset.key=k;e.textContent=labels(k);e.setAttribute('aria-label','Move '+labels(k)+' control');setRect(e,rectOf(model,k,draft));area.append(e)}
   const select=editor.querySelector('[data-layout-select]');select.replaceChildren(...Object.keys(model.base).map(k=>{const el=document.createElement('option');el.value=k;el.textContent=labels(k);return el}));
-  for(const k of Object.keys(model.base))paintPreviewLook(k);paintSprint(preview('joystick'),draftSprint,model);selectControl(model.base[selectedKey]?selectedKey:Object.keys(model.base)[0]);
+  for(const k of Object.keys(model.base))paintPreviewLook(k);paintMarkerToggle();paintSprint(preview('joystick'),draftSprint,model);selectControl(model.base[selectedKey]?selectedKey:Object.keys(model.base)[0]);
  }
  function open(e){
   if(!document.body.classList.contains('mobile-ui'))return;
   const arena=window.Arena;if(arena&&arena.getStats().phase!=='menu'&&!arena.isPaused())return;
   opener=e;model=measure();if(!model)return;measurements.set(slot(model),model);migrateSprint(model);
-  drafts={};sprintDrafts={};appearanceDrafts={};draftAppearance=safeAppearance(model,storedAppearance(model));draft=safeLayout(model,stored(model),draftAppearance);draftSprint=storedSprint(model);selectedKey=null;
+  drafts={};sprintDrafts={};appearanceDrafts={};markerDrafts={};draftMarkerVisible=storedMarker(model);draftAppearance=safeAppearance(model,storedAppearance(model));draft=safeLayout(model,stored(model),draftAppearance);draftSprint=storedSprint(model);selectedKey=null;
   editor.hidden=false;paint(model,draft,draftSprint,draftAppearance);placeEditor();intro();editor.querySelector('[data-layout-action=save]').focus({preventScroll:true});
  }
  function close(action){
-  if(action==='save'){drafts[slot(model)]=draft;sprintDrafts[slot(model)]=safeSprint(draftSprint,model);appearanceDrafts[slot(model)]=draftAppearance;for(const [id,value] of Object.entries(drafts)){const [mode,orientation]=id.split(':');storeSlot({mode,orientation},value)}for(const [id,value] of Object.entries(sprintDrafts)){const [mode,orientation]=id.split(':');storeSprint({mode,orientation},value)}for(const [id,value] of Object.entries(appearanceDrafts)){const [mode,orientation]=id.split(':');storeAppearance({mode,orientation},value)}persist()}
+  if(action==='save'){drafts[slot(model)]=draft;sprintDrafts[slot(model)]=safeSprint(draftSprint,model);appearanceDrafts[slot(model)]=draftAppearance;markerDrafts[slot(model)]=draftMarkerVisible;for(const [id,value] of Object.entries(drafts)){const [mode,orientation]=id.split(':');storeSlot({mode,orientation},value)}for(const [id,value] of Object.entries(sprintDrafts)){const [mode,orientation]=id.split(':');storeSprint({mode,orientation},value)}for(const [id,value] of Object.entries(appearanceDrafts)){const [mode,orientation]=id.split(':');storeAppearance({mode,orientation},value)}for(const [id,value] of Object.entries(markerDrafts)){const [mode,orientation]=id.split(':');storeMarker({mode,orientation},value)}persist()}
   editor.hidden=true;drag=null;apply();opener?.focus({preventScroll:true});opener=null;
  }
  function tryMove(k,x,y,e){
@@ -198,10 +208,11 @@
  }
  function init(){
   if(editor)return;editor=document.createElement('div');editor.id='arena-layout-editor';editor.hidden=true;editor.setAttribute('role','dialog');editor.setAttribute('aria-modal','true');editor.setAttribute('aria-label','Customize touch controls');
-  editor.innerHTML='<div class="arena-layout-court"></div><div class="arena-layout-items"></div><div class="arena-layout-tools"><div class="arena-layout-toolbar"><strong>Full screen layout</strong><button type="button" data-layout-action="flip" aria-label="Move editor toolbar">⇅</button><button type="button" data-layout-action="reset">Reset</button><button type="button" data-layout-action="cancel">Cancel</button><button type="button" data-layout-action="save">Save</button></div><div class="arena-layout-sizing"><select data-layout-select aria-label="Select touch control"></select><label>Size <output data-layout-size-value>100%</output><input type="range" data-layout-size aria-label="Selected control size" min="50" max="225" step="1" value="100"></label></div><div class="arena-layout-appearance"><label>Opacity <output data-layout-opacity-value>100%</output><input type="range" data-layout-opacity aria-label="Selected control opacity" min="25" max="100" step="1" value="100"></label><button type="button" data-layout-visibility aria-label="Hide or show selected control">Hide control</button></div><div class="arena-layout-sprint" data-layout-sprint-controls hidden><label>Sprint radius <output data-layout-sprint-value>67 px</output><input type="range" data-layout-sprint-radius aria-label="Sprint activation distance in screen pixels" min="24" max="240" step="1" value="67"></label><label>Direction<select data-layout-sprint-direction aria-label="Sprint activation direction"><option value="any">Any</option><option value="up">Up</option><option value="down">Down</option><option value="left">Left</option><option value="right">Right</option></select></label></div><p class="arena-layout-help" role="status"></p></div>';
+  editor.innerHTML='<div class="arena-layout-court"></div><div class="arena-layout-items"></div><div class="arena-layout-tools"><div class="arena-layout-toolbar"><strong>Full screen layout</strong><button type="button" data-layout-action="flip" aria-label="Move editor toolbar">⇅</button><button type="button" data-layout-action="reset">Reset</button><button type="button" data-layout-action="cancel">Cancel</button><button type="button" data-layout-action="save">Save</button></div><div class="arena-layout-sizing"><select data-layout-select aria-label="Select touch control"></select><label>Size <output data-layout-size-value>100%</output><input type="range" data-layout-size aria-label="Selected control size" min="50" max="225" step="1" value="100"></label></div><div class="arena-layout-appearance"><label>Opacity <output data-layout-opacity-value>100%</output><input type="range" data-layout-opacity aria-label="Selected control opacity" min="25" max="100" step="1" value="100"></label><button type="button" data-layout-visibility aria-label="Hide or show selected control">Hide control</button></div><div class="arena-layout-sprint" data-layout-sprint-controls hidden><label>Sprint radius <output data-layout-sprint-value>67 px</output><input type="range" data-layout-sprint-radius aria-label="Sprint activation distance in screen pixels" min="24" max="240" step="1" value="67"></label><label>Direction<select data-layout-sprint-direction aria-label="Sprint activation direction"><option value="any">Any</option><option value="up">Up</option><option value="down">Down</option><option value="left">Left</option><option value="right">Right</option></select></label></div><div class="arena-layout-footer"><p class="arena-layout-help" role="status"></p><button type="button" data-layout-contact-marker aria-label="Show contact marker" aria-pressed="true">Contact marker: ON</button></div></div>';
   document.body.append(editor);
   editor.querySelector('[data-layout-select]').addEventListener('change',e=>{selectControl(e.target.value);intro()});
   editor.querySelector('[data-layout-size]').addEventListener('input',e=>resizeControl(e.target.value));
+  editor.querySelector('[data-layout-contact-marker]').addEventListener('click',()=>{draftMarkerVisible=!draftMarkerVisible;paintMarkerToggle();hint(draftMarkerVisible?'Contact ring visible when a shot is in play.':'Contact ring hidden. Shot timing and hit rules stay the same.');});
   editor.querySelector('[data-layout-opacity]').addEventListener('input',e=>changeLook({opacity:Number(e.target.value)}));
   editor.querySelector('[data-layout-visibility]').addEventListener('click',()=>changeLook({hidden:!safeLook(draftAppearance[selectedKey],selectedKey).hidden}));
   editor.querySelector('[data-layout-sprint-radius]').addEventListener('input',e=>{draftSprint=safeSprint({...draftSprint,radiusPx:Number(e.target.value)},model);paintSprintEditor();hint('Pull beyond the dashed ring to sprint. MOVE size does not change this distance.');});
@@ -223,7 +234,7 @@
       if(valid(model,k,ra,next,draftAppearance)&&valid(model,other,rb,next,draftAppearance)){draft=next;setRect(drag.b,ra);setRect(preview(other),rb)}}
    }delete drag.b.dataset.active;delete drag.b.dataset.blocked;drag=null;intro()}});
   let toolbarTimer=null,suppressedTap=null;
-  function runToolbar(action){if(editor.hidden)return;toolbarPress=null;if(action==='reset'){draft={};draftAppearance={};draftSprint=defaultSprint(model);placeEditor();intro()}else if(action==='flip'){const t=editor.querySelector('.arena-layout-tools');t.dataset.bottom=String(t.dataset.bottom!=='true')}else if(action==='save'||action==='cancel')close(action)}
+  function runToolbar(action){if(editor.hidden)return;toolbarPress=null;if(action==='reset'){draft={};draftAppearance={};draftSprint=defaultSprint(model);draftMarkerVisible=true;placeEditor();intro()}else if(action==='flip'){const t=editor.querySelector('.arena-layout-tools');t.dataset.bottom=String(t.dataset.bottom!=='true')}else if(action==='save'||action==='cancel')close(action)}
   // Keep the editor above the court until the completed click. Some touch
   // browsers omit click after moving; suppress late compatibility clicks.
   editor.addEventListener('pointerup',e=>{const action=e.target.dataset.layoutAction;if(!action||editor.hidden||toolbarPress!==action)return;clearTimeout(toolbarTimer);const x=e.clientX,y=e.clientY;toolbarTimer=setTimeout(()=>{if(editor.hidden)return;suppressedTap={x,y,until:performance.now()+1200};runToolbar(action)},450)});
@@ -236,7 +247,7 @@
   function settings(){const career=document.querySelector('#arena-career');if(career){const c=[...career.querySelectorAll('.ac-card')].find(e=>e.querySelector('h2')?.textContent==='Controls');if(c)addEntry(c)}addEntry(document.querySelector('#pauseOverlay .panel'))}
   let careerObserver;function observeCareer(){const career=document.querySelector('#arena-career');if(career&&!careerObserver){careerObserver=new MutationObserver(settings);careerObserver.observe(career,{childList:true,subtree:true});settings();return true}return false}
   settings();if(!observeCareer()){const observer=new MutationObserver(()=>{if(observeCareer())observer.disconnect()});observer.observe(document.body,{childList:true})}
-  const remeasure=()=>{clearTimeout(resizeId);resizeId=setTimeout(()=>{if(!editor.hidden){drafts[slot(model)]=draft;sprintDrafts[slot(model)]=safeSprint(draftSprint,model);appearanceDrafts[slot(model)]=draftAppearance;model=measure();if(!model)return;measurements.set(slot(model),model);migrateSprint(model);draftAppearance=safeAppearance(model,appearanceDrafts[slot(model)]||storedAppearance(model));draft=safeLayout(model,drafts[slot(model)]||stored(model),draftAppearance);draftSprint=sprintDrafts[slot(model)]||storedSprint(model);drag=null;placeEditor();intro()}else apply()},80)};
+  const remeasure=()=>{clearTimeout(resizeId);resizeId=setTimeout(()=>{if(!editor.hidden){drafts[slot(model)]=draft;sprintDrafts[slot(model)]=safeSprint(draftSprint,model);appearanceDrafts[slot(model)]=draftAppearance;markerDrafts[slot(model)]=draftMarkerVisible;model=measure();if(!model)return;measurements.set(slot(model),model);migrateSprint(model);draftAppearance=safeAppearance(model,appearanceDrafts[slot(model)]||storedAppearance(model));draft=safeLayout(model,drafts[slot(model)]||stored(model),draftAppearance);draftSprint=sprintDrafts[slot(model)]||storedSprint(model);draftMarkerVisible=markerDrafts[slot(model)]??storedMarker(model);publishMarker();drag=null;placeEditor();intro()}else apply()},80)};
   window.addEventListener('resize',remeasure);window.addEventListener('arena-viewport-resize',remeasure);
   // Reposition only at an actual serve/rally class transition, not each
   // score/timing-frame update. The measurement's temporary class changes
@@ -250,8 +261,8 @@
    new MutationObserver(()=>{if(energy.hidden!==lastHidden){lastHidden=energy.hidden;refresh()}}).observe(energy,{attributes:true,attributeFilter:['hidden']});
    if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(energy.hidden)return;const size=energy.offsetWidth+':'+energy.offsetHeight;if(size!==lastSize){lastSize=size;refresh()}}).observe(energy);
   }
+  window.ArenaTouchLayout={get:()=>JSON.parse(JSON.stringify(saved)),getSprint:()=>{const m={mode:mode(),orientation:orientation()};return storedSprint(measurements.get(slot(m))||m)},getAppearance:()=>JSON.parse(JSON.stringify(storedAppearance({mode:mode(),orientation:orientation()}))),getContactMarkerVisible:contactMarkerVisible,apply};
   apply();window.addEventListener('load',apply,{once:true});
-  window.ArenaTouchLayout={get:()=>JSON.parse(JSON.stringify(saved)),getSprint:()=>{const m={mode:mode(),orientation:orientation()};return storedSprint(measurements.get(slot(m))||m)},getAppearance:()=>JSON.parse(JSON.stringify(storedAppearance({mode:mode(),orientation:orientation()}))),apply};
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
