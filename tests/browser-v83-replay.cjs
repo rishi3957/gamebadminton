@@ -21,9 +21,12 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'text/java
   const before=await page.evaluate(()=>({snapshot:Arena.getSnapshot(),info:ArenaReplay.getInfo(),pointEvents,visual:JSON.stringify(Arena.getReplayVisual())}));
   console.log('CAPTURE',JSON.stringify(before.info));assert.equal(before.pointEvents,1);assert.ok(before.info.frames>30&&before.info.terminal);assert.ok(before.info.maxFrameGapMs<17,'actual fixed-step frame gap');assert.ok(before.info.anchors>=1);
   assert.equal(before.info.visualFrames,lite?0:before.info.frames);
+  // Observe the native dialog opening before the real user click. On
+  // a shared software GPU one framebuffer copy can take several seconds;
+  // pause via the actual restart control before playback begins to race.
+  await page.evaluate(()=>{const d=document.querySelector('.arena-replay'),obs=new MutationObserver(()=>{if(d.open){obs.disconnect();d.querySelector('[data-rp-restart]').click();}});obs.observe(d,{attributes:true,attributeFilter:['open']});});
   await page.locator('[data-last-point-replay]').click();const dlg=page.locator('.arena-replay');await dlg.waitFor({state:'visible'});
-  // Pause immediately to inspect the recorded point irrespective of render speed.
-  await dlg.locator('[data-rp-restart]').click();
+  await page.waitForFunction(()=>ArenaReplay.getInfo().playback&&!ArenaReplay.getInfo().playback.playing);
   assert.equal(await page.evaluate(()=>Arena.getBroadcastLock().kind),'replay');
   assert.match(await dlg.locator('.rp-badge').textContent(),/REPLAY/);
   assert.equal(await page.evaluate(()=>ArenaReplay.getInfo().mode),'REPLAY');
