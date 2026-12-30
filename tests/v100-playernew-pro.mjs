@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from '../three.module.min.js';
 import {buildPlayerNewPro,proJointNames} from '../assets/playernew-pro-rig.js';
-import {proStrokeGuide,proMotionFlow} from '../assets/playernew-pro-motion.js';
+import {proStrokeGuide,proMotionFlow,PLAYERNEW_PRO_READY,proReadyCarriage,proReadyPelvisCorrection} from '../assets/playernew-pro-motion.js';
 import {badmintonStrokeNames,sampleKineticWhipStroke} from '../assets/badminton-kinetics.js';
 import {normalizeProLook,buildProAccessories} from '../assets/playernew-pro-look.js';
 const bytes=fs.readFileSync(new URL('../assets/playernew-source.glb',import.meta.url)),n=bytes.readUInt32LE(12),doc=JSON.parse(bytes.subarray(20,20+n)),bin=bytes.subarray(28+n);
@@ -24,3 +24,15 @@ for(const type of [...badmintonStrokeNames,"forehandLowDrop","backhandLowDrop","
  const f=proMotionFlow(null,a,.016).state,g=proMotionFlow(f,impact,.016,{impact:true});assert.deepEqual(g.pose,impact);
 }
 assert.ok(distinct>=15);console.log('PLAYERNEW PRO RUNTIME RIG + SKIN + MORPHS + LOOK + ALL STROKES PASS',{samples,distinct,joints:used.size});
+
+// The new low guard defines the SAME preparation start and recovery end
+// across the stroke family. Preparation's exact contact key is unchanged.
+const readyGuide=proReadyCarriage([.2,1.3,-.1]);assert.ok(readyGuide.hand[1]<1.1&&readyGuide.tip[0]<0&&readyGuide.tip[2]<-.6);
+const legs=[{hip:{x:-.10,y:.90,z:0},ankle:{x:-.238,y:.13,z:.065},upper:.414,lower:.366},{hip:{x:.10,y:.90,z:0},ankle:{x:.238,y:.13,z:-.065},upper:.414,lower:.366}];
+const correction=proReadyPelvisCorrection(legs);assert.ok(correction<-.07&&correction>-.13);
+for(const type of [...badmintonStrokeNames,'forehandLowDrop','backhandLowDrop','forehandLift','backhandLift','rearBackhand','rearBackhandSmash','rearBackhandDrop']){
+ const ready=proStrokeGuide({type,phase:'prep',t:0,base:PLAYERNEW_PRO_READY}),recovered=proStrokeGuide({type,phase:'post',t:1,base:PLAYERNEW_PRO_READY});
+ for(const k of ['hand','tip','off','elbow']){assert.deepEqual(ready[k],PLAYERNEW_PRO_READY[k],type+' ready '+k);assert.deepEqual(recovered[k],PLAYERNEW_PRO_READY[k],type+' recovery '+k);}
+ assert.deepEqual(proStrokeGuide({type,phase:'prep',t:1,base:PLAYERNEW_PRO_READY}),proStrokeGuide({type,phase:'prep',t:1,base}),type+' exact impact unchanged');
+}
+console.log('PLAYERNEW PRO LOW READY + ALL STROKE ENDPOINTS PASS');

@@ -62,3 +62,27 @@ export function proMotionFlow(state,target,dt,{impact=false,clock=null,rootKey=n
  for(const [k,[rate,limit]] of Object.entries(scalars)){const r=step(state.pose[k]??pose[k],vel[k]||0,pose[k],rate*boost,dt,limit);pose[k]=r[0];vel[k]=r[1];}
  return {state:{pose,velocity:vel,rootKey},pose};
 }
+
+// Receiving carriage: a compact elbow-led guard, not a raised racket
+// screen in front of the face. All offsets below are athlete-local,
+// independently authored for this rig's measured shoulder/arm lengths.
+// The same neutral guide is the beginning and end of the stroke curves.
+export const PLAYERNEW_PRO_READY=Object.freeze({hand:Object.freeze([.38,1.04,-.32]),tip:Object.freeze([-.12,1.08,-.60]),off:Object.freeze([-.28,1.04,-.29]),elbow:Object.freeze([1,.12,-.10]),twist:0,lean:.23});
+export function proReadyCarriage(shoulder){
+ const hand=[shoulder[0]+.17,shoulder[1]-.23,shoulder[2]-.22];
+ return {hand,tip:[hand[0]-.50,hand[1]+.035,hand[2]-.29]};
+}
+// A loaded, approximately 54° knee bend gives this native rig a roughly
+// 9–10cm drop from straight-leg standing. Compute it from BOTH genuine
+// support ankles and articulated segment lengths, so changing shoe
+// positions never changes the foot-lock or stretches the bones.
+export function proReadyPelvisCorrection(legs,{flexDegrees=55}={}){
+ const radians=clamp(flexDegrees,42,62)*Math.PI/180,offsets=[];
+ for(const {hip,ankle,upper,lower} of legs||[]){
+  if(!hip||!ankle||!(upper>0&&lower>0))continue;
+  const planar=Math.hypot(hip.x-ankle.x,hip.z-ankle.z),reach=Math.sqrt(upper*upper+lower*lower+2*upper*lower*Math.cos(radians));
+  if(planar>=reach-.012)continue;
+  offsets.push(ankle.y+Math.sqrt(reach*reach-planar*planar)-hip.y);
+ }
+ return offsets.length?clamp(offsets.reduce((a,b)=>a+b,0)/offsets.length,-.13,.08):0;
+}
