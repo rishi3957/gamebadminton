@@ -6,39 +6,6 @@ const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),cla
 const Y=V(0,1,0),PALM=V(.328765,.922665,.201501).normalize(),LEFT_PALM=V(-.010780,-.919853,.392115).normalize(),LEFT_NORMAL=V(-.12445735,-.38785428,-.91327945).normalize();
 export const GRIP_REST=Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(-.004664,-.941518,.33693),V(.356337,.313252,.880283),V(-.934346,.124166,.334036)));
 const shape=(packed,scale,count)=>{const raw=atob(packed),data=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i);const buf=new DataView(data.buffer),a=new Float32Array(count*3);for(let i=0;i<raw.length;i+=8){const index=buf.getUint16(i,true)*3;for(let j=0;j<3;j++)a[index+j]=buf.getInt16(i+2+2*j,true)*scale;}return new THREE.BufferAttribute(a,3);};
-// Imported meshes use the same bind skeleton, but their baked hands cannot
-// articulate around a handle. Transfer the calibrated wrists and fingers.
-export function mountNativeHands(rig,source,bones){
- let receiver;
- rig.traverse(mesh=>{if(mesh.isSkinnedMesh&&mesh.material.name==='ArenaImportedBody')receiver=mesh;});
- if(!receiver)return;
- const wristPlanes=['Left','Right'].map(side=>{
-  const forearm=bones[side+'LowerArm'],hand=bones[side+'Hand'];
-  const origin=forearm.getWorldPosition(V()),axis=hand.getWorldPosition(V()).sub(origin);
-  return {origin:receiver.worldToLocal(origin),axis:axis.normalize().applyQuaternion(receiver.getWorldQuaternion(Q()).invert())};
- });
- const point=V();
- source.traverse(mesh=>{
-  if(!mesh.isSkinnedMesh||!['ArenaSkin','ArenaSkinPalm'].includes(mesh.material.name))return;
-  const geometry=mesh.geometry.clone(),pos=geometry.attributes.position,index=geometry.index,kept=[];
-  for(let i=0;i<index.count;i+=3){
-   const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2);
-   point.fromBufferAttribute(pos,a).add(V().fromBufferAttribute(pos,b)).add(V().fromBufferAttribute(pos,c)).multiplyScalar(1/3);
-   const {origin,axis}=wristPlanes[point.x<0?1:0];
-   if(Math.abs(point.x)>.235&&point.y>.71&&point.y<1.035&&point.sub(origin).dot(axis)>.102)kept.push(a,b,c);
-  }
-  if(!kept.length)return;
-  geometry.userData={...geometry.userData};
-  geometry.setIndex(kept);
-  const hand=mesh.clone(false);
-  hand.geometry=geometry;
-  hand.frustumCulled=false;
-  hand.bindMode=receiver.bindMode;
-  hand.bind(receiver.skeleton,receiver.bindMatrix);
-  receiver.parent.add(hand);
- });
-}
-
 // Shape the dominant fingers in the same shaft frame used by the racket.
 // Digit roots and the wrist remain skinned to the existing canonical hand.
 function closeFingers(mesh,positionDelta,normalDelta){

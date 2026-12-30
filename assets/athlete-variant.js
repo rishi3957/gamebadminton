@@ -21,32 +21,3 @@ export async function loadFemaleAthlete(sharedMotion,{courtStyle=false}={}){
  template.sportsMotion=sharedMotion;
  return template;
 }
-
-const uploadedModels={
- 'import-boxer':'imported-boxer.glb',
- 'import-female':'imported-female.glb',
- 'import-man-base':'imported-man-base.glb',
- 'import-teen':'imported-teen.glb',
- 'import-woman-base':'imported-woman-base.glb',
- 'import-man':'imported-man.glb',
- 'import-woman':'imported-woman.glb',
-};
-export async function loadImportedAthlete(model,shared){
- const filename=uploadedModels[model];
- if(!filename)throw Error('Unknown imported athlete');
- const template=await new GLTFLoader().loadAsync(new URL('./'+filename+'?v=4',import.meta.url).href);
- const meshes=[];
- template.scene.traverse(o=>{
-  if(o.isSkinnedMesh)meshes.push(o);
-  const {x,y,z}=o.scale;
-  if(![x,y,z].every(Number.isFinite)||!(x>0)||Math.abs(x-y)>1e-5||Math.abs(x-z)>1e-5)throw Error('Imported athlete has non-uniform bind scale');
- });
- if(!meshes.length||meshes.some(mesh=>mesh.skeleton.bones.length!==17||mesh.skeleton.boneInverses.length!==17)){
-  throw Error('Imported athlete requires the 17-joint court skeleton and its inverse binds');
- }
- template.animations=shared.animations;
- template.nativeHands=shared.scene;
- template.sportsMotion=shared.sportsMotion;
- template.racketAsset=shared.racketAsset;
- return template;
-}

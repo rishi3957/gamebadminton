@@ -10,7 +10,7 @@ import {visualPlantCompression,reachablePlantCompression} from '../server/footwo
 import {isTrickShot,solveTrickShotChain,trickChainClearance,trickRacketClearance,trickShaftTorsoClearance} from './trick-shot-chain.js?v=84';
 import {solveVisualContactChain,anatomicalGripChain} from './contact-chain.js?v=84';
 import {racketFaceOrientation,refineContactFaceChain,continuousGripChain} from './racket-face.js?v=84';
-import {mountNativeHands,extendRacketGrip,installNativeHandMorphs,setNativeHandShape,sampleGripProfile,chooseNativeGripRoll,freeHandOrientation} from './hand-biomechanics.js?v=85';
+import {extendRacketGrip,installNativeHandMorphs,setNativeHandShape,sampleGripProfile,chooseNativeGripRoll,freeHandOrientation} from './hand-biomechanics.js?v=85.1';
 import {freeArmSupport} from './off-arm-kinetics.js?v=84';
 import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=84';
 import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=84';
@@ -87,17 +87,14 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07',style=
  const rig=clone(template.scene);group.add(rig);const bones={},tints=[],appearanceTints=[];let recoveryFemale=false;
  rig.traverse(o=>{if(o.isBone)bones[o.name]=o;});
  if(tags.some(n=>!bones[n]))throw Error('Complete athlete rig required');
- if(template.nativeHands)mountNativeHands(rig,template.nativeHands,bones);
  rig.traverse(o=>{
   if(!o.isSkinnedMesh)return;
   if(o.material?.name==='ArenaGrabBody')recoveryFemale=true;
   o.frustumCulled=false;
-  if(!o.material.name.startsWith('ArenaImported')){
-   const kit=recolor(o.material,color,number,style);
-   o.material=kit.mat;
-   tints.push(kit.tint);
-   appearanceTints.push(kit.appearance);
-  }
+  const kit=recolor(o.material,color,number,style);
+  o.material=kit.mat;
+  tints.push(kit.tint);
+  appearanceTints.push(kit.appearance);
   o.castShadow=false;o.receiveShadow=false;
  });
  const handMorph=installNativeHandMorphs(rig);
@@ -114,7 +111,7 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07',style=
  // A genuine skinned outsole differs from the procedural proxy ankle datum.
  // Cache its low vertex indices once. During rare pitched reach actions,
  // test actual posed sole against court floor, never move an x/z lock.
- let soleProbe=null;rig.traverse(o=>{if(!o.isSkinnedMesh||!['ArenaShoes','ArenaImportedShoes'].includes(o.material.name))return;const pos=o.geometry.attributes.position,indices={Left:[],Right:[]};for(let i=0;i<pos.count;i++)if(pos.getY(i)<.030)indices[pos.getX(i)>0?'Left':'Right'].push(i);soleProbe={mesh:o,indices};});
+ let soleProbe=null;rig.traverse(o=>{if(!o.isSkinnedMesh||o.material.name!=='ArenaShoes')return;const pos=o.geometry.attributes.position,indices={Left:[],Right:[]};for(let i=0;i<pos.count;i++)if(pos.getY(i)<.030)indices[pos.getX(i)>0?'Left':'Right'].push(i);soleProbe={mesh:o,indices};});
  // Local root translation is removed from authored locomotion; physics moves the athlete.
  const motions={};
  for(const name of ['idle-subtle','walk','jog','sprint']){const c=template.animations.find(a=>a.name===name);if(c){const tracks={};for(const track of c.tracks){const m=/^(.*)\.quaternion$/.exec(track.name);if(m&&bones[m[1]]&&track.ValueTypeName==='quaternion')tracks[m[1]]=track.createInterpolant();}motions[name]={duration:c.duration,tracks};}}
