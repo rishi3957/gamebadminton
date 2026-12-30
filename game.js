@@ -1480,7 +1480,7 @@ function contextSwipe(intent,actual=false){
  return defensive?{shot:defensive.shot,technique:defensive.stroke,label:'TIRED '+defensive.shot.toUpperCase(),fatigued:true,power:defensive.power}:resolved;
 }
 function hit(shot,power=.58,technique=null,swipeAim=null,swipeIntent=null,smartIntent=null){
- if(onlineMenuOpen||paused||phase==='menu'||phase==='result'||phase==='ending'||phase==='interval'||phase==='recovery'||!network&&['point','nextgame'].includes(phase))return;
+ if(network&&!networkConnected||onlineMenuOpen||paused||phase==='menu'||phase==='result'||phase==='ending'||phase==='interval'||phase==='recovery'||!network&&['point','nextgame'].includes(phase))return;
  const serving=phase==='ready'&&humanServing();
  if(serving&&shot==='backhand')shot='drop';
  if(shot==='backhand'){shot='clear';technique='backhand';strokeAim=-1;}
@@ -2323,7 +2323,7 @@ document.querySelectorAll('[data-shot]').forEach(b=>chargeControl(b,power=>{cons
 // simultaneous pointers can hold the same direction without cancelling one another.
 const movementSources=new Map(),webglCancelledKeys=new Set();
 function setMovementSource(source,direction){
- if(direction&&(onlineMenuOpen||!network&&(webglRecovery||broadcastLock||phase==='recovery')))return;
+ if(direction&&(network&&!networkConnected||onlineMenuOpen||!network&&(webglRecovery||broadcastLock||phase==='recovery')))return;
  if(direction)movementSources.set(source,direction);else movementSources.delete(source);
  moveKeys.clear();for(const held of movementSources.values())moveKeys.add(held);
 }
@@ -2356,7 +2356,7 @@ function updateJoystick(e){let rect=joystick.getBoundingClientRect(),rx=e.client
  if(joySprintLatched){if(raw<radius-releaseBand||axis<.34)stopJoystickSprint(true);return;}
  if(raw>=radius&&axis>=.57){joySprintLatched=true;if(sprint('joystick')){if(network?.role==='guest')joySprintRequested=true;else if(network)joySprintBurstOwned=true;}paintJoystickSprint();}
 }
-function canControl(){return !onlineMenuOpen&&!paused&&['flight','ready'].includes(phase);}
+function canControl(){return (!network||networkConnected)&&!onlineMenuOpen&&!paused&&['flight','ready'].includes(phase);}
 $('energyDrink')?.addEventListener('click',requestRecovery);
 joystick.addEventListener('touchstart',e=>{if(!canControl()||joystickTouch!==null)return;const t=e.changedTouches[0];if(!t)return;consume(e);clearJoystick();joystickTouch=t.identifier;updateJoystick(t);},{passive:false});
 document.addEventListener('touchmove',e=>{if(joystickTouch===null)return;const t=touchBy(e.touches,joystickTouch);if(!t){clearJoystick();return;}consume(e);updateJoystick(t);},{passive:false,capture:true});
@@ -2400,9 +2400,9 @@ function maybeRemoteAutoReach(p,c,from){
 }
 function normalReachActive(){return !network&&mode!=='practice'&&(lungeLeft>0||diveLeft>0);}
 function normalJumpOrReachActive(){return !network&&mode!=='practice'&&(jumpLeft>0||lungeLeft>0||diveLeft>0);}
-function jump(){if(onlineMenuOpen)return;if(network?.role==='guest'){network.sendInput?.({action:'jump'});return;}if(!paused&&['flight','ready'].includes(phase)&&jumpLeft===0&&!normalReachActive()){const cost=network?8:localActionCost('jump');if(exhausted(human)||stamina<cost){message('OUT OF BREATH • recover stamina');return;}if(network)setStamina(stamina-cost);else changeLocalEnergy(human,-cost);jumpLeft=.62;syncTouchLabels();message(window.ArenaSwipeMode?.get()==='swipe'?'JUMP • swipe ↓ Smash for aerial attack':'JUMP • tap smash for an aerial attack');}}
-function lunge(){if(onlineMenuOpen)return;if(network?.role==='guest'){network.sendInput?.({action:'lunge'});return;}if(paused||phase!=='flight'||!flight||flight.from!==1||lungeCooldown>0||autoReachFlight||normalJumpOrReachActive())return;const cost=network?6:localActionCost('lunge');if(exhausted(human)||stamina<cost){message('Recover stamina');return;}if(network)setStamina(stamina-cost);else changeLocalEnergy(human,-cost);lungeLeft=.52;lungeCooldown=1.15;hit('net',.58,'lungeNet');message('LUNGE • reach for the shuttle');}
-function dive(){if(onlineMenuOpen)return;if(network?.role==='guest'){network.sendInput?.({action:'dive'});return;}if(paused||phase!=='flight'||flight.from!==1||diveCooldown>0||exhausted(human)||stamina<(network?12:localActionCost('dive'))||autoReachFlight||normalJumpOrReachActive())return;if(network)setStamina(stamina-12);else changeLocalEnergy(human,-localActionCost('dive'));diveLeft=.72;diveCooldown=2.2;lungeLeft=.62;hit('net',.58,'diveNet');message('DIVE SAVE • recover after landing');}
+function jump(){if(onlineMenuOpen||network&&!networkConnected)return;if(network?.role==='guest'){network.sendInput?.({action:'jump'});return;}if(!paused&&['flight','ready'].includes(phase)&&jumpLeft===0&&!normalReachActive()){const cost=network?8:localActionCost('jump');if(exhausted(human)||stamina<cost){message('OUT OF BREATH • recover stamina');return;}if(network)setStamina(stamina-cost);else changeLocalEnergy(human,-cost);jumpLeft=.62;syncTouchLabels();message(window.ArenaSwipeMode?.get()==='swipe'?'JUMP • swipe ↓ Smash for aerial attack':'JUMP • tap smash for an aerial attack');}}
+function lunge(){if(onlineMenuOpen||network&&!networkConnected)return;if(network?.role==='guest'){network.sendInput?.({action:'lunge'});return;}if(paused||phase!=='flight'||!flight||flight.from!==1||lungeCooldown>0||autoReachFlight||normalJumpOrReachActive())return;const cost=network?6:localActionCost('lunge');if(exhausted(human)||stamina<cost){message('Recover stamina');return;}if(network)setStamina(stamina-cost);else changeLocalEnergy(human,-cost);lungeLeft=.52;lungeCooldown=1.15;hit('net',.58,'lungeNet');message('LUNGE • reach for the shuttle');}
+function dive(){if(onlineMenuOpen||network&&!networkConnected)return;if(network?.role==='guest'){network.sendInput?.({action:'dive'});return;}if(paused||phase!=='flight'||flight.from!==1||diveCooldown>0||exhausted(human)||stamina<(network?12:localActionCost('dive'))||autoReachFlight||normalJumpOrReachActive())return;if(network)setStamina(stamina-12);else changeLocalEnergy(human,-localActionCost('dive'));diveLeft=.72;diveCooldown=2.2;lungeLeft=.62;hit('net',.58,'diveNet');message('DIVE SAVE • recover after landing');}
 function sprint(source='button'){if(!canControl()||joySprintActive)return false;if(network?.role==='guest'){if(source==='joystick'&&stamina<7)return false;network.sendInput?.({action:'sprint'});return true;}if(sprintCooldown>0||exhausted(human)||stamina<(network?7:localActionCost('sprint'))||source==='joystick'&&(lungeLeft>0||diveLeft>0))return false;if(source==='joystick'&&!network)joySprintActive=true;else sprintLeft=.78;sprintCooldown=1.05;if(network)setStamina(stamina-4);else changeLocalEnergy(human,-localActionCost('sprint'));message('SPRINT • move to reach the shuttle');return true;}
 // Split is a short movement boost, not an automatic move. A native tap
 // should show acknowledgement immediately, even before the next fixed tick.
@@ -2548,7 +2548,7 @@ function isRemoteActor(p){return network?.role==='host'&&remoteControls.has(play
 function connectNetwork(o){if(!o||!['host','guest'].includes(o.role))throw Error('Invalid network role');onlineRestarted=false;network={role:o.role,localSlot:clamp(Number(o.localSlot)||0,0,3),memberNames:Object.fromEntries((Array.isArray(o.members)?o.members:[]).filter(m=>Number.isInteger(m.slot)&&m.slot>=0&&m.slot<4&&typeof m.name==='string').map(m=>[m.slot,m.name])),sendInput:payload=>o.sendInput?.({...payload,matchId}),cancelInput:o.cancelInput,sendSnapshot:o.sendSnapshot};paintOnlineOptions();remoteControls.clear();guestReadyReceiverSlot=null;guestLastSeq=-1;lastNetSent=0;networkConnected=true;guestShuttleTarget=guestRotationTarget=null;guestFlightSide=null;for(const p of players){p.visualX=p.x;p.visualZ=p.z;}
  if(o.role==='host')for(const i of o.remoteSlots||[]){const slot=Number(i);if([1,2,3].includes(slot))remoteControls.set(slot,{x:0,z:0,at:-Infinity,shot:null,boostUntil:0,boostCooldown:0,jumpUntil:0,lungeUntil:0,lungeCooldown:0,diveUntil:0,diveCooldown:0,autoReach:false,autoReachFlight:null,autoReachKind:null,manualUntil:0,assist:true,energy:100,hits:0,topSmash:0,seq:-1});}
 }
-function setNetworkConnected(connected){networkConnected=!!connected;paintServiceClock();if(!connected){cancelAutoReach();clearMovement();remoteControls.forEach(c=>{cancelRemoteAutoReach(c);c.x=c.z=0;c.at=-Infinity;c.shot=null});message('Connection interrupted • reconnect to continue');}return networkConnected;}
+function setNetworkConnected(connected){networkConnected=!!connected;paintServiceClock();if(!connected){cancelAutoReach();clearMovement();queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;queuedSmartIntent=null;remoteControls.forEach(c=>{cancelRemoteAutoReach(c);c.x=c.z=0;c.at=-Infinity;c.shot=null});message('Connection interrupted • reconnect to continue');}return networkConnected;}
 function disconnectNetwork(){setOnlineOptions(false);network=null;onlineRestarted=false;paintOnlineOptions();networkConnected=true;remoteControls.clear();guestMarkerColor=null;guestShuttleTarget=guestRotationTarget=null;guestFlightSide=null;clearMovement();}
 function receiveInput(slot,payload){if(network?.role!=='host'||!payload||typeof payload!=='object')return false;const c=remoteControls.get(Number(slot));if(!c||payload.matchId!==undefined&&payload.matchId!==matchId||onlineRestarted&&payload.matchId!==matchId)return false;
  if(Number.isFinite(payload.seq)){if(payload.seq<=c.seq)return false;c.seq=payload.seq;}

@@ -37,3 +37,13 @@
 @media(max-width:500px){.cup-shell{padding:12px}.cup-roster{grid-template-columns:repeat(2,minmax(0,1fr))}.cup-bracket{gap:4px}.cup-match{padding:4px}.cup-match div{font-size:10px;padding:4px}.cup-match small{font-size:9px}.cup-round h3{font-size:9px}.cup-meta{margin-left:0}}
 .cup-shell button:disabled{opacity:.38;cursor:not-allowed;pointer-events:none}
 .cup-shell .cup-copy{font-size:11px;padding:7px 9px}
+
+/* Live connection status is non-modal. A terminal room closure preserves the
+   last competitive score until the player explicitly leaves the court. */
+#onlineConnectionNotice{position:absolute;z-index:8;left:50%;top:22%;transform:translateX(-50%);max-width:min(78%,340px);width:max-content;padding:8px 12px;border:1px solid #e5c588;background:#17252dec;color:#ffe4ac;border-radius:10px;box-shadow:0 4px 20px #0007;text-align:center;font-size:12px;font-weight:700;line-height:1.35;pointer-events:none}
+#onlineConnectionNotice[hidden],#onlineConnectionNotice [hidden]{display:none!important}
+#onlineConnectionNotice div{display:flex;justify-content:center;gap:6px;margin-top:5px}
+#onlineConnectionNotice div:has(button:not([hidden])){margin-top:7px}
+#onlineConnectionNotice button{border:1px solid #b9d1c1;color:#eaf9ef;background:#1f3c36;border-radius:7px;min-height:36px;padding:6px 10px;font-size:10px;font-weight:850;pointer-events:auto;touch-action:manipulation}
+#onlineConnectionNotice[data-state=closed]{border-color:#e69487;color:#ffd0c9;background:#382626f0}
+@media(max-height:430px) and (orientation:landscape){#onlineConnectionNotice{top:29%;font-size:10px;padding:5px 9px}#onlineConnectionNotice button{min-height:30px;padding:4px 8px}}
