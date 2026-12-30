@@ -63,3 +63,5 @@ Signed actor-local non-racket side torso/hip rotation for all nine native backha
 Native ordinary overhead power swing uses staged visual easing, 40 ms staggered proximal/distal guide release, contact locked to the physical impact at visual .52, and a bounded actual-racket-head acceleration ribbon. See [V81 QA](V81-OVERHEAD-WHIP-QA.md). V80 direction and V79 physics remain intact.
 
 - **V82:** Unified five-joint visual kinetic whip, deceptive overhead drops, low net/lift planted lunge, trajectory-targeted racket face and shot-weighted real-tip ribbon. See [V82 QA](V82-UNIFIED-KINETIC-WHIP-QA.md).
+
+- **V83:** 60 Hz broadcast instant replay, 5.65-second native match walk-out, and 3.5-second hydration/towel recovery. See [V83 QA](V83-BROADCAST-QA.md).
