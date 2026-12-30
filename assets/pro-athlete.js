@@ -7,6 +7,7 @@ import {createBadmintonRacket} from './procedural-racket.js?v=86';
 import {makeArenaMaterial} from './athlete-materials.js?v=88';
 import {refineOrganicGeometry,sampleLivingMotion} from './athlete-organic.mjs?v=86';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
+import {loadCachedModel} from './model-cache.mjs';
 import {clone} from './vendor/SkeletonUtils.js';
 import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=86';
 import {isTrickShot,solveTrickShotChain,trickChainClearance,trickRacketClearance,trickShaftTorsoClearance} from './trick-shot-chain.js?v=86';
@@ -31,7 +32,7 @@ const service={hand:[.25,.76,.055],tip:[.16,1.08,-.42],off:[-.10,1.25,-.29],twis
 const supportedStrokes=new Set(badmintonStrokeNames);
 export async function loadProAthlete(){
  const read=async path=>{const r=await fetch(new URL(path,import.meta.url));if(!r.ok)throw Error('Sports motion unavailable');return r.json();};
- const [template,footwork,overhead,racketAsset]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb?v=86',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null),new GLTFLoader().loadAsync(new URL('./grab3d-racket/racket.glb?v=86',import.meta.url).href).catch(()=>null)]);template.racketAsset=racketAsset?.scene??null;template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
+ const [template,footwork,overhead,racketAsset]=await Promise.all([loadCachedModel(new GLTFLoader(),new URL('./court-athlete.glb',import.meta.url)),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null),loadCachedModel(new GLTFLoader(),new URL('./grab3d-racket/racket.glb',import.meta.url)).catch(()=>null)]);template.racketAsset=racketAsset?.scene??null;template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
 }
 function rootless(clip,hips){const q=clip.clone();for(const track of q.tracks){if(track.name==='Hips.position'){for(let i=0;i<track.values.length;i+=3){track.values[i]=hips.x;track.values[i+2]=hips.z;}}}return q;}
 // v2 athlete uses actual independently skinned kit, skin and hair materials.

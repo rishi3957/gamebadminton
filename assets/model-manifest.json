@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "files": {
+    "court-athlete-female-original.glb": {
+      "sha256": "676fd4e4140f3abb3c9a79916a567c1c912d23f4bedb505057211aced7182742",
+      "bytes": 6629132
+    },
+    "court-athlete-female.glb": {
+      "sha256": "4ac6a2a08a10eb9bc722c1eb1136571188404f89c6b880eab4eb75be2b2cb12a",
+      "bytes": 4283748
+    },
+    "court-athlete.glb": {
+      "sha256": "a3f7b8e7915c86beaeb1922b81e18ade4586f94d81c89c42b162caf45b1e961a",
+      "bytes": 6081024
+    },
+    "court-umpire.glb": {
+      "sha256": "1646bfa71af0272ef6e8a1177a1da299024841aa607901b5aa8913db62896e68",
+      "bytes": 586288
+    },
+    "grab3d-racket/racket.glb": {
+      "sha256": "d2c6499bb16d55cf04705caf0756242392d7a40c1ec718a5f3df0caf2cdc26cd",
+      "bytes": 702916
+    },
+    "pro-athlete.glb": {
+      "sha256": "2a75035e39ba219a8d782c82dda75236950584d376a033e493db4f1a5bddeb0e",
+      "bytes": 1809220
+    }
+  }
+}

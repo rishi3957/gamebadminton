@@ -3,10 +3,11 @@
  * Visual-only gaze and small acknowledgement nod, never reads/changes scores. */
 import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
+import {loadCachedModel} from './model-cache.mjs';
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export async function loadCourtOfficial(official,{scene,camera,getState,version='54'}){
- const {scene:asset}=await new GLTFLoader().loadAsync(new URL('./court-umpire.glb?v='+version,import.meta.url).href);
+ const {scene:asset}=await loadCachedModel(new GLTFLoader(),new URL('./court-umpire.glb',import.meta.url));
  const pivot=asset.getObjectByName('OfficialHeadPivot');
  if(!pivot)throw Error('Official head pivot missing');
  let meshes=0,triangles=0;
