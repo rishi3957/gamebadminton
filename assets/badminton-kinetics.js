@@ -9,7 +9,7 @@ const DEFAULT={hand:[.30,1.12,-.39],tip:[.43,1.69,-.58],off:[-.40,1.10,-.22],twi
 const FIELDS=['hand','tip','off','hip','elbow'];
 const SCALARS=['twist','lean','roll','hipLead','tilt'];
 const make=(hand,tip,off,twist,lean,roll=0,hip=[0,0,0],hipLead=0,tilt=0,elbow=[.65,.10,-.14])=>({hand,tip,off,twist,lean,roll,hip,hipLead,tilt,elbow});
-const copy=p=>make(...FIELDS.slice(0,3).map(k=>[...(p?.[k]??DEFAULT[k])]),p?.twist??0,p?.lean??.23,p?.roll??0,[...(p?.hip??[0,0,0])],p?.hipLead??0,p?.tilt??0,[...(p?.elbow??[.65,.10,-.14])]);
+const copy=p=>Object.assign(make(...FIELDS.slice(0,3).map(k=>[...(p?.[k]??DEFAULT[k])]),p?.twist??0,p?.lean??.23,p?.roll??0,[...(p?.hip??[0,0,0])],p?.hipLead??0,p?.tilt??0,[...(p?.elbow??[.65,.10,-.14])]),Number.isFinite(p?.hipTwist)?{hipTwist:p.hipTwist}:{});
 // Key poses: loaded, arm-leading/racket-lagging, impact seed, accelerated
 // follow-through, checked finish. Preparation is shared for overhead clear
 // and drop until the late release so the drop is not prematurely telegraphed.
@@ -190,15 +190,15 @@ export function strokeTorsoYaw(type,pose,weight=1,jumpTwist=0){
  const rear=typeof type==='string'&&type.startsWith('rearBackhand');
  const shares=rear?[.40,.24,.36]:[.18,.26,.56];
  if(isBackhandVisualStroke(type)){
-  const magnitude=Math.abs(pose.twist??0)*weight;
+  const magnitude=Math.abs(pose.twist??0)*weight,hipMagnitude=Math.abs(pose.hipTwist??pose.twist??0)*weight;
   // A positive hip lead starts the crossover before shoulders follow.
   // Limit the lead to the current coil so all three links unwind to zero
   // instead of opening onto the racket side in the last recovery frames.
   const lead=clamp(Math.abs(pose.hipLead??0),0,magnitude*.38);
-  return {hip:magnitude*shares[0]+lead,spine:Math.max(0,magnitude*shares[1]-lead*.30),chest:Math.max(0,magnitude*shares[2]-lead*.70)};
+  return {hip:hipMagnitude*shares[0]+lead,spine:Math.max(0,magnitude*shares[1]-lead*.30),chest:Math.max(0,magnitude*shares[2]-lead*.70)};
  }
  const t=-((pose.twist??0)+jumpTwist)*weight,lead=pose.hipLead??0;
- return {hip:t*shares[0]-lead,spine:t*shares[1]+lead*.30,chest:t*shares[2]+lead*.70};
+ return {hip:-((pose.hipTwist??pose.twist??0)+jumpTwist)*weight*shares[0]-lead,spine:t*shares[1]+lead*.30,chest:t*shares[2]+lead*.70};
 }
 export const visualStrokeVariants=Object.freeze(Object.keys(variants));
 export const badmintonStrokeNames=Object.freeze(Object.keys(profiles));
@@ -209,8 +209,9 @@ export function visualStrokeType(type,height,depth,localX=null){
  // The public forehand control sends a clear trajectory. At true high
  // mid/rear-court contact that same input needs an overhead clear action,
  // not a waist/chest-height side release. Keep all physical shot labels.
- if(type==='forehand'&&height>=1.85&&Math.abs(depth)>2.75)return 'clear';
+ if(type==='forehand'&&height>=1.85&&(Math.abs(depth)>2.75||Number.isFinite(localX)&&localX>=-.20))return 'clear';
  if(type==='backhandSmash'&&Number.isFinite(localX)&&height>=1.65&&localX<-.20)return 'rearBackhandSmash';
+ if(['backhand','backhandDrop'].includes(type)&&Number.isFinite(localX)&&height>=1.75&&localX<-.20)return 'rear'+type[0].toUpperCase()+type.slice(1);
  if(height>=1.70&&Math.abs(depth)>3.55&&['backhand','backhandSmash','backhandDrop'].includes(type))return 'rear'+type[0].toUpperCase()+type.slice(1);
  return type;
 }
@@ -238,7 +239,7 @@ export function overheadPreparationRise(remaining){
 }
 export function strokePreparationWindow(type){return (profiles[type]??variants[type]??profiles.clear).window;}
 export function strokeBasePose(p){return copy(p);}
-export function blendStrokePose(a,b,t){a=copy(a);b=copy(b);t=clamp(Number.isFinite(t)?t:0,0,1);if(t===0)return a;if(t===1)return b;const da=racketDir(a),db=racketDir(b),dir=slerpDir(da,db,t),l=length(da)+(length(db)-length(da))*t;for(const k of FIELDS){if(k!=="tip")a[k]=a[k].map((n,i)=>n+(b[k][i]-n)*t);}a.tip=a.hand.map((n,i)=>n+dir[i]*l);for(const k of SCALARS)a[k]+=(b[k]-a[k])*t;return a;}
+export function blendStrokePose(a,b,t){a=copy(a);b=copy(b);t=clamp(Number.isFinite(t)?t:0,0,1);if(t===0)return a;if(t===1)return b;const da=racketDir(a),db=racketDir(b),dir=slerpDir(da,db,t),l=length(da)+(length(db)-length(da))*t;for(const k of FIELDS){if(k!=="tip")a[k]=a[k].map((n,i)=>n+(b[k][i]-n)*t);}a.tip=a.hand.map((n,i)=>n+dir[i]*l);const hipA=a.hipTwist??a.twist,hipB=b.hipTwist??b.twist;if(Number.isFinite(a.hipTwist)||Number.isFinite(b.hipTwist))a.hipTwist=hipA+(hipB-hipA)*t;for(const k of SCALARS)a[k]+=(b[k]-a[k])*t;return a;}
 // Shape-preserving cubic interpolation. A local turning point zeroes its
 // derivative; a directional run retains velocity across intermediate keys.
 // This avoids a series of eased stops (and overshoot beyond authored bounds).
@@ -291,6 +292,25 @@ export function strokeReleaseKeys(type){return [...(RELEASE_KEYS[type]??RELEASE_
 // origin. Reach/body constraints remain authoritative in the renderer.
 function anchoredRelease(p,authoredImpact,actualImpact,gain){const o=copy(p);for(let k=0;k<3;k++){const limit=k===1?.12:.16,delta=clamp((actualImpact.hand[k]-authoredImpact.hand[k])*gain,-limit,limit);o.hand[k]+=delta;o.tip[k]+=delta;}return o;}
 
+function releasePoses(type,s,neutral,hit,impact){
+  let carry=impact?anchoredRelease(s.carry,s.impact,hit,.28):s.carry;
+  // Genuine special returns keep the racket in the real rear/leg corridor
+  // during the release. Move the actual stringbed up, rather than immediately
+  // lerping to an unrelated authored wrist position. The collision solver
+  // still decides whether each visual frame is anatomically possible.
+  const actualTrick=impact&&hit.tip[2]>.16&&hit.hand[1]<1.35&&['behindBack','tweener'].includes(type);
+  if(actualTrick){
+   carry=copy(hit);const rear=type==='behindBack',dh=rear?[.025,.055,.025]:[0,.014,-.013],dt=rear?[-.025,.21,.025]:[0,.115,.035];
+   carry.hand=hit.hand.map((n,i)=>n+dh[i]);
+   const shaft=unit(hit.tip.map((n,i)=>n+dt[i]-carry.hand[i])),len=length(racketDir(hit));carry.tip=carry.hand.map((n,i)=>n+shaft[i]*len);
+   carry.twist=rear?hit.twist+.10:hit.twist;carry.lean=hit.lean;carry.roll=hit.roll+.23;
+   carry.off=rear?[-.47,1.22,-.24]:[-.51,1.18,-.25];
+  }
+  const finish=impact?anchoredRelease(s.finish,s.impact,hit,.08):s.finish;
+  const recovery=blendStrokePose(finish,neutral,.72);
+ return [carry,finish,recovery];
+}
+
 // phase='prep': motion from ready to plausible impact seed. The actual
 // shuttle contact may be anywhere within the legal reach; contact solver wins.
 // phase='post': starts at exact captured impact (when supplied) and recovers
@@ -310,95 +330,108 @@ export function sampleBadmintonStroke({type='clear',phase='prep',t=0,base=DEFAUL
   // Carry is partially anchored to the live IK result, so the deliberate
   // upward/checked/downward follow-through survives varying contact height.
   // Preserve authored recovery as the athlete comes back to ready.
-  let carry=impact?anchoredRelease(s.carry,s.impact,hit,.28):s.carry;
-  // Genuine special returns keep the racket in the real rear/leg corridor
-  // during the release. Move the actual stringbed up, rather than immediately
-  // lerping to an unrelated authored wrist position. The collision solver
-  // still decides whether each visual frame is anatomically possible.
-  const actualTrick=impact&&hit.tip[2]>.16&&hit.hand[1]<1.35&&['behindBack','tweener'].includes(type);
-  if(actualTrick){
-   carry=copy(hit);const rear=type==='behindBack',dh=rear?[.025,.055,.025]:[0,.014,-.013],dt=rear?[-.025,.21,.025]:[0,.115,.035];
-   carry.hand=hit.hand.map((n,i)=>n+dh[i]);
-   const shaft=unit(hit.tip.map((n,i)=>n+dt[i]-carry.hand[i])),len=length(racketDir(hit));carry.tip=carry.hand.map((n,i)=>n+shaft[i]*len);
-   carry.twist=rear?hit.twist+.10:hit.twist;carry.lean=hit.lean;carry.roll=hit.roll+.23;
-   carry.off=rear?[-.47,1.22,-.24]:[-.51,1.18,-.25];
-  }
-  const finish=impact?anchoredRelease(s.finish,s.impact,hit,.08):s.finish;
-  const recovery=blendStrokePose(finish,neutral,.72);
+  const [carry,finish,recovery]=releasePoses(type,s,neutral,hit,impact);
   return interpolate(keys,[hit,carry,finish,recovery,neutral],t,{phase:'post',full:!compact.has(type)});
  }
  return neutral;
 }
 
-// V81 visual-only power swing. The engine uses separate incoming and
-// outgoing clocks; their join is the exact physical impact, not a delayed
-// hit animation. The full displayed timeline maps that join to .52.
+// V82: every authored shot and visual variant shares one physical-time
+// five-link kinetic clock. No clock is allowed to move actual shuttle contact.
+// The preparation and release clocks join at normalized t=.52.
 export const isOverheadWhipStroke=type=>[
  'clear','drop','smash','jumpSmash','backhandSmash','backhandDrop',
  'rearBackhand','rearBackhandSmash','rearBackhandDrop'
 ].includes(type);
+export const isKineticWhipStroke=type=>Object.hasOwn(profiles,type)||Object.hasOwn(variants,type);
 const easeOutQuad=x=>1-(1-x)**2,easeInCubic=x=>x*x*x,easeOutCubic=x=>1-(1-x)**3;
-export function overheadWhipClock(type,phase,t,duration=strokePreparationWindow(type)){
+const easeInExpo=x=>x<=0?0:x>=1?1:(2**(7*x)-1)/127;
+const smoothstep=x=>x*x*(3-2*x);
+const DECEPTION={drop:'smash',backhandDrop:'backhandSmash',rearBackhandDrop:'rearBackhandSmash',fakeSmashDrop:'smash'};
+const softStroke=type=>/drop|net|shortServe|reverseSlice/i.test(type);
+export function kineticWhipClock(type,phase,t,duration=strokePreparationWindow(type)){
  const u=clamp(Number.isFinite(t)?t:0,0,1),prep=phase==='prep';
  const progress=prep?.52*u:phase==='post'?.52+.48*u:u;
- const seconds=Math.max(.30,Number.isFinite(duration)?duration:strokePreparationWindow(type));
+ const seconds=Math.max(.20,Number.isFinite(duration)?duration:strokePreparationWindow(type));
  const prepDuration=phase==='dry'?.52*seconds:phase==='prep'?seconds:strokePreparationWindow(type),delay=.04;
- // Leading joints release a real 40ms apart, ending with the wrist at
- // physical contact. Shoulder pole, forearm extension and shaft/roll are
- // separately sampled; no rigid simultaneous skeletal interpolation.
- const peaks={
-  trunk:Math.max(0,prepDuration-3*delay),
-  shoulder:Math.max(0,prepDuration-2*delay),
-  elbow:Math.max(0,prepDuration-delay),
-  wrist:prepDuration
- };
+ // Even compact drives have at least .20 seconds of prep. Each successive
+ // joint peaks 40 ms later; the wrist always peaks at the physical contact.
+ const peaks={hips:Math.max(0,prepDuration-4*delay),trunk:Math.max(0,prepDuration-3*delay),shoulder:Math.max(0,prepDuration-2*delay),elbow:Math.max(0,prepDuration-delay),wrist:prepDuration};
  const map=(peak,joint)=>{
-  const p=peak/prepDuration*.52,start=Math.max(.12,.35-(.52-p)*.76);
+  const p=peak/prepDuration*.52,start=Math.max(.055,.35-(.52-p)*.76);
+  // Preserve a true load key for the trunk and hips. The distal links
+  // cock with a late racket-head lag, then accelerate exponentially.
   if(progress<=start){
    const w=clamp(progress/start,0,1);
-   // A proximal load is held visibly while the smaller links cock.
-   // Avoid skipping the actual turned load on a late, short preview.
-   if(joint==='trunk'){
+   if(joint==='trunk'||joint==='hips'){
     const key=/backhand/i.test(type)?.51:.40;
     if(w<=.70)return key*easeOutQuad(w/.70);
     return key+(.79-key)*easeInCubic((w-.70)/.30);
    }
    return .79*easeOutQuad(w);
   }
-  return .79+.21*easeInCubic(clamp((progress-start)/Math.max(.025,p-start),0,1));
+  const v=clamp((progress-start)/Math.max(.018,p-start),0,1);
+  return .79+.21*(.55*easeInExpo(v)+.45*easeInCubic(v));
  };
  const postMap=(offset=0)=>{
   const x=clamp((progress-.52)/.48,0,1),z=clamp(x+offset*Math.sin(Math.PI*x)**2,0,1),k=.0625;
   if(z<=k)return .072*(.78*z/k+.22*(z/k)**3);
-  const u=(z-k)/(1-k);return .072+.928*(.72*u+.28*easeOutCubic(u));
+  const v=(z-k)/(1-k);return .072+.928*(.72*v+.28*easeOutCubic(v));
  };
  const before=phase!=='post'&&progress<=.52;
  const joints=before?Object.fromEntries(Object.entries(peaks).map(([k,p])=>[k,map(p,k)])):
- {trunk:postMap(.065),shoulder:postMap(.035),elbow:postMap(.012),wrist:postMap(-.018)};
- // At contact every channel arrives at the exact authored/captured impact.
- if(progress===.52){if(prep||phase==='dry')for(const k in joints)joints[k]=1;}
- return {progress,phase:progress<.35?'windup':progress<.55?'whip':'follow-through',joints,peaks,delaySeconds:delay};
+ {hips:postMap(.09),trunk:postMap(.065),shoulder:postMap(.035),elbow:postMap(.012),wrist:postMap(-.018)};
+ // Deceptive overheads preserve the power clock to .42, then ease into
+ // a slower, checked wrist at impact. A smooth ramp avoids a visible tell.
+ if(before&&DECEPTION[type]&&progress>.42&&progress<.52){
+  const v=clamp((progress-.42)/.10,0,1),start=.35,p=.52,at42=(.42-start)/(p-start),from=.79+.21*(.55*easeInExpo(at42)+.45*easeInCubic(at42));
+  const checked=from+(1-from)*easeOutQuad(v);
+  joints.wrist+=(checked-joints.wrist)*smoothstep(v);
+ }
+ if(progress===.52&&(prep||phase==='dry'))for(const k in joints)joints[k]=1;
+ return {progress,phase:progress<.35?'windup':progress<.55?'whip':'follow-through',joints,peaks,delaySeconds:delay,type,soft:softStroke(type)};
 }
-export function sampleOverheadWhipStroke({type='smash',phase='prep',t=0,base=DEFAULT,impact=null,duration}={}){
- if(!isOverheadWhipStroke(type))return sampleBadmintonStroke({type,phase,t,base,impact});
- t=clamp(t,0,1);
- if(phase==='dry')return sampleOverheadWhipStroke({type,phase:t<.52?'prep':'post',t:t<.52?t/.52:(t-.52)/.48,base,impact,duration:(t<.52?.52:.48)*(duration??(strokePreparationWindow(type)+.40))});
+export const overheadWhipClock=kineticWhipClock;
+function prepPose(type,neutral,t,times){
+ const s=profiles[type]??variants[type]??profiles.clear,overhead=isForehandOverhead(type),keys=overhead?[0,.40,.57,.79,1]:[0,.51,.79,1];
+ const poses=overhead?[neutral,s.load,ohScratch,s.lag,s.impact]:[neutral,s.load,s.lag,s.impact];
+ const p=interpolate(keys,poses,t,{times});
+ p.hipTwist=cubic(keys,poses.map(p=>p.twist),times.hip);
+ return p;
+}
+export function sampleKineticWhipStroke({type='smash',phase='prep',t=0,base=DEFAULT,impact=null,duration}={}){
+ if(!isKineticWhipStroke(type))return copy(base);
+ t=clamp(Number.isFinite(t)?t:0,0,1);
+ if(phase==='dry')return sampleKineticWhipStroke({type,phase:t<.52?'prep':'post',t:t<.52?t/.52:(t-.52)/.48,base,impact,duration:(t<.52?.52:.48)*(duration??(strokePreparationWindow(type)+.40))});
  const s=profiles[type]??variants[type],neutral=copy(base),hit=impact?copy(impact):copy(s.impact);
  if(phase==='prep'&&t===0||phase==='post'&&t===1)return neutral;
  if(phase==='prep'&&t===1)return copy(s.impact);
  if(phase==='post'&&t===0)return hit;
- const {joints}=overheadWhipClock(type,phase,t,duration);
- const times={hip:joints.trunk,trunk:joints.trunk,elbow:joints.shoulder,hand:joints.elbow,shaft:joints.wrist};
+ const {joints,progress}=kineticWhipClock(type,phase,t,duration);
+ const times={hip:joints.hips,trunk:joints.trunk,elbow:joints.shoulder,hand:joints.elbow,shaft:joints.wrist};
  if(phase==='prep'){
-  const overhead=isForehandOverhead(type),keys=overhead?[0,.40,.57,.79,1]:[0,.51,.79,1];
-  return interpolate(keys,overhead?[neutral,s.load,ohScratch,s.lag,s.impact]:[neutral,s.load,s.lag,s.impact],t,{times});
+  const power=DECEPTION[type];
+  if(power){
+   // Use the exact smash poses and timing through .42, including rear
+   // backhand's more tightly cocked elbow. Late blending only changes
+   // the visual guide, not the actual shot or its physical reach.
+   const c=kineticWhipClock(power,phase,t,duration).joints;
+   const source=prepPose(power,neutral,t,{hip:c.hips,trunk:c.trunk,elbow:c.shoulder,hand:c.elbow,shaft:c.wrist});
+   if(progress<=.42)return source;
+   return blendStrokePose(source,prepPose(type,neutral,t,times),smoothstep(clamp((progress-.42)/.10,0,1)));
+  }
+  return prepPose(type,neutral,t,times);
  }
  if(phase==='post'){
-  const carry=impact?anchoredRelease(s.carry,s.impact,hit,.28):s.carry,finish=impact?anchoredRelease(s.finish,s.impact,hit,.08):s.finish,recovery=blendStrokePose(finish,neutral,.72);
-  return interpolate(strokeReleaseKeys(type),[hit,carry,finish,recovery,neutral],t,{times});
+  const [carry,finish,recovery]=releasePoses(type,s,neutral,hit,impact),keys=strokeReleaseKeys(type),poses=[hit,carry,finish,recovery,neutral];
+  const p=interpolate(keys,poses,t,{times});
+  p.hipTwist=cubic(keys,poses.map(p=>p.hipTwist??p.twist),times.hip);
+  return p;
  }
  return neutral;
 }
+// Compatibility for existing callers; now all shot types use the system.
+export const sampleOverheadWhipStroke=sampleKineticWhipStroke;
 
 // Only the forehand overhead family can use NTHU's markerless overhead
 // estimates; the researchers did not label smash/clear/drop individually.

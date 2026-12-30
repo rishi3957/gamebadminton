@@ -3,10 +3,16 @@
 import * as THREE from '../three.module.min.js';
 export const RIBBON_MAX_SAMPLES=11,RIBBON_LIFETIME=.11,RIBBON_TIP_Y=.81;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-export function ribbonEnvelope(progress){
+export function ribbonStyle(type){
+ if(/fakeSmashDrop|drop|net|shortServe|reverseSlice/i.test(type??''))return {brightness:.48,width:.62};
+ if(/smash/i.test(type??''))return {brightness:1,width:1.15};
+ if(/drive|behindBack|tweener|flickServe/i.test(type??''))return {brightness:.76,width:.82};
+ return {brightness:1,width:.93};
+}
+export function ribbonEnvelope(progress,type){
  if(!Number.isFinite(progress)||progress<=.35||progress>=.60)return 0;
  const inGain=clamp((progress-.35)/.045,0,1),outGain=clamp((.60-progress)/.06,0,1);
- return .36*inGain*inGain*(3-2*inGain)*outGain*outGain*(3-2*outGain);
+ return .36*ribbonStyle(type).brightness*inGain*inGain*(3-2*inGain)*outGain*outGain*(3-2*outGain);
 }
 export function appendRibbonSample(state,{progress,dt,tip,edge,active=true}){
  if(!active||!Number.isFinite(progress)||progress<.35||progress>.60||!tip?.every(Number.isFinite)||!edge?.every(Number.isFinite))return {samples:[],clock:0,progress:null};
@@ -34,14 +40,14 @@ export function createRacketRibbon(scene){
  return {mesh,geometry,pos,colors,state:null,head:new THREE.Vector3(),edge:new THREE.Vector3(),motion:new THREE.Vector3(),view:new THREE.Vector3()};
 }
 export function clearRacketRibbon(ribbon){if(!ribbon)return;ribbon.state=null;ribbon.mesh.visible=false;ribbon.geometry.setDrawRange(0,0);}
-export function updateRacketRibbon(ribbon,racket,progress,dt,active,camera=null){
+export function updateRacketRibbon(ribbon,racket,progress,dt,active,camera=null,type=null){
  if(!ribbon)return;
- const gain=ribbonEnvelope(progress);
+ const style=ribbonStyle(type),gain=ribbonEnvelope(progress,type);
  if(!racket||!active||progress<.35||progress>.60){clearRacketRibbon(ribbon);return;}
  // Top outer frame, slightly beyond the string centre (.63 local Y).
  racket.updateWorldMatrix(true,false);
  racket.localToWorld(ribbon.head.set(0,RIBBON_TIP_Y,0));
- racket.localToWorld(ribbon.edge.set(.105,RIBBON_TIP_Y,0));ribbon.edge.sub(ribbon.head);
+ racket.localToWorld(ribbon.edge.set(.105*style.width,RIBBON_TIP_Y,0));ribbon.edge.sub(ribbon.head);
  // Camera-facing sweep width makes the thin ribbon readable from either
  // court end instead of vanishing edge-on with the flipping stringbed.
  const prev=ribbon.state?.samples?.at(-1);
@@ -49,7 +55,7 @@ export function updateRacketRibbon(ribbon,racket,progress,dt,active,camera=null)
   ribbon.motion.copy(ribbon.head).sub(ribbon.view.fromArray(prev.tip));
   ribbon.view.copy(camera.position).sub(ribbon.head);
   if(ribbon.motion.lengthSq()>.000064&&ribbon.view.lengthSq()>.0001){
-   ribbon.motion.cross(ribbon.view).normalize().multiplyScalar(.11);
+   ribbon.motion.cross(ribbon.view).normalize().multiplyScalar(.11*style.width);
    if(ribbon.motion.dot(ribbon.view.fromArray(prev.edge))<0)ribbon.motion.negate();
    ribbon.edge.copy(ribbon.motion);
   }
