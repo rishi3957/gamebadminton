@@ -136,8 +136,9 @@ export function installSwipeShotMode(actions){
  }
  function queueDock(){if(dockFrame===null)dockFrame=requestAnimationFrame(placeDock);}
  if(powerDock){
+  window.ArenaPowerDockLayout=placeDock;
   if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(queueDock);ro.observe(stage);ro.observe(powerDock);for(const el of doc.querySelectorAll(dockObstacles))ro.observe(el);}
-  if(typeof MutationObserver==='function'){const mo=new MutationObserver(queueDock);for(const el of doc.querySelectorAll(dockObstacles))mo.observe(el,{attributes:true,attributeFilter:el.matches('.mobile-controls button,#joystick,#assist,#energyDrinkPanel')?['hidden','style']:['hidden']});}
+  if(typeof MutationObserver==='function'){const mo=new MutationObserver(queueDock);for(const el of doc.querySelectorAll(dockObstacles))mo.observe(el,{attributes:true,attributeFilter:el.matches('.mobile-controls button,#joystick,#assist,#energyDrinkPanel')?['hidden','style','data-layout-hidden']:['hidden']});}
   window.addEventListener('resize',queueDock);window.addEventListener('arena-viewport-resize',queueDock);doc.addEventListener('arena:shot-input',queueDock);queueDock();
  }
  function positionFeedback(x,y){

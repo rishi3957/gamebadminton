@@ -115,6 +115,15 @@
  // distinct Swipe orientation map. Legacy offsets remain readable.
  const stored=m=>m.mode==='swipe'?(saved.swipe?.[m.orientation]||{}):(saved[m.orientation]||{});
  function storeSlot(m,layout){const prior=stored(m),merged=Array.isArray(prior.sprint)?{...layout,sprint:prior.sprint.slice()}:layout;if(m.mode==='swipe')saved={...saved,swipe:{...saved.swipe,[m.orientation]:merged}};else saved={...saved,[m.orientation]:merged}}
+ // Keep the actual Auto Footwork element (and its input listener) in the
+ // right dock by default. A saved position returns it to the original
+ // control parent so legacy offsets and explicit absolute positions work.
+ function dockAssist(custom=false){
+  const el=document.querySelector('#assist'),home=document.querySelector('.control-head'),dock=document.querySelector('#powerDock');
+  const target=custom?home:dock;if(!el||!target)return;
+  if(el.parentElement!==target)target.append(el);
+ }
+ function dockLayout(){window.ArenaPowerDockLayout?.();}
  function measure(){
   const group=document.querySelector('.mobile-controls'),stage=document.querySelector('#stage');if(!group||!stage)return null;
   for(const e of allControls()){e.style.removeProperty('translate');e.style.removeProperty('scale')}
@@ -122,7 +131,13 @@
   // Stable rally geometry is the reference for both phases. Paint against
   // the real serve/rally rectangle below, so a saved center never jumps.
   group.classList.add('layout-measure');stage.classList.add('layout-measure-energy');if(serving)shots.classList.remove('serve-state');
+  // Record both anchors: RESET uses the new dock, but pre-V95 relative
+  // assist offsets still refer to the original footer position.
+  const assist=document.querySelector('#assist'),customAssist=assist?.parentElement?.classList.contains('control-head');
+  dockAssist(true);const legacyAssist=assist?box(assist):null;
+  dockAssist(false);dockLayout();
   const base=Object.fromEntries(controls().map(e=>[key(e),box(e)]).filter(([,r])=>r.w>0&&r.h>0));
+  dockAssist(!!customAssist);dockLayout();
   if(serving)shots.classList.add('serve-state');group.classList.remove('layout-measure');stage.classList.remove('layout-measure-energy');
   if(!base.joystick?.w)return null;
   const court=box(stage);
@@ -131,7 +146,7 @@
   // court exclusion; only the fixed score itself remains protected.
   const obstacles=[...document.querySelectorAll('.scoreboard,.telemetry,.shot-meter')].filter(e=>!e.hidden).map(e=>({rect:box(e),name:e.classList.contains('scoreboard')?'Score':e.classList.contains('shot-meter')?'Timing':'Stats'})).filter(o=>o.rect.w>0&&o.rect.h>0);
   const visible=document.body.classList.contains('arena-vv-mobile')?box(document.querySelector('.app')):{x:0,y:0,w:innerWidth,h:innerHeight};
-  return {base,court,obstacles,w:visible.w,h:visible.h,left:visible.x,top:visible.y,orientation:orientation(),mode:mode()};
+  return {base,legacyAssist,court,obstacles,w:visible.w,h:visible.h,left:visible.x,top:visible.y,orientation:orientation(),mode:mode()};
  }
  function limits(m,k){
   const b=m.base[k],dimension=Math.min(b.w,b.h),minimum=k==='joystick'?64:['backhand','forehand','drop','net','drive','smash'].includes(k)?42:32;
@@ -139,7 +154,7 @@
   return {min,max};
  }
  const getScale=(m,k,layout)=>{const v=layout[k],l=limits(m,k);return Array.isArray(v)&&finite(v[2])?Math.max(l.min,Math.min(l.max,v[2])):1};
- function rectOf(m,k,layout){const b=m.base[k],v=layout[k],s=getScale(m,k,layout),absolute=Array.isArray(v)&&v[3]==='screen',cx=absolute?m.left+v[0]*m.w:b.x+b.w/2+(Array.isArray(v)&&finite(v[0])?v[0]*m.w:0),cy=absolute?m.top+v[1]*m.h:b.y+b.h/2+(Array.isArray(v)&&finite(v[1])?v[1]*m.h:0);return {x:cx-b.w*s/2,y:cy-b.h*s/2,w:b.w*s,h:b.h*s}}
+ function rectOf(m,k,layout){const v=layout[k],absolute=Array.isArray(v)&&v[3]==='screen',b=k==='assist'&&Array.isArray(v)&&!absolute&&m.legacyAssist?.w?m.legacyAssist:m.base[k],s=getScale(m,k,layout),cx=absolute?m.left+v[0]*m.w:b.x+b.w/2+(Array.isArray(v)&&finite(v[0])?v[0]*m.w:0),cy=absolute?m.top+v[1]*m.h:b.y+b.h/2+(Array.isArray(v)&&finite(v[1])?v[1]*m.h:0);return {x:cx-b.w*s/2,y:cy-b.h*s/2,w:b.w*s,h:b.h*s}}
  function encode(m,k,r,s=getScale(m,k,draft)){return [(r.x+r.w/2-m.left)/m.w,(r.y+r.h/2-m.top)/m.h,s,'screen']}
  function fit(m,r){const c=m.court;return {...r,x:Math.max(c.x+5,Math.min(c.x+c.w-5-r.w,r.x)),y:Math.max(c.y+5,Math.min(c.y+c.h-5-r.h,r.y))}}
  function valid(m,k,r,layout,appearance=storedAppearance(m),legacySafe=false){
@@ -149,7 +164,7 @@
   // The default drink HUD used to be outside this editor, so never
   // invalidate an older saved control because it overlaps that default.
   // Interactive edits still treat the drink panel as a real control.
-  return safeLook(appearance[k],k).hidden||Object.keys(m.base).every(other=>other===k||(legacySafe&&other==='energyDrink'&&!layout.energyDrink)||safeLook(appearance[other],other).hidden||!overlaps(r,rectOf(m,other,layout)));
+  return safeLook(appearance[k],k).hidden||Object.keys(m.base).every(other=>other===k||(legacySafe&&((other==='energyDrink'&&!layout.energyDrink)||(other==='assist'&&!layout.assist)))||safeLook(appearance[other],other).hidden||!overlaps(r,rectOf(m,other,layout)));
  }
  function safeLayout(m,raw,appearance=storedAppearance(m)){
   if(!raw||typeof raw!=='object')return {};
@@ -200,6 +215,7 @@
  }
  function setTrainingReach(k){trainingReach=isReach(k)?k:null;apply();}
  function paint(m,layout,sprint=storedSprint(m),appearance=storedAppearance(m)){
+  dockAssist(!!layout.assist);
   if(trainingReach){appearance={...appearance,[trainingReach]:{...safeLook(appearance[trainingReach],trainingReach),hidden:false}};layout=placeReach(m,layout,appearance,[trainingReach]);}
   for(const e of allControls()){e.style.removeProperty('translate');e.style.removeProperty('scale')}
   // Measure scaled rectangles before translating. This also handles the
@@ -213,11 +229,11 @@
   for(const [e,x,y] of scaled)e.style.translate=x+'px '+y+'px';
   group?.classList.remove('layout-measure');stage?.classList.remove('layout-measure-energy');
   const active=new Set(controls());for(const e of allControls())paintLook(e,active.has(e)?safeLook(appearance[key(e)],key(e)):null);
-  paintSprint(document.querySelector('#joystick'),sprint,m);
+  paintSprint(document.querySelector('#joystick'),sprint,m);dockLayout();
  }
  function apply(){
   publishMarker();publishReach();if(editor&&!editor.hidden)return;
-  if(!document.body.classList.contains('mobile-ui')){for(const e of allControls()){paintLook(e,null);e.style.removeProperty('translate');e.style.removeProperty('scale')}return;}
+  if(!document.body.classList.contains('mobile-ui')){dockAssist(false);for(const e of allControls()){paintLook(e,null);e.style.removeProperty('translate');e.style.removeProperty('scale')}dockLayout();return;}
   const m=measure();if(m){measurements.set(slot(m),m);migrateSprint(m);paint(m,safeLayout(m,stored(m)))}
  }
  function labels(k){return {joystick:'MOVE',bhToggle:'BH',assist:'AUTO',energyDrink:'ENERGY DRINK',backhand:'DEFEND',forehand:'ATTACK'}[k]||k.toUpperCase()}
