@@ -147,13 +147,32 @@ export function planInterception(actor,f,{mode,cfg,manual,reaction,stanceAligned
   return best;
  }const c=samplePosition(f,.86);return {t:.86,c,zone:stanceAligned?contactStanceZone(c,actor,mode):zoneForPosition(c,actor,mode),slack:-10,cost:10+Math.hypot(actor.x-c.x,actor.z-c.z)};
 }
+// Arena house service clock (not a BWF mandated duration).
+export const SERVICE_GRACE_SECONDS=5,SERVICE_COUNTDOWN_SECONDS=10;
+export const SERVICE_LIMIT_SECONDS=SERVICE_GRACE_SECONDS+SERVICE_COUNTDOWN_SECONDS;
+export function serviceCountdown(elapsed){
+ return elapsed+1e-7<SERVICE_GRACE_SECONDS?null:Math.max(0,Math.ceil(SERVICE_LIMIT_SECONDS-elapsed-1e-7));
+}
 export function serviceSign(side,score){return side*(score%2===0?1:-1);}
 // In doubles the receiver is the player in the diagonally opposite service
 // court: receiving team's right player at an even SERVING score, left at odd.
 export function doublesServiceCourtActor(right,left,servingScore){return servingScore%2===0?right:left;}
+// Service COURT occupancy differs from shuttle landing: feet must remain
+// inside the lines, while a shuttle touching a boundary is in. Keep half
+// a metre of clearance for the athlete's planted stance and shoe length.
+export const SERVICE_STANCE_MARGIN=.50;
 export function servicePositionLegal(actor,score,mode){
  const z=actor.z*actor.side,x=actor.x*serviceSign(actor.side,score),width=mode==='doubles'?3.05:2.59;
- return x>.02&&x<=width+.022&&z>=1.98-.022&&z<=(mode==='doubles'?5.94:6.70)+.022;
+ return x>.02&&x<width-.02&&z>1.98+.02&&z<(mode==='doubles'?5.94:6.70)-.02;
+}
+export function serviceStancePosition(actor,x,z,score,mode,partner=false,margin=SERVICE_STANCE_MARGIN){
+ const sign=serviceSign(actor.side,score)*(partner?-1:1),width=mode==='doubles'?3.05:2.59,back=mode==='doubles'?5.94:6.70;
+ return {x:sign*clamp(x*sign,margin,width-margin),z:actor.side*clamp(z*actor.side,1.98+margin,back-margin)};
+}
+export function constrainServiceStance(actor,score,mode,partner,beforeX,beforeZ,dt){
+ const pos=serviceStancePosition(actor,actor.x,actor.z,score,mode,partner);
+ actor.x=pos.x;actor.z=pos.z;
+ actor.vx=(actor.x-beforeX)/Math.max(dt,.001);actor.vz=(actor.z-beforeZ)/Math.max(dt,.001);
 }
 export function isGameWon(points,winner,target){const cap=target===21?30:target+4;return (points[winner]>=target&&points[winner]-points[1-winner]>=2)||points[winner]>=cap;}
 export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,poweredServe=false,poweredSwipe=false,localFatigue=false,exhausted=false,random}){

@@ -726,3 +726,7 @@ body.mobile-landscape #energyDrinkStatus{flex:1;min-width:0;font-size:8px}
 
 /* Actual clean backhand contact: no new overlay or camera obstruction. */
 .callout[data-stroke-cue=backhandSmash]{color:#e5fbff;border-color:#83dcea;background:linear-gradient(110deg,rgba(13,36,48,.96),rgba(24,83,100,.94));text-shadow:0 0 10px #6bd5ed77;box-shadow:0 2px 12px #00151c88,inset 0 0 0 1px #a7f2ff22}
+
+/* Match-only house serve clock. Anchor to the scoreboard on every layout. */
+.service-clock{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#3a220ef5;color:#ffe9a5;border:1px solid #ffbc4f;border-radius:7px;padding:5px 12px;font-size:13px;font-weight:900;letter-spacing:.055em;font-variant-numeric:tabular-nums;box-shadow:0 4px 16px #0008;pointer-events:none;z-index:5}
+.service-clock[data-urgent="true"]{background:#681d24f5;color:#fff0ed;border-color:#ff8888}.service-clock[hidden]{display:none!important}

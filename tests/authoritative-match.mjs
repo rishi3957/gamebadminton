@@ -41,12 +41,12 @@ assert.throws(()=>serve.accept(3,{seq:1,action:'shot',shot:'clear',power:.6}),/s
 assert.throws(()=>serve.accept(0,{seq:1,assist:true,moveX:0,moveZ:0}),/disabled/);
 serve.accept(1,{seq:1,action:'shot',shot:'smash',power:.6});serve.step();assert.equal(serve.phase,'ready','receiver cannot serve');
 for(let t=0;t<60;t++){if(t%6===0)serve.accept(0,{seq:++seq,moveX:-1,moveZ:0});serve.step();}
-assert.equal(servicePositionLegal({...serve.snapshot().actors[0],side:1},0,'singles'),false);
+assert.equal(servicePositionLegal({...serve.snapshot().actors[0],side:1},0,'singles'),true,'held wrong-side movement clamps to service court');
 serve.accept(0,{seq:++seq,action:'shot',shot:'clear',power:.6});serve.step();
-assert.deepEqual(serve.points,[0,1]);assert.match(serve.message,/SERVICE FOOT FAULT/);
+assert.deepEqual(serve.points,[0,0]);assert.equal(serve.phase,'flight');
 assert.throws(()=>serve.accept(0,{seq,moveX:0,moveZ:0}),/sequence/);
 assert.throws(()=>serve.accept(0,{seq:++seq,moveX:2,moveZ:0}),/bounds/);
-console.log('REFEREE REJECTS WRONG SERVER, WRONG SERVICE COURT, ASSIST, FORGED SLOT, SEQUENCE, MOVEMENT');
+console.log('REFEREE REJECTS WRONG SERVER, ILLEGAL SERVICE MOVEMENT, ASSIST, FORGED SLOT, SEQUENCE, MOVEMENT');
 
 // Isolated exhausted-contact fixture for the independent referee prototype.
 // This sets synthetic contact coordinates/energy, not an accepted network event.
