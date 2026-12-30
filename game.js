@@ -2635,10 +2635,10 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
  const ctx=target.getContext('2d');if(!ctx)return false;const live=getReplayVisual();if(!live)return false;
  const hidden=[marker,markerFill,serviceZone,serviceOrigin,serverRing,landingRing,trailLine,boardMesh,...players.map(p=>p.whipRibbon?.mesh),...(String(angle).startsWith('intro-')?players.map(p=>p.nameTag):[]),...(angle==='intro-versus'?[shuttle,birdShadow]:[])].filter(Boolean),vis=hidden.map(o=>o.visible),oldViewport=renderer.getViewport(new THREE.Vector4());
  if(!replayCamera)replayCamera=new THREE.PerspectiveCamera(52,canvas.width/canvas.height,.10,65);
- const stagedParents=[],oldShadowOpacity=shadowMat.opacity;let renderScene=scene;
+ const stagedParents=[],oldShadowOpacity=shadowMat.opacity,shellState=[...sideShells,endShell,roofShell].map(o=>[o,o.visible]);let renderScene=scene;
  try{applyReplayVisual(a,b,clamp(t,0,1));for(const o of hidden)o.visible=false;
   const desired=target.width/target.height,sz=renderer.getSize(new THREE.Vector2()),vw=Math.min(sz.x,sz.y*desired),vh=vw/desired,vx=(sz.x-vw)/2,vy=(sz.y-vh)/2,ratio=renderer.getPixelRatio();
-  replayCamera.aspect=desired;replayCamera.fov=angle==='behind'?46:52;replayCamera.updateProjectionMatrix();
+  replayCamera.aspect=desired;replayCamera.up.set(0,1,0);replayCamera.fov=angle==='behind'?46:52;replayCamera.updateProjectionMatrix();
   const p=human.root.position,ball=shuttle.position;
   if(angle==='intro-versus'){
    // One combined original arena portrait for both teams. Stage placement is
@@ -2685,11 +2685,45 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
    // Deterministic moving camera derived from the recorded shuttle. No
    // accumulated camera lag: scrubbing backwards lands on the same shot.
    replayCamera.fov=54;replayCamera.updateProjectionMatrix();replayCamera.position.set(-6.0+ball.x*.18,clamp(ball.y*.31+3.15,3.4,5.2),clamp(ball.z*.66+2.9,-6.6,7.5));replayCamera.lookAt(ball.x*.60,clamp(ball.y*.52+.48,.8,4.2),ball.z*.88);
-  }else if(angle==='behind'){replayCamera.position.set(p.x*.6,3.4,Math.min(10.5,p.z+5.1));replayCamera.lookAt(p.x*.3+ball.x*.2,1.35,ball.z*.35);}
+  }else if(angle==='overhead'){
+   // Ceiling camera with the full court's long axis horizontal in a
+   // broadcast frame. A slight tilt keeps the net and athlete silhouettes.
+   // This is actual native geometry, unlike the 2D tactical diagram.
+   replayCamera.fov=39;replayCamera.up.set(1,0,0);replayCamera.position.set(-.28,16.7,.02);replayCamera.lookAt(0,0,0);
+   replayCamera.updateProjectionMatrix();replayCamera.updateMatrixWorld(true);
+   const bounds=[{p:ball,r:.24},...[-3.05,3.05].flatMap(x=>[-6.7,6.7].map(z=>({p:v(x,0,z),r:.10})))];
+   const d=cameraRetreat(bounds.map(({p,r})=>({...replayCamera.worldToLocal(p.clone()),radius:r})),{fov:replayCamera.fov,aspect:desired,safeX:.91,safeY:.88});
+   if(d>0)replayCamera.position.add(v(0,0,d).applyQuaternion(replayCamera.quaternion));
+  }else if(angle==='reverse'){
+   // Opposite elevated broadcast camera retains the full rally and offers
+   // the reverse view of racket-face and backhand contact.
+   replayCamera.fov=56;replayCamera.position.set(8.5,6.8,-2.0);replayCamera.lookAt(ball.x*.12,.75,ball.z*.10);replayCamera.updateProjectionMatrix();
+  }else if(angle==='impact'){
+   // Tight side-follow camera focuses on the shuttle and nearest striker
+   // together at contact. It pulls out with shuttle height, and includes
+   // a player's real head/racket extents rather than cropping their arm.
+   const closest=players.filter(a=>a.root.visible).sort((a,b)=>Math.hypot(a.root.position.x-ball.x,a.root.position.z-ball.z)-Math.hypot(b.root.position.x-ball.x,b.root.position.z-ball.z))[0];
+   const root=closest?.root.position??p,distance=Math.hypot(root.x-ball.x,root.z-ball.z),contact=1-THREE.MathUtils.smoothstep(distance,.9,3.7);
+   const focus=v(THREE.MathUtils.lerp(ball.x,root.x,contact*.42),THREE.MathUtils.lerp(clamp(ball.y,.65,7),1.45,contact*.45),THREE.MathUtils.lerp(ball.z,root.z,contact*.42));
+   replayCamera.fov=48;replayCamera.updateProjectionMatrix();replayCamera.position.set(-4.95,clamp(focus.y+1.05,2.2,7.6),clamp(focus.z+1.8,-7.6,7.6));replayCamera.lookAt(focus);replayCamera.updateMatrixWorld(true);
+   const bounds=[{p:ball,r:.18}];
+   if(closest&&contact>.10){bounds.push({p:closest.root.position.clone().add(v(0,.95,0)),r:1.05});if(closest.pro?.racket)bounds.push({p:closest.pro.racket.localToWorld(v(0,.63,0)),r:.27});}
+   const d=cameraRetreat(bounds.map(({p,r})=>({...replayCamera.worldToLocal(p.clone()),radius:r})),{fov:replayCamera.fov,aspect:desired,safeX:.82,safeY:.83});
+   if(d>0)replayCamera.position.add(v(0,0,d).applyQuaternion(replayCamera.quaternion));
+  }else if(angle==='behind'){
+   const sign=p.z>=0?1:-1;
+   replayCamera.fov=54;replayCamera.position.set(p.x*.28,4.8,sign*9.6);replayCamera.lookAt(ball.x*.13,.8,ball.z*.15);replayCamera.updateProjectionMatrix();
+  }
   else{const x=p.x>0?-3.85:3.85;replayCamera.position.set(x,1.62,clamp(p.z+2.25,-6.2,7.6));replayCamera.lookAt(p.x*.7+ball.x*.3,clamp((p.y+1.20+ball.y)*.45,1.1,2.4),p.z*.55+ball.z*.45);}
-  if(renderScene===scene){paintAthleteShadows(performance.now(),true);paintRecordedRibbons(a,b,clamp(t,0,1));}renderer.setViewport(vx,vy,vw,vh);renderer.render(renderScene,replayCamera);
+  if(renderScene===scene){
+   // Camera-dependent stadium cutaway: the sky camera sits above the
+   // solid ceiling, and long lenses must never be blocked by exterior
+   // walls. Restore all live visibility in finally.
+   roofShell.visible=replayCamera.position.y<7.8;sideShells[0].visible=replayCamera.position.x>-9.6;sideShells[1].visible=replayCamera.position.x<9.6;endShell.visible=replayCamera.position.z>-12.2;
+   paintAthleteShadows(performance.now(),true);paintRecordedRibbons(a,b,clamp(t,0,1));
+  }renderer.setViewport(vx,vy,vw,vh);renderer.render(renderScene,replayCamera);
   ctx.fillStyle='#07131c';ctx.fillRect(0,0,target.width,target.height);ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);return true;
- }catch{return false;}finally{for(const r of replayRibbons)if(r)r.mesh.visible=false;renderer.setViewport(oldViewport);for(const [object,parent] of stagedParents)parent?.add(object);shadowMat.opacity=oldShadowOpacity;applyReplayVisual(live);paintAthleteShadows(performance.now(),true);hidden.forEach((o,i)=>o.visible=vis[i]);}
+ }catch{return false;}finally{for(const r of replayRibbons)if(r)r.mesh.visible=false;renderer.setViewport(oldViewport);for(const [object,parent] of stagedParents)parent?.add(object);shadowMat.opacity=oldShadowOpacity;applyReplayVisual(live);for(const [shell,visible] of shellState)shell.visible=visible;paintAthleteShadows(performance.now(),true);hidden.forEach((o,i)=>o.visible=vis[i]);}
 }
 const athleteModels=new Set(['male','female','court-male','court-female','procedural']);
 const courtStyleFor=model=>model==='court-male'?'male':model==='court-female'?'female':null;

@@ -2,12 +2,21 @@
    playback and isolated renderer lock. The game remains authoritative. */
 (async () => {
  const {ReplayRing,REPLAY_MAX_FRAMES,replayTimeSample}=await import('./assets/replay-buffer.mjs?v=86');
- let arena,current=new ReplayRing(),saved=[],matchId='',playing=false,index=0,raf=0,last=0,playTime=0,view='cinematic',speed=1,replayLock=null,endTimer=0,recording=false,lastDraw=0;
+ let arena,current=new ReplayRing(),saved=[],matchId='',playing=false,index=0,raf=0,last=0,playTime=0,view='cinematic',speed=1,replayLock=null,recording=false,lastDraw=0;
  const modal=document.createElement('dialog');modal.className='arena-replay';modal.setAttribute('aria-label','Last point instant replay');modal.dataset.replayMode='REPLAY';
- modal.innerHTML='<section><header><div><small class="rp-badge"><i aria-hidden="true"></i> REPLAY</small><h2>Last point replay</h2></div><button type="button" data-rp-close aria-label="Exit replay">EXIT REPLAY ✕</button></header><p data-rp-score>Replay your last completed point.</p><div class="rp-view" aria-label="Replay camera angle"><button type="button" data-rp-view="behind">BROADCAST COURT</button><button type="button" data-rp-view="cinematic">SIDELINE NET CAM</button><button type="button" data-rp-view="follow">FOLLOW SHUTTLE</button><button type="button" data-rp-view="tactical">TACTICAL</button></div><canvas data-rp-cinema width="960" height="540" aria-label="Recorded cinematic three-dimensional rally"></canvas><canvas data-rp-tactical width="500" height="650" aria-label="Recorded court and shuttle movement" hidden></canvas><div class="rp-infos"><span data-rp-time></span><span data-rp-height></span></div><label class="rp-timebar">Timeline<input type="range" min="0" step="1" value="0" aria-label="Replay timeline"></label><div class="rp-actions"><button type="button" data-rp-play aria-label="Play replay">▶︎ PLAY</button><button type="button" data-rp-restart aria-label="Restart replay">↺ RESTART</button><label>Speed<select aria-label="Playback speed"><option value=".25">0.25×</option><option value=".4">0.4×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div><p class="rp-note">Recorded at 60 Hz · up to 30 seconds · simulation paused</p></section>';
+ modal.innerHTML='<section><header><div><small class="rp-badge"><i aria-hidden="true"></i> REPLAY</small><h2>Last point replay</h2></div><button type="button" data-rp-close aria-label="Exit replay">EXIT REPLAY ✕</button></header><p data-rp-score>Replay your last completed point.</p><div class="rp-view" aria-label="Replay camera angle"><button type="button" data-rp-view="behind">BROADCAST COURT</button><button type="button" data-rp-view="cinematic">SIDELINE NET CAM</button><button type="button" data-rp-view="follow">FOLLOW SHUTTLE</button><button type="button" data-rp-view="overhead">OVERHEAD 3D</button><button type="button" data-rp-view="baseline">PLAYER BASELINE</button><button type="button" data-rp-view="impact">IMPACT CLOSE-UP</button><button type="button" data-rp-view="reverse">REVERSE COURT</button><button type="button" data-rp-view="tactical">TACTICAL</button></div><canvas data-rp-cinema width="960" height="540" aria-label="Recorded cinematic three-dimensional rally"></canvas><canvas data-rp-tactical width="500" height="650" aria-label="Recorded court and shuttle movement" hidden></canvas><div class="rp-infos"><span data-rp-time></span><span data-rp-state role="status"></span><span data-rp-height></span></div><label class="rp-timebar">Timeline<input type="range" min="0" step="1" value="0" aria-label="Replay timeline"></label><div class="rp-actions"><button type="button" data-rp-play aria-label="Play replay">▶︎ PLAY</button><button type="button" data-rp-restart aria-label="Restart replay">↺ RESTART</button><label>Speed<select aria-label="Playback speed"><option value=".25">0.25×</option><option value=".4">0.4×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div><p class="rp-note">Recorded at 60 Hz · up to 30 seconds · simulation paused</p></section>';
  document.body.append(modal);
  const q=s=>modal.querySelector(s),canvas=q('[data-rp-tactical]'),cinema=q('[data-rp-cinema]'),range=q('input'),play=q('[data-rp-play]'),selector=q('select');
  const duration=()=>saved.length?saved.at(-1).t-saved[0].t:0;
+ const ended=()=>saved.length>0&&playTime>=saved.at(-1).t;
+ const angleNames={behind:'broadcast',cinematic:'net',follow:'follow',overhead:'overhead',baseline:'behind',impact:'impact',reverse:'reverse'};
+ function paintTransport(){
+  const complete=ended(),status=playing?'PLAYING':complete?'POINT COMPLETE • PAUSED':'PAUSED';
+  const text=playing?'Ⅱ PAUSE':complete?'↻ PLAY AGAIN':'▶︎ PLAY',label=playing?'Pause replay':complete?'Play replay again':'Play replay';
+  if(play.textContent!==text)play.textContent=text;play.setAttribute('aria-label',label);
+  const state=q('[data-rp-state]');if(state.textContent!==status)state.textContent=status;
+  modal.dataset.replayState=playing?'playing':complete?'complete':'paused';
+ }
  function reset(id=''){matchId=id;current.clear();saved=[];recording=false;syncButtons();}
  function capture(item){
   if(!arena||!item)return;
@@ -51,7 +60,7 @@
   const {index:i,a,b,alpha}=at;index=i;
   const f=a.frame,next=b.frame,lerp=(x,y)=>x+(y-x)*alpha;
   if(view!=='tactical'){
-   const angle=view==='behind'?'broadcast':view==='cinematic'?'net':'follow';
+   const angle=angleNames[view]||'broadcast';
    if(!a.visual||!arena.renderReplayVisual?.(cinema,a.visual,b.visual,alpha,angle)){view='tactical';syncView();}
   }
   if(view==='tactical'){
@@ -63,12 +72,12 @@
   const time=at.at-saved[0].t,y=lerp(f.shuttle.position[1],next.shuttle.position[1]);
   q('[data-rp-time]').textContent=(time/1000).toFixed(2)+' / '+(duration()/1000).toFixed(2)+' s';
   q('[data-rp-height]').textContent='SHUTTLE '+y.toFixed(2)+' m';
-  range.value=Math.round(time);range.setAttribute('aria-valuetext',(time/1000).toFixed(2)+' seconds');
+  range.value=ended()?range.max:Math.round(time);range.setAttribute('aria-valuetext',(time/1000).toFixed(2)+' seconds');
   range.style.setProperty('--rp-progress',(duration()?100*time/duration():100)+'%');
   return true;
  }
  function stop(){
-  playing=false;cancelAnimationFrame(raf);clearTimeout(endTimer);endTimer=0;play.textContent='▶︎ PLAY';play.setAttribute('aria-label','Play replay');
+  playing=false;cancelAnimationFrame(raf);raf=0;paintTransport();
  }
  function advanceTime(now){
   // A blocked GPU/framebuffer copy is not viewed play time. On weak
@@ -81,21 +90,20 @@
   if(!playing||!modal.open)return;
   try{
    advanceTime(now);
-   if(playTime>=saved.at(-1).t){draw();stop();endTimer=setTimeout(closeReplay,650);return;}
+   if(ended()){draw();stop();return;}
    // Reserve event-loop space after expensive framebuffer copies. Playback
    // time remains wall-clock interpolated; mobile targets 30 visual fps.
    if(now-lastDraw>=(matchMedia('(pointer:coarse)').matches?25:12)){draw();lastDraw=performance.now();}
    raf=requestAnimationFrame(loop);
-  }catch{closeReplay();}
+  }catch{stop();view='tactical';syncView();draw();}
  }
  function seek(ms){
-  stop();playTime=Math.min(saved.at(-1).t,saved[0].t+Math.max(0,Number(ms)||0));draw();
+  if(!saved.length||!modal.open)return;stop();playTime=Math.min(saved.at(-1).t,saved[0].t+Math.max(0,Number(ms)||0));draw();paintTransport();
  }
  function startPlaying(){
   if(!saved.length||!modal.open||playing)return;
-  clearTimeout(endTimer);endTimer=0;
-  if(playTime>=saved.at(-1).t){playTime=saved[0].t;draw();}
-  playing=true;last=performance.now();lastDraw=0;play.textContent='Ⅱ PAUSE';play.setAttribute('aria-label','Pause replay');raf=requestAnimationFrame(loop);
+  if(ended()){playTime=saved[0].t;draw();}
+  playing=true;last=performance.now();lastDraw=0;paintTransport();raf=requestAnimationFrame(loop);
  }
  function releaseReplay(){
   stop();const old=replayLock;replayLock=null;document.body.classList.remove('arena-replaying');
@@ -121,7 +129,7 @@
  modal.addEventListener('keydown',e=>{if(e.target===range||e.target===selector||e.target.tagName==='BUTTON')return;if(e.code==='Space'){e.preventDefault();e.stopPropagation();play.click();}});
  for(const b of modal.querySelectorAll('[data-rp-view]'))b.onclick=()=>{view=b.dataset.rpView;syncView();draw();};
  document.addEventListener('click',e=>{if(e.target.closest('[data-arena-replay]'))open();});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)closeReplay();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){stop();}});
  function bind(){
   if(!window.Arena)return false;
   arena=window.Arena;
@@ -130,7 +138,7 @@
    ribbonFrames:saved.filter(f=>f.visual?.actors.some(a=>a.ribbon)).length,captureHz:60,maxFrames:REPLAY_MAX_FRAMES,
    anchors:saved.filter(f=>f.anchor).length,terminal:!!saved.at(-1)?.final,recording,bufferFrames:current.length,available:available(),
    maxFrameGapMs:saved.length>1?Math.max(...saved.slice(1).map((f,i)=>f.t-saved[i].t)):0,
-   playback:modal.open?{playing,speed,timeMs:playTime-(saved[0]?.t||0),sampledAtMs:last,index}:null,
+   playback:modal.open?{playing,ended:ended(),speed,timeMs:playTime-(saved[0]?.t||0),sampledAtMs:last,index}:null,
    broadcast:window.ArenaIntro?.getInfo?.()??null
   })};
   arena.on('matchStart',st=>{closeReplay();reset(st.matchId);});
