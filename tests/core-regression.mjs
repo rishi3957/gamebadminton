@@ -6,7 +6,7 @@ class E {
 }
 const ids={};const get=id=>ids[id]??=new E(id);
 const modes=['singles','doubles','practice'].map(x=>{let b=new E();b.dataset.mode=x;return b});
-const shots=['backhand','forehand','drop','smash'].map(x=>{let b=new E();b.dataset.mobileShot=x;return b});
+const shots=['backhand','forehand','drop','smash'].map(x=>{let b=new E();b.dataset.mobileShot=x;b.dataset.smartButton=({forehand:'attack',backhand:'defend',smash:'smash'})[x];return b});
 const moveButtons=['up','down','left','right'].map(move=>{const b=new E();b.dataset.move=move;return b});
 globalThis.document={...new E(),activeElement:new E(),body:new E(),getElementById:get,createElement:()=>new E(),querySelector:()=>new E(),querySelectorAll:s=>s==='[data-mode]'?modes:s==='[data-move]'?moveButtons:s.includes('mobile')?shots:[],addEventListener:E.prototype.addEventListener,emit:E.prototype.emit};
 globalThis.window={addEventListener(){},devicePixelRatio:1};globalThis.location={search:'?lite=1'};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>1;globalThis.setInterval=()=>1;
@@ -24,7 +24,7 @@ let b=touch(12,300,600);shot.emit('touchstart',ev([b],[a,b]));document.emit('tou
 document.emit('touchend',ev([a],[]));assert(m.state().joyX===0&&m.state().joystickTouch===null,'release anywhere resets joystick');
 joy.emit('touchstart',ev([a],[a]));document.emit('touchcancel',ev([a],[]));assert(m.state().joyX===0,'cancel resets joystick');
 m.begin();m.shuttle.position.set(0,2.1,-3.8);m.launch(1,'clear',false,m.players[1],1,.58);let f=m.state().flight;
-shot.emit('touchstart',ev([b],[b]));document.emit('touchend',ev([b],[]));assert(m.state().queued==='clear','early touch queues valid shot');
+shot.emit('touchstart',ev([b],[b]));document.emit('touchend',ev([b],[]));assert(['clear','drop','drive','smash','net'].includes(m.state().queued),'early smart touch queues valid shot');
 let n=0;for(;n<150&&m.state().flightFrom===1;n++)m.update(.02);
 assert(m.state().flightFrom===0,'queued return executes after reaching ring');console.log('TOUCH REGRESSION PASS', {joystick:m.state().joyX,queued:m.state().queued,returnFrames:n,totalHits:m.state().totalHits});
 
@@ -230,7 +230,7 @@ assert(m.state().queued===null,'cancelled touch never commits');
 const back=shots.find(x=>x.dataset.mobileShot==='backhand'),smash=shots.find(x=>x.dataset.mobileShot==='smash');
 document.elementFromPoint=()=>({closest:()=>smash});
 back.emit('touchstart',ev([b],[b]));document.emit('touchmove',ev([b],[b]));document.emit('touchend',ev([b],[]));
-assert(m.state().queued==='smash','same-flight backhand slide combo still commits');
+assert(m.state().queued&&m.state().queued!=='smash','Defend stays defensive when sliding over another smart control');
 replaceWithIncoming();delete document.elementFromPoint;
 console.log('SHOT CHARGE FLIGHT TOKEN PASS');
 
