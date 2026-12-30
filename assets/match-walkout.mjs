@@ -56,6 +56,12 @@ export function walkoutCamera(seconds,gamePosition,gameLook,gameFov,aspect=2.13)
  const arc=Math.sin(Math.PI*sweep);pos[0]-=.85*arc;pos[1]+=1.55*arc;look[1]+=.40*arc;
  const fov=lerp(lerp(aspect<1.4?72:62,aspect<1.4?65:54,second),aspect<1.4?62:48,sweep)+(craneT*5)+18*arc;
  if(t>=WALKOUT_SECONDS)return {position:gamePosition.slice(),look:gameLook.slice(),fov:gameFov};
+ // Portrait uses a tighter tracking composition: home entrance/coach
+ // fills the vertical frame, then a longer axial view fits the net pair.
+ const narrow=clamp((1.1-aspect)/.55),entryFocus=narrow*(1-ramp(t,2.2,3.6)),netFocus=narrow*ramp(t,2.4,4.9)*(1-ramp(t,6.3,8.1));
+ look[0]=lerp(look[0],-3.55,entryFocus*.85);look[2]=lerp(look[2],lerp(2.9,4.36,first),entryFocus*.75);
+ pos[0]-=.25*entryFocus;pos[2]+=.55*entryFocus;
+ pos[0]=lerp(pos[0],-2.1,netFocus);pos[2]=lerp(pos[2],4.1,netFocus);pos[1]+=.75*netFocus;
  const position=pos.map((v,i)=>lerp(v,gamePosition[i],last)),aim=look.map((v,i)=>lerp(v,gameLook[i],last));
  const warm=ramp(t,8.30,8.80)*(1-ramp(t,9.58,WALKOUT_SECONDS));position[2]+=.50*warm;aim[1]-=.10*warm;return {position,look:aim,fov:lerp(fov,gameFov,last)+6*warm};
 }
@@ -190,7 +196,7 @@ function poseCoach(coach,s,bag,strap){if(!coach?.pro)return null;const pro=coach
  if(pro.handMorph?.morphTargetInfluences){pro.handMorph.morphTargetInfluences[0]=.9*(1-s.sit);pro.handMorph.morphTargetInfluences[1]=s.fist>.5?.75:1;}
  root.updateMatrixWorld(true);return {root:root.position.toArray(),head:world(b.Head).toArray(),hips:world(b.Hips).toArray(),hands:[world(b.LeftHand).toArray(),world(b.RightHand).toArray()],feet:[world(b.LeftFoot).toArray(),world(b.RightFoot).toArray()],bag:bag.position.toArray(),shoulderSling:strap.group.visible,seated:s.sit>=.999,dropped:s.drop>=.999};}
 export function poseWalkoutDressing(dressing,t){if(!dressing)return [];dressing.root.visible=true;const states=[];
- for(const team of dressing.teams){const s=sampleCoach(t,team.side),{beam,light}=team.beam;team.gate.led.color.set(team.side===1?0xc1ff78:0x77dfff).multiplyScalar(.84+.16*Math.sin(t*13)**2);const progress=clamp(t/3.3),goal=V(-team.side*lerp(3.75,2.0,progress),.06,team.side*lerp(2.48,4.10,progress)),origin=light.position;goal.x+=.26*Math.sin(t*3.1);light.target.position.copy(goal);light.intensity=14*(1-ramp(t,5.1,6.3));beam.visible=light.intensity>.01;beam.material.opacity=.045*(1-ramp(t,5.1,6.3));beam.position.copy(goal).lerp(origin,.5);const d=origin.clone().sub(goal);beam.quaternion.setFromUnitVectors(Y,d.clone().normalize());beam.scale.set(1.25,d.length(),1.25);
+ for(const team of dressing.teams){const s=sampleCoach(t,team.side),{beam,light}=team.beam;team.gate.led.color.set(team.side===1?0xc1ff78:0x77dfff).multiplyScalar(.84+.16*Math.sin(t*13)**2);const progress=clamp(t/3.3),goal=V(-team.side*lerp(3.75,2.0,progress),.06,team.side*lerp(2.48,4.10,progress)),origin=light.position;goal.x+=.26*Math.sin(t*3.1);light.target.position.copy(goal);light.intensity=24*(1-ramp(t,5.1,6.3));beam.visible=light.intensity>.01;beam.material.opacity=.070*(1-ramp(t,5.1,6.3));beam.position.copy(goal).lerp(origin,.5);const d=origin.clone().sub(goal);beam.quaternion.setFromUnitVectors(Y,d.clone().normalize());beam.scale.set(1.25,d.length(),1.25);
  const state=poseCoach(team.coach,s,team.bag,team.strap);if(state)states.push({...state,side:team.side});else{team.strap.group.visible=false;team.bag.position.fromArray(s.bagPosition);states.push({side:team.side,bag:s.bagPosition,seated:s.sit>=.999,dropped:s.drop>=.999});}}
  return states;
 }
