@@ -5,7 +5,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
 const root=path.resolve(__dirname,'..'),out=process.env.ARENA_ARTIFACTS||'/tmp/v94-reach-layout';
 const mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.png':'image/png','.json':'application/json','.glb':'model/gltf-binary'};
 const fixture=`
-window.qaGuestReach=()=>{let sent=[];Arena.connectNetwork({role:'guest',localSlot:1,sendInput:x=>sent.push(x)});lastNetSent=-Infinity;guestTick(1/60);Arena.disconnectNetwork();return sent.at(-1);};
+window.qaGuestReach=()=>{let sent=[];const priorPhase=phase,priorPaused=paused;Arena.connectNetwork({role:'guest',localSlot:1,sendInput:x=>sent.push(x)});try{phase='ready';paused=false;lastNetSent=-Infinity;guestTick(1/60);return sent.at(-1);}finally{Arena.disconnectNetwork();phase=priorPhase;paused=priorPaused;}};
 window.v90Step=()=>{if(!paused)advanceSimulation(1/60);updateCamera(1/60);paintAthleteCue()};
 window.v90Contact=()=>({eligible:!!flight&&inContactWindow(human,flight,shuttle.position,flight.t/flight.duration),queued,rate:flight?.rate,vertical:marker.children.some(o=>o.geometry?.type==='CylinderGeometry'),scale:shuttle.scale.x});
 window.v90Stage=(kind,footwork='assist')=>{
