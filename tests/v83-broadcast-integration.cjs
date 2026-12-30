@@ -26,7 +26,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
   const intro=p.locator('.arena-broadcast'),skip=intro.locator('[data-bc-skip]');
   await intro.waitFor({state:'visible',timeout:30000});assert.match(await skip.textContent(),/SKIP INTRO/i);
   const introStart=await snap();assert.equal(await p.evaluate(()=>Arena.getBroadcastLock()?.kind),'intro');
-  await p.screenshot({path:path.join(out,'intro.png')});
+  const skipBounds=await skip.boundingBox();assert.ok(skipBounds&&skipBounds.width>=90&&skipBounds.height>=38,'visible skip target');
   await skip.click();await intro.waitFor({state:'hidden'});
   let live=await snap();assert.equal(live.phase,'ready');same(introStart,live,'skip');assert.equal(await p.evaluate(()=>Arena.isPaused()),false);
   assert.equal(await p.evaluate(()=>broadcastEvents.filter(e=>e.name==='shot').length),0,'skip does not serve');
