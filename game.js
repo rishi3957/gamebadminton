@@ -2326,7 +2326,7 @@ function renderMatchIntro(target,seconds){
  const allHidden=[marker,markerFill,serviceZone,serviceOrigin,serverRing,landingRing,trailLine,shuttle,birdShadow,...players.flatMap(p=>[p.nameTag,p.trickCue,p.whipRibbon?.mesh,p.groundShadow?.plane])].filter(Boolean),hidden=allHidden.map(o=>o.visible),oldShadowOpacity=shadowMat.opacity,oldViewport=renderer.getViewport(new THREE.Vector4());
  const shellState=[...sideShells,endShell,roofShell].map(o=>[o,o.visible]);
  try{
-  const t=THREE.MathUtils.clamp(seconds,0,walkoutModule.WALKOUT_SECONDS),states=actors.map(({p,i},j)=>walkoutModule.poseWalkout(p,walkoutModule.sampleWalkout(t,i,{x:p.x,z:p.z,yaw:p.root.rotation.y},mode==='doubles'),saved[j]));
+  const t=THREE.MathUtils.clamp(seconds,0,walkoutModule.WALKOUT_SECONDS),states=actors.map(({p,i},j)=>walkoutModule.poseWalkout(p,walkoutModule.sampleWalkout(t,i,{x:p.x,z:p.z,yaw:p.face+(p.relativeYaw||0)},mode==='doubles'),saved[j]));
   for(const o of allHidden)o.visible=false;shadowMat.opacity=.85;
   const desired=target.width/target.height,sz=renderer.getSize(new THREE.Vector2()),vw=Math.min(sz.x,sz.y*desired),vh=vw/desired,vx=(sz.x-vw)/2,vy=(sz.y-vh)/2,ratio=renderer.getPixelRatio();
   if(!walkoutCamera)walkoutCamera=new THREE.PerspectiveCamera(54,desired,.10,80);
@@ -2335,7 +2335,7 @@ function renderMatchIntro(target,seconds){
   roofShell.visible=walkoutCamera.position.y<7.8;sideShells[0].visible=walkoutCamera.position.x>-9.6;sideShells[1].visible=walkoutCamera.position.x<9.6;endShell.visible=walkoutCamera.position.z>-12.2;
   renderer.setViewport(vx,vy,vw,vh);if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;renderer.render(scene,walkoutCamera);
   ctx.fillStyle='#07131c';ctx.fillRect(0,0,target.width,target.height);ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);
-  return {time:t,stage:walkoutModule.sampleWalkout(t,0,{x:human.x,z:human.z,yaw:human.root.rotation.y},mode==='doubles').stage,actors:states,camera:cam};
+  return {time:t,stage:walkoutModule.sampleWalkout(t,0,{x:human.x,z:human.z,yaw:human.face+(human.relativeYaw||0)},mode==='doubles').stage,actors:states,camera:cam};
  }catch(e){console.warn('Match walk-out render failed',e);return false;}finally{
   renderer.setViewport(oldViewport);for(let j=0;j<actors.length;j++)walkoutModule.restoreWalkout(actors[j].p,saved[j]);
   shadowMat.opacity=oldShadowOpacity;allHidden.forEach((o,i)=>o.visible=hidden[i]);shellState.forEach(([o,visible])=>o.visible=visible);if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;

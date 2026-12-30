@@ -55,15 +55,15 @@ function orientRacket(pro,target){const hand=pro.bones.RightHand,r=pro.racket,st
 // Store exact runtime visual rotations before taking over; no updateProAthlete,
 // gameplay IK counters, locomotion state, RNG, or foot locks are touched.
 export function rememberWalkout(actor){const pro=actor.pro;return {
- transforms:[actor.root,actor.shadow,pro.group,pro.racket,...Object.values(pro.bones)].map(o=>({o,p:o.position.clone(),q:o.quaternion.clone(),s:o.scale.clone()})),
+ transforms:[actor.root,actor.shadow,pro.group,pro.racket,...Object.values(pro.bones)].map(o=>({o,p:o.position.clone(),q:o.quaternion.clone(),s:o.scale.clone(),e:o===actor.root||o===pro.group?o.rotation.clone():null})),
  ready:Object.fromEntries(Object.entries(pro.bones).map(([n,o])=>[n,{p:o.position.clone(),q:o.quaternion.clone()}])),
  handShape:pro.handMorph?.morphTargetInfluences?.slice()??null
 };}
-export function restoreWalkout(actor,saved){for(const {o,p,q,s} of saved.transforms){o.position.copy(p);o.quaternion.copy(q);o.scale.copy(s);}if(saved.handShape&&actor.pro.handMorph?.morphTargetInfluences)for(let i=0;i<saved.handShape.length;i++)actor.pro.handMorph.morphTargetInfluences[i]=saved.handShape[i];actor.root.updateMatrixWorld(true);}
+export function restoreWalkout(actor,saved){for(const {o,p,q,s,e} of saved.transforms){o.position.copy(p);if(e)o.rotation.copy(e);else o.quaternion.copy(q);o.scale.copy(s);}if(saved.handShape&&actor.pro.handMorph?.morphTargetInfluences)for(let i=0;i<saved.handShape.length;i++)actor.pro.handMorph.morphTargetInfluences[i]=saved.handShape[i];actor.root.updateMatrixWorld(true);}
 export function poseWalkout(actor,s,saved){
  const pro=actor.pro,b=pro.bones,root=actor.root,ready=saved.ready;
- root.position.set(s.position[0],0,s.position[1]);root.quaternion.setFromAxisAngle(Y,s.yaw);actor.shadow.position.x=s.position[0];actor.shadow.position.z=s.position[1];
- pro.group.rotation.y=Math.PI;
+ root.position.set(s.position[0],0,s.position[1]);root.rotation.set(0,s.yaw,0);actor.shadow.position.x=s.position[0];actor.shadow.position.z=s.position[1];
+ pro.group.rotation.set(0,Math.PI,0);
  const walk=pro.motions.walk??pro.motions['idle-subtle'],jog=pro.motions.jog??walk,clip=s.jog>s.walk?jog:walk;
  const cycle=s.jog>s.walk?1.62:1.22,clipTime=clip?.duration?((s.gaitDistance/cycle)%1)*clip.duration:0;
  // Actual locomotion clip supplies counter-rotation of torso and shoulders.
@@ -93,7 +93,7 @@ export function poseWalkout(actor,s,saved){
  if(s.nod>.001)b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.25*s.nod,.08*s.nod*s.side,0)));
  if(s.wave>.001)b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(-.035*s.wave,-.22*s.wave,0)));
  if(s.settle>0){for(const [name,pose] of Object.entries(ready)){b[name].position.lerp(pose.p,s.settle);b[name].quaternion.slerp(pose.q,s.settle);}}
- if(pro.handMorph?.morphTargetInfluences){pro.handMorph.morphTargetInfluences[0]=.70;pro.handMorph.morphTargetInfluences[1]=1-.9*s.wave;}
+ if(pro.handMorph?.morphTargetInfluences){pro.handMorph.morphTargetInfluences[0]=lerp(.70,saved.handShape?.[0]??.70,s.settle);pro.handMorph.morphTargetInfluences[1]=lerp(1-.9*s.wave,saved.handShape?.[1]??1,s.settle);}
  root.updateMatrixWorld(true);
- return {root:root.position.toArray(),yaw:s.yaw,head:world(b.Head).toArray(),leftHand:world(b.LeftHand).toArray(),rightHand:world(b.RightHand).toArray(),feet:[world(b.LeftFoot).toArray(),world(b.RightFoot).toArray()],racketTip:pro.racket.localToWorld(V(0,.81,0)).toArray()};
+ return {root:root.position.toArray(),yaw:s.yaw,head:world(b.Head).toArray(),facing:V(0,0,1).applyQuaternion(pro.group.getWorldQuaternion(Q())).toArray(),leftHand:world(b.LeftHand).toArray(),rightHand:world(b.RightHand).toArray(),feet:[world(b.LeftFoot).toArray(),world(b.RightFoot).toArray()],racketTip:pro.racket.localToWorld(V(0,.81,0)).toArray()};
 }
