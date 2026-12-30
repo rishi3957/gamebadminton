@@ -1518,6 +1518,7 @@ function launch(from,shot,serve=false,hitter=null,quality=1,power=.58,tactical=n
  // this tick; restore simulation velocity immediately (no extra motion/reach).
  const contactVX=p.vx,contactVZ=p.vz;
  if(requestedTrick&&Math.hypot(p.previousVX||0,p.previousVZ||0)>Math.hypot(contactVX,contactVZ)){p.vx=p.previousVX||0;p.vz=p.previousVZ||0;}
+ if(p.pro?.exact)p.exactVisualPower=power;
  beginStroke(p,stroke,start,impulse,outgoing);
  if(requestedTrick){p.vx=contactVX;p.vz=contactVZ;}
  // A candidate may be geometrically feasible in the previous pose yet
@@ -1701,6 +1702,7 @@ function beginStroke(p,type,contact,visualImpulse=null,visualOutgoing=null){cons
  animatePlayer(p,0);alignRacketAtContact(p,contact);
 }
 function freeSwing(p,type,power){
+ if(p.pro?.exact)p.exactVisualPower=power;
  const clip=STROKES[type]||STROKES.clear;p.stroke=type;p.swingMode='dry';p.strokeDuration=clip[0]+.15;p.swing=p.strokeDuration;p.swingAge=0;p.contactPos=null;p.visualStrikeVector=null;p.visualOutgoing=null;p.windFrom=p.lastPose?.slice()||neutral.slice();
  // A swing is animation-only until genuine contact, consumes modest energy.
  if(p===human){const cost=type==='smash'||type==='jumpSmash'||type==='backhandSmash'?.65:.25;if(network)setStamina(stamina-(cost>.3?1.5:.8));else if(['ready','flight'].includes(phase))changeLocalEnergy(p,-cost*.35);}
@@ -1857,12 +1859,16 @@ function animatePlayer(p,dt){
  const opponent=players.filter(q=>q.root.visible&&q.side!==p.side).reduce((best,q)=>!best||Math.hypot(q.x-p.x,q.z-p.z)<Math.hypot(best.x-p.x,best.z-p.z)?q:best,null);
  let exactInput=null;
  if(p.pro.exact){
-  const slot=players.indexOf(p),input=p===human?(activeCharge||keyboardCharge||(mouseGesture&&!mouseGesture.dragged?mouseGesture:null)):null,hold=input&&Number.isFinite(input.started)?Math.max(0,(performance.now()-input.started)/1000):0,live=phase==='flight'&&!!flight;
+  const slot=players.indexOf(p),input=p===human?(activeCharge||keyboardCharge||(mouseGesture&&!mouseGesture.dragged?mouseGesture:null)):null,hold=input&&Number.isFinite(input.started)?Math.max(0,(performance.now()-input.started)/1000):0,localLive=phase==='flight'&&!!flight,guestLive=phase==='flight'&&network?.role==='guest'&&guestFlightSide!=null,live=localLive||guestLive;
   let velocity=v();
   // Read the actual authoritative flight derivative, not a second
   // simulation. The reference controller uses this for anticipation.
-  if(live){const t=clamp(flight.t/flight.duration,0,1),a=Math.max(0,t-.004),b=Math.min(1,t+.004);if(b>a)velocity.copy(sample(flight,b)).sub(sample(flight,a)).multiplyScalar((flight.rate||1)/((b-a)*flight.duration));}
-  exactInput={id:'arena-'+slot,isAI:p!==human,energy:energyOf(p),charging:!!input,chargeHold:hold,power:input?.powerAt?.(performance.now())??(input?chargePower(hold*1000,false):.58),buffered:p===human&&!!(queued||queuedTechnique||queuedSmartIntent||queuedSwipeIntent),verticalVelocity:p.pro.exact.lastRoot&&dt>0?(p.root.position.y-p.pro.exact.lastRoot.y)/dt:0,shuttle:{active:live,inPlay:live,waitingForServe:phase==='ready',isServeShot:!!flight?.serve,vel:velocity,dir:velocity.clone().normalize(),timeSinceHit:flight?.t||0,lastHitSide:live?(flight.from===0?'B':'A'):null,lastHitBy:live&&flight.sender?'arena-'+players.indexOf(flight.sender):null,lastShotType:live?(flight.backhandSmash?'backhandSmash':flight.shot):null}};
+  if(localLive){const t=clamp(flight.t/flight.duration,0,1),a=Math.max(0,t-.004),b=Math.min(1,t+.004);if(b>a)velocity.copy(sample(flight,b)).sub(sample(flight,a)).multiplyScalar((flight.rate||1)/((b-a)*flight.duration));}
+  let from=flight?.from??null,sender=flight?.sender??null,lastShot=flight?.backhandSmash?'smash':flight?.shot,timeSinceHit=flight?.t||0;
+  if(guestLive){from=network.localSlot%2===0?guestFlightSide:1-guestFlightSide;sender=players.filter(q=>q.root.visible&&(q.side===1?0:1)===from&&q.contactPos).sort((a,b)=>a.swingAge-b.swingAge)[0]||null;lastShot=sender?.stroke;timeSinceHit=liveShuttleMetrics?.elapsed||0;
+   const prior=p.pro.exact.lastInput?.bird?.pos;if(prior&&dt>0){velocity.copy(shuttle.position).sub(v(prior.x,prior.y,prior.z)).multiplyScalar(1/dt);if(velocity.length()>110)velocity.set(0,0,0);}
+  }
+  exactInput={id:'arena-'+slot,matchId,isAI:p!==human,energy:energyOf(p),charging:!!input,chargeHold:hold,power:p.swing>0&&Number.isFinite(p.exactVisualPower)?p.exactVisualPower:input?.powerAt?.(performance.now())??(input?chargePower(hold*1000,false):.58),buffered:p===human&&!!(queued||queuedTechnique||queuedSmartIntent||queuedSwipeIntent),verticalVelocity:p.pro.exact.lastRoot&&dt>0?(p.root.position.y-p.pro.exact.lastRoot.y)/dt:0,shuttle:{active:live,inPlay:live,waitingForServe:phase==='ready',isServeShot:!!flight?.serve,vel:velocity,dir:velocity.clone().normalize(),timeSinceHit,lastHitSide:live?(from===0?'B':'A'):null,lastHitBy:live&&sender?'arena-'+players.indexOf(sender):null,lastShotType:live?lastShot:null}};
  }
  proUpdate(p.pro,p,dt,{phase,serving,serveCharge,preview,remaining,shuttle:shuttle.position,opponent:opponent?v(opponent.x,1.55,opponent.z):null,plannedContact,previewContact,actionTarget:phase==='flight'&&flight?.plan?.zone&&(flight.receiver===p||p===human&&flight.from===1)?flight.plan.zone:null,exactInput});
  const progress=p.pro.whip?.progress,active=renderer&&!webglContextLost&&!broadcastLock&&p.root.visible&&phase!=='menu'&&Number.isFinite(progress)&&progress>=.35&&progress<=.60;
