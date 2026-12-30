@@ -58,3 +58,6 @@ Contextual high-left smash priority, active swipe-speed gate, reachable mirrored
 
 ## V80
 Signed actor-local non-racket side torso/hip rotation for all nine native backhand variants; mirrored right-foot direction and across-body elbow guidance. Actual player and rival shoulder-turn/contact measurements in [V80 QA](V80-BACKHAND-TURN-QA.md). V79 triggers and flight rules unchanged.
+
+## V81
+Native ordinary overhead power swing uses staged visual easing, 40 ms staggered proximal/distal guide release, contact locked to the physical impact at visual .52, and a bounded actual-racket-head acceleration ribbon. See [V81 QA](V81-OVERHEAD-WHIP-QA.md). V80 direction and V79 physics remain intact.

@@ -22,7 +22,7 @@ const localX=(j,r)=>(j[0]-r.root[0])*Math.cos(r.yaw)-(j[2]-r.root[1])*Math.sin(r
   await p.evaluate(()=>{ArenaSwipeMode.set('swipe');window.events=[];Arena.on('shot',e=>{if(e.side===0&&!e.serve)events.push(e)});});
   const cdp=await ctx.newCDPSession(p),send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
   const runUntil=async(test,max=600)=>p.evaluate(({test,max})=>{const check=new Function('return '+test);for(let i=0;i<max;i++){if(check())return i;v80Step();}return -1;},{test,max});
-  const cases=[['clear','forehand',0,-62,'clear'],['backhand','backhand',-62,0,'rearBackhand'],['backhandDrop','backhandDrop',46,-46,'rearBackhandDrop'],['backhandDrive','backhandDrive',62,0,'backhandDrive'],['backhandLift','backhand',-62,0,'backhandLift'],['backhandLift','backhandDrop',46,-46,'backhandLowDrop']];
+  const cases=[['clear','forehand',0,-62,'clear'],['clear','smash',0,62,'smash'],['drop','drop',46,-46,'drop'],['backhand','backhand',-62,0,'rearBackhand'],['backhandDrop','backhandDrop',46,-46,'rearBackhandDrop'],['backhandDrive','backhandDrive',62,0,'backhandDrive'],['backhandLift','backhand',-62,0,'backhandLift'],['backhandLift','backhandDrop',46,-46,'backhandLowDrop']];
   const results=[];
   for(const [drill,expected,dx,dy,visual] of cases){
    await p.evaluate(drill=>{Arena.openMenu();Arena.startMatch({mode:'practice',drill,footwork:'auto',difficulty:0,seed:42,target:7,graphics:'low'});Arena.resetShotQA();events.length=0;},drill);
@@ -34,13 +34,15 @@ const localX=(j,r)=>(j[0]-r.root[0])*Math.cos(r.yaw)-(j[2]-r.root[1])*Math.sin(r
    assert.ok(await runUntil('events.length>0',60)>=0,drill+' actual return');
    const data=await p.evaluate(()=>({shot:events[0],timing:Arena.getTimingQA().last,impact:Arena.getContactQA()[0].impacts.at(-1),rows:Arena.getShotQA().filter(r=>r.slot===0)}));
    assert.equal(data.shot.stroke,expected,drill+' correct physical stroke');assert.equal(data.impact.visualStroke,visual,drill+' correct native variant');
-   const rows=data.rows.filter(r=>r.swingAge===0&&(drill==='clear'?['clear','forehand'].includes(r.visualStroke):/^(?:rearBackhand|backhand)/.test(r.visualStroke)));
+   const rows=data.rows.filter(r=>r.swingAge===0&&r.visualStroke===visual);
    assert.ok(rows.length>=4,drill+' actual preparation samples');
-   const turns=rows.map(shoulderAngle),peak=drill==='clear'?Math.min(...turns):Math.max(...turns),loaded=rows[turns.indexOf(peak)];
-   if(drill==='clear'){assert.ok(peak<-15,'forehand uses negative loading yaw');}
+   const turns=rows.map(shoulderAngle),forehand=['forehand','smash','drop'].includes(expected),peak=forehand?Math.min(...turns):Math.max(...turns),loaded=rows[turns.indexOf(peak)];
+   if(forehand){assert.ok(peak<-15,'forehand uses negative loading yaw');}
    else{assert.ok(peak>5&&Math.min(...turns)>-5,drill+' positive backhand yaw without rightward load');assert.ok(localX(loaded.bones.RightLowerArm,loaded)<.16,drill+' elbow leads across stance');}
    assert.ok(data.impact.error<.018,drill+' native racket reaches physical target');
-   const report={drill,stroke:data.shot.stroke,visual:data.impact.visualStroke,peak,impactError:data.impact.error,localElbow:localX(loaded.bones.RightLowerArm,loaded),localHand:localX(loaded.bones.RightHand,loaded),samples:rows.length};
+   const ribbon=data.rows.filter(r=>r.ribbon?.visible);
+   if(['clear','smash','drop','rearBackhand','rearBackhandDrop'].includes(visual))assert.ok(ribbon.length>=2&&ribbon.every(r=>r.whip.progress>=.35&&r.whip.progress<=.60),drill+' overhead ribbon visible only on acceleration');
+   const report={drill,stroke:data.shot.stroke,visual:data.impact.visualStroke,peak,ribbonSamples:ribbon.length,impactError:data.impact.error,localElbow:localX(loaded.bones.RightLowerArm,loaded),localHand:localX(loaded.bones.RightHand,loaded),samples:rows.length};
    results.push(report);console.log('V80 NATIVE TURN',JSON.stringify(report));
    fs.writeFileSync(path.join(out,drill+'-'+expected+'.json'),JSON.stringify(data.rows));
   }
