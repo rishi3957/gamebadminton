@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import * as THREE from '../three.module.min.js';
 import {sampleWalkout,walkoutCamera,sampleCoach,WALKOUT_SECONDS} from '../assets/match-walkout.mjs';
 const service=[{x:.85,z:3.5,yaw:0},{x:.40,z:-3.85,yaw:Math.PI},{x:-1.35,z:4.55,yaw:0},{x:1.35,z:-4.45,yaw:Math.PI}];
 assert.ok(WALKOUT_SECONDS>=9&&WALKOUT_SECONDS<=11);
@@ -9,3 +10,8 @@ for(const doubles of [false,true])for(let slot=0;slot<(doubles?4:2);slot++){
 }
 const dest=[.5,3.2,9],look=[.2,.9,0],cam=walkoutCamera(WALKOUT_SECONDS,dest,look,47,2.1);assert.deepEqual(cam.position,dest);assert.deepEqual(cam.look,look);assert.equal(cam.fov,47);assert.ok(sampleWalkout(2.1,0,service[0]).fist>.9);const lead=sampleWalkout(4.97,0,service[0]);assert.ok(Math.abs(lead.headLead)>Math.abs(lead.shoulderLead)&&Math.abs(lead.shoulderLead)>.01&&Math.abs(lead.headLead)<=.46);assert.ok(sampleWalkout(3.42,0,service[0]).adjust>.9);assert.ok(sampleWalkout(9.05,0,service[0]).warmBounce>.1);for(const side of [1,-1]){assert.equal(sampleCoach(0,side).drop,0);assert.equal(sampleCoach(2.1,side).drop,1);assert.equal(sampleCoach(WALKOUT_SECONDS,side).sit,1);assert.ok(Math.abs(sampleCoach(WALKOUT_SECONDS,side).position[0])>3.05);}
 console.log('V84 WALKOUT TIMELINE PASS: gates, coach kit/seat, wave, bench fist bump, net tap, jog, two warm-up swings, service targets and camera');
+
+// Landscape framing regression: shoes and heads stay in the cinematic
+// frame throughout the entry, crane tracking and warmup. The deliberate
+// bench closeup is focused on the near player/coach instead.
+for(const t of [.72,3.8,5.7,7.3,9.05]){const camState=walkoutCamera(t,[1.27,2.65,7.17],[.6,.45,-.68],49,2.13),camera=new THREE.PerspectiveCamera(camState.fov,2.13,.1,80);camera.position.fromArray(camState.position);camera.lookAt(new THREE.Vector3(...camState.look));camera.updateMatrixWorld(true);for(let slot=0;slot<2;slot++){const a=sampleWalkout(t,slot,service[slot]);for(const y of [.035,1.78]){const q=new THREE.Vector3(a.position[0],y,a.position[1]).project(camera);assert.ok(Math.abs(q.x)<1.03&&Math.abs(q.y)<1.03,`cinematic framing t=${t} slot=${slot}: ${q.toArray()}`);}}}

@@ -49,11 +49,15 @@ export function walkoutCamera(seconds,gamePosition,gameLook,gameFov,aspect=2.13)
  const t=clamp(seconds,0,WALKOUT_SECONDS),entry=[-2.74,1.76,5.92],entryEnd=[-2.08,1.85,6.05],bench=[-1.58,1.82,5.84],net=[-3.84,2.08,1.22],crane=[-5.25,5.12,4.65];
  const first=ramp(t,0,1.45),second=ramp(t,1.25,2.04),sweep=ramp(t,2.45,5.26),craneT=ramp(t,6.10,8.10),last=ramp(t,7.65,WALKOUT_SECONDS);
  const pos=entry.map((v,i)=>lerp(lerp(lerp(lerp(v,entryEnd[i],first),bench[i],second),net[i],sweep),crane[i],craneT));
- const entranceLook=[-1.7,1.0,1.8],benchLook=[-3.46,1.05,4.43],netLook=[0,1.37,0],craneLook=[-.15,1.22,0];
+ const entranceLook=[-1.7,.92,1.8],benchLook=[-3.46,1.05,4.43],netLook=[0,1.37,0],craneLook=[-.15,1.22,0];
  const look=entranceLook.map((v,i)=>lerp(lerp(lerp(v,benchLook[i],second),netLook[i],sweep),craneLook[i],craneT));
- const fov=lerp(lerp(aspect<1.4?69:58,aspect<1.4?65:54,second),aspect<1.4?62:48,sweep)+(craneT*5);
+ // Lift and widen during the long side-to-net tracking move; the closer
+ // athlete's planted shoes remain in shot as she/he crosses the apron.
+ const arc=Math.sin(Math.PI*sweep);pos[0]-=.85*arc;pos[1]+=1.55*arc;look[1]+=.40*arc;
+ const fov=lerp(lerp(aspect<1.4?72:62,aspect<1.4?65:54,second),aspect<1.4?62:48,sweep)+(craneT*5)+18*arc;
  if(t>=WALKOUT_SECONDS)return {position:gamePosition.slice(),look:gameLook.slice(),fov:gameFov};
- return {position:pos.map((v,i)=>lerp(v,gamePosition[i],last)),look:look.map((v,i)=>lerp(v,gameLook[i],last)),fov:lerp(fov,gameFov,last)};
+ const position=pos.map((v,i)=>lerp(v,gamePosition[i],last)),aim=look.map((v,i)=>lerp(v,gameLook[i],last));
+ const warm=ramp(t,8.30,8.80)*(1-ramp(t,9.58,WALKOUT_SECONDS));position[2]+=.50*warm;aim[1]-=.10*warm;return {position,look:aim,fov:lerp(fov,gameFov,last)+6*warm};
 }
 const world=o=>o.getWorldPosition(V());
 function aim(bone,child,end){const a=world(bone),old=world(child).sub(a).normalize(),d=end.clone().sub(a).normalize();if(old.lengthSq()<.5||d.lengthSq()<.5)return;const w=Q().setFromUnitVectors(old,d).multiply(bone.getWorldQuaternion(Q()));bone.quaternion.copy(bone.parent.getWorldQuaternion(Q()).invert().multiply(w));bone.updateMatrixWorld(true);}
