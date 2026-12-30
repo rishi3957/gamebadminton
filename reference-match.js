@@ -9,7 +9,7 @@ import {b5 as Renderer,aj as Camera,V as Vector,G as Group,d as Mesh,l as Sphere
 import {loadCachedModel} from './assets/model-cache.mjs';
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),v=(x=0,y=0,z=0)=>new Vector(x,y,z),source='/models/characters/athlete-pro-5.glb';
 const refs=['camp_cooler','hoarding','kit_bag','laptop','meeting_chair','official_judge_f','official_service','water_crate'],map=new Map(),blobURLs=[];
-let renderer,arena,camera,bird,engine,snapshot,active=false,paused=true,previous=0,acc=0,frameId=0,mode='swipe',cameraMode='behind',assist=true;
+let renderer,arena,camera,bird,engine,snapshot,active=false,paused=true,previous=0,acc=0,frameId=0,mode='swipe',cameraMode='behind',assist=true,autoReach=true,autoReachStamp=null;
 let keys=new Set(),stick={x:0,y:0,id:null},swipe=null,charge=null,queued=null,seq=0,actions={},lastEvent=0,lastPhase='',lastScore='',notificationUntil=0;
 let rigs=new Map(),archive=[],pointStart=0,lastPoint=[],winningPoint=[],recordEvery=4,recordTick=-100,replay=null,markerVisible=true,follow=null;
 const predictor=new LandingPredictor();
@@ -70,7 +70,7 @@ function createNewMatch(play=true){const format=$('format').value,level=$('diffi
  engine=new Match(format,playerConfigs(format,level),Number($('gamesMax').value));snapshot=engine.getSnapshot();predictor.reset();
  for(const p of snapshot.players){let rig=rigs.get(p.id);if(!rig){rig=new Character(arena.scene,p.loadout,{expressiveHands:!TOUCH});rigs.set(p.id,rig);}rig.teleport(p);rig.root.visible=true;}
  for(const [id,rig] of rigs)if(!snapshot.players.some(p=>p.id===id))rig.root.visible=false;
- mode=$('mode').value;assist=$('assist').value==='on';cameraMode=$('camera').value;active=play;paused=!play;follow=null;acc=0;lastEvent=0;lastPhase='';lastScore='';archive=[];pointStart=0;lastPoint=[];winningPoint=[];recordTick=-100;recordEvery=4;replay=null;resetControls();
+ mode=$('mode').value;assist=$('assist').value==='on';autoReach=$('reach').value==='auto';autoReachStamp=null;cameraMode=$('camera').value;active=play;paused=!play;follow=null;acc=0;lastEvent=0;lastPhase='';lastScore='';archive=[];pointStart=0;lastPoint=[];winningPoint=[];recordTick=-100;recordEvery=4;replay=null;resetControls();
  $('setup').hidden=play;$('paused').hidden=true;$('result').hidden=true;$('lastReplay').hidden=true;$('replayHud').hidden=true;
  syncHUD(snapshot);render(snapshot,.016,true);
 }
@@ -85,6 +85,15 @@ function buildInput(s){const p=s.players.find(x=>x.id==='you'),turn=p.side==='A'
  if(assist&&Math.hypot(moveX,moveZ)<.02&&s.shuttle.active&&s.shuttle.inPlay&&s.shuttle.lastHitSide!==p.side&&['rally','serve_flight'].includes(s.phase)){
   const prediction=predictor.predict(s.shuttle,1.45,4.5),t=prediction.interceptPos,dx=t.x-p.pos.x,dz=t.z-p.pos.z,d=Math.hypot(dx,dz);
   if(turn*t.z<-.10&&d>.78){moveX=dx/d*Math.min(1,d*.85);moveZ=dz/d*Math.min(1,d*.85);}
+ }
+ // Automatic reach is an input suggestion, not a physics override. The
+ // original engine still decides whether the lunge/dive action is legal.
+ if(autoReach&&assist&&s.shuttle.active&&s.shuttle.inPlay&&s.shuttle.lastHitSide!==p.side&&p.grounded&&!(p.swingTimer>0||p.lungeTimer>0||p.diveTimer>0)){
+  const key=s.shuttle.lastHitBy+'|'+Math.round((s.time-s.shuttle.timeSinceHit)*2);
+  const pred=predictor.predict(s.shuttle,.6,4.5),target=pred.interceptPos,dx=target.x-p.pos.x,dz=target.z-p.pos.z,d=Math.hypot(dx,dz);
+  if(key!==autoReachStamp&&turn*target.z<-.15&&pred.interceptTime<.24&&pred.interceptTime>=0&&target.y<1.10&&d>1.10&&d<2.15&&s.shuttle.vel.y<0){
+   moveX=dx/d;moveZ=dz/d;if(d>1.78&&Math.abs(p.pos.z)<4.2&&!(p.diveCooldown>0))actions.dive=true;else actions.lunge=true;autoReachStamp=key;
+  }
  }
  const req=queued;queued=null;const out={moveX,moveZ,aimX:clamp(-x*2.3*turn,-2.55,2.55),aimZ:turn*(z<-.5?2.8:4.8),lookYaw:p.side==='A'?0:Math.PI,lookPitch:-.31,sprint:keys.has('ShiftLeft')||keys.has('ShiftRight')||assist,splitStep:!!actions.split,lunge:!!actions.lunge,dive:!!actions.dive,jump:!!actions.jump,shotRequest:req?.type??null,shotCharge:req?.amount??.45,chargingShot:charge?.type??null,cancelCharge:false,autoSide:mode==='buttons',seq:++seq};actions={};return out;
 }
@@ -110,7 +119,7 @@ function render(s,dt,snap=false){if(!s||!renderer)return;const p=s.players.find(
  camera.fov=narrow?54:s.format==='2v2'?50:46;camera.lookAt(follow);camera.updateProjectionMatrix();renderer.render(arena.scene,camera);
 }
 function syncHUD(s){const p=s.players.find(x=>x.id==='you')||s.players[0],score=s.score;$('a').textContent=score.pointsA;$('b').textContent=score.pointsB;$('games').textContent=score.gamesA+' – '+score.gamesB;$('game').textContent='GAME '+score.currentGame;$('formatLabel').textContent=s.format==='2v2'?'DOUBLES':'SINGLES';$('aserve').textContent=score.servingSide==='A'?'● SERVE':'';$('bserve').textContent=score.servingSide==='B'?'● SERVE':'';$('energy').style.width=clamp(p.stamina,0,100)+'%';$('stamina').textContent=Math.round(p.stamina)+'%';$('speed').textContent=s.fastestSmashKmh>0?Math.round(s.fastestSmashKmh)+' km/h':'—';$('rally').textContent=s.rallyShots;$('power').style.height=clamp(p.chargeLevel||0,0,1)*100+'%';$('powerText').textContent=p.chargeActive?Math.round((p.chargeLevel||0)*100)+'%':'—';
- const live=active&&!paused&&!replay,serve=live&&ownsServe(s);$('serveButtons').hidden=!serve;$('swipe').hidden=!live||mode!=='swipe'||serve;$('buttons').hidden=!live||mode!=='buttons'||serve;$('move').hidden=!live;document.querySelector('.foot').hidden=!live;$('lastReplay').hidden=!(live&&lastPoint.length>1&&['pre_serve','point_over','interval'].includes(s.phase));$('timer').textContent=serve&&s.serveClock<=RULES.SERVE_CLOCK_WARN_SECONDS?'SERVE · '+Math.ceil(s.serveClock)+'s':'';if(performance.now()>notificationUntil)$('hint').textContent=s.phase==='pre_serve'?(serve?'Your serve · diagonal box':score.servingSide==='A'?'Partner serves':'Receive the serve'):s.phase==='interval'?'INTERVAL':s.phase==='match_over'?'MATCH COMPLETE':'';
+ const live=active&&!paused&&!replay,serve=live&&ownsServe(s);$('serveButtons').hidden=!serve;$('swipe').hidden=!live||mode!=='swipe'||serve;$('buttons').hidden=!live||mode!=='buttons'||serve;$('move').hidden=!live;document.querySelector('.foot').hidden=!live;$('split').hidden=autoReach;$('lunge').hidden=autoReach;$('dive').hidden=autoReach;$('lastReplay').hidden=!(live&&lastPoint.length>1&&['pre_serve','point_over','interval'].includes(s.phase));$('timer').textContent=serve&&s.serveClock<=RULES.SERVE_CLOCK_WARN_SECONDS?'SERVE · '+Math.ceil(s.serveClock)+'s':'';if(performance.now()>notificationUntil)$('hint').textContent=s.phase==='pre_serve'?(serve?'Your serve · diagonal box':score.servingSide==='A'?'Partner serves':'Receive the serve'):s.phase==='interval'?'INTERVAL':s.phase==='match_over'?'MATCH COMPLETE':'';
 }
 function frame(now){frameId=requestAnimationFrame(frame);if(!engine||document.hidden){previous=now;return;}const dt=Math.min(.05,Math.max(.001,(now-(previous||now))/1000));previous=now;
  if(replay){if(replay.playing){replay.time+=dt*replay.speed;while(replay.i+1<replay.frames.length&&replay.frames[replay.i+1].time<=replay.time)replay.i++;if(replay.i===replay.frames.length-1){replay.playing=false;replay.dirty=true;$('playReplay').textContent='PLAY';}}const s=replay.frames[replay.i];if(replay.playing||replay.dirty){render(s,replay.playing?dt*replay.speed:.001,replay.dirty);replay.dirty=false;}syncReplay(s);return;}
