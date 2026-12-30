@@ -6,7 +6,7 @@ import('./assets/badminton-kinetics.js?v=86').then(m=>{proxyWhipClock=m.kineticW
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
-import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=86';
+import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=90';
 import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,landscapeSinglesFraming} from './assets/action-camera.js?v=86';
 import {cameraRetreat,winningOpportunity,provablyUnreachable,eligibleImpactSlowMotion,slowClockStep} from './assets/cinematic-camera.mjs?v=86';
 import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=86';
@@ -1959,7 +1959,7 @@ function drawSoftware(){
  line([-3.18,1.53,0],[3.18,1.53,0],'#f2f7f8',3);for(let x of [-3.18,3.18])line([x,0,0],[x,1.60,0],'#9fb5bd',3);
  if(mode==='doubles')drawPlayer(partner,'#6ed6b3','#bd805b');drawPlayer(human,human.cosmeticColor||'#b3ec62','#d29a6d');
  if(phase==='flight'&&shuttleTrail.length>1){for(let i=1;i<shuttleTrail.length;i++){const a=shuttleTrail[i-1],b=shuttleTrail[i];line([a.x,a.y,a.z],[b.x,b.y,b.z],(flight?.backhandSmash?'rgba(170,237,255,':'rgba(205,249,235,')+(.12+.48*i/shuttleTrail.length)+')',flight?.backhandSmash?2.2:1.5);}}
- const ball=shuttle.position,ballP=project(ball.x,ball.y,ball.z),sc=scaleAt(ball.x,ball.y,ball.z);let tip=ball.clone().add(v(0,-.21,0).applyQuaternion(shuttle.quaternion)),tailP=project(tip.x,tip.y,tip.z);let dx=tailP[0]-ballP[0],dy=tailP[1]-ballP[1],len=Math.hypot(dx,dy)||1;let r=Math.max(3,sc*.12);poly([ballP,[tailP[0]-dy/len*r,tailP[1]+dx/len*r],[tailP[0]+dy/len*r,tailP[1]-dx/len*r]],'#fafde9','#a8b5b5',1);circle(ballP,Math.max(2,sc*.055),'#f8f1dc');
+ const ball=shuttle.position,ballP=project(ball.x,ball.y,ball.z),sc=scaleAt(ball.x,ball.y,ball.z);const growth=ed.shuttleScale/.56;let tip=ball.clone().add(v(0,-.21*growth,0).applyQuaternion(shuttle.quaternion)),tailP=project(tip.x,tip.y,tip.z);let dx=tailP[0]-ballP[0],dy=tailP[1]-ballP[1],len=Math.hypot(dx,dy)||1;let r=Math.max(3,sc*.12)*growth;poly([ballP,[tailP[0]-dy/len*r,tailP[1]+dx/len*r],[tailP[0]+dy/len*r,tailP[1]-dx/len*r]],'#fafde9','#a8b5b5',1);circle(ballP,Math.max(2,sc*.055)*growth,'#f8f1dc');
 }
 
 function syncOrientation(){if(!mobileUI)return;const forced=new URLSearchParams(location.search).get('mobile')==='landscape';const landscape=forced||(!document.body.classList.contains('mobile-preview')&&(window.innerWidth||0)>(window.innerHeight||0));document.body.classList.toggle('mobile-landscape',landscape);}
