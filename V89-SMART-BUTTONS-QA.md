@@ -8,5 +8,5 @@ Guest online input transmits the existing concrete shot and technique identifier
 
 Tests:
 - `node tests/v89-smart-buttons.mjs`: 252 contexts and existing network input sanitizer.
-- `node tests/v89-smart-buttons-browser.cjs`: Lite landscape 844×390, portrait 390×844 and desktop 960×640. Actual service and return contact, disjoint in-bounds smart UI, no J in Swipe, guest packet accepted and actual authorized host return. 
+- `node tests/v89-smart-buttons-browser.cjs`: Lite landscape 844×390, portrait 390×844 and desktop 960×640. Actual service and return contact, disjoint in-bounds smart UI, no J in Swipe, guest packet accepted and actual authorized host return.
 - `NATIVE=1 node tests/v89-smart-buttons-browser.cjs`: equivalent native WebGL mobile pass (when Chromium is available).
