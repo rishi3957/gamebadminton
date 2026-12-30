@@ -17,7 +17,7 @@ function sanitizeArenaInput(payload,requireSeq=false) {
   if(requireSeq&&(!Number.isSafeInteger(payload.seq)||payload.seq<1))return null;
   const out={};if(requireSeq)out.seq=payload.seq;if(typeof payload.matchId==='string'&&payload.matchId.length<=80&&payload.matchId.length>0)out.matchId=payload.matchId;
   if(Number.isFinite(payload.moveX)&&Number.isFinite(payload.moveZ)){
-    const clamp=n=>Math.max(-1,Math.min(1,n));out.moveX=clamp(payload.moveX);out.moveZ=clamp(payload.moveZ);if(typeof payload.assist==='boolean')out.assist=payload.assist;
+    const clamp=n=>Math.max(-1,Math.min(1,n));out.moveX=clamp(payload.moveX);out.moveZ=clamp(payload.moveZ);if(typeof payload.assist==='boolean')out.assist=payload.assist;if(typeof payload.autoReach==='boolean')out.autoReach=payload.autoReach;
   }
   if(actionSet.has(payload.action)){
     if(payload.action!=='shot')out.action=payload.action;
