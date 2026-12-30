@@ -32,3 +32,5 @@ body.arena-swipe-mode #cameraToggle{opacity:.42;cursor:not-allowed}
 #powerDock>#arena-swipe-power-meter[data-zone="net-risk"] .swipe-meter-track i{background:#ffb66e}
 #powerDock>#arena-swipe-power-meter[data-zone="out-risk"] .swipe-meter-track i{background:#ff816f}
 #powerDock>#arena-swipe-power-meter .swipe-meter-track{margin:0 auto}
+#powerDock>#arena-swipe-power-meter .swipe-meter-label{flex-direction:column;gap:2px}
+#powerDock>#arena-swipe-power-meter .swipe-meter-label strong{font-size:11px}
