@@ -2,13 +2,13 @@ import * as THREE from './three.module.min.js';
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
-import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=75';
-import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,contactBeaconHeight,landscapeSinglesFraming} from './assets/action-camera.js?v=75';
-import {cameraRetreat,winningOpportunity,provablyUnreachable,eligibleImpactSlowMotion,slowClockStep} from './assets/cinematic-camera.mjs?v=75';
-import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=75';
-import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason,tryTapeGraze,velocityAtPosition} from './server/shuttle-physics.js?v=75';
-import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm,visualSplitTargets,automaticVisualFootwork} from './server/footwork-visual.js?v=75';
-import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,doublesServiceCourtActor,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer,localFatigueSpeed,localFatigueReach,localMovementCost,localStrokeCost,localFatigueSeverity,localFormatMultiplier,localFatigueAcceleration,localFatigueRecovery,localActionCost,localExhaustedShot,localBoosterAllocation,localBoosterCooldown,localBoosterAvailable,localBoosterEnergy,localShouldUseBooster,isTrickStroke,isRescueTrick,isDeceptiveTrick,deceptiveTrickEligible,trickChance,emergencyTrick} from './server/match-rules.js?v=75';
+import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=77';
+import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,contactBeaconHeight,landscapeSinglesFraming} from './assets/action-camera.js?v=77';
+import {cameraRetreat,winningOpportunity,provablyUnreachable,eligibleImpactSlowMotion,slowClockStep} from './assets/cinematic-camera.mjs?v=77';
+import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=77';
+import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason,tryTapeGraze,velocityAtPosition} from './server/shuttle-physics.js?v=77';
+import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm,visualSplitTargets,automaticVisualFootwork} from './server/footwork-visual.js?v=77';
+import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,doublesServiceCourtActor,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer,localFatigueSpeed,localFatigueReach,localMovementCost,localStrokeCost,localFatigueSeverity,localFormatMultiplier,localFatigueAcceleration,localFatigueRecovery,localActionCost,localExhaustedShot,localBoosterAllocation,localBoosterCooldown,localBoosterAvailable,localBoosterEnergy,localShouldUseBooster,isTrickStroke,isRescueTrick,isDeceptiveTrick,deceptiveTrickEligible,trickChance,emergencyTrick} from './server/match-rules.js?v=77';
 let resolveSwipeStroke=null;
 const $=id=>document.getElementById(id);
 let canvas=$('court'); const stage=$('stage');
@@ -58,7 +58,7 @@ const concrete=mat(0x374756,.95), railMat=mat(0x687f90,.64), trimMat=mat(0x23364
 // lower-cost diffuse path; this is not a global shader-cost increase.
 const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor]);
 if(renderer){
- const {createPremiumCourt}=await import('./assets/premium-court.js?v=75');const maps=createPremiumCourt(crispAnisotropy);
+ const {createPremiumCourt}=await import('./assets/premium-court.js?v=77');const maps=createPremiumCourt(crispAnisotropy);
  M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.38,.38);M.court.roughness=.64;M.court.metalness=.012;
  M.outer.color.setHex(0x315780);M.outer.map=maps.outer;M.outer.roughness=.62;M.outer.metalness=.01;
  M.floor.color.setHex(0x59636c);M.floor.map=maps.walk;M.floor.roughness=.72;
@@ -88,7 +88,7 @@ const crowdHairs=[0x2c2727,0x4b352b,0x352c23,0x66605a,0x191b22];
 // geometric chairs. One batched draw per section, with offline 3D fallback.
 let crowdAtlasReady=false,crowdAtlasMaterial=null;
 if(renderer){
- const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.png?v=75',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
+ const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.png?v=77',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
  atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=crispAnisotropy;
  crowdAtlasMaterial=new THREE.MeshBasicMaterial({map:atlas,color:0xbfcbd4,side:THREE.DoubleSide,alphaTest:.40,toneMapped:false});
  crowdAtlasMaterial.name='ArenaSpectatorAtlas';
@@ -349,7 +349,7 @@ if(renderer){
  box(chairX-.39,1.675,0,.42,.028,.54,chairMat);
  for(const z of [-.24,.24])segment(scene,v(chairX-.19,1.46,z),v(chairX-.49,1.675,z),.018,.018,railMat);
  if(!new URLSearchParams(location.search).has('legacyUmpire')){
-  import('./assets/court-umpire.js?v=75').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
+  import('./assets/court-umpire.js?v=77').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
  }
 }
 for(const shell of [...sideShells,endShell,roofShell])batchStatic(shell);
@@ -725,6 +725,11 @@ function cinematicDelta(dt,wall=dt){
 let armedTrickFlight=null,armedTrickType=null;
 let queuedTechnique=null,queuedSwipeAim=null,queuedSwipeIntent=null,bhMode=false,diveLeft=0,diveCooldown=0,shotPower=.58,shotInputT=.6,activeCharge=null,lastGrade='READY',mode='singles',selectedMode='singles',gamesMax=1,gamesWon=[0,0],gameNumber=1,stamina=100,partnerHits=0,practiceReturns=0,practiceFeeds=0,cameraMode='action',lastStamina=-1;
 const inputResetters=new Set();let joystickTouch=null;let joyX=0,joyZ=0,joystickPointer=null,jumpLeft=0,lungeLeft=0,lungeCooldown=0,strokeAim=0;
+// The joystick owns a held local sprint independently of the existing
+// keyboard/button burst. A single crossing pays the ordinary activation
+// cost; actual movement keeps paying the sprint distance-fatigue rate.
+let joySprintActive=false,joySprintLatched=false,joySprintBurstOwned=false,joySprintRequested=false;
+const isSprinting=()=>sprintLeft>0||joySprintActive;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const SKILLS=[
  {name:'EASY',speed:3.85,reaction:.31,reach:.93,contact:2.20,precision:.46,error:.20,aggression:.18},
@@ -750,7 +755,7 @@ const resetFatigue=p=>{p.exhausted=false;p.exhaustUntil=0;p.exhaustDeadline=0;p.
 function beginExhaustion(p){
  if(network||p.exhausted)return;
  p.exhausted=true;p.exhaustUntil=clock+3;p.exhaustDeadline=clock+3.5;p.breathAt=Math.max(p.breathAt||0,clock);p.autoSplitUntil=p.autoLungeUntil=p.impactHoldUntil=p.trickCueUntil=0;
- if(p===human){sprintLeft=splitLeft=lungeLeft=diveLeft=0;message('OUT OF BREATH • recover');}
+ if(p===human){sprintLeft=splitLeft=lungeLeft=diveLeft=0;stopJoystickSprint(false);message('OUT OF BREATH • recover');}
  arenaEmit('fatigue',{slot:players.indexOf(p),side:p.side>0?0:1,exhausted:true,energy:0});
 }
 const changeLocalEnergy=(p,delta)=>{
@@ -1041,7 +1046,7 @@ function assignReceiver(f){
   lastTeamReceiver=choice.p;
  }
  f.receiver=choice.p;f.plan=choice.plan;f.reaction=skillFor(f.receiver).reaction;
- if(f.receiver===human&&f.from===1&&activeShotDrill()){const desired={clear:2.30,forehand:1.70,backhand:1.85,drop:2.05,drive:1.45,backhandDrive:1.45,backhandDrop:2.05,backhandSmash:2.25,lowDrop:1.15,backhandLift:.92,lift:.92,net:1.15,jumpSmash:2.55,lungeNet:.95,diveNet:.80,behindBack:.94,tweener:.62,reverseSlice:2.22,fakeSmashDrop:2.36}[drillKind];if(desired){let best=null;for(let i=500;i<=985;i++){const t=i/1000,c=sample(f,t),earlier=sample(f,t-.008);if(c.y>=earlier.y||c.z<.82||c.y<.45)continue;const local=drillKind==='behindBack'?[-.35,.43]:drillKind==='tweener'?[0,.46]:drillKind==='reverseSlice'?[.28,-.20]:drillKind==='fakeSmashDrop'?[.22,-.20]:drillKind==='backhandSmash'?[-.28,-.13]:['backhand','backhandDrive','backhandDrop','backhandLift'].includes(drillKind)?[-.54,-.13]:[0,-.13],zone={x:clamp(c.x-local[0],-2.75,2.75),z:clamp(c.z-local[1],.85,6.55)};if(!contactEligible({...human,x:zone.x,z:zone.z},{...f,plan:{t,zone}},c,t,{manual:true,maxY:contactHeight(0),reachScale:fatigueReach(human)}))continue;const error=Math.abs(c.y-desired);if(!best||error<best.error)best={t,c,zone,error,slack:0,cost:0};}if(best&&best.error<.30)f.plan=best;}}
+ if(f.receiver===human&&f.from===1&&activeShotDrill()){const desired={clear:2.30,forehand:1.70,backhand:1.85,drop:2.05,drive:1.45,backhandDrive:1.45,backhandDrop:2.05,backhandSmash:2.25,lowDrop:1.15,backhandLift:.92,lift:.92,net:1.15,jumpSmash:2.76,lungeNet:.95,diveNet:.80,behindBack:.94,tweener:.62,reverseSlice:2.22,fakeSmashDrop:2.36}[drillKind];if(desired){let best=null;for(let i=500;i<=985;i++){const t=i/1000,c=sample(f,t),earlier=sample(f,t-.008);if(c.y>=earlier.y||c.z<.82||c.y<.45)continue;const local=drillKind==='behindBack'?[-.35,.43]:drillKind==='tweener'?[0,.46]:drillKind==='reverseSlice'?[.28,-.20]:drillKind==='fakeSmashDrop'?[.22,-.20]:drillKind==='backhandSmash'?[-.28,-.13]:drillKind==='jumpSmash'?[.23,-.20]:['backhand','backhandDrive','backhandDrop','backhandLift'].includes(drillKind)?[-.54,-.13]:[0,-.13],zone={x:clamp(c.x-local[0],-2.75,2.75),z:clamp(c.z-local[1],.85,6.55)};if(!contactEligible({...human,x:zone.x,z:zone.z},{...f,plan:{t,zone}},c,t,{manual:true,maxY:contactHeight(drillKind==='jumpSmash'?.31:0),reachScale:fatigueReach(human)}))continue;const error=Math.abs(c.y-desired);if(!best||error<best.error)best={t,c,zone,error,slack:0,cost:0};}if(best&&best.error<.30)f.plan=best;}}
  f.missed=gameRandom()<skillFor(f.receiver).error;
  if(!network&&renderer&&mode!=='practice'&&f.receiver!==human&&trickChance(difficulty)>0)f.trickRoll=trickRandom();
 }
@@ -1341,7 +1346,7 @@ function drive(p,x,z,dt,speed,freeDirection=false){const beforeX=p.x,beforeZ=p.z
  // Charge actual displacement, not held input against a boundary or a
  // second time for a contact-transition tick. Boost costs replace the
  // normal distance rate; dedicated action debit stays at activation.
- if(!network&&['ready','flight'].includes(phase)){const distance=Math.hypot(p.x-beforeX,p.z-beforeZ);if(distance>0){const reach=(p===human&&(lungeLeft>0||diveLeft>0))||(p.autoLungeUntil||0)>clock,effort=reach?'reach':((p===human&&sprintLeft>0)||Math.hypot(p.vx,p.vz)>6.2)?'sprint':'normal';changeLocalEnergy(p,-localMovementCost(distance,effort,{previousVX:p.previousVX,previousVZ:p.previousVZ,vx:p.vx,vz:p.vz}));p.idleSeconds=0;}}
+ if(!network&&['ready','flight'].includes(phase)){const distance=Math.hypot(p.x-beforeX,p.z-beforeZ);if(distance>0){const reach=(p===human&&(lungeLeft>0||diveLeft>0))||(p.autoLungeUntil||0)>clock,effort=reach?'reach':((p===human&&isSprinting())||Math.hypot(p.vx,p.vz)>6.2)?'sprint':'normal';changeLocalEnergy(p,-localMovementCost(distance,effort,{previousVX:p.previousVX,previousVZ:p.previousVZ,vx:p.vx,vz:p.vz}));p.idleSeconds=0;}}
 }
 // Joint-specific procedural keyframes: shoulder X/Z, shoulder twist, elbow
 // flex, wrist turn, torso twist/lean, off-hand and knee compression.
@@ -1551,7 +1556,7 @@ function refreshContactMarker(f,paint=false){
 // A contact-transition tick must not discard a held local direction.
 function moveManual(dt){
  let dx=joyX+(moveKeys.has('right')?1:0)-(moveKeys.has('left')?1:0),dz=joyZ+(moveKeys.has('down')?1:0)-(moveKeys.has('up')?1:0);
- if(Math.hypot(dx,dz)>.08){const sx=dx,sz=dz;dx=sx*Math.cos(actualYaw)+sz*Math.sin(actualYaw);dz=sz*Math.cos(actualYaw)-sx*Math.sin(actualYaw);manualUntil=clock+.40;if(network)setStamina(stamina-dt*(sprintLeft>0?10:3));let n=Math.hypot(dx,dz),beforeX=human.x,beforeZ=human.z;drive(human,human.x+dx/n*10,human.z+dz/n*10,dt,(lungeLeft>0?9:sprintLeft>0?8.2:splitLeft>0?6.6:5.6)*(network?(.65+.35*stamina/100):fatigueSpeed(human))*Math.min(1,n),true);lessonManualMove(Math.hypot(human.x-beforeX,human.z-beforeZ));return true;}
+ if(Math.hypot(dx,dz)>.08){const sx=dx,sz=dz;dx=sx*Math.cos(actualYaw)+sz*Math.sin(actualYaw);dz=sz*Math.cos(actualYaw)-sx*Math.sin(actualYaw);manualUntil=clock+.40;if(network)setStamina(stamina-dt*(isSprinting()?10:3));let n=Math.hypot(dx,dz),beforeX=human.x,beforeZ=human.z;drive(human,human.x+dx/n*10,human.z+dz/n*10,dt,(lungeLeft>0?9:isSprinting()?8.2:splitLeft>0?6.6:5.6)*(network?(.65+.35*stamina/100):fatigueSpeed(human))*Math.min(1,n),true);lessonManualMove(Math.hypot(human.x-beforeX,human.z-beforeZ));return true;}
  return false;
 }
 // Actual assisted movement and interception planning share the same
@@ -1570,7 +1575,7 @@ function moveAssisted(dt){
 function update(dt){
  if(paused)return;
  if(network?.role==='host'&&!networkConnected)return;
- sprintLeft=Math.max(0,sprintLeft-dt);sprintCooldown=Math.max(0,sprintCooldown-dt);splitLeft=Math.max(0,splitLeft-dt);splitCooldown=Math.max(0,splitCooldown-dt);$('sprint').classList.toggle('active',sprintLeft>0);syncSplitFeedback();
+ sprintLeft=Math.max(0,sprintLeft-dt);sprintCooldown=Math.max(0,sprintCooldown-dt);splitLeft=Math.max(0,splitLeft-dt);splitCooldown=Math.max(0,splitCooldown-dt);$('sprint').classList.toggle('active',isSprinting());if(joySprintBurstOwned&&sprintLeft<=0){joySprintBurstOwned=false;paintJoystickSprint();}syncSplitFeedback();
  clock+=dt;simulationTick++;if(!['menu','result'].includes(phase))elapsedGame+=dt;if(phase==='recovery'&&tickRecovery(dt))return;if(network)setStamina(stamina+dt*(phase==='flight'?2.0:8));else localEnergyTick(dt);const wasJumping=jumpLeft>0;jumpLeft=Math.max(0,jumpLeft-dt);if(wasJumping&&jumpLeft===0)syncTouchLabels();lungeLeft=Math.max(0,lungeLeft-dt);lungeCooldown=Math.max(0,lungeCooldown-dt);diveLeft=Math.max(0,diveLeft-dt);diveCooldown=Math.max(0,diveCooldown-dt);for(const p of players){p.previousVX=p.vx;p.previousVZ=p.vz;p.vx=p.vz=0;}
  if(paused)return;
  if(phase==='ready'){
@@ -2001,13 +2006,22 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetCinema
 document.addEventListener('keydown',e=>{if(broadcastLock)return;let k=e.key.toLowerCase();if(['input','select','textarea'].includes(document.activeElement.tagName.toLowerCase()))return;if(mapping[k]){e.preventDefault();if(!network&&webglRecovery)webglCancelledKeys.add(k);else if(network||!e.repeat||!webglCancelledKeys.has(k)){webglCancelledKeys.delete(k);setMovementSource('key:'+k,mapping[k]);}}if(e.repeat)return;if(k===' '){e.preventDefault();if(mouseGesture&&!mouseGesture.dragged&&mouseGesture.button===0&&phase==='flight'){mouseGesture.combo='backhandSmash';return;}if(phase==='ready'&&humanServing()&&!paused)hit('clear');else jump();}if(k==='q'&&mouseGesture&&!mouseGesture.dragged&&mouseGesture.button===0&&phase==='flight'){e.preventDefault();mouseGesture.combo='backhandDrop';return;}if(keyShots[k]&&canControl()){e.preventDefault();if(!keyboardCharge){keyboardCharge={key:k,type:keyShots[k],started:performance.now(),token:phase==='flight'?flight:'serve'};paintPower(chargePower(0,false));}}if(k==='b'){e.preventDefault();toggleBackhandMode();}if(k==='h'&&!mobileUI){e.preventDefault();toggleDesktopControls();}if(k==='c')lunge();if(k==='z')dive();if(k==='shift')sprint();if(k==='x'||k==='tab'&&canControl()){if(k==='tab')e.preventDefault();splitStep();}if(k==='g')centerView();if(k==='p'&&!network)window.ArenaReplay?.open();if(k==='escape')togglePause();});
 document.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(mapping[k]){webglCancelledKeys.delete(k);setMovementSource('key:'+k,null);}if(keyShots[k])releaseKeyboardShot(k);});window.addEventListener('blur',clearMovement);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearMovement();if(document.hidden&&!network&&!paused&&['flight','ready'].includes(phase))togglePause();});
 
-function clearJoystick(){joyX=joyZ=0;joystickPointer=null;joystickTouch=null;const knob=$('joyKnob');if(knob)knob.style.transform='translate(-50%,-50%)';}
+function paintJoystickSprint(){const el=$('joystick');if(!el)return;const active=joySprintActive||joySprintBurstOwned&&sprintLeft>0,state=active?'active':joySprintRequested?'requested':joySprintLatched?'blocked':'idle';if(el.dataset.sprintState!==state)el.dataset.sprintState=state;}
+function stopJoystickSprint(resetLatch=true){if(joySprintBurstOwned)sprintLeft=0;joySprintActive=joySprintBurstOwned=joySprintRequested=false;if(resetLatch)joySprintLatched=false;paintJoystickSprint();}
+function clearJoystick(){joyX=joyZ=0;joystickPointer=null;joystickTouch=null;stopJoystickSprint();const knob=$('joyKnob');if(knob)knob.style.transform='translate(-50%,-50%)';}
 function resetServeChargeMeter(){if(phase==='ready'&&humanServing()&&!network){setText('shotGrade','READY');paintPower(.58);paintChargeGauge(null);}}
 function clearMovement(){movementSources.clear();moveKeys.clear();clearJoystick();activeCharge=null;keyboardCharge=null;for(const reset of inputResetters)reset();resetServeChargeMeter();}
 const joystick=$('joystick');
 const touchBy=(list,id)=>Array.from(list||[]).find(t=>t.identifier===id);
 const consume=e=>{if(e.cancelable)e.preventDefault();};
-function updateJoystick(e){let rect=joystick.getBoundingClientRect(),rx=e.clientX-(rect.left+rect.width/2),rz=e.clientY-(rect.top+rect.height/2),max=rect.width*.31,len=Math.hypot(rx,rz)||1,k=Math.min(1,max/len);let x=rx*k,y=rz*k;joyX=Math.abs(x/max)>.10?x/max:0;joyZ=Math.abs(y/max)>.10?y/max:0;const localScale=(joystick.offsetWidth||rect.width)/Math.max(1,rect.width);$('joyKnob').style.transform='translate(calc(-50% + '+(x*localScale)+'px),calc(-50% + '+(y*localScale)+'px))';}
+function updateJoystick(e){let rect=joystick.getBoundingClientRect(),rx=e.clientX-(rect.left+rect.width/2),rz=e.clientY-(rect.top+rect.height/2),max=rect.width*.31,raw=Math.hypot(rx,rz),len=raw||1,k=Math.min(1,max/len);if(!(max>0)){clearJoystick();return;}let x=rx*k,y=rz*k;joyX=Math.abs(x/max)>.10?x/max:0;joyZ=Math.abs(y/max)>.10?y/max:0;const localScale=(joystick.offsetWidth||rect.width)/Math.max(1,rect.width);$('joyKnob').style.transform='translate(calc(-50% + '+(x*localScale)+'px),calc(-50% + '+(y*localScale)+'px))';
+ const radius=clamp(Number(joystick.dataset.sprintRadius)||115,85,180)/100,ratio=raw/(Math.min(rect.width,rect.height)*.5||1),direction=joystick.dataset.sprintDirection||'any',axis={up:-rz/len,down:rz/len,left:-rx/len,right:rx/len}[direction]??1;
+ // A release band of 16% of the visual radius and wider angle on exit
+ // suppress tremor at the threshold. An unsuccessful crossing (cooldown,
+ // low stamina) stays latched until the player deliberately pulls inside.
+ if(joySprintLatched){if(ratio<radius-.16||axis<.34)stopJoystickSprint(true);return;}
+ if(ratio>=radius&&axis>=.57){joySprintLatched=true;if(sprint('joystick')){if(network?.role==='guest')joySprintRequested=true;else if(network)joySprintBurstOwned=true;}paintJoystickSprint();}
+}
 function canControl(){return !paused&&['flight','ready'].includes(phase);}
 $('energyDrink')?.addEventListener('click',requestRecovery);
 joystick.addEventListener('touchstart',e=>{if(!canControl()||joystickTouch!==null)return;const t=e.changedTouches[0];if(!t)return;consume(e);clearJoystick();joystickTouch=t.identifier;updateJoystick(t);},{passive:false});
@@ -2016,6 +2030,7 @@ for(const event of ['touchend','touchcancel'])document.addEventListener(event,e=
 joystick.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||!canControl())return;consume(e);clearJoystick();joystickPointer=e.pointerId;try{joystick.setPointerCapture(e.pointerId);}catch{}updateJoystick(e);});
 document.addEventListener('pointermove',e=>{if(e.pointerId===joystickPointer){if(e.buttons===0){clearJoystick();return;}consume(e);updateJoystick(e);}},{passive:false,capture:true});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,e=>{if(e.pointerId===joystickPointer)clearJoystick();},{capture:true});
+window.addEventListener('resize',clearJoystick);window.addEventListener('arena-viewport-resize',clearJoystick);document.addEventListener('arena:shot-input',clearJoystick);
 function mobileShot(type,power=.58,swipeAim=null,swipeIntent=null){
  if(phase==='ready'&&humanServing()){hit(type==='backhand'||type==='drop'||type==='net'?'drop':'clear',power);return;}
  const contextual=contextSwipe(swipeIntent);if(contextual){hit(contextual.shot,power,contextual.technique,swipeAim,swipeIntent);return;}
@@ -2031,7 +2046,7 @@ function normalJumpOrReachActive(){return !network&&mode!=='practice'&&(jumpLeft
 function jump(){if(network?.role==='guest'){network.sendInput?.({action:'jump'});return;}if(!paused&&['flight','ready'].includes(phase)&&jumpLeft===0&&!normalReachActive()){const cost=network?8:localActionCost('jump');if(exhausted(human)||stamina<cost){message('OUT OF BREATH • recover stamina');return;}if(network)setStamina(stamina-cost);else changeLocalEnergy(human,-cost);jumpLeft=.62;syncTouchLabels();message(window.ArenaSwipeMode?.get()==='swipe'?'JUMP • swipe ↓ Smash for aerial attack':'JUMP • tap smash for an aerial attack');}}
 function lunge(){if(network?.role==='guest'){network.sendInput?.({action:'lunge'});return;}if(paused||phase!=='flight'||!flight||flight.from!==1||lungeCooldown>0||normalJumpOrReachActive())return;const cost=network?6:localActionCost('lunge');if(exhausted(human)||stamina<cost){message('Recover stamina');return;}if(network)setStamina(stamina-cost);else changeLocalEnergy(human,-cost);lungeLeft=.52;lungeCooldown=1.15;hit('net',.58,'lungeNet');message('LUNGE • reach for the shuttle');}
 function dive(){if(network?.role==='guest'){network.sendInput?.({action:'dive'});return;}if(paused||phase!=='flight'||flight.from!==1||diveCooldown>0||exhausted(human)||stamina<(network?12:localActionCost('dive'))||normalJumpOrReachActive())return;if(network)setStamina(stamina-12);else changeLocalEnergy(human,-localActionCost('dive'));diveLeft=.72;diveCooldown=2.2;lungeLeft=.62;hit('net',.58,'diveNet');message('DIVE SAVE • recover after landing');}
-function sprint(){if(!canControl())return;if(network?.role==='guest'){network.sendInput?.({action:'sprint'});return;}if(sprintCooldown>0||exhausted(human)||stamina<(network?7:localActionCost('sprint')))return;sprintLeft=.78;sprintCooldown=1.05;if(network)setStamina(stamina-4);else changeLocalEnergy(human,-localActionCost('sprint'));message('SPRINT • move to reach the shuttle');}
+function sprint(source='button'){if(!canControl()||joySprintActive)return false;if(network?.role==='guest'){if(source==='joystick'&&stamina<7)return false;network.sendInput?.({action:'sprint'});return true;}if(sprintCooldown>0||exhausted(human)||stamina<(network?7:localActionCost('sprint'))||source==='joystick'&&(lungeLeft>0||diveLeft>0))return false;if(source==='joystick'&&!network)joySprintActive=true;else sprintLeft=.78;sprintCooldown=1.05;if(network)setStamina(stamina-4);else changeLocalEnergy(human,-localActionCost('sprint'));message('SPRINT • move to reach the shuttle');return true;}
 // Split is a short movement boost, not an automatic move. A native tap
 // should show acknowledgement immediately, even before the next fixed tick.
 function syncSplitFeedback(){
@@ -2090,8 +2105,8 @@ tapControl($('sprint'),sprint);tapControl($('split'),splitStep);tapControl($('ju
 const swipeOwner={dataset:{mobileShot:''}};
 const trickInputAvailable=()=>!network&&!!renderer&&!webglContextLost&&proModelStatus==='ready'&&!!human.pro&&!!trickPoseEligible&&(phase==='menu'||phase==='result'||mode!=='practice'||!!trainingTrick());
 const swipeAvailable=typeof document.querySelector('.touch-shots')?.append==='function';
-if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=75')).resolveSwipeStroke;
-const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=75')).installSwipeShotMode({
+if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=77')).resolveSwipeStroke;
+const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=77')).installSwipeShotMode({
  canSwitch:()=>phase==='menu'||phase==='result'||paused&&!broadcastLock,
  tricksAvailable:trickInputAvailable,
  begin:()=>canControl()&&!broadcastLock&&!activeCharge&&(phase==='flight'||humanServing())?{matchId,phase,flight,serving:phase==='ready'&&humanServing(),fixedServe:!!network,localFatigue:!network,trickEligible:trickInputAvailable()&&phase==='flight'&&flight?.from===1}:null,
@@ -2364,7 +2379,7 @@ async function switchAthleteModel(model,{initial=false}={}){
  proModelStatus='loading';if(!initial)arenaEmit('modelReady',{status:'loading'});
  try{
   if(!humanVariants[model]){
-   const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=75');
+   const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=77');
    const template=await loadFemaleAthlete(maleAthleteTemplate.sportsMotion);configureAthleteTemplate(template);
    // Construct once. Other players and all physical proxy transforms remain untouched.
    humanVariants[model]=makeVariantAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');configureArenaCast(humanVariants[model]);
@@ -2426,7 +2441,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 // Full skinned athlete and its motion library must load before WebGL play.
 async function prepareProAthletes(){
  if(!renderer)return;
- try{const {loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick}=await import('./assets/pro-athlete.js?v=75');const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
+ try{const {loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick}=await import('./assets/pro-athlete.js?v=77');const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;let requestedAthlete='male';try{requestedAthlete=localStorage.getItem(ATHLETE_MODEL_KEY)||'male';}catch{}if(requestedAthlete==='female'){const ok=await switchAthleteModel('female',{initial:true});if(!ok){try{localStorage.removeItem(ATHLETE_MODEL_KEY);}catch{}}}
   if(!new URLSearchParams(location.search).has('legacyShadow')){try{groundShadowModule=await import('./assets/player-ground-shadow.js');for(const p of players)p.groundShadow=groundShadowModule.createGroundShadow(THREE,scene);}catch{groundShadowModule=null;}}proModelStatus='ready';applyProAppearance();for(const p of players)if(p.root.visible)animatePlayer(p,0);arenaEmit('modelReady',{status:'ready'});

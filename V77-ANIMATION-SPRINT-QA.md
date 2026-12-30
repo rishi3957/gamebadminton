@@ -1,0 +1,6 @@
+# V77 release QA
+Includes V76 rear overhead backhand smash, V77 full-body jump smash and landing, recovery bottle drinking, and sustained customizable joystick sprint. Original artist/author source; no proprietary reference game assets.
+
+Release recovery: the original integrated checkout was unavailable after reconnect. Reassembled the exact surviving V76 and V77 jump commits, exact recovery patch, and the final sprint production changes recovered by the original sprint author. The old test-only mobile sprint/cross-feature fixtures were unavailable; a new deterministic regression covers directional radius, one-shot stamina cost, sustained movement, hysteresis, release and exhaustion. This is a new integrated commit, not the prior tested commit hash.
+
+Prior native tests of the same individual features used simulated keyboard/touch and software Chromium. Jump-smash contact and landing were legal; the combined native recovery test showed both player and AI sip at the calibrated lip position and recover 37.5 stamina; the joystick test checked portrait and landscape, custom radius and direction, real movement and stamina. Physical handset testing is not claimed. Recovered source checks, kinetics, recovery, stamina, footwork and contact-chain tests pass. The new deterministic sprint test also passes.

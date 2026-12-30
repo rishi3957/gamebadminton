@@ -18,6 +18,8 @@ const ohLoad=make([.36,1.53,.15],[.49,1.57,.71],[-.23,1.83,-.29],.87,-.11,-.72,[
 const ohScratch=make([.40,1.70,.075],[.46,1.17,.36],[-.22,1.85,-.31],.69,-.12,-.88,[.039,.002,.024],-.145,-.13,[.81,.68,.09]);
 const ohLag=make([.40,1.76,-.02],[.45,1.55,.55],[-.22,1.77,-.33],.48,-.04,-.94,[.025,.016,.01],-.22,-.16,[.80,.55,.02]);
 const ohImpact=make([.32,1.78,-.28],[.34,2.33,-.52],[-.44,1.08,.08],-.10,.02,.35,[0,.042,-.042],-.16,.08,[.52,.30,.16]);
+const jumpLoad=make([.39,1.58,.18],[.54,1.61,.75],[-.23,1.91,-.33],.98,-.16,-.75,[.060,-.032,.041],.10,-.13,[.87,.59,.12]);
+const jumpLag=make([.43,1.79,-.02],[.46,1.55,.55],[-.25,1.84,-.32],.55,-.08,-1.01,[.028,.020,.013],-.22,-.17,[.84,.61,.01]);
 const bhLoad=make([-.10,1.50,.08],[-.48,1.95,.32],[-.43,1.16,.02],-.63,-.02,.78,[-.05,-.02,.035],-.04,.10,[-.50,.47,-.32]);
 const bhLag=make([-.26,1.68,-.07],[-.52,1.46,.48],[-.39,1.14,.04],-.42,-.04,.95,[-.03,.01,.012],.20,.14,[-.36,.48,-.15]);
 const netLoad=make([.29,1.07,-.30],[.43,1.32,-.80],[-.45,1.02,.17],.11,.24,-.12,[.015,-.025,-.025],-.015,-.07,[.57,-.55,-.10]);
@@ -44,7 +46,7 @@ const profiles={
   make([.41,1.78,-.34],[.40,2.22,-.75],[-.45,1.01,.16],-.25,.15,.49,[.015,.046,-.065],-.16,.13,[.56,.30,-.24]),
   make([.00,1.33,-.52],[-.32,1.10,-.97],[-.35,.94,.08],-.52,.31,1.25,[-.015,-.005,-.075],.02,.18,[.39,-.10,-.48]),
   make([-.31,.99,-.29],[-.53,.58,-.67],[-.36,.94,.04],-.52,.38,1.40,[-.035,-.042,-.05],.13,.21,[.05,-.48,-.35])),
- jumpSmash:P(.35,ohLoad,ohLag,
+ jumpSmash:P(.35,jumpLoad,jumpLag,
   make([.39,1.82,-.34],[.43,2.28,-.74],[-.47,1.03,.13],-.22,.09,.52,[.015,.045,-.07],-.17,.14,[.54,.30,-.26]),
   make([-.01,1.38,-.52],[-.34,1.16,-.97],[-.34,.96,.08],-.55,.31,1.30,[-.02,-.01,-.08],.02,.19,[.35,-.09,-.48]),
   make([-.34,.98,-.30],[-.54,.57,-.68],[-.40,.94,.07],-.56,.39,1.46,[-.036,-.044,-.05],.14,.22,[.05,-.48,-.40])),
@@ -134,6 +136,11 @@ const profiles={
 // the physical shuttle trajectory. All new poses are original authoring.
 const rearLoad=make([-.24,1.58,.12],[-.64,1.94,.36],[-.50,1.28,.34],2.23,-.035,.75,[-.040,-.024,.030],.22,.10,[-.55,.49,-.12]);
 const rearLag=make([-.35,1.67,-.035],[-.64,1.42,.385],[-.53,1.13,.36],1.91,.02,.91,[-.032,.012,.015],.18,.10,[-.53,.79,-.10]);
+// Power backhand: elbow is raised and the wrist is cocked before the
+// fast opening of the forearm. The racket head trails below the hand,
+// unlike the clear/drop's gentler lag. Authored original visual motion.
+const rearSmashLoad=make([-.24,1.58,.12],[-.64,1.94,.36],[-.50,1.28,.34],2.23,-.065,.75,[-.072,-.039,.055],.29,.14,[-.55,.49,-.12]);
+const rearSmashLag=make([-.31,1.67,-.035],[-.58,1.22,.21],[-.53,1.13,.36],1.91,.02,1.02,[-.040,.004,.022],.07,.10,[-.53,.84,-.10]);
 const rearImpact=make([-.33,1.71,-.25],[-.58,2.20,-.49],[-.5,1.02,.33],1.39,.08,-.53,[-.023,.031,-.030],.12,.02,[-.40,.38,-.18]);
 const rearCarry=make([-.04,1.59,-.44],[.25,1.94,-.81],[-.47,.97,.25],.72,.13,-.89,[.012,.003,-.036],.03,-.08,[.24,.20,-.30]);
 const rearFinish=make([.30,1.37,-.35],[.68,1.36,-.81],[-.44,1.04,.18],.08,.18,-.99,[.025,-.016,-.026],-.08,-.07,[.52,-.12,-.13]);
@@ -154,10 +161,10 @@ const variants={
   make([-.20,1.11,-.42],[-.05,1.36,-.93],[-.46,1.07,.09],.05,.23,-.23,[.007,-.018,-.029],-.02,-.02,[-.17,-.37,-.24])),
 
  rearBackhand:P(.42,rearLoad,rearLag,rearImpact,rearCarry,rearFinish),
- rearBackhandSmash:P(.42,rearLoad,rearLag,
+ rearBackhandSmash:P(.42,rearSmashLoad,rearSmashLag,
   make([-.31,1.73,-.29],[-.61,2.18,-.53],[-.51,1.02,.29],1.30,.12,-.59,[-.020,.032,-.042],.14,.05,[-.39,.37,-.18]),
-  make([.12,1.43,-.47],[.47,1.42,-.93],[-.36,.99,.08],.43,.23,-1.05,[.016,-.005,-.046],.02,-.08,[.27,.01,-.35]),
-  make([.38,1.13,-.27],[.72,.84,-.64],[-.44,.99,.16],.03,.27,-1.23,[.031,-.035,-.025],-.08,-.12,[.53,-.28,-.15])),
+  make([-.18,1.53,-.43],[-.01,1.08,-.76],[-.44,1.03,.18],.62,.26,-1.20,[.030,-.025,-.065],-.02,-.13,[-.08,.15,-.32]),
+  make([.19,1.15,-.33],[.45,.74,-.64],[-.44,.99,.16],.04,.32,-1.23,[.043,-.035,-.030],-.08,-.10,[.40,-.25,-.19])),
  rearBackhandDrop:P(.42,rearLoad,rearLag,
   make([-.30,1.69,-.24],[-.54,2.17,-.49],[-.48,1.13,.31],1.41,.08,-.31,[-.018,.026,-.034],.12,.02,[-.39,.37,-.18]),
   make([-.19,1.50,-.42],[-.20,1.65,-.98],[-.41,1.05,.04],.62,.17,-.50,[-.008,.004,-.031],.05,-.05,[-.16,.02,-.31]),
@@ -240,7 +247,7 @@ const compact=new Set(['drive','backhandDrive','net','lungeNet','diveNet','short
 // rapid downward sweep; clear extends upward longer; drop and net check
 // quickly; lift/flick accelerate upward. Contact and recovery endpoints
 // remain exact. The keys preserve the original shot-specific pose guides.
-const RELEASE_KEYS={behindBack:[0,.31,.57,.83,1],tweener:[0,.33,.59,.85,1],clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.26,.50,.78,1],reverseSlice:[0,.18,.44,.76,1],fakeSmashDrop:[0,.29,.55,.80,1],drive:[0,.11,.29,.61,1],backhandDrive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.25,.49,.77,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.13,.32,.71,1],rearBackhandDrop:[0,.25,.49,.77,1]};
+const RELEASE_KEYS={behindBack:[0,.31,.57,.83,1],tweener:[0,.33,.59,.85,1],clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.26,.50,.78,1],reverseSlice:[0,.18,.44,.76,1],fakeSmashDrop:[0,.29,.55,.80,1],drive:[0,.11,.29,.61,1],backhandDrive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.25,.49,.77,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.18,.38,.73,1],rearBackhandDrop:[0,.25,.49,.77,1]};
 export function strokeReleaseKeys(type){return [...(RELEASE_KEYS[type]??RELEASE_KEYS.clear)];}
 // Keep the distinctive first release vector attached to the exact captured
 // contact rather than snapping immediately back to the generic authoring
@@ -360,6 +367,28 @@ export function jumpSmashCounterbalance(remaining){
 // the abrupt 12.5cm hip-extension reset when the stroke finishes.
 export function sampleJumpLandingBlend(remaining,seen,followThrough){
  if(!seen||!followThrough)return 0;if(remaining<=0)return 1;const t=clamp(1-remaining/.62,0,1),k=clamp((t-.72)/.25,0,1);return k*k*(3-2*k);
+}
+// Full-body visual phase accents around the existing ballistic jump.
+// The jump clock, contact height and actual player root remain untouched.
+// Pre-impact reach is tapered near the real shuttle; landing compression
+// is a separate spring-like crouch with zero displacement at both ends.
+export function sampleJumpSmashBody(remaining,{landingAge=null,armed=false,remainingToContact=null,struck=false}={}){
+ const neutral={height:0,hipPitch:0,chestPitch:0,twist:0,roll:0,ready:0};
+ if(Number.isFinite(landingAge)&&landingAge>=0&&landingAge<.24){
+  const t=clamp(landingAge/.24,0,1),c=Math.pow(Math.sin(Math.PI*t),1.25);
+  return {...neutral,height:-.085*c,hipPitch:.15*c,chestPitch:.13*c};
+ }
+ if(!(remaining>0)||struck)return neutral;
+ const t=clamp(1-remaining/.62,0,1),keys=[0,.10,.21,.38,.55,.78,1];
+ const a=armed&&Number.isFinite(remainingToContact)?clamp(remainingToContact/.095,0,1):1,g=a*a*(3-2*a),at=values=>cubic(keys,values,t)*g;
+ return {
+  height:at([0,-.055,.014,.032,.008,0,0]),
+  hipPitch:at([0,.16,.025,-.055,-.01,0,0]),
+  chestPitch:at([0,.06,-.14,-.19,-.05,0,0]),
+  twist:at([0,.09,.24,.20,.06,0,0]),
+  roll:at([0,-.03,-.105,-.09,-.025,0,0]),
+  ready:clamp(cubic(keys,[0,.30,.64,.74,.59,.22,0],t),0,1)
+ };
 }
 // Both service shoes remain locked. The right-handed athlete loads the
 // forward racket foot gently, then returns to neutral after the strike.
