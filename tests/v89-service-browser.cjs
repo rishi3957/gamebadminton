@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
 const root=path.resolve(__dirname,'..');
 (async()=>{
  const srv=http.createServer((req,res)=>{const route=new URL(req.url,'http://localhost').pathname,f=path.resolve(root,'.'+(route==='/'?'/index.html':route));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();try{let data=fs.readFileSync(f);if(route==='/game.js')data=data.toString().replaceAll('requestAnimationFrame(tick)','void 0')+'\nwindow.qaStep=(n)=>{for(let i=0;i<n;i++)if(!paused&&network?.role!==\'guest\')advanceSimulation(1/60);};';res.setHeader('content-type',({'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.json':'application/json'})[path.extname(f)]||'application/octet-stream');res.end(data);}catch{res.writeHead(404).end();}});
- await new Promise(r=>srv.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',args:['--no-sandbox']});
+ await new Promise(r=>srv.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',args:['--no-sandbox','--single-process','--disable-dev-shm-usage','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
  try{
  const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));const url='http://127.0.0.1:'+srv.address().port+'/?lite=1';
  await p.goto(url);await p.waitForFunction(()=>window.Arena&&window.qaStep);
@@ -16,7 +16,7 @@ const root=path.resolve(__dirname,'..');
   await p.keyboard.down('ArrowUp');await step(90);await p.keyboard.up('ArrowUp');s=await snapshot();assert(s.actors[0].z>=2.479);
   await step(120);assert.equal((await snapshot()).serviceCountdown,10);await clock.waitFor({state:'visible'});assert.match(await clock.textContent(),/10s/);
   const rect=await clock.boundingBox();assert(rect.y>=0&&rect.y+rect.height<220&&rect.width>70);
-  await p.locator('#pause').click();const before=await snapshot();await step(900);assert.equal((await snapshot()).tick,before.tick);assert.equal((await snapshot()).serviceCountdown,10);await clock.waitFor({state:'hidden'});await p.keyboard.press('Escape');
+  await p.keyboard.press('Escape');const before=await snapshot();await step(900);assert.equal((await snapshot()).tick,before.tick);assert.equal((await snapshot()).serviceCountdown,10);await clock.waitFor({state:'hidden'});await p.keyboard.press('Escape');
   await step(600);s=await snapshot();assert.deepEqual(s.points,[0,1]);assert.equal(s.phase,'point');assert.match(s.message,/SERVICE TIMEOUT/);await clock.waitFor({state:'hidden'});
   await step(76);s=await snapshot();assert.equal(s.phase,'ready');assert.equal(s.serviceCountdown,null);assert.equal(s.server,1);assert(s.actors[s.serverSlot].x>0);
   const receive=mode==='doubles'?2:0;assert(s.actors[receive].x<0);

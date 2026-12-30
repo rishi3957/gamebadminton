@@ -74,7 +74,7 @@ assert(converted&&!/smash/i.test(converted.stroke)&&['clear','drop'].includes(co
 console.log('ACTUAL EXHAUSTED SMASH CONVERSION',converted);
 let attacksFresh=0,attacksTired=0;
 for(let seed=1;seed<=40;seed++)for(const tired of [false,true]){
- start(3,'singles','auto',seed);const cpu=m.players[1];if(tired)m.changeLocalEnergy(cpu,-80/.75);
+ start(3,'singles','auto',seed);const cpu=m.players[1];cpu.x=.4;cpu.z=-3.85;if(tired)m.changeLocalEnergy(cpu,-80/.75);
  const c=m.tacticalShot(cpu,1,m.shuttle.position.set(.3,2.35,-4.2));
  if(['smash','drive'].includes(c.shot)){if(tired)attacksTired++;else attacksFresh++;}
 }

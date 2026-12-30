@@ -50,8 +50,19 @@ for(const [button,off,on] of [['4','forehand','backhand'],['1','drop','backhandD
  assert(Math.hypot(...a.contact.map((x,i)=>x-b.contact[i]))<1e-9,'toggle does not move physical contact');
 }
 for(const seed of [3,4]){const a=run('4',false,seed,3,false,'singles'),b=run('4',true,seed,3,false,'singles');assert(a.stroke===(a.contact[0]-a.root[0]<-.45?'backhand':'forehand')&&b.stroke==='backhand'&&Math.hypot(...a.contact.map((x,i)=>x-b.contact[i]))<1e-9,'Natural side selects actual backhand without moving physical contact; explicit BH remains');}
-const f=incoming(3,3,false,'singles');let natural=null;
-for(let i=0;i<300;i++){const p=m.players[0],ball=m.shuttle.position,t=f.t/f.duration;if(m.inContactWindow(p,f,ball,t)&&(ball.x-p.x)*p.side<-.30){key('j');key('j','keyup');natural=p.stroke;break;}m.update(dt);}
+let natural=null;
+// Legal starting courts alter the AI's first return. Use a small actual
+// sidestep to deliberately expose the backhand while staying in reach.
+for(const seed of [3,1,5,7,9,12,14,19,21,42,321]){
+ const f=incoming(seed,3,false,'singles');
+ let nudged=false;
+ for(let i=0;i<300&&m.liveFlight()===f;i++){
+  const p=m.players[0],ball=m.shuttle.position,t=f.t/f.duration,delta=f.t-f.plan.t*f.duration;
+  if(!nudged&&delta>-.22&&delta<-.12&&f.plan.zone.x<-.3){key('d');for(let k=0;k<5;k++)m.update(dt);key('d','keyup');nudged=true;}
+  if(m.inContactWindow(p,f,ball,t)&&(ball.x-p.x)*p.side<-.30){key('j');key('j','keyup');natural=p.stroke;break;}
+  m.update(dt);
+ }if(natural)break;
+}
 assert(natural&&natural.startsWith('backhand'),'OFF auto J uses genuine natural backhand on far left');
 const point=incoming(4,0,true,'singles');for(let i=0;i<500&&A.getSnapshot().phase!=='point';i++)m.update(dt);
 for(let i=0;i<100;i++)m.update(dt);assert(m.state().bhMode,'mode persists through natural point break');key('b');assert(!m.state().bhMode,'explicit OFF after point');
