@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import * as THREE from '../three.module.min.js';
+import {createBadmintonRacket,RACKET_DATUM} from '../assets/procedural-racket.js';
+const a=createBadmintonRacket(),b=createBadmintonRacket({frameColor:'#ff6600'});
+assert.ok(a.isGroup&&a.position.length()===0&&a.scale.equals(new THREE.Vector3(1,1,1)));
+assert.equal(a.userData.contactPoint[1],.63);assert.equal(RACKET_DATUM.contactY,.63);
+assert.notEqual(a.userData.materials.frame,b.userData.materials.frame);
+assert.notEqual(a.userData.materials.frame.color.getHexString(),b.userData.materials.frame.color.getHexString());
+const box=new THREE.Box3().setFromObject(a);assert.ok(box.min.y<0&&box.max.y>.79&&box.max.x>.13&&box.max.x<.15);
+for(const name of ['Grip','HelicalGripTape','ButtCapAndCollar','GraphiteShaft','OvalHeadFrame','WovenStringBed','StringGrommets'])assert.ok(a.getObjectByName(name));
+a.traverse(o=>{if(o.isMesh){assert.ok(o.castShadow&&o.material.isMeshStandardMaterial&&!o.isSkinnedMesh);assert.ok(o.scale.equals(new THREE.Vector3(1,1,1)));assert.ok([...o.geometry.attributes.position.array].every(Number.isFinite));}});
+const strings=a.getObjectByName('WovenStringBed');strings.geometry.computeBoundingBox();assert.ok(strings.geometry.boundingBox.min.y>.46&&strings.geometry.boundingBox.max.y<.80);
+console.log('V86 procedural racket: independent materials, rigid geometry, grip origin, exact contact datum and woven stringbed PASS');

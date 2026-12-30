@@ -45,7 +45,7 @@ export function sampleRecoveryAnimation(state){
   headTilt:-.09*raise-.26*sip+.024*swallow+.025*rest,
   racketDrop:-.23*carry,racketBack:.08*carry};
 }
-export function recoveryHeadLandmarks(head,female=false){return {mouth:head.localToWorld(female?V(0,-.04,.118):V(0,-.01,.122)),brow:head.localToWorld(female?V(0,.075,.108):V(0,.105,.107))};}
+export function recoveryHeadLandmarks(head,female=false){return {mouth:head.localToWorld(head.userData.proceduralMouth?V(...head.userData.proceduralMouth):female?V(0,-.04,.118):V(0,-.01,.122)),brow:head.localToWorld(head.userData.proceduralBrow?V(...head.userData.proceduralBrow):female?V(0,.075,.108):V(0,.105,.107))};}
 // Bottle axis is perpendicular to the long palm (thumb-side grip axis).
 // A single transform defines the intended wrist and prop, preventing an
 // independently aimed bottle from sliding through the fingers.
