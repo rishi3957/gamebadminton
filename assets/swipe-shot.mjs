@@ -156,28 +156,37 @@ export function installSwipeShotMode(actions){
  // down the screen. Find an actual unobstructed, bounded slot nearest
  // the upper-left, preferring the left edge before horizontal fallback.
  const titleObstacles='.scoreboard,#serviceClock,.guided-lesson,#trainingCoach,.telemetry,.formation-hud,.court-chip,.callout,#powerDock>*:not(#assist),#assist,.mobile-controls button,#joystick,#energyDrinkPanel';
+ let titleSignature='',titleFrame=null,titleTimer=null,lastTitleAt=-Infinity;
  function positionFeedback(){
-  if(feedback.hidden)return;const court=stage.getBoundingClientRect(),card=feedback.getBoundingClientRect(),w=card.width,h=card.height;
+  if(feedback.hidden){titleSignature='';return;}lastTitleAt=performance.now();const court=stage.getBoundingClientRect(),card=feedback.getBoundingClientRect(),w=card.width,h=card.height;
   const blockers=[...doc.querySelectorAll(titleObstacles)].flatMap(el=>{if(el.hidden)return[];const css=getComputedStyle(el),b=el.getBoundingClientRect();return css.display!=='none'&&css.visibility!=='hidden'&&b.width&&b.height?[b]:[]});
   const score=doc.querySelector('.scoreboard'),defaultScore=score&&!score.hidden&&getComputedStyle(score).visibility!=='hidden'&&!score.style.translate&&!score.style.scale;
   const maxX=Math.max(8,court.width-w-6),maxY=Math.max(8,court.height-h-6),minY=defaultScore?clamp(score.getBoundingClientRect().bottom-court.top+6,8,maxY):8,ys=[minY,maxY,...blockers.flatMap(b=>[b.bottom-court.top+6,b.top-court.top-h-6])],xs=[8,maxX,...blockers.flatMap(b=>[b.right-court.left+6,b.left-court.left-w-6])];
+  const signature=[court.left,court.top,court.width,court.height,w,h,minY,...blockers.flatMap(b=>[b.left,b.top,b.width,b.height])].map(n=>Math.round(n*2)).join(':');
+  if(signature===titleSignature)return;titleSignature=signature;
   let best={left:8,top:minY,cost:Infinity};
   for(const x of xs)for(const y of ys){const left=clamp(x,8,maxX),top=clamp(y,minY,maxY),r={left:court.left+left,top:court.top+top,right:court.left+left+w,bottom:court.top+top+h};const overlap=blockers.reduce((n,b)=>n+Math.max(0,Math.min(r.right+3,b.right)-Math.max(r.left-3,b.left))*Math.max(0,Math.min(r.bottom+3,b.bottom)-Math.max(r.top-3,b.top)),0);const cost=overlap*10000+(left>8.1?1000:0)+top+left*2.5;if(cost<best.cost)best={left,top,cost};}
   if(feedback.style.left!==best.left+'px')feedback.style.left=best.left+'px';if(feedback.style.top!==best.top+'px')feedback.style.top=best.top+'px';
  }
- if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(positionFeedback);for(const el of [stage,feedback,...doc.querySelectorAll(titleObstacles)])ro.observe(el);}
- if(typeof MutationObserver==='function'){const mo=new MutationObserver(positionFeedback);for(const el of doc.querySelectorAll(titleObstacles))mo.observe(el,{attributes:true,attributeFilter:['hidden','class','style','data-layout-hidden']});}
+ function queueTitle(){
+  if(feedback.hidden||titleFrame!==null||titleTimer!==null)return;
+  const wait=Math.max(0,80-(performance.now()-lastTitleAt));
+  if(wait>0){titleTimer=setTimeout(()=>{titleTimer=null;queueTitle()},wait);return;}
+  titleFrame=requestAnimationFrame(()=>{titleFrame=null;positionFeedback()});
+ }
+ if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(queueTitle);for(const el of [stage,feedback,...doc.querySelectorAll(titleObstacles)])ro.observe(el);}
+ if(typeof MutationObserver==='function'){const mo=new MutationObserver(queueTitle);for(const el of doc.querySelectorAll(titleObstacles))mo.observe(el,{attributes:true,attributeFilter:['hidden','class','style','data-layout-hidden']});}
  function resetSelection(){retained=null;pendingCommit=false;display(null);}
  function commitStroke(label){if(mode!=='swipe'||!pendingCommit||!retained||!label)return;retained.label=label;pendingCommit=false;if(!gesture)display(null);}
  function display(type){
-  const label=feedback.querySelector('.swipe-name'),aimLabel=feedback.querySelector('.swipe-aim'),serving=actions.isServing();
+  const label=feedback.querySelector('.swipe-name'),aimLabel=feedback.querySelector('.swipe-aim'),serving=actions.isServing(),oldLabel=label.textContent,wasHidden=feedback.hidden;
   feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.dataset.trickRequested=String(!!type&&!!gesture?.requestedTrickType);feedback.dataset.requestedTrickType=type?gesture?.requestedTrickType||'':'';feedback.hidden=mode!=='swipe'||!type&&!retained;guide.hidden=mode!=='swipe'||!!type;feedback.dataset.retained=String(!type&&!!retained);
   const normal=type?(serving?(type==='backhand'||type==='drop'||type==='net'?'SHORT SERVE':'FLICK SERVE'):actions.label(type,gesture)):'';
   const suppressed=type&&gesture?.requestedTrickType&&actions.backhandPriority?.(type,gesture);
   if(suppressed){feedback.dataset.trickRequested='false';feedback.dataset.requestedTrickType='';}
   label.textContent=type&&gesture?.requestedTrickType&&!suppressed?trickName(gesture.requestedTrickType):type?normal:retained?.label||'';
   if(!type){refreshCapabilities();feedback.dataset.power='';feedback.dataset.aim='';aimLabel.textContent='';}
-  positionFeedback();
+  if(wasHidden!==feedback.hidden||oldLabel!==label.textContent)positionFeedback();
  }
  function cancel(resetTouches=true,preserveTap=false){
   clearHold();if(!preserveTap)clearTap();clearMeter();if(resetTouches) courtTouches.clear();
@@ -228,7 +237,7 @@ export function installSwipeShotMode(actions){
   if(!actions.valid(gesture.state)){cancel();return}
   const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y;updateMotion(g,e,gestureTime(e));
   const type=swipeDirection(dx,dy,g.deadZone,g.type);
-  if(type){select(type,gestureTime(e));positionFeedback(e.clientX,e.clientY)}
+  if(type)select(type,gestureTime(e));
   else if(g.type){actions.cancel(g);g.type=null;g.started=0;clearMeter();display(null)}
  }
  function release(e){
