@@ -823,3 +823,8 @@ body.mobile-ui .training-coach b{font-size:11px}body.mobile-ui .training-coach p
 @media(max-height:360px) and (orientation:landscape){body.mobile-landscape .training-coach{top:56px;width:min(180px,32%);padding:5px 6px}body.mobile-landscape .training-coach p{font-size:10px}}
 body.mobile-landscape .training-coach,body.mobile-landscape .guided-lesson{top:76px}
 @media(max-height:360px) and (orientation:landscape){body.mobile-landscape .training-coach,body.mobile-landscape .guided-lesson{top:71px}}
+
+/* Label belongs to the moving thumb pad, not a separate header above it. */
+body.mobile-ui .left-thumb>.touch-label{display:none!important}
+#joyKnob{display:grid;place-items:center}
+#joyKnob .joy-caption{font-size:clamp(8px,1.3vmin,11px);font-weight:900;letter-spacing:.025em;line-height:1;color:#16301b;text-shadow:0 1px 0 #d6ffab70;pointer-events:none;user-select:none}
