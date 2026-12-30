@@ -25,3 +25,7 @@ body.arena-swipe-mode #cameraToggle{opacity:.42;cursor:not-allowed}
 #arena-swipe-power-meter[data-zone="net-risk"] .swipe-meter-track i{background:#ffb66e}
 #arena-swipe-power-meter[data-zone="out-risk"] .swipe-meter-track i{background:#ff816f}
 #arena-swipe-feedback[data-trick-requested="true"]{color:#ffdc8c;border-color:#f5c86c;background:#35261aec}
+
+/* Swipe power takes the shared right meter slot, not the gesture bubble. */
+#powerDock>#arena-swipe-power-meter{display:flex;flex-direction:column;justify-content:center;gap:6px}
+#powerDock>#arena-swipe-power-meter .swipe-meter-track{margin:0}

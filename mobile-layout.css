@@ -172,3 +172,22 @@ body.mobile-ui [data-layout-hidden=true]{visibility:hidden!important;opacity:0!i
 .arena-layout-appearance button[aria-pressed=true]{background:#355d45;border-color:#b8ed9a;color:#f1fae8}
 .arena-layout-sprint output{min-width:44px}
 @media(orientation:landscape){.arena-layout-appearance{margin-top:3px}.arena-layout-appearance button{min-height:26px}.arena-layout-tools .arena-layout-help{margin-top:3px}}
+
+/* Energy Drink is available in the editor even before the first rally,
+   without ever toggling the game's actual recovery-eligibility [hidden]. */
+body.mobile-ui #stage.layout-measure-energy #energyDrinkPanel[hidden]{
+ display:flex!important;visibility:hidden!important;pointer-events:none!important
+}
+.arena-layout-control[data-key=energyDrink]{
+ border-radius:10px;background:linear-gradient(145deg,#b7ed91,#62a965);color:#112f21;
+ border-color:#d4f4be;white-space:normal;line-height:1.08;overflow-wrap:anywhere
+}
+.arena-layout-control[data-key=energyDrink][data-ghosted=true]{background:#244857b8;color:#dcece8;border-style:dashed}
+
+/* Presentation aids stay in the toolbar rather than becoming draggable
+   court controls. Compact footer makes the independent switch discoverable. */
+.arena-layout-footer{display:flex;align-items:center;gap:7px;margin-top:5px}
+.arena-layout-footer .arena-layout-help{flex:1;min-width:0;width:auto;margin:0!important}
+.arena-layout-tools [data-layout-contact-marker]{min-height:26px;padding:4px 7px;font-size:10px;line-height:1.15;white-space:nowrap;color:#ddede5}
+.arena-layout-tools [data-layout-contact-marker][aria-pressed=true]{border-color:#9ccc8e;background:#355b42;color:#e9fae0}
+.arena-layout-tools [data-layout-contact-marker][aria-pressed=false]{border-color:#839399;background:#23353c;color:#d4dfe1}

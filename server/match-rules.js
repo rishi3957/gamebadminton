@@ -147,6 +147,37 @@ export function planInterception(actor,f,{mode,cfg,manual,reaction,stanceAligned
   return best;
  }const c=samplePosition(f,.86);return {t:.86,c,zone:stanceAligned?contactStanceZone(c,actor,mode):zoneForPosition(c,actor,mode),slack:-10,cost:10+Math.hypot(actor.x-c.x,actor.z-c.z)};
 }
+// Distinct grounded reach actions. The planner compares the same marker
+// and anatomical contact gate at the same predicted contact, not arbitrary
+// distance thresholds or guaranteed hits. It never queues a racket stroke.
+// Game pacing aid only: ease incoming AI flight playback without changing
+// the solved trajectory, landing rule, stroke aim, or online authority.
+export const incomingFlightRate=({online=false,mode='singles',difficulty=0,from=0}={})=>!online&&mode!=='practice'&&from===1?(difficulty===0?.87:difficulty===1?.89:1):1;
+export const REACH_SPEED={lunge:10,dive:13.2};
+export function chooseAutomaticReach(actor,plan,{remaining,normalSpeed,lungeSpeed=REACH_SPEED.lunge,diveSpeed=REACH_SPEED.dive,acceleration=Infinity,currentVX=0,currentVZ=0,maxY=GROUND_CONTACT_HEIGHT,reachScale=1,lungeAvailable=true,diveAvailable=true}={}){
+ const ball=plan?.c,zone=plan?.zone;if(!ball||!zone||![actor?.x,actor?.z,actor?.side,ball.x,ball.y,ball.z,zone.x,zone.z,remaining,normalSpeed,lungeSpeed,diveSpeed,reachScale].every(Number.isFinite))return null;
+ if(remaining<.065||remaining>.44||ball.y<.50||ball.y>1.48||ball.z*actor.side<.82)return null;
+ const dx=zone.x-actor.x,dz=zone.z-actor.z,d=Math.hypot(dx,dz);if(d<.70)return null;
+ const vx=(currentVX*dx+currentVZ*dz)/d;
+ const feasible=p=>Math.hypot(p.x-zone.x,p.z-zone.z)<=HIT_ZONE_RADIUS*.83&&Math.hypot(p.x-ball.x,p.z-ball.z)<=1.24*reachScale&&withinPhysicalReach(p,ball,maxY,reachScale);
+ if(feasible(actor))return null;
+ const canReach=(speed,seconds)=>{
+  let progress=0,velocity=Math.max(0,vx);
+  // Mirror normal local acceleration and braking, or constant authoritative
+  // online speed. Stop at the planned zone, never teleport or widen a ring.
+  while(seconds>1e-8&&progress<d-1e-8){const dt=Math.min(1/60,seconds),left=d-progress;velocity=Math.min(speed,Math.max(speed*.52,velocity+acceleration*dt),Math.sqrt(2*32*left));if(!Number.isFinite(acceleration))velocity=speed;progress+=Math.min(left,velocity*dt);seconds-=dt;}
+  return feasible({...actor,x:actor.x+dx*progress/d,z:actor.z+dz*progress/d});
+ };
+ // Preserve ordinary running whenever it could reach by a modest late
+ // contact. Even a lunge must be necessary, physically attainable and low.
+ if(canReach(normalSpeed,remaining+.065))return null;
+ if(lungeAvailable&&canReach(lungeSpeed,remaining+.025))return 'lunge';
+ // Dive only for a low forward/lateral emergency beyond practical lunge
+ // reach; no backwards, overhead, out-of-reach, or exhausted dive.
+ const lateral=Math.abs(dx),forward=-dz*actor.side;
+ if(diveAvailable&&remaining<=.33&&ball.y<=1.15&&d>=1.15&&forward>=-.45&&(lateral>=.75||forward>=1.15)&&canReach(diveSpeed,remaining+.025))return 'dive';
+ return null;
+}
 // Arena house service clock (not a BWF mandated duration).
 export const SERVICE_GRACE_SECONDS=5,SERVICE_COUNTDOWN_SECONDS=10;
 export const SERVICE_LIMIT_SECONDS=SERVICE_GRACE_SECONDS+SERVICE_COUNTDOWN_SECONDS;

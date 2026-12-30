@@ -17,7 +17,7 @@ function sanitizeArenaInput(payload,requireSeq=false) {
   if(requireSeq&&(!Number.isSafeInteger(payload.seq)||payload.seq<1))return null;
   const out={};if(requireSeq)out.seq=payload.seq;if(typeof payload.matchId==='string'&&payload.matchId.length<=80&&payload.matchId.length>0)out.matchId=payload.matchId;
   if(Number.isFinite(payload.moveX)&&Number.isFinite(payload.moveZ)){
-    const clamp=n=>Math.max(-1,Math.min(1,n));out.moveX=clamp(payload.moveX);out.moveZ=clamp(payload.moveZ);if(typeof payload.assist==='boolean')out.assist=payload.assist;
+    const clamp=n=>Math.max(-1,Math.min(1,n));out.moveX=clamp(payload.moveX);out.moveZ=clamp(payload.moveZ);if(typeof payload.assist==='boolean')out.assist=payload.assist;if(typeof payload.autoReach==='boolean')out.autoReach=payload.autoReach;
   }
   if(actionSet.has(payload.action)){
     if(payload.action!=='shot')out.action=payload.action;
@@ -280,7 +280,7 @@ class ArenaNetwork {
       this.resultUnsubscribe?.();this.resultPayload=this.resultState=null;this.lastResultCheck=0;this.resultErrors=0;this.activeMatchId=null;this.receiptRoundClosed=false;
       if(this.resultReceipts&&this.arena.on)this.resultUnsubscribe=this.arena.on('matchEnd',stats=>{void this.submitResult(stats);});
       this.arena.connectNetwork({
-        role:this.role,localSlot:this.member.slot,remoteSlots:this.room.members.filter(m=>m.slot!==this.member.slot).map(m=>m.slot),
+        role:this.role,localSlot:this.member.slot,members:this.room.members.map(m=>({slot:m.slot,name:m.name})),remoteSlots:this.room.members.filter(m=>m.slot!==this.member.slot).map(m=>m.slot),
         cancelInput:()=>this.inputQueue.clear(),
         sendInput:payload=>{if(this.active&&this.readyTransport&&this.role==='guest'){const clean=sanitizeArenaInput(payload);if(clean)return this.inputQueue.enqueue(clean,!!clean.action);}},
         sendSnapshot:snapshot=>{if(this.active&&this.readyTransport&&this.role==='host'){if(typeof snapshot.matchId==='string')this.activeMatchId=snapshot.matchId;return this.snapshotQueue.enqueue(this.receiptRoundClosed?{...snapshot,receiptEligible:false}:snapshot);}}

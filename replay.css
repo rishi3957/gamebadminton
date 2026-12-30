@@ -118,3 +118,18 @@ body.mobile-landscape .last-point-replay{top:71px;min-height:40px;padding:8px 13
 .arena-replay[data-replay-state=complete] [data-rp-play]{background:#c8f18b;border-color:#c8f18b;color:#132b20}
 @media(max-width:540px) and (orientation:portrait){.arena-replay .rp-view{grid-template-columns:repeat(2,minmax(0,1fr))}.arena-replay [data-rp-cinema]{max-height:39dvh}.arena-replay [data-rp-tactical]{max-height:38dvh}}
 @media(max-height:520px) and (orientation:landscape){.arena-replay section{grid-template-columns:minmax(0,1.6fr) minmax(235px,1fr)}.arena-replay .rp-view{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.arena-replay .rp-view button{font-size:9px;min-height:32px;padding:4px 3px}.arena-replay .rp-infos{font-size:10px;gap:4px}.arena-replay [data-rp-state]{font-size:9px}.arena-replay .rp-actions label{gap:4px}.arena-replay .rp-actions{gap:4px}}
+
+/* Expanded camera bank: scroll only the camera picker on compact screens,
+   not the timeline or transport. Lite lists only its real tactical view. */
+.arena-replay .rp-view{grid-template-columns:repeat(5,minmax(0,1fr));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#79a5b9 #152535;padding-bottom:2px}
+.arena-replay[data-replay-native=false] .rp-view{grid-template-columns:1fr}
+.arena-replay[data-replay-native=false] .rp-view button:disabled{display:none}
+@media(max-width:540px) and (orientation:portrait){
+ .arena-replay .rp-view{grid-template-columns:repeat(2,minmax(0,1fr));max-height:clamp(116px,27dvh,218px)}
+ .arena-replay [data-rp-cinema]{max-height:37dvh}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .arena-replay .rp-view{grid-template-columns:repeat(3,minmax(0,1fr));max-height:clamp(88px,31dvh,134px);padding-right:3px}
+}
+.arena-replay .rp-camera-hint{display:none;grid-column:1/-1;font-size:9px;letter-spacing:.09em;color:#96b9cc;font-weight:800;white-space:nowrap}
+@media(max-width:540px) and (orientation:portrait),(max-height:520px) and (orientation:landscape){.arena-replay[data-replay-native=true] .rp-camera-hint{display:block}}
