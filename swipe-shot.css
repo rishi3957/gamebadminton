@@ -34,3 +34,8 @@ body.arena-swipe-mode #cameraToggle{opacity:.42;cursor:not-allowed}
 #powerDock>#arena-swipe-power-meter .swipe-meter-track{margin:0 auto}
 #powerDock>#arena-swipe-power-meter .swipe-meter-label{flex-direction:column;gap:2px}
 #powerDock>#arena-swipe-power-meter .swipe-meter-label strong{font-size:11px}
+
+/* Persist the recognized shot name in a small, non-interactive score-side
+   card; the direction metadata stays available for gesture tests. */
+#arena-swipe-feedback{left:8px;top:8px;max-width:min(160px,44%);white-space:normal;text-align:left;line-height:1.2;justify-content:flex-start}
+#arena-swipe-feedback .swipe-aim{display:none}

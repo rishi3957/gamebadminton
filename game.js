@@ -1267,11 +1267,11 @@ function showContactFeedback(record){
  el.dataset.grade=record.grade;el.dataset.zone=record.zone;el.inert=false;el.hidden=false;
  contactFeedbackTimer=setTimeout(clearContactFeedback,950);
 }
-function recordContactFeedback(p,serve,shot,power,contactGrade,serviceLegal){
+function recordContactFeedback(p,serve,shot,power,contactGrade,serviceLegal,stroke){
  if(p!==human&&!isRemoteActor(p))return;
  const zone=powerPresentation(power,serve?(shot==='drop'?'short':'flick'):null);
  const powerGrade=serve&&!serviceLegal?'FOOT FAULT':serve&&['SHORT SERVE','FLICK SERVE'].includes(zone.label)?powerZone(power):zone.label;
- const record={seq:++contactFeedbackSequence,tick:simulationTick,grade:serve?(serviceLegal?'SERVE HIT':'SERVICE FAULT'):(contactGrade||'HIT'),power:clamp(power,0,1),powerGrade,zone:serve&&!serviceLegal?'low':zone.key};
+ const record={seq:++contactFeedbackSequence,tick:simulationTick,stroke,grade:serve?(serviceLegal?'SERVE HIT':'SERVICE FAULT'):(contactGrade||'HIT'),power:clamp(power,0,1),powerGrade,zone:serve&&!serviceLegal?'low':zone.key};
  p.lastContactFeedback=record;
  if(p===human)showContactFeedback(record);
 }
@@ -1280,7 +1280,7 @@ function syncGuestContactFeedback(record,tick){
  guestContactSequence=record.seq;
  if(!Number.isFinite(record.tick)||!Number.isFinite(tick)||tick<record.tick||tick-record.tick>57||!Number.isFinite(record.power))return;
  if(!['PERFECT','GOOD','EARLY','LATE','STRETCH','HIT','SERVE HIT','SERVICE FAULT'].includes(record.grade)||!['NET RISK','LOW POWER','OVERCHARGED','SWEET SPOT','OPTIMAL','SHORT / NET RISK','HIGH POWER','LONG SERVE RISK','FOOT FAULT'].includes(record.powerGrade)||!['low','over','optimal'].includes(record.zone))return;
- paintPower(record.power,null);showContactFeedback(record);
+ paintPower(record.power,null);showContactFeedback(record);if(typeof record.stroke==='string'&&Object.hasOwn(strokeNames,record.stroke))swipeMode?.commitStroke(strokeNames[record.stroke]);
 }
 function meter(grade,power,height,hint,serveKind=serveMeterKind()){setText('shotGrade',grade);if(mode==='practice')setText('trainingCoachStatus',['PERFECT','GOOD','EARLY','LATE','STRETCH'].includes(grade)?'CONTACT':grade);setText('heightLabel',height==null?'Contact —':'Contact '+height.toFixed(2)+'m');paintPower(power,serveKind);setText('meterHint',hint);}
 const qualityFor=timingQuality,atMarker=atContactMarker,timingQAEnabled=new URLSearchParams(location.search).has('timingqa');
@@ -1531,7 +1531,8 @@ function launch(from,shot,serve=false,hitter=null,quality=1,power=.58,tactical=n
  if(mode==='doubles')setFormation(from===0?(shot==='clear'?'SIDE BY SIDE':'FRONT / BACK'):(shot==='clear'?'ATTACK ROTATION':'DEFENSIVE COVER'));
  const shotSpeed=Math.round(3.6*Math.hypot(velocity.vx,velocity.vy,velocity.vz));
  prepareDecisiveShot(flight,p,shot,power,shotSpeed);
- recordContactFeedback(p,serve,shot,power,contactGrade,serviceLegal);
+ recordContactFeedback(p,serve,shot,power,contactGrade,serviceLegal,stroke);
+ if(p===human&&(queuedSwipeIntent||swipeMode?.isReleasing()))swipeMode?.commitStroke(strokeNames[stroke]);
  arenaEmit('shot',{stroke,speed:shotSpeed,slot:players.indexOf(p),matchId,side:from,serve:!!serve,...(trick?{trick:true,reaction:stroke==='tweener'?'gasp':'cheer'}:{}),...(serve&&from===0?{power}:{})});
  queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;queuedSmartIntent=null;score();message(stroke==='backhandSmash'&&quality>=.80?'BACKHAND SMASH!':from===0?(serve?strokeNames[stroke]+' in play':(p===partner?'PARTNER ':'')+strokeNames[stroke]+(stroke==='backhandSmash'?'':'!')):(mode==='practice'?'DRILL FEED':(p===cpu2?'Rival 2 ':'Rival ')+strokeNames[stroke]));hud(stroke==='backhandSmash'&&quality>=.80?'BACKHAND SMASH!':from===0?'RALLY IN PLAY':flight.receiver===partner?'PARTNER COVERING':'TRACK THE SHUTTLE',from===0?'Watch your rival':flight.receiver===human?'YOUR SHOT • reach the ring':'Partner covers this shot');recordReplayFrame(false,true);
 }
@@ -3231,6 +3232,7 @@ const ArenaAPI={version:1,getCinematicState:()=>({impactFrames:0,slowRemaining,r
 ArenaAPI.getLightingProfile=()=>profileEnabled?{physical:activePhysicalShadows,map:key.shadow.map?[key.shadow.map.width,key.shadow.map.height]:null,casters:players.filter(p=>p.root.visible).reduce((n,p)=>{p.pro?.group?.traverse(o=>{if((o.isSkinnedMesh||p.pro?.procedural&&o.isMesh)&&o.castShadow)n++;});return n;},0),courtPBR:M.court.isMeshStandardMaterial,normal:!!M.court.normalMap,roughnessTexture:!!M.court.roughnessMap,reflection:!!M.court.envMap,apronNormal:!!M.outer.normalMap,wood:!!M.floor.map,linePBR:M.line.isMeshStandardMaterial,detailFixtures:premiumDetail.filter(o=>o.visible).length,projected:activeProjectedShadows,crowdAtlas:crowdAtlasReady,exposure:renderer?.toneMappingExposure??null}:null;
 ArenaAPI.getCourtPresentationQA=()=>profileEnabled?{phase,paused,service:serviceZone.visible?{slot:players.indexOf(serviceActor),zone:[serviceZone.position.x,serviceZone.position.z,serviceZone.scale.x,serviceZone.scale.y],origin:[serviceOrigin.position.x,serviceOrigin.position.z,serviceOrigin.scale.x,serviceOrigin.scale.y],ring:serverRing.position.toArray(),actor:[serviceActor.root.position.x,serviceActor.root.position.z]}:null,landing:landingRing.visible?{...landingOutcome,ring:landingRing.position.toArray(),color:landingRing.material.color.getHexString()}:null,contactMarker:marker.visible,athleteState:$('athleteCue').dataset.state,athleteVisible:!$('athleteCue').hidden,release:lastReleaseCue&&clock<lastReleaseCue.until?{...lastReleaseCue}:null}:null;
 for(const event of ['matchStart','menu','modelReady','pause'])ArenaAPI.on(event,()=>swipeMode?.refreshCapabilities());
+for(const event of ['matchStart','menu','matchEnd'])ArenaAPI.on(event,()=>swipeMode?.resetSelection());
 ArenaAPI.on('matchStart',()=>seatWalkoutCoaches(!network&&mode!=='practice'));
 ArenaAPI.on('menu',()=>seatWalkoutCoaches(false));
 ArenaAPI.getRuntimeStatus=()=>({...runtimeStatus,phase,tick:simulationTick,webglContextLost,webglRecovery,simulationBlocked:runtimeSimulationBlocked(),lastError:runtimeStatus.lastError?{...runtimeStatus.lastError}:null});
