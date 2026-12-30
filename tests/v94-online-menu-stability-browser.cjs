@@ -87,9 +87,9 @@ const root=path.resolve(__dirname,'..'),baseline=process.env.V94_BASELINE==='1';
  await h.locator('#restart').click();await h.waitForFunction(id=>Arena.getSnapshot().matchId!==id,flight.matchId);const reset=await snap(h);await g.waitForFunction(id=>Arena.getSnapshot().matchId===id,reset.matchId);assert.deepEqual(reset.points,[0,0]);assert.deepEqual((await snap(g)).points,[0,0]);await assertNoMenus(h);await assertNoMenus(g);
  // Replay a real point via service timeout, then close the authoritative
  // room; existing competitive score stays visible, no bot/clock progress.
- await step(900);assert.deepEqual((await snap(h)).points,[0,1]);await step(76);const frozen=await snap(h);assert.equal(frozen.phase,'ready');assert.deepEqual(frozen.points,[0,1]);
+ await step(900);assert.deepEqual((await snap(h)).points,[0,1]);await step(76);const beforeClose=await snap(h);assert.equal(beforeClose.phase,'ready');assert.deepEqual(beforeClose.points,[0,1]);
  room.status='closed';for(const p of [h,g]){await p.waitForFunction(()=>ArenaMultiplayer.network.state==='closed');await p.locator('#onlineConnectionNotice').waitFor({state:'visible'});await assertNoMenus(p);}
- assert.equal(await h.evaluate(()=>ArenaMultiplayer.network.active),false);assert.equal(await h.evaluate(()=>ArenaMultiplayer.network.room),null);
+ assert.equal(await h.evaluate(()=>ArenaMultiplayer.network.active),false);assert.equal(await h.evaluate(()=>ArenaMultiplayer.network.room),null);const frozen=await snap(h);assert.deepEqual(frozen.points,beforeClose.points);assert.equal(frozen.phase,beforeClose.phase);
  await h.keyboard.press('Space');await h.keyboard.down('ArrowLeft');await step(1800);await h.keyboard.up('ArrowLeft');const after=await snap(h);
  assert.equal(after.tick,frozen.tick);assert.equal(after.phase,frozen.phase);assert.deepEqual(after.points,frozen.points);assert.deepEqual(after.actors.map(a=>[a.x,a.z]),frozen.actors.map(a=>[a.x,a.z]));assert.deepEqual((await snap(g)).points,[1,0]);assert.equal(calls.filter(x=>x[1]==='arena_leave_room').length,0);
  // Only explicit navigation takes the player home.
