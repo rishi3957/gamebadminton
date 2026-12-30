@@ -60,12 +60,14 @@
       window.addEventListener('arena-ready',ready,{once:true});
     });
   }
-  const setStatus=(state,message)=>{status.textContent=message;status.dataset.state=state;if(state==='playing'&&overlay.open){window.ArenaCareer?.hide();overlay.close();}if(state==='closed'&&window.Arena?.getStats?.()?.phase!=='result'){window.Arena?.openMenu();if(!overlay.open)overlay.showModal();}if((state==='error'||state==='reconnecting')&&network?.active&&!overlay.open)overlay.showModal();};
+  let explicitRoomOptions=false;
+  const setStatus=(state,message)=>{status.textContent=message;status.dataset.state=state;if(state==='playing'&&overlay.open&&!explicitRoomOptions){window.ArenaCareer?.hide();overlay.close();}if(state==='closed'&&window.Arena?.getStats?.()?.phase!=='result'){window.Arena?.openMenu();if(!overlay.open)overlay.showModal();}};
   const renderResult=record=>{
     const el=document.getElementById('onlineResultStatus');if(!el)return;el.hidden=false;
     const state=record?.status;
-    el.textContent=state==='agreed'?'Result agreed by all '+record.expected+' players · casual match receipt':state==='disputed'?'Players reported different scores · result not confirmed':state==='closed_unconfirmed'?'Room closed before every player confirmed · no result receipt':state==='pending'?'Waiting for score agreement · '+record.count+'/'+record.expected+' players':state==='submitting'?'Recording casual result…':state==='retry'?'Result agreement pending · reconnect to retry':'Result receipt unavailable · casual match only';
     if(state==='agreed')window.ArenaCup?.confirmedReceipt?.(record);
+    if(record?.matchId&&window.Arena?.getStats?.()?.matchId!==record.matchId){el.hidden=true;return;}
+    el.textContent=state==='rematch_casual'?'Casual rematch · first match receipt retained':state==='agreed'?'Result agreed by all '+record.expected+' players · casual match receipt':state==='disputed'?'Players reported different scores · result not confirmed':state==='closed_unconfirmed'?'Room closed before every player confirmed · no result receipt':state==='pending'?'Waiting for score agreement · '+record.count+'/'+record.expected+' players':state==='submitting'?'Recording casual result…':state==='retry'?'Result agreement pending · reconnect to retry':'Result receipt unavailable · casual match only';
   };
   const renderRoom=(room,member,role)=>{
     setup.hidden=!!room;lobby.hidden=!room;
@@ -106,7 +108,7 @@
       if(action==='ready')await network.ready(!network.member.ready);
       else if(action==='start')await network.start();
       else if(action==='reconnect')await network.ensureTransport(true);
-      else if(action==='leave'){const playing=network.active;await network.leave();forgetRoom();renderRoom(null);if(playing)window.Arena?.openMenu();}
+      else if(action==='leave'){const playing=network.active;await network.leave();forgetRoom();renderRoom(null);if(playing){overlay.close();window.Arena?.openMenu();}}
       else {
         const code=roomCode(codeInput.value);
         if(action==='join'&&!code)throw Error('Enter the six-digit room code or paste an invite link.');
@@ -120,9 +122,10 @@
   overlay.querySelectorAll('[data-action]').forEach(el=>el.addEventListener('click',()=>run(el.dataset.action)));
   codeInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();void run('join');}});
   q('.arena-online-close').onclick=()=>overlay.close();
+  overlay.addEventListener('close',()=>{explicitRoomOptions=false;});
   window.ArenaMultiplayer={
     open(options={}){
-      const {graphics,inviteCode,...rules}=options;
+      const {graphics,inviteCode,fromMatch,...rules}=options;if(fromMatch)explicitRoomOptions=true;
       if(Object.keys(rules).length)matchOptions=rules;
       const invited=roomCode(inviteCode??inviteRoom);
       if(invited&&!network?.room)setInvite(invited);

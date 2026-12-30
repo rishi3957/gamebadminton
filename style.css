@@ -751,3 +751,7 @@ body.arena-swipe-mode .buttons-auto-key{display:none}
  body.desktop-immersive:not(.mobile-ui):not(.arena-swipe-mode) .controls .move,body.desktop-immersive:not(.mobile-ui):not(.arena-swipe-mode) .controls .shots>.label{display:none}
 }
 body:not(.arena-swipe-mode) #desktopBhToggle{display:none!important}
+
+#roomOptions[hidden],#onlineOptionsHint[hidden]{display:none!important}
+#onlineOptionsHint{display:block;color:#9db6bf;font-size:12px;line-height:1.35;padding:3px 0 5px;text-align:center}
+#restart:disabled,#retry:disabled{opacity:.65;cursor:not-allowed}
