@@ -1,7 +1,7 @@
 /* Original award presentation. No game/score/network state is owned here.
  * Native actors are borrowed for one render transaction, then restored. */
 import * as THREE from '../three.module.min.js';
-import {rememberWalkout,restoreWalkout,poseWalkout,sampleWalkout} from './match-walkout.mjs?v=96';
+import {rememberWalkout,restoreWalkout,poseWalkout,sampleWalkout} from './match-walkout.mjs?v=101';
 export const CEREMONY_SECONDS=6;
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),Y=V(0,1,0);
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),smooth=n=>{n=clamp(n);return n*n*(3-2*n);},ramp=(t,a,b)=>smooth((t-a)/(b-a)),lerp=(a,b,t)=>a+(b-a)*t;
