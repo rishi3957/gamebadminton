@@ -1,7 +1,7 @@
 /* Original pre-match walk-out choreography. This module operates on visual
  * transforms only; it never reads or writes the authoritative match clock. */
 import * as THREE from '../three.module.min.js';
-import {mountStadiumProp} from './stadium-reference.mjs';
+import {mountStadiumProp} from './stadium-reference.mjs?v=101';
 export const WALKOUT_SECONDS=10.05;
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),Y=V(0,1,0);
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));

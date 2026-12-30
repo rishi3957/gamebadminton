@@ -2,7 +2,7 @@
  * by the nondominant hand; the dominant racket, fixed timestep and scoring
  * remain authoritative. All distances below are in world metres. */
 import * as THREE from '../three.module.min.js';
-import {mountStadiumProp} from './stadium-reference.mjs';
+import {mountStadiumProp} from './stadium-reference.mjs?v=101';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=t=>t*t*(3-2*t),V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion();
 const ease=(t,a,b)=>smooth(clamp((t-a)/(b-a),0,1));
 export const RECOVERY_SECONDS=3.5;
