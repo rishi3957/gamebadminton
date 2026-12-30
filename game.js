@@ -2349,7 +2349,7 @@ function seatWalkoutCoaches(visible=true){
 function syncWalkoutTechnicalVisibility(){if(!walkoutDressing?.root.visible)return;for(const t of walkoutDressing.teams){
   const conflict=phase==='recovery'&&players.some(p=>p.recovery?.station&&Math.hypot(p.recovery.station[0]+t.side*3.91,p.recovery.station[2]-t.side*4.72)<1.17);
   t.chair.visible=t.bag.visible=!conflict;if(t.coach?.root)t.coach.root.visible=!conflict;if(t.coach?.shadow)t.coach.shadow.visible=!conflict;
- }}
+ }walkoutModule.animateSeatedCoaches(walkoutDressing,clock);}
 
 function renderMatchIntro(target,seconds){
  if(!renderer||!walkoutModule||broadcastLock?.kind!=='intro'||!paused||webglContextLost||!target||proModelStatus!=='ready')return false;

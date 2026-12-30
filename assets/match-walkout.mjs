@@ -40,8 +40,8 @@ export function sampleCoach(seconds,side){
  const u=travel(clamp(t/arrival),.14),walk=ramp(t,0,.18)*(1-ramp(t,1.30,arrival));
  const seatProgress=ramp(t,2.23,2.63),position=t<arrival?[lerp(entry[0],bench[0],u),lerp(entry[1],bench[1],u)]:[lerp(bench[0],seat[0],seatProgress),lerp(bench[1],seat[1],seatProgress)];
  const facing=-side*Math.PI/2,entryYaw=toward(entry,bench),yaw=yawBetween(entryYaw,facing,ramp(t,1.14,arrival));
- const drop=ramp(t,1.56,1.93),fist=ramp(t,1.91,2.08)*(1-ramp(t,2.20,2.39)),sit=ramp(t,2.38,2.75);
- return {t,side,position,yaw,walk,move:walk,jog:0,drop,fist,sit,gaitDistance:Math.hypot(bench[0]-entry[0],bench[1]-entry[1])*u,gaitYaw:entryYaw,bagPosition:[-side*3.89,.20,side*5.25]};
+ const drop=ramp(t,1.56,1.93),crouch=ramp(t,1.50,1.80)*(1-ramp(t,1.95,2.08)),fist=ramp(t,1.91,2.08)*(1-ramp(t,2.20,2.39)),sit=ramp(t,2.38,2.75);
+ return {t,side,position,yaw,walk,move:walk,jog:0,drop,fist,sit,gaitDistance:Math.hypot(bench[0]-entry[0],bench[1]-entry[1])*u,gaitYaw:entryYaw,crouch,bagPosition:[-side*3.89,.20,side*5.25]};
 }
 export function walkoutCamera(seconds,gamePosition,gameLook,gameFov,aspect=2.13){
  const t=clamp(seconds,0,WALKOUT_SECONDS),entry=[-2.74,1.76,5.92],entryEnd=[-2.08,1.85,6.05],bench=[-1.58,1.82,5.84],net=[-3.84,2.08,1.22],crane=[-5.25,5.12,4.65];
@@ -153,31 +153,39 @@ function buildBag(parent,side){const bag=new THREE.Group(),fabric=standard(side=
  // Two unmistakable textured racket grips peek out of the zippered end.
  for(const [i,x] of [-.062,.065].entries()){line(bag,trim,[x,.05,.38],[x,.075,.71-i*.048],.021);for(let j=0;j<6;j++)line(bag,zip,[x-.01,.08,.52+j*.023-i*.04],[x+.01,.08,.53+j*.023-i*.04],.007);}
  label(bag,'ARENA  /  PRO KIT',side===1?'#c5f576':'#f49c77',.179,.015,-.03,.38,.075,Math.PI/2);return bag;}
+function buildBagStrap(parent){const group=new THREE.Group(),material=standard(0x0e1c25,.92),pieces=[];group.name='ArenaCoachShoulderStrap';parent.add(group);for(let i=0;i<4;i++)pieces.push(mesh(group,new THREE.BoxGeometry(.068,1,.024),material));return {group,pieces};}
+function poseBagStrap(strap,points,active){strap.group.visible=active;if(!active)return;for(let i=0;i<strap.pieces.length;i++){const o=strap.pieces[i],a=points[i],b=points[i+1],d=b.clone().sub(a);o.position.copy(a).lerp(b,.5);o.scale.set(1,d.length(),1);o.quaternion.setFromUnitVectors(Y,d.normalize());}}
 function buildBeam(parent,side,color){const mat=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.048,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false}),beam=mesh(parent,new THREE.ConeGeometry(1,1,28,1,true),mat);beam.renderOrder=8;
  const light=new THREE.SpotLight(color,0,12,.29,.7,1);light.position.set(-side*3.9,7.15,side*3);light.target.position.set(-side*3,0,side*2.7);parent.add(light,light.target);return {beam,light};}
 export function createWalkoutDressing(scene,makeCoach){const root=new THREE.Group();root.name='ArenaWalkoutEntourage';scene.add(root);const teams=[];
- for(const side of [1,-1]){const gate=buildGate(root,side,side===1?0xc1ff78:0x77dfff),chair=buildChair(root,side),bag=buildBag(root,side),beam=buildBeam(root,side,side===1?0xe9ffca:0xcef0ff);let coach=null;try{coach=makeCoach?.(side)??null;}catch(e){console.warn('Native technical coach unavailable',e);}if(coach?.root){dressNativeCoach(coach,side);root.add(coach.root);}if(coach?.shadow)root.add(coach.shadow);teams.push({side,gate,chair,bag,beam,coach});}
+ for(const side of [1,-1]){const gate=buildGate(root,side,side===1?0xc1ff78:0x77dfff),chair=buildChair(root,side),bag=buildBag(root,side),strap=buildBagStrap(root),beam=buildBeam(root,side,side===1?0xe9ffca:0xcef0ff);let coach=null;try{coach=makeCoach?.(side)??null;}catch(e){console.warn('Native technical coach unavailable',e);}if(coach?.root){dressNativeCoach(coach,side);root.add(coach.root);}if(coach?.shadow)root.add(coach.shadow);teams.push({side,gate,chair,bag,strap,beam,coach});}
  const dressing={root,teams};setWalkoutDressingSeated(dressing,false);return dressing;}
-function poseCoach(coach,s,bag){if(!coach?.pro)return null;const pro=coach.pro,b=pro.bones,root=coach.root;
+function poseCoach(coach,s,bag,strap){if(!coach?.pro)return null;const pro=coach.pro,b=pro.bones,root=coach.root;
  root.position.set(s.position[0],0,s.position[1]);root.rotation.set(0,s.yaw,0);pro.group.rotation.set(0,Math.PI,0);coach.shadow.position.set(root.position.x,.05,root.position.z);
  const clip=pro.motions.walk??pro.motions['idle-subtle'],cycle=1.22,clipTime=clip?.duration?((s.gaitDistance/cycle)%1)*clip.duration:0;
  for(const [name,rest] of Object.entries(pro.rest)){const joint=b[name],track=clip?.tracks?.[name];joint.position.copy(rest.position);joint.quaternion.copy(rest.rotation).slerp(track?Q().fromArray(track.evaluate(clipTime)):rest.rotation,s.move);}
- const bob=.015*Math.cos(s.gaitDistance/cycle*4*Math.PI)*s.move;b.Hips.position.y=(.885-.36*s.sit+.025*s.move+bob-.10*s.drop*(1-s.sit)*(1-s.fist))/pro.scale;
+ const bob=.015*Math.cos(s.gaitDistance/cycle*4*Math.PI)*s.move;b.Hips.position.y=(.885-.36*s.sit+.025*s.move+bob-.275*s.crouch)/pro.scale;
  const fwd=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw)),at=(x,y,z)=>root.position.clone().addScaledVector(right,x).add(V(0,y,0)).addScaledVector(fwd,z);
- if(s.drop>0&&s.sit<1)b.Hips.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.20*s.drop*(1-s.sit)*(1-s.fist),0,0)));root.updateMatrixWorld(true);
+ if(s.crouch>0)b.Hips.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.34*s.crouch,0,0)));root.updateMatrixWorld(true);
  for(const left of [true,false]){const side=left?'Left':'Right',guide=footGuide(s,left),seated=at(left?-.13:.13,.13,.37),target=guide.target.lerp(seated,s.sit),foot=limb(pro,side+'UpperLeg',side+'LowerLeg',side+'Foot',target,fwd.clone().addScaledVector(right,left?-.08:.08));setWorldQ(foot,Q().setFromAxisAngle(Y,s.yaw+Math.PI));}
  const oscillation=Math.sin(s.gaitDistance/cycle*2*Math.PI)*s.move,finalBag=V(...s.bagPosition),handleAt=finalBag.clone().add(V(0,.22,-s.side*.30));
- const carrying=at(.28,.90,.05+oscillation*.065),rightTarget=carrying.lerp(handleAt,s.drop*(1-s.sit)).lerp(at(.12,.62,.23),s.sit);
+ const carrying=at(.17,1.24,.17+oscillation*.035),rightTarget=carrying.lerp(handleAt,s.drop*(1-s.sit)).lerp(at(.12,.62,.23),s.sit);
  const r=limb(pro,'RightUpperArm','RightLowerArm','RightHand',rightTarget,right.clone().addScaledVector(fwd,.10));const fistTarget=V(-s.side*3.54,1.23,s.side*4.36),leftTarget=at(-.27,.94,.07-oscillation*.16).lerp(fistTarget,s.fist).lerp(at(-.14,.62,.22),s.sit);limb(pro,'LeftUpperArm','LeftLowerArm','LeftHand',leftTarget,right.clone().negate().addScaledVector(fwd,.14));
  // Bag handle follows native wrist during carried approach, then is set
  // down beside the chair. The object stays there through the entire match.
- const grip=world(r);bag.position.copy(grip.clone().add(V(0,-.20,0))).lerp(finalBag,s.drop);bag.rotation.set(0,yawBetween(s.yaw,0,s.drop),0);if(s.drop>=.999){bag.position.copy(finalBag);bag.rotation.set(0,0,0);}
+ const grip=world(r),shoulderCenter=at(.16,1.12,-.30),axis=V(0,.89,0).addScaledVector(right,-.50).addScaledVector(fwd,.035).normalize();
+ const carriedQ=Q().setFromUnitVectors(V(0,0,1),axis),handBag=grip.clone().add(V(0,-.22,0)),release=ramp(s.t,1.57,1.76),place=ramp(s.t,1.78,1.93);
+ bag.position.copy(shoulderCenter).lerp(handBag,release).lerp(finalBag,place);bag.quaternion.copy(carriedQ).slerp(Q(),s.drop);
+ if(s.drop>=.999){bag.position.copy(finalBag);bag.rotation.set(0,0,0);}
+ poseBagStrap(strap,[at(-.13,1.48,-.29),at(-.13,1.44,-.035),at(.03,1.31,.15),at(.27,.95,.11),at(.33,.88,-.30)],s.drop<.56);
  if(pro.handMorph?.morphTargetInfluences){pro.handMorph.morphTargetInfluences[0]=.9*(1-s.sit);pro.handMorph.morphTargetInfluences[1]=s.fist>.5?.75:1;}
- root.updateMatrixWorld(true);return {root:root.position.toArray(),head:world(b.Head).toArray(),hips:world(b.Hips).toArray(),hands:[world(b.LeftHand).toArray(),world(b.RightHand).toArray()],feet:[world(b.LeftFoot).toArray(),world(b.RightFoot).toArray()],bag:bag.position.toArray(),seated:s.sit>=.999,dropped:s.drop>=.999};}
+ root.updateMatrixWorld(true);return {root:root.position.toArray(),head:world(b.Head).toArray(),hips:world(b.Hips).toArray(),hands:[world(b.LeftHand).toArray(),world(b.RightHand).toArray()],feet:[world(b.LeftFoot).toArray(),world(b.RightFoot).toArray()],bag:bag.position.toArray(),shoulderSling:strap.group.visible,seated:s.sit>=.999,dropped:s.drop>=.999};}
 export function poseWalkoutDressing(dressing,t){if(!dressing)return [];dressing.root.visible=true;const states=[];
  for(const team of dressing.teams){const s=sampleCoach(t,team.side),{beam,light}=team.beam;team.gate.led.color.set(team.side===1?0xc1ff78:0x77dfff).multiplyScalar(.84+.16*Math.sin(t*13)**2);const progress=clamp(t/3.3),goal=V(-team.side*lerp(3.75,2.0,progress),.06,team.side*lerp(2.48,4.10,progress)),origin=light.position;goal.x+=.26*Math.sin(t*3.1);light.target.position.copy(goal);light.intensity=14*(1-ramp(t,5.1,6.3));beam.visible=light.intensity>.01;beam.material.opacity=.045*(1-ramp(t,5.1,6.3));beam.position.copy(goal).lerp(origin,.5);const d=origin.clone().sub(goal);beam.quaternion.setFromUnitVectors(Y,d.clone().normalize());beam.scale.set(1.25,d.length(),1.25);
- const state=poseCoach(team.coach,s,team.bag);if(state)states.push({...state,side:team.side});else{team.bag.position.fromArray(s.bagPosition);states.push({side:team.side,bag:s.bagPosition,seated:s.sit>=.999,dropped:s.drop>=.999});}}
+ const state=poseCoach(team.coach,s,team.bag,team.strap);if(state)states.push({...state,side:team.side});else{team.strap.group.visible=false;team.bag.position.fromArray(s.bagPosition);states.push({side:team.side,bag:s.bagPosition,seated:s.sit>=.999,dropped:s.drop>=.999});}}
  return states;
 }
 export function setWalkoutDressingSeated(dressing,visible=true){if(!dressing)return [];if(!visible){dressing.root.visible=false;for(const t of dressing.teams){t.beam.beam.visible=false;t.beam.light.intensity=0;}return [];}
- const seats=poseWalkoutDressing(dressing,WALKOUT_SECONDS);for(const t of dressing.teams){t.beam.beam.visible=false;t.beam.light.intensity=0;}return seats;}
+ const seats=poseWalkoutDressing(dressing,WALKOUT_SECONDS);for(const t of dressing.teams){t.beam.beam.visible=false;t.beam.light.intensity=0;if(t.coach?.pro){const {Spine,Chest,Head}=t.coach.pro.bones;t.seatedRest=[Spine.quaternion.clone(),Chest.quaternion.clone(),Head.quaternion.clone()];}}return seats;}
+const idleEuler=new THREE.Euler(),idleDelta=Q();
+export function animateSeatedCoaches(dressing,time){if(!dressing?.root.visible)return;for(const team of dressing.teams){if(!team.coach?.root.visible||!team.seatedRest)continue;const {Spine,Chest,Head}=team.coach.pro.bones,phase=time*1.8+team.side*.8,twist=Math.sin(time*.74+team.side)*.055;Spine.quaternion.copy(team.seatedRest[0]).multiply(idleDelta.setFromEuler(idleEuler.set(.008*Math.sin(phase),0,0)));Chest.quaternion.copy(team.seatedRest[1]).multiply(idleDelta.setFromEuler(idleEuler.set(.016*Math.cos(phase),twist*.25,0)));Head.quaternion.copy(team.seatedRest[2]).multiply(idleDelta.setFromEuler(idleEuler.set(.020*Math.sin(phase*.8),twist,0)));}}
