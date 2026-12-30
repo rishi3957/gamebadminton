@@ -333,7 +333,12 @@ export function chooseSmartButton(action,{height=1.2,depth=4,lateral=0,jump=fals
  const net=()=>({shot:'net',technique:'net',label:'NET SHOT'});
  const drive=()=>({shot:'drive',technique:bh?'backhandDrive':'drive',label:bh?'BACKHAND DRIVE':'FLAT DRIVE'});
  const smash=()=>({shot:'smash',technique:highBH||bh?'backhandSmash':jump?'jumpSmash':'smash',label:highBH||bh?'BACKHAND SMASH':jump?'JUMP SMASH':'SMASH'});
- if(action==='auto')action=high||highBH?'smash':h<1.35?'defend':'attack';
+ if(action==='auto'){
+  // The legacy keyboard assist preserves a genuine racket-side return on
+  // the far left, even when a generic net block would also be safe.
+  if(bh&&!high&&!highBH)return h>=1.50?drive():clear();
+  action=high||highBH?'smash':h<1.35?'defend':'attack';
+ }
  // Smash is a directional attacking intent, never a forced overhead at
  // waist height. The UI communicates the actual safe fallback.
  if(action==='smash')return high||highBH?smash():h>=1.50?drive():near&&h>=1.05?net():clear();
