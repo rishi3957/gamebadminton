@@ -141,7 +141,7 @@ for(const [type,k] of [['clear',.51],['smash',.51],['drop',.51],['forehand',.51]
  const a=dir(sample(type,'prep',k-.002)),b=dir(sample(type,'prep',k)),c=dir(sample(type,'prep',k+.002)),v1=angle(a,b)/.002,v2=angle(b,c)/.002;
  assert.ok(v1>.5&&v2>.5&&Math.abs(v1-v2)<.12,type+' no artificial orientation stop');
 }
-for(const type of ['clear','smash','jumpSmash','drop','forehand','backhand','drive','backhandDrive','net','forehandLift','backhandLift','rearBackhand'])assert.ok(strokePreparationWindow(type)>=.25&&strokePreparationWindow(type)<=.35,type+' compact real-time preparation');
+for(const type of ['clear','smash','jumpSmash','drop','forehand','backhand','drive','backhandDrive','net','forehandLift','backhandLift'])assert.ok(strokePreparationWindow(type)>=.25&&strokePreparationWindow(type)<=.35,type+' compact real-time preparation');
 const tipSpeed=(type,t)=>dist(sample(type,'post',t-.003).tip,sample(type,'post',t+.003).tip)/.006;
 assert.ok(tipSpeed('drop',.08)<tipSpeed('smash',.08)*.25,'deceptive overhead drop checks rather than sweeping');
 assert.ok(tipSpeed('backhandDrop',.08)<tipSpeed('backhandSmash',.08)*.40,'checked backhand drop');
@@ -187,3 +187,5 @@ for(const type of ['rearBackhand','rearBackhandSmash','rearBackhandDrop']){
 assert.ok(sample('rearBackhand','post',.20).tip[1]-sample('rearBackhandSmash','post',.20).tip[1]>.65,'clear lifted exit distinct from smash cut');
 assert.ok(Math.abs(sample('backhandDrive','prep',.51).twist)<.5,'mid-court punch is compact, no rear body turn');
 console.log('V75 BACKHAND PREPARATION/RELEASE/RECOVERY PASS');
+
+for(const type of ['rearBackhand','rearBackhandSmash','rearBackhandDrop'])assert.equal(strokePreparationWindow(type),.42,'longer visual rear load only');
