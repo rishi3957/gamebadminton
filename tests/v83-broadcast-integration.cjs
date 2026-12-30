@@ -19,7 +19,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
   assert.equal(await p.evaluate(()=>Arena.getGraphics().webgl),!lite);
   const snap=()=>p.evaluate(()=>Arena.getSnapshot());
   const stepUntil=async(test,max=1600)=>p.evaluate(({test,max})=>{const fn=new Function('return '+test);for(let i=0;i<max;i++){if(fn())return i;v83Step();}return -1;},{test,max});
-  const same=(a,b,label)=>{assert.deepEqual(a.points,b.points,label+' score');assert.equal(a.gameNumber,b.gameNumber,label+' game');assert.equal(a.serverSlot,b.serverSlot,label+' server');assert.equal(a.tick,b.tick,label+' simulation tick');assert.equal(a.elapsedGame,b.elapsedGame,label+' clock');};
+  const same=(a,b,label)=>{assert.deepEqual(a.points,b.points,label+' score');assert.equal(a.gameNumber,b.gameNumber,label+' game');assert.equal(a.serverSlot,b.serverSlot,label+' server');assert.equal(a.tick,b.tick,label+' simulation tick');assert.equal(a.elapsedGame,b.elapsedGame,label+' clock');assert.equal(a.mode,b.mode,label+' match mode');assert.deepEqual(a.shuttle,b.shuttle,label+' authoritative shuttle');assert.deepEqual(a.actors.map(x=>[x.x,x.z]),b.actors.map(x=>[x.x,x.z]),label+' authoritative court positions');};
   await p.evaluate(()=>{window.broadcastEvents=[];for(const name of ['presentation','shot','point','booster','boosterComplete'])Arena.on(name,e=>broadcastEvents.push({name,...e}));});
   await p.locator('#arena-career [data-pref=mode]').selectOption('singles');await p.locator('#arena-career [data-pref=target]').selectOption('7');
   // Observe the real modal opening and activate its actual Skip button in
@@ -40,7 +40,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
   const before=await snap(),button=p.locator('[data-last-point-replay]'),dialog=p.locator('.arena-replay');
   await p.evaluate(()=>{const modal=document.querySelector('.arena-replay');new MutationObserver((_,observer)=>{if(!modal.open)return;observer.disconnect();if(ArenaReplay.getInfo().playback?.playing)modal.querySelector('[data-rp-play]').click();}).observe(modal,{attributes:true,attributeFilter:['open']});});
   await button.click();await dialog.waitFor({state:'visible',timeout:20000});
-  assert.equal(await p.evaluate(()=>Arena.getBroadcastLock()?.kind),'replay');
+  assert.equal(await p.evaluate(()=>Arena.getBroadcastLock()?.kind),'replay');assert.equal(await dialog.getAttribute('data-mode'),null,'replay modal must not match gameplay mode selectors');
   const replayInfo=await p.evaluate(()=>ArenaReplay.getInfo());console.log('V83 REPLAY CAPTURE',JSON.stringify(replayInfo));assert.ok(replayInfo.frames>=2);assert.equal(replayInfo.visualFrames>0,!lite);
   if(await p.evaluate(()=>ArenaReplay.getInfo().playback?.playing))await dialog.locator('[data-rp-play]').click();
   const speed=dialog.locator('select').first(),opts=await speed.locator('option').evaluateAll(o=>o.map(e=>[e.value,e.textContent]));
