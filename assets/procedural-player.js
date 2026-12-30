@@ -4,6 +4,7 @@
  * live in vertex geometry; every joint and mesh keeps unit scale. */
 import * as THREE from '../three.module.min.js';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
+import {makeProceduralSurface} from './athlete-premium.mjs?v=88';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const Q=()=>new THREE.Quaternion(), Y=V(0,1,0), PI=Math.PI;
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
@@ -66,38 +67,69 @@ function numberDecal(parent,number,material){
  const n=(''+number).replace(/[^0-9]/g,'').slice(-2)||'07',w=.040,h=.079,spacing=.010,offset=-(w*n.length+spacing*(n.length-1))/2;
  n.split('').forEach((digit,i)=>{const pts=digits[digit].map(([x,y])=>[offset+i*(w+spacing)+x*w,-.004+y*h,-.1005+.12*(offset+i*(w+spacing)+x*w)**2]);line(parent,'Back number '+digit,pts,.0053,material);});
 }
+function faceSculpt(){
+ // Continuous face mesh: jaw, brow ridge, orbital hollows, cheek planes,
+ // nose bridge and alae emerge from one surface rather than glued balls.
+ const rows=[[-.031,.001,.004,.021],[-.023,.042,.044,.019],[-.006,.061,.057,.013],[.019,.069,.066,.008],[.041,.076,.073,.004],[.063,.080,.077,-.001],[.084,.078,.077,-.003],[.105,.076,.078,-.006],[.126,.070,.071,-.010],[.149,.059,.060,-.011],[.165,.038,.040,-.011],[.175,.001,.001,-.010]];
+ const g=profile(rows,84,5),p=g.attributes.position;
+ const gauss=(x,y,x0,y0,sx,sy)=>Math.exp(-(((x-x0)/sx)**2)-(((y-y0)/sy)**2));
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),f=smooth((z-.010)/.044);if(f<.001)continue;
+  const xx=Math.abs(x);
+  const nose=.0105*gauss(x,y,0,.070,.014,.032)+.016*gauss(x,y,0,.048,.014,.015)+.0045*gauss(xx,y,.013,.044,.009,.011);
+  const cheek=.008*gauss(xx,y,.045,.064,.027,.023),orbit=-.0042*gauss(xx,y,.035,.086,.020,.012),brow=.0045*gauss(xx,y,.035,.106,.024,.009);
+  const jaw=.003*gauss(xx,y,.035,.007,.025,.022),mouth=.004*gauss(x,y,0,.019,.033,.010)-.0025*gauss(x,y,0,.035,.008,.014);
+  p.setZ(i,z+f*(nose+cheek+orbit+brow+jaw+mouth));
+ }
+ g.computeVertexNormals();
+ // Human skin scatters light across the underside of the nose. A softly
+ // blended local normal prevents a hard black cavity from the direct
+ // arena spotlight without moving the actual sculpt or contact landmarks.
+ const n=g.attributes.normal,temp=V(),soft=V(0,.04,1).normalize();
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),w=.82*gauss(x,y,0,.036,.026,.018)*smooth((z-.045)/.035);
+  if(w>.005){temp.fromBufferAttribute(n,i).lerp(soft,w).normalize();n.setXYZ(i,temp.x,temp.y,temp.z);}
+ }
+ n.needsUpdate=true;return g;
+}
 function addHead(head,materials,{visor=false}){
  const {skin,hair,iris,pupil,white,skinShade,lip,trim}=materials;
- // Adult proportions: jaw narrows below cheekbones; forehead and scalp
- // widen organically. Sculpted chin, nose bridge, nostrils, brow and ears.
- surface(head,'Anatomical head',[
-  [-.031,.001,.004,.020],[-.021,.042,.041,.025],[.001,.055,.062,.015],[.028,.070,.071,.006],[.055,.078,.078,.002],[.085,.078,.078,-.003],[.116,.072,.073,-.006],[.144,.059,.060,-.008],[.163,.039,.043,-.008],[.174,.001,.001,-.008]
- ],skin);
- oval(head,'Nose bridge',[.010,.023,.008],skin,[0,.068,.076]);oval(head,'Nose tip',[.014,.010,.013],skin,[0,.047,.083]);
+ mesh(head,'Continuous sculpted face, nose and jaw',faceSculpt(),skin);
  for(const sign of [-1,1]){
-  oval(head,'Ear',[.012,.026,.016],skin,[sign*.077,.053,-.005],Q().setFromAxisAngle(V(0,0,1),sign*.09));oval(head,'Ear concha',[.006,.014,.010],skinShade,[sign*.083,.051,.004]);
-  oval(head,'Eye socket',[.020,.010,.008],skin,[sign*.035,.087,.069]);
-  oval(head,'Eye',[.016,.0065,.007],white,[sign*.035,.088,.075]);oval(head,'Iris',[.0057,.006,.0028],iris,[sign*.035,.088,.0803]);oval(head,'Pupil',[.0028,.0034,.0017],pupil,[sign*.035,.088,.0824]);oval(head,'Catchlight',[.0012,.0012,.0009],white,[sign*.033,.090,.084]);
-  line(head,'Upper eyelid',[[sign*.020,.089,.074],[sign*.034,.0935,.080],[sign*.050,.089,.071]],.0015,skinShade);
-  line(head,'Athlete eyebrow',[[sign*.019,.102,.073],[sign*.034,.106,.071],[sign*.050,.102,.064]],.0024,hair);
-  oval(head,'Nostril',[.006,.003,.004],skinShade,[sign*.009,.040,.089]);
+  const q=Q().setFromAxisAngle(V(0,0,1),sign*.12);
+  oval(head,'Auricle contour',[.010,.024,.014],skin,[sign*.079,.053,-.006],q);
+  oval(head,'Ear concha',[.0039,.014,.0085],skinShade,[sign*.086,.051,.000]);
+  // Lids are laid over a low-profile almond eye. Keep the white small
+  // and shade the orbit so these read as focused human eyes at court scale.
+  oval(head,'Eye sclera',[.0164,.0065,.0064],white,[sign*.034,.087,.0707]);
+  oval(head,'Iris',[.0055,.0058,.0020],iris,[sign*.034,.087,.0762]);
+  oval(head,'Pupil',[.0027,.0032,.0015],pupil,[sign*.034,.087,.078]);
+  oval(head,'Catchlight',[.0011,.0011,.0009],white,[sign*.0325,.089,.0794]);
+  line(head,'Upper lid',[ [sign*.018,.087,.075], [sign*.025,.092,.078], [sign*.034,.093,.078], [sign*.045,.091,.074], [sign*.050,.087,.069]],.0018,skinShade);
+  line(head,'Lower lid',[[sign*.019,.086,.074],[sign*.033,.081,.077],[sign*.049,.085,.070]],.0013,skin);
+  line(head,'Swept eyebrow',[[sign*.018,.104,.078],[sign*.032,.108,.077],[sign*.044,.106,.072],[sign*.053,.102,.066]],.0023,hair);
+  // Nostrils are now integrated surface pigment, never detached dark spheres.
  }
- line(head,'Upper lip',[[-.022,.018,.070],[-.011,.019,.077],[0,.017,.079],[.011,.019,.077],[.022,.018,.070]],.0019,lip);
- line(head,'Lower lip',[[-.019,.015,.072],[0,.011,.081],[.019,.015,.072]],.0015,skinShade);
+ line(head,'Natural lip line',[[-.020,.020,.075],[-.010,.0185,.080],[0,.018,.082],[.010,.0185,.080],[.020,.020,.075]],.00125,lip);
  // Hair cap is a custom surface cropped above the brows with a lower
  // nape, not a helmet sphere. Curved strand ridges are baked geometry.
  const segments=48,ringCount=14,verts=[],idx=[];
  for(let j=0;j<=ringCount;j++)for(let k=0;k<segments;k++){
-  const a=2*PI*k/segments,front=Math.max(0,Math.sin(a)),back=Math.max(0,-Math.sin(a)),t=j/ringCount,theta=(1.05+.57*back+.12*(1-front-back))*t,rx=.084,rz=.087,ruffle=1+.023*Math.sin(13*a+theta*8)*Math.sin(t*PI);
-  verts.push(Math.cos(a)*Math.sin(theta)*rx*ruffle,.091+Math.cos(theta)*.091, -.010+Math.sin(a)*Math.sin(theta)*rz*ruffle);
+  const a=2*PI*k/segments,front=Math.max(0,Math.sin(a)),back=Math.max(0,-Math.sin(a)),t=j/ringCount,theta=(1.13+.54*back+.10*(1-front-back)+.045*Math.sin(a*5))*t,rx=.086,rz=.089;
+  const sweep=Math.sin(theta*PI/2),ruffle=1+.022*Math.sin(19*a+theta*7)*Math.sin(t*PI)+.018*Math.sin(9*a-theta*11);
+  verts.push(Math.cos(a)*Math.sin(theta)*rx*ruffle+.009*Math.cos(theta)*sweep,.091+Math.cos(theta)*.092+.006*Math.sin(a*2+theta*2)*sweep, -.010+Math.sin(a)*Math.sin(theta)*rz*ruffle);
  }
  for(let j=0;j<ringCount;j++)for(let k=0;k<segments;k++){const a=j*segments+k,b=a+segments,c=(j+1)*segments+(k+1)%segments,d=j*segments+(k+1)%segments;idx.push(a,c,b,a,d,c);}
  const hg=new THREE.BufferGeometry();hg.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));hg.setIndex(idx);hg.computeVertexNormals();mesh(head,'Sculpted short brush hair',hg,hair);
  // Deliberately low-profile headband around upper forehead. Optional
  // visor peaks above eye line; never covers eyebrows/eyes.
- const band=[];
- for(let i=0;i<=40;i++){const a=2*PI*i/40;band.push([Math.cos(a)*.078,.130+.005*Math.sin(a),Math.sin(a)*.071-.006]);}
- line(head,'Performance headband',band,.0065,trim);
+ const hairBand=theta=>Array.from({length:49},(_,i)=>{
+  const a=2*PI*i/48,front=Math.max(0,Math.sin(a)),back=Math.max(0,-Math.sin(a)),t=theta/(1.13+.54*back+.10*(1-front-back)+.045*Math.sin(a*5));
+  const sweep=Math.sin(theta*PI/2),ruffle=1+.022*Math.sin(19*a+theta*7)*Math.sin(t*PI)+.018*Math.sin(9*a-theta*11);
+  return [Math.cos(a)*(Math.sin(theta)*.086*ruffle+.0032)+.009*Math.cos(theta)*sweep,.091+Math.cos(theta)*.092+.006*Math.sin(a*2+theta*2)*sweep,-.010+Math.sin(a)*(Math.sin(theta)*.089*ruffle+.0032)];
+ });
+ line(head,'Conformal performance wrap',hairBand(1.015),.0041,trim);
+ line(head,'Headband woven edge',hairBand(.978),.00115,materials.stitch);
  if(visor){const pts=[];for(let i=0;i<=24;i++){const a=PI*i/24;pts.push([Math.cos(a)*.086,.127+Math.sin(a)*.003,.013+Math.sin(a)*.097]);}const vertices=[0,.128,.010,...pts.flat()],tri=[];for(let i=1;i<=24;i++)tri.push(0,i+1,i);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(tri);g.computeVertexNormals();mesh(head,'Curved visor brim',g,trim);}
 }
 function addShoe(foot,materials){
@@ -107,7 +139,8 @@ function addShoe(foot,materials){
  const outsole=shapeSole(foot,'Gum outsole',rows,rubber);outsole.userData.precisionSole=true;shapeSole(foot,'Cushion midsole',[[-.101,.057,.129,.049],[-.090,.059,.131,.050],[-.075,.056,.127,.051],[-.068,.051,.120,.051],[-.067,0,0,.051]],white);
  surface(foot,'Sculpted lateral support upper',[[-.090,.051,.125,.050],[-.065,.055,.123,.051],[-.036,.052,.115,.044],[-.013,.046,.082,.013],[.010,.037,.046,-.007],[.024,.032,.040,-.009],[.026,0,0,-.009]],shoes);
  for(const s of [-1,1]){
-  line(foot,'Structural sidewall',[ [s*.044,-.068,-.053],[s*.052,-.053,-.012],[s*.049,-.043,.047],[s*.048,-.056,.115],[s*.035,-.071,.155]],.004,trim);
+  line(foot,'Structural support cage',[ [s*.044,-.068,-.053],[s*.052,-.053,-.012],[s*.049,-.043,.047],[s*.048,-.056,.115],[s*.035,-.071,.155]],.003,trim);
+  line(foot,'Support cage stitching',[[s*.047,-.072,-.022],[s*.053,-.068,.014],[s*.052,-.055,.065],[s*.047,-.057,.105]],.0017,materials.stitch);
   for(let i=0;i<5;i++)line(foot,'Tread sipes',[[s*.050,-.112,-.036+i*.046],[s*.052,-.109,-.024+i*.046]],.003,sole);
  }
  for(let i=0;i<6;i++){const z=.022+i*.018,y=-.013-i*.0037,w=.028+i*.0015;line(foot,'Crossed laces',[[-w,y,z],[0,y+.004,z+.005],[w,y,z+.011]],.0028,white);}
@@ -181,31 +214,32 @@ export function createBadmintonPlayer({shirtColor=0x28a4c8,skinColor=0xbc865f,ha
  const root=new THREE.Group();root.name='ProceduralBadmintonPlayer';if(!arenaRig)root.rotation.y=PI;
  const bones={};for(const [name,[p,x,y,z]] of Object.entries(CANONICAL_PLAYER_JOINTS))bones[name]=group(p?bones[p]:root,name,V(x,y,z));
  const materials={
-  shirt:mat('ArenaProceduralShirt',shirtColor,.86),skin:mat('ArenaProceduralSkin',skinColor,.67),
-  hair:mat('ArenaProceduralHair',hairColor,.88),shoes:mat('ArenaProceduralShoes',shoeColor,.66),
+  shirt:mat('ArenaProceduralShirt',shirtColor,.80),skin:mat('ArenaProceduralSkin',skinColor,.62),
+  hair:mat('ArenaProceduralHair',hairColor,.57),shoes:mat('ArenaProceduralShoes',shoeColor,.66),
   shorts:mat('ArenaProceduralShorts',shortsColor,.91),trim:mat('Performance trim',0x142735,.83),
-  white:mat('Lace and number',0xe7ece9,.78),sole:mat('Sole grooves',0x293239,.9),rubber:mat('Gum rubber',0x424039,.84),
+  white:mat('Lace and number',0xe7ece9,.78),sole:mat('Sole grooves',0x293239,.9),rubber:mat('Gum rubber',0x473f31,.84),stitch:mat('Woven edge thread',0x809196,.86),
   skinShade:mat('Anatomy shadow',new THREE.Color(skinColor).multiplyScalar(.66),.83),lip:mat('Lip',new THREE.Color(skinColor).lerp(new THREE.Color(0x994c42),.32),.76),
   iris:mat('Iris',0x63533c,.43),pupil:mat('Pupil',0x16191a,.5)
  };
- const b=bones,{shirt,shorts,skin,trim,white}=materials;
+ const b=bones,{shirt,shorts,skin,trim,white,stitch}=materials;
+ for(const k of ['shirt','skin','hair','shoes','shorts','trim','stitch','white'])makeProceduralSurface(materials[k],k);
  // Tapered hips, lower jersey and chest overlap at their actual pivots.
- surface(b.Hips,'Athletic pelvis/waist',[[-.126,.095,.076,-.012],[-.095,.174,.100,-.007],[-.044,.184,.106,-.001],[.045,.173,.100,.005],[.086,.158,.088,.006],[.094,.001,.001,.004]],shorts);
+ surface(b.Hips,'Athletic pelvis/waist',[[-.126,.095,.076,-.012],[-.095,.151,.085,-.007],[-.044,.173,.100,-.001],[.045,.169,.099,.005],[.086,.158,.088,.006],[.094,.001,.001,.004]],shorts);
  surface(b.Hips,'Jersey lower hem',[[.033,.150,.079,.004],[.045,.165,.089,.004],[.078,.160,.088,.004],[.153,.139,.083,.004],[.197,.137,.085,.003]],shirt);
  surface(b.Spine,'Flexible inner jersey overlap',[[ -.040,.116,.064,.006],[.020,.128,.076,.008],[.095,.136,.082,.012],[.188,.161,.094,.010],[.220,.166,.094,.009]],shirt);
- surface(b.Chest,'Continuous tapered jersey and shoulder yoke',[[-.245,.134,.076,.004],[-.213,.154,.086,.004],[-.160,.148,.091,.005],[-.100,.152,.095,.007],[-.070,.159,.099,.008],[-.034,.169,.103,.010],[.042,.198,.118,.010],[.089,.207,.113,.007],[.136,.190,.099,.002],[.173,.145,.081,.000],[.214,.084,.057,.013],[.228,.063,.053,.018],[.230,.001,.001,.018]],shirt);
+ surface(b.Chest,'Continuous tapered jersey and shoulder yoke',[[-.245,.134,.076,.004],[-.213,.154,.086,.004],[-.160,.148,.091,.005],[-.100,.152,.095,.007],[-.070,.159,.099,.008],[-.034,.169,.103,.010],[.042,.198,.118,.010],[.089,.207,.113,.007],[.136,.190,.099,.002],[.181,.145,.080,.005],[.222,.085,.057,.016],[.236,.063,.053,.019],[.238,.001,.001,.019]],shirt);
  // Rib-knit neckline and subtle piping contrast, garment geometry follows
  // chest/spine pivot and retains natural folds in front and shoulder seams.
- const collar=[];for(let i=0;i<=40;i++){const a=2*PI*i/40;collar.push([Math.cos(a)*.059,.220-.013*Math.max(0,Math.sin(a)),.018+Math.sin(a)*.053]);}line(b.Chest,'Rib-knit collar',collar,.006,trim);
+ const collar=[];for(let i=0;i<=40;i++){const a=2*PI*i/40;collar.push([Math.cos(a)*.058,.230-.009*Math.max(0,Math.sin(a)),.018+Math.sin(a)*.051]);}line(b.Chest,'Rib-knit collar',collar,.004,trim);
  for(const s of [-1,1]){
-  line(b.Chest,'Angular shoulder piping',[[s*.061,.180,.071],[s*.13,.150,.084],[s*.176,.119,.081],[s*.199,.080,.067]],.0033,trim);
-  line(b.Chest,'Ventilated side seam',[[s*.142,-.205,.040],[s*.137,-.155,.045],[s*.143,-.100,.047],[s*.156,-.050,.049]],.0035,trim);
-  line(b.Hips,'Shorts piping',[[s*.165,.043,.039],[s*.175,-.017,.034],[s*.165,-.065,.023]],.004,trim);
+  line(b.Chest,'Angular shoulder piping',[[s*.061,.186,.070],[s*.13,.154,.079],[s*.171,.121,.079],[s*.193,.082,.067]],.0021,trim);
+  line(b.Chest,'Ventilated side seam',[[s*.142,-.205,.040],[s*.137,-.155,.045],[s*.143,-.100,.047],[s*.156,-.050,.049]],.0020,trim);
+  line(b.Hips,'Shorts piping',[[s*.165,.043,.039],[s*.175,-.017,.034],[s*.165,-.065,.023]],.0027,trim);
  }
  numberDecal(b.Chest,number,white);
  line(b.Chest,'Chest insignia',[[.055,.112,.101],[.076,.121,.105],[.088,.112,.104]],.004,white);
  // Neck is a tapered athletic column, connecting into the real head pivot.
- surface(b.Neck,'Anatomical neck',[[-.058,.053,.046,0],[-.029,.045,.038,.001],[.011,.044,.040,.002],[.065,.049,.042,.006]],skin);
+ surface(b.Neck,'Anatomical neck',[[-.058,.055,.047,0],[-.029,.047,.040,.001],[.011,.045,.040,.002],[.065,.050,.043,.006]],skin);
  addHead(b.Head,materials,{visor});
  const soleMeshes={};
  for(const side of ['Left','Right']){
@@ -213,18 +247,18 @@ export function createBadmintonPlayer({shirtColor=0x28a4c8,skinColor=0xbc865f,ha
   // Rounded deltoid and jersey sleeve taper into athletic biceps.
   limb(upper,side+' deltoid and fitted sleeve',lower.position,[[-.18,0,0],[ -.10,.055,.052],[.04,.074,.065],[.15,.077,.060],[.32,.064,.056],[.43,.061,.054],[.46,.058,.052]],shirt);
   limb(upper,side+' sleeve binding',lower.position,[[.373,.064,.057],[.415,.064,.057],[.444,.060,.054]],trim);
-  limb(upper,side+' biceps and triceps',lower.position,[[.29,.052,.049],[.43,.060,.052],[.56,.057,.049],[.78,.044,.039],[.99,.034,.032],[1.06,.028,.029]],skin);
-  oval(lower,side+' elbow contour',[.031,.034,.031],skin,[0,0,0]);
-  limb(lower,side+' tapered forearm',hand.position,[[-.08,.027,.028],[.05,.034,.034],[.21,.048,.043],[.38,.046,.040],[.61,.036,.032],[.83,.026,.026],[1.04,.023,.025]],skin);
+  limb(upper,side+' biceps and triceps',lower.position,[[.29,.052,.049],[.43,.060,.052],[.56,.057,.049],[.78,.046,.040],[.94,.038,.035],[1.03,.034,.034],[1.105,.025,.026]],skin);
+  oval(lower,side+' elbow contour',[.034,.038,.035],skin,[0,0,0]);
+  limb(lower,side+' tapered forearm',hand.position,[[-.13,.025,.025],[-.035,.034,.034],[.09,.041,.038],[.21,.047,.043],[.38,.046,.040],[.61,.036,.032],[.83,.026,.026],[1.04,.023,.025]],skin);
   limb(lower,side+' wrist sweatband',hand.position,[[.69,.031,.029],[.73,.035,.033],[.86,.032,.030],[.91,.027,.026]],trim);
   limb(lower,side+' sweatband accent',hand.position,[[.78,.035,.033],[.82,.034,.032]],white);
   // The tailored shorts wrap each upper leg, allowing a genuine pivot
   // at the hip and knee. Skin geometry overlaps organic joint contours.
   limb(thigh,side+' shorts leg',shin.position,[[-.15,.064,.061],[-.05,.094,.088],[.2,.104,.099],[.38,.093,.086],[.48,.086,.083],[.53,.083,.077]],shorts);
-  limb(thigh,side+' vent trim',shin.position,[[.46,.089,.084],[.49,.088,.084],[.53,.084,.079]],trim);
-  limb(thigh,side+' quadriceps',shin.position,[[.24,.088,.084],[.45,.084,.081],[.60,.073,.076],[.82,.054,.058],[1,.045,.050],[1.08,.039,.041]],skin);
-  oval(shin,side+' knee contour',[.044,.049,.045],skin,[0,0,0]);
-  limb(shin,side+' calf and tapered shin',foot.position,[[-.08,.037,.040],[.08,.048,.052],[.26,.065,.067],[.40,.061,.064],[.58,.044,.047],[.82,.031,.037],[1.06,.029,.034]],skin);
+  limb(thigh,side+' vent trim',shin.position,[[.49,.087,.083],[.515,.085,.081],[.53,.083,.078]],trim);
+  limb(thigh,side+' quadriceps',shin.position,[[.24,.088,.084],[.45,.084,.081],[.60,.073,.076],[.82,.055,.057],[.94,.049,.050],[1.015,.047,.049],[1.10,.033,.035]],skin);
+  oval(shin,side+' knee contour',[.051,.059,.054],skin,[0,0,0]);
+  limb(shin,side+' calf and tapered shin',foot.position,[[-.14,.032,.033],[-.03,.047,.049],[.10,.054,.055],[.26,.063,.064],[.40,.061,.064],[.58,.044,.047],[.82,.031,.037],[1.06,.029,.034]],skin);
   limb(shin,side+' court sock',foot.position,[[.70,.031,.039],[.74,.035,.042],[.89,.035,.037],[1.09,.031,.034]],white);
   limb(shin,side+' sock stripe',foot.position,[[.76,.036,.043],[.79,.036,.042]],trim);
   soleMeshes[side]=addShoe(foot,materials);
@@ -242,6 +276,8 @@ export function createBadmintonPlayer({shirtColor=0x28a4c8,skinColor=0xbc865f,ha
  // Batch only rigid meshes sharing an immediate joint + material. Never
  // combine across a movable hinge; keep real outsole mesh for court floor.
  batchRigidSurfaces(root);
+ root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),tmp=V();
+ root.traverse(o=>{if(!o.isMesh)return;const pos=o.geometry.attributes.position,m=inv.clone().multiply(o.matrixWorld),attr=new Float32Array(pos.count*3);for(let i=0;i<pos.count;i++)tmp.fromBufferAttribute(pos,i).applyMatrix4(m).toArray(attr,3*i);o.geometry.setAttribute('arenaHumanRest',new THREE.BufferAttribute(attr,3));});
  setProceduralHandShape(player,.48,1);
  return player;
 }

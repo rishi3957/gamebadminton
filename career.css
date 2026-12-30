@@ -237,3 +237,12 @@
 #arena-career .ac-clarity dt{color:var(--ac-muted);font-size:.78rem}
 #arena-career .ac-clarity dd{margin:0;text-align:right;font-size:.78rem;font-weight:800;color:#e7f2f8;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #arena-career .ac-clarity p{font-size:.75rem;line-height:1.45;color:#c5d9e4;margin:0;border-top:1px solid var(--ac-border);padding-top:8px}
+
+/* V88 Athlete Studio: the model is the focus, with an unobtrusive panel
+   and enough room for full-body orbit on both desktop and touch devices. */
+#arena-career .ac-locker-preview{background:linear-gradient(135deg,#192d3c 0%,#172b32 52%,#10201b 100%);border-color:#385562;gap:clamp(14px,3vw,26px);padding:18px}
+#arena-career .ac-locker-avatar{width:clamp(190px,31vw,250px);aspect-ratio:8/11;object-fit:contain;border-color:#3b606d;border-radius:12px;box-shadow:0 10px 26px #0004;image-rendering:auto}
+#arena-career .ac-locker-detail h2{font-size:clamp(1.15rem,2vw,1.65rem);line-height:1.22}
+#arena-career .ac-locker-detail .ac-eyebrow{color:#9ad6d5;letter-spacing:.14em}
+@media(max-width:560px){#arena-career .ac-locker-preview{padding:14px}#arena-career .ac-locker-avatar{width:min(72vw,250px)}}
+@media(max-height:520px) and (orientation:landscape){#arena-career .ac-locker-avatar{width:142px}}

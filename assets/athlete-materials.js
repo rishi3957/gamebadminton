@@ -5,7 +5,8 @@
 import * as THREE from '../three.module.min.js';
 import {APPAREL_GLSL} from './athlete-apparel.mjs?v=86';
 import {ORGANIC_CLOTH_GLSL} from './athlete-organic.mjs?v=86';
-import {courtAppearance} from './court-athlete-style.js?v=86';
+import {courtAppearance} from './court-athlete-style.js?v=88';
+import {PREMIUM_ATHLETE_GLSL} from './athlete-premium.mjs?v=88';
 let irisTexture=null;
 function originalIris(){
  if(irisTexture)return irisTexture;
@@ -57,7 +58,7 @@ const bodyFor=(kind)=>kind==='ArenaJersey'?`
   // Rebalance atlas warmth, especially orange knee joints, while retaining
   // the licensed texture's native pigmentation and actual face vertex colors.
   float knee=smoothstep(.48,.59,arenaRest.y)*(1.-smoothstep(.75,.83,arenaRest.y));
-  base=mix(base,vec3(shade),.075+knee*.105)*vec3(1.04,1.095,1.12);
+  base=mix(base,vec3(shade),.085+knee*.205)*vec3(1.035,1.085,1.12)*(1.+knee*.045);
   // The native pore normal is already present. Avoid a regular checker
   // or noise overlay on human skin; use only licensed/anatomical color.
   float chin=smoothstep(.035,.080,arenaRest.z)*(1.-smoothstep(.024,.043,abs(arenaRest.x)))*smoothstep(1.505,1.520,arenaRest.y)*(1.-smoothstep(1.527,1.536,arenaRest.y));
@@ -117,7 +118,7 @@ export function makeArenaMaterial(mat,color,number,style){
    apparelVertex(shader);
    shader.uniforms.arenaGrabSkin={value:appearance.skinColor};shader.uniforms.arenaGrabHair={value:appearance.hairColor};
    shader.uniforms.arenaGrabLeggings={value:appearance.shortsColor};shader.uniforms.arenaGrabKit={value:tint};shader.uniforms.arenaGrabDefault={value:defaultKit};shader.uniforms.arenaGrabCareerDefault={value:careerDefaultKit};
-   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform vec4 arenaGrabSkin,arenaGrabHair,arenaGrabLeggings;uniform vec3 arenaGrabKit,arenaGrabDefault,arenaGrabCareerDefault;\nvarying vec3 arenaRest;\n'+APPAREL_GLSL+ORGANIC_CLOTH_GLSL).replace('#include <color_fragment>',`#include <color_fragment>
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform vec4 arenaGrabSkin,arenaGrabHair,arenaGrabLeggings;uniform vec3 arenaGrabKit,arenaGrabDefault,arenaGrabCareerDefault;\nvarying vec3 arenaRest;\n'+APPAREL_GLSL+ORGANIC_CLOTH_GLSL+PREMIUM_ATHLETE_GLSL).replace('#include <color_fragment>',`#include <color_fragment>
     float mask=diffuseColor.a;
     float leggings=1.-smoothstep(.035,.10,abs(mask-.1373));
     float skin=1.-smoothstep(.035,.10,abs(mask-.3725));
@@ -140,10 +141,14 @@ export function makeArenaMaterial(mat,color,number,style){
     float arenaCloth=clamp(top+leggings+arenaBand+arenaSox,0.,1.);
     vec3 trimKit=mix(vec3(.65,.10,.035),arenaGrabKit,customKit);
     base=mix(base,arenaTrim(arenaRest,trimKit,arenaBand,arenaSox),clamp(arenaBand+arenaSox,0.,1.));
+    base=mix(base,arenaV88Skin(base,arenaRest),skin*(1.-arenaBand));
+    base=mix(base,arenaV88Hair(base,arenaRest),hair);
+    base=mix(base,arenaV88Kit(base,trimKit,arenaRest,.84),top);
+    base=mix(base,arenaV88Shorts(base,arenaRest),leggings*(1.-arenaSox));
     diffuseColor.rgb=base*(1.+arenaTextile(arenaRest)*.043*arenaCloth+arenaJerseyFold(arenaRest)*.045*top+arenaShortFold(arenaRest)*.042*leggings);diffuseColor.a=1.;
    `);
-   apparelSurface(shader,'roughnessFactor=mix(roughnessFactor,.83,arenaCloth);roughnessFactor=mix(roughnessFactor,.65,skin*(1.-arenaBand));roughnessFactor=mix(roughnessFactor,.53,hair);','normal=normalize(mix(normal,nonPerturbedNormal,max(arenaBand,arenaSox)*.78));normal=arenaFabricNormal(normal,arenaTextile(arenaRest),.000075*arenaCloth,-vViewPosition);normal=arenaFabricNormal(normal,arenaJerseyFold(arenaRest)*top+arenaShortFold(arenaRest)*leggings,.0018,-vViewPosition);');
-  };mat.customProgramCacheKey=()=> 'arena-v84-grab-donor-pbr';return {mat,tint,appearance};
+   apparelSurface(shader,'roughnessFactor=mix(roughnessFactor,.83,arenaCloth);roughnessFactor=mix(roughnessFactor,.61+.06*abs(arenaV88Knit(arenaRest)),skin*(1.-arenaBand));roughnessFactor=mix(roughnessFactor,.52+.06*arenaV88HairStrands(arenaRest),hair);','normal=normalize(mix(normal,nonPerturbedNormal,max(arenaBand,arenaSox)*.78));normal=arenaFabricNormal(normal,arenaTextile(arenaRest),.000075*arenaCloth,-vViewPosition);normal=arenaFabricNormal(normal,arenaJerseyFold(arenaRest)*top+arenaShortFold(arenaRest)*leggings,.0018,-vViewPosition);');
+  };mat.customProgramCacheKey=()=> 'arena-v88-grab-donor-pbr';return {mat,tint,appearance};
  }
  // Native MIT-licensed Rocketbox head has independent hair and skin
  // masks in the original atlas alpha; actual eye/oral islands are untouched.
@@ -153,7 +158,7 @@ export function makeArenaMaterial(mat,color,number,style){
   if(mat.normalScale)mat.normalScale.multiplyScalar(.78);
   mat.onBeforeCompile=shader=>{
    apparelVertex(shader);shader.uniforms.arenaFaceSkin={value:appearance.skinColor};shader.uniforms.arenaFaceHair={value:appearance.hairColor};
-   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform vec4 arenaFaceSkin,arenaFaceHair;\nvarying vec3 arenaRest;').replace('#include <color_fragment>',`#include <color_fragment>
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform vec4 arenaFaceSkin,arenaFaceHair;\nvarying vec3 arenaRest;\n'+PREMIUM_ATHLETE_GLSL).replace('#include <color_fragment>',`#include <color_fragment>
     float mask=diffuseColor.a;
     float hair=smoothstep(.55,.90,mask),skin=smoothstep(.08,.40,mask)*(1.-hair);
     vec3 base=diffuseColor.rgb,skinTint=clamp(base*arenaFaceSkin.rgb/vec3(.59,.36,.27),0.,1.);
@@ -161,6 +166,8 @@ export function makeArenaMaterial(mat,color,number,style){
     vec3 hairTint=arenaFaceHair.rgb*clamp(lum/.083,.19,1.55);
     ${style?'base=mix(base,vec3(.028,.019,.017)*clamp(lum/.20,.34,1.6),hair);':''}
     diffuseColor.rgb=mix(mix(base,skinTint,skin*arenaFaceSkin.a),hairTint,hair*arenaFaceHair.a);
+    diffuseColor.rgb=mix(diffuseColor.rgb,arenaV88Skin(diffuseColor.rgb,arenaRest),skin);
+    diffuseColor.rgb=mix(diffuseColor.rgb,arenaV88Hair(diffuseColor.rgb,arenaRest),hair);
     // A knitted court headband follows the existing sculpt, not the bone.
     float band=${style?'0.*':''}smoothstep(1.673,1.677,arenaRest.y)*(1.-smoothstep(1.695,1.699,arenaRest.y));
     float bandEdge=(1.-smoothstep(.0015,.0035,abs(arenaRest.y-1.682)))*band;
@@ -168,22 +175,22 @@ export function makeArenaMaterial(mat,color,number,style){
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.055,.073,.076)*(1.+.07*knit),vec3(.44,.49,.48),bandEdge*.9),band*.93);
     diffuseColor.a=1.;
    `);
-   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.62,skin);roughnessFactor=mix(roughnessFactor,.52,hair);roughnessFactor=mix(roughnessFactor,.90,band);');
-  };mat.customProgramCacheKey=()=> 'arena-v84-native-head-pbr-'+(style||'base');
+   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.59+.065*abs(arenaV88Knit(arenaRest)),skin);roughnessFactor=mix(roughnessFactor,.49+.08*arenaV88HairStrands(arenaRest),hair);roughnessFactor=mix(roughnessFactor,.90,band);');
+  };mat.customProgramCacheKey=()=> 'arena-v88-native-head-pbr-'+(style||'base');
   return {mat,tint,appearance};
  }
  const kind=mat.name,slot={ArenaSkin:'skinColor',ArenaSkinHead:'skinColor',ArenaSkinPalm:'skinColor',ArenaHair:'hairColor',ArenaShoes:'shoeColor',ArenaShorts:'shortsColor'}[kind];
  mat=mat.clone();const original=mat.color?.clone()||new THREE.Color(0xffffff);
  mat.metalness=0;
  if(skinKinds.has(kind)){
-  mat.roughness=kind==='ArenaSkinHead'?.64:.69;
+  mat.roughness=kind==='ArenaSkinHead'?.59:.64;
   if(mat.normalScale)mat.normalScale.multiplyScalar(kind==='ArenaSkinHead'?1.35:.74);
   if('specularIntensity' in mat)mat.specularIntensity=.31;
   // Tiny diffuse warm fill for human skin under overhead light, not a
   // painted glow. Physically shaded direct and ambient terms remain.
   mat.emissive?.setRGB(.008,.004,.002);mat.emissiveIntensity=.24;
  }else if(kind==='ArenaHair'){
-  original.setRGB(.037,.025,.018);mat.roughness=.54;
+  original.setRGB(.037,.025,.018);mat.roughness=.51;
   if('specularIntensity' in mat)mat.specularIntensity=.30;
   if('sheen' in mat){mat.sheen=.45;mat.sheenColor.setRGB(.18,.11,.065);mat.sheenRoughness=.70;}
  }else if(kind==='Eye'){
@@ -193,7 +200,7 @@ export function makeArenaMaterial(mat,color,number,style){
  }else if(kind==='Eyebrow'){
   mat.color.setRGB(.080,.049,.031);mat.roughness=.83;if('specularIntensity' in mat)mat.specularIntensity=.12;
  }else if(kind==='ArenaJersey'||kind==='ArenaShorts'){
-  mat.roughness=kind==='ArenaJersey'?.78:.84;
+  mat.roughness=kind==='ArenaJersey'?.76:.83;
   if(mat.normalScale)mat.normalScale.multiplyScalar(.90);
   if('sheen' in mat){mat.sheen=.25;mat.sheenColor.setRGB(.15,.15,.15);mat.sheenRoughness=.88;}
  }else if(kind==='ArenaShoes'){
@@ -213,13 +220,19 @@ export function makeArenaMaterial(mat,color,number,style){
    vec2 t=p*f;float footprint=max(fwidth(t.x),fwidth(t.y));
    return sin(t.x)*sin(t.y)*(1.-smoothstep(.55,2.2,footprint));
  }
- `+APPAREL_GLSL+ORGANIC_CLOTH_GLSL).replace('#include <color_fragment>','#include <color_fragment>\n'+bodyFor(kind)+courtAppearance(kind,style));
+ `+APPAREL_GLSL+ORGANIC_CLOTH_GLSL+PREMIUM_ATHLETE_GLSL).replace('#include <color_fragment>','#include <color_fragment>\n'+bodyFor(kind)+courtAppearance(kind,style)+(
+    kind==='ArenaJersey'?`\ndiffuseColor.rgb=arenaV88Kit(diffuseColor.rgb,arenaKit,arenaRest,${style?'.55':'1.'});`:
+    kind==='ArenaShorts'?'\ndiffuseColor.rgb=arenaV88Shorts(diffuseColor.rgb,arenaRest);':
+    skinKinds.has(kind)?'\ndiffuseColor.rgb=mix(diffuseColor.rgb,arenaV88Skin(diffuseColor.rgb,arenaRest),1.-arenaTrimMask);':
+    kind==='ArenaHair'?'\ndiffuseColor.rgb=arenaV88Hair(diffuseColor.rgb,arenaRest);':
+    kind==='ArenaShoes'?'\ndiffuseColor.rgb=arenaV88Shoe(diffuseColor.rgb,arenaRest,meshMask);':''
+   ));
    if(kind==='ArenaJersey')apparelSurface(shader,'roughnessFactor=clamp(roughnessFactor+side*.07+abs(weave)*.035,.72,.91);','normal=normalize(mix(normal,nonPerturbedNormal,.78*chest));normal=arenaFabricNormal(normal,arenaTextile(arenaRest),.000065,-vViewPosition);normal=arenaFabricNormal(normal,arenaJerseyFold(arenaRest),.0026,-vViewPosition);');
    else if(kind==='ArenaShorts')apparelSurface(shader,'roughnessFactor=clamp(.83+side*.038+abs(weave)*.045,.78,.93);','normal=arenaFabricNormal(normal,arenaTextile(arenaRest),.000080,-vViewPosition);normal=arenaFabricNormal(normal,arenaShortFold(arenaRest),.0024,-vViewPosition);');
    else if(skinKinds.has(kind))apparelSurface(shader,'roughnessFactor=mix(roughnessFactor,.89,arenaTrimMask);','normal=normalize(mix(normal,nonPerturbedNormal,arenaTrimMask*.84));normal=arenaFabricNormal(normal,arenaRib(arenaRest,520.),.000055*arenaTrimMask,-vViewPosition);');
    else if(kind==='ArenaShoes')apparelSurface(shader,'roughnessFactor=mix(mix(.70,.83,mid),.94,sole);','normal=arenaFabricNormal(normal,arenaTextile(arenaRest),.000085*meshMask,-vViewPosition);');
   };
-  mat.customProgramCacheKey=()=> 'arena-v84-athlete-material-'+kind+'-'+(style||'base');
+  mat.customProgramCacheKey=()=> 'arena-v88-athlete-material-'+kind+'-'+(style||'base');
  }
  return {mat,tint,appearance};
 }

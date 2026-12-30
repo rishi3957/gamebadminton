@@ -2,9 +2,9 @@
  * original badminton-specific world-space contact/pose choreography.
  * Renderer only: the established game engine remains authoritative. */
 import * as THREE from '../three.module.min.js';
-import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=86';
+import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=88';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
-import {makeArenaMaterial} from './athlete-materials.js?v=86';
+import {makeArenaMaterial} from './athlete-materials.js?v=88';
 import {refineOrganicGeometry,sampleLivingMotion} from './athlete-organic.mjs?v=86';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {clone} from './vendor/SkeletonUtils.js';
@@ -21,7 +21,7 @@ import {sampleRecoveryAnimation,recoveryHandTarget,recoveryPropOrientation,updat
 import {sampleFatiguePosture} from './fatigue-posture.js?v=86';
 import {sampleGaitDynamics,sampleCourtTravel,easeSupportDynamics} from './gait-dynamics.js?v=86';
 import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance,sampleJumpLandingBlend,sampleJumpSmashBody,sampleBackhandSmashDrive,isBackhandVisualStroke,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock,sampleKineticWhipStroke,sampleServiceLoad} from './badminton-kinetics.js?v=86';
-import {addCourtPonytail,fitCourtSkort,shapeCourtHair} from './court-athlete-style.js?v=86';
+import {addCourtPonytail,fitCourtSkort,shapeCourtHair} from './court-athlete-style.js?v=88';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Query-only impact instrumentation. No normal-play allocations or solver changes.
 const CONTACT_QA=typeof location!=='undefined'&&new URLSearchParams(location.search).has('contactqa');

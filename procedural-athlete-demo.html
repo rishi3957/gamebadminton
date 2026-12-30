@@ -8,7 +8,7 @@
 <footer><div class="controls" role="group" aria-label="Animation controls"><button data-action="idle" aria-pressed="true">Idle</button><button data-action="footwork" aria-pressed="false">Footwork</button><button data-action="forehand" aria-pressed="false">Forehand</button><button data-action="backhand" aria-pressed="false">Backhand</button><button data-action="smash" aria-pressed="false">Smash</button><label>Jersey <input type="color" id="kit" value="#1988ad"></label><label>Racket <input type="color" id="frame" value="#28bad1"></label></div><p>Choose an animation to inspect the joint-driven movement. In Arena, select Aero in the Locker to play with this model.</p></footer>
 <script type="module">
 import * as THREE from './three.module.min.js';
-import {createBadmintonPlayer,createBadmintonRacket,updateIdle,updateFootwork,playForehandSwing,playBackhandSwing,playSmash} from './assets/procedural-badminton.js?v=86';
+import {createBadmintonPlayer,createBadmintonRacket,updateIdle,updateFootwork,playForehandSwing,playBackhandSwing,playSmash} from './assets/procedural-badminton.js?v=88';
 const stage=document.querySelector('#stage'),scene=new THREE.Scene();scene.background=new THREE.Color('#132b36');scene.fog=new THREE.Fog('#132b36',7,15);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;stage.prepend(renderer.domElement);
 const camera=new THREE.PerspectiveCamera(32,1,.05,30);const target=new THREE.Vector3(0,1.04,0);let orbit=-.32,radius=4.05,elevation=.25;

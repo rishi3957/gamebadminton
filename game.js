@@ -36,9 +36,9 @@ const compatBadge=$('compatBadge');if(compatBadge&&!renderer){compatBadge.hidden
 if(renderer){proModelStatus='loading';renderer.setPixelRatio(renderScale);
 renderer.setClearColor(0x111c27);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.10;renderer.shadowMap.enabled=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;}
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.045;renderer.shadowMap.enabled=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;}
 const crispAnisotropy=renderer?Math.max(1,Math.min(8,renderer.capabilities.getMaxAnisotropy())):1;
-const scene=new THREE.Scene();const crowdFull=[],crowdPerformance=[],crowdPhoto=[];scene.fog=new THREE.Fog(0x142432,26,55);
+const scene=new THREE.Scene();const crowdFull=[],crowdPerformance=[],crowdPhoto=[];scene.fog=new THREE.Fog(0x142432,24,60);
 const camera=new THREE.PerspectiveCamera(45,window.innerWidth/Math.max(1,window.innerHeight),0.20,80);let viewYaw=0,viewTilt=0,cameraZoom=1,actualYaw=0,actionOrbit=0,cameraLook=new THREE.Vector3(0,.35,-.65),camAccumulator=0;
 const v=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const mat=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness});
@@ -49,29 +49,38 @@ const sphere=(x,y,z,r,m,p=scene)=>mesh(new THREE.SphereGeometry(r,16,12),m,x,y,z
 const cyl=(x,y,z,r1,r2,h,m,p=scene,n=12)=>mesh(new THREE.CylinderGeometry(r1,r2,h,n),m,x,y,z,p);
 // Neutral tournament-grade overhead wash; the oblique key provides
 // form-defining light without crushing the stands or tinting skin orange.
-scene.add(new THREE.HemisphereLight(0xe8f2ff,0x68747a,.88));
-const key=new THREE.DirectionalLight(0xfff8ef,2.75);key.position.set(-3.8,13,5.8);scene.add(key);
-key.castShadow=true;key.shadow.mapSize.set(mobileUI?512:768,mobileUI?512:768);Object.assign(key.shadow.camera,{left:-8.8,right:8.8,top:9.5,bottom:-9.5,near:1,far:26});key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00012;key.shadow.normalBias=.016;
-const fill=new THREE.DirectionalLight(0xc0dfff,.75);fill.position.set(8,6,-4);scene.add(fill);
-const rimLight=new THREE.DirectionalLight(0xeffaff,.95);rimLight.position.set(4,8,-10);scene.add(rimLight);
+scene.add(new THREE.HemisphereLight(0xe7f2ff,0x64727a,.76));
+const key=new THREE.DirectionalLight(0xfffaf3,3.08);key.position.set(-3.8,13,5.8);scene.add(key);
+key.castShadow=true;key.shadow.mapSize.set(mobileUI?768:1024,mobileUI?768:1024);Object.assign(key.shadow.camera,{left:-8.8,right:8.8,top:9.5,bottom:-9.5,near:1,far:26});key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00012;key.shadow.normalBias=.012;
+const fill=new THREE.DirectionalLight(0xd6e9ff,.66);fill.position.set(8,6,-4);scene.add(fill);
+const rimLight=new THREE.DirectionalLight(0xe8f6ff,1.02);rimLight.position.set(4,8,-10);scene.add(rimLight);
 const led=new THREE.MeshBasicMaterial({color:0xb8ff72}),blueLED=new THREE.MeshBasicMaterial({color:0x249bb3}),lightLED=new THREE.MeshBasicMaterial({color:0xe9fbff});
-const seatColors=[mat(0x2e465c),mat(0x344e61),mat(0x274658),mat(0x20374c)];
+const seatColors=[mat(0x243d53),mat(0x304e65),mat(0x243f48),mat(0x1c3048)];
 const concrete=mat(0x374756,.95), railMat=mat(0x687f90,.64), trimMat=mat(0x233643,.72), acoustic=mat(0x2b4051,.95), plaster=mat(0x455a6b,.96), doorMat=mat(0x253644,.86);
 // Selective PBR surfaces: the playable mat, its apron and the surrounding
 // walk zone retain physical material response. Crowd/architecture keep the
 // lower-cost diffuse path; this is not a global shader-cost increase.
-const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor]);
+const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor,M.line]);
+let premiumMaps=null,stadiumReflection=null,stadiumReflectionFactory=null;const premiumDetail=[];
 let walkoutModule=null;if(renderer)try{walkoutModule=await import('./assets/match-walkout.mjs?v=86');}catch(e){console.warn('Walk-out animation unavailable',e);}
 if(renderer){
- const {createPremiumCourt}=await import('./assets/premium-court.js?v=86');const maps=createPremiumCourt(crispAnisotropy);
- M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.38,.38);M.court.roughness=.64;M.court.metalness=.012;
- M.outer.color.setHex(0x315780);M.outer.map=maps.outer;M.outer.roughness=.62;M.outer.metalness=.01;
- M.floor.color.setHex(0x59636c);M.floor.map=maps.walk;M.floor.roughness=.72;
+ const {createPremiumCourt,createStadiumReflection}=await import('./assets/premium-court.js?v=88');const maps=premiumMaps=createPremiumCourt(crispAnisotropy);stadiumReflectionFactory=createStadiumReflection;
+ M.court.name='ArenaSportMatPVC';M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.30,.30);M.court.roughness=.78;M.court.metalness=.005;
+ M.outer.name='ArenaSafetyApron';M.outer.color.setHex(0x234c78);M.outer.map=maps.outer;M.outer.roughness=.72;M.outer.metalness=.005;
+ M.floor.name='ArenaEngineeredMaple';M.floor.color.setHex(0xdacdc0);M.floor.map=maps.walk;M.floor.roughness=.76;M.floor.metalness=0;
+ M.line.name='ArenaPaintedCourtLines';M.line.map=maps.line;M.line.roughness=.78;M.line.metalness=0;
+
 }
 
 // No broad floor polygon underneath the mat: an actual frame around each
 // surface eliminates intersecting layers and transient diagonal occlusion.
-function floorRing(iw,id,ow,od,y,h,m){const w=(ow-iw)/2,d=(od-id)/2;if(w>0)for(const side of [-1,1])box(side*(iw+w)/2,y,0,w,h,od,m);if(d>0)for(const side of [-1,1])box(0,y,side*(id+d)/2,iw,h,d,m);}
+function ringSlab(x,y,z,w,h,d,m){const o=box(x,y,z,w,h,d,m);if(renderer&&(m===M.floor||m===M.outer)){
+ // Give the independently batched apron slabs consistent real-world tile
+ // dimensions. Long wood plank joins now align around the entire court.
+ const p=o.geometry.attributes.position,n=o.geometry.attributes.normal,uv=o.geometry.attributes.uv,meters=m===M.floor?2.8:3.4;
+ for(let i=0;i<p.count;i++)if(n.getY(i)>.5)uv.setXY(i,(p.getX(i)+x)/meters,(p.getZ(i)+z)/meters);uv.needsUpdate=true;
+ }return o;}
+function floorRing(iw,id,ow,od,y,h,m){const w=(ow-iw)/2,d=(od-id)/2;if(w>0)for(const side of [-1,1])ringSlab(side*(iw+w)/2,y,0,w,h,od,m);if(d>0)for(const side of [-1,1])ringSlab(0,y,side*(id+d)/2,iw,h,d,m);}
 floorRing(8.6,15.95,31,37,-.17,.30,M.floor);
 floorRing(8.4,15.8,8.6,15.95,-.098,.18,trimMat);
 floorRing(6.1,13.4,8.4,15.8,-.048,.12,M.outer);
@@ -95,12 +104,12 @@ let crowdAtlasReady=false,crowdAtlasMaterial=null;
 if(renderer){
  const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.png?v=86',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
  atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=crispAnisotropy;
- crowdAtlasMaterial=new THREE.MeshBasicMaterial({map:atlas,color:0xbfcbd4,side:THREE.DoubleSide,alphaTest:.40,toneMapped:false});
+ crowdAtlasMaterial=new THREE.MeshBasicMaterial({map:atlas,color:0xd3dce5,side:THREE.DoubleSide,alphaTest:.40,toneMapped:false,vertexColors:true});
  crowdAtlasMaterial.name='ArenaSpectatorAtlas';
 }
 function addCrowdPortraits(g,people,yaw,worldX,worldZ,seed){
  if(!crowdAtlasMaterial)return;
- const p=[],uv=[],ix=[];const a=Math.cos(yaw),b=Math.sin(yaw),cx=a*(-worldX)-b*(11-worldZ),cz=b*(-worldX)+a*(11-worldZ);
+ const p=[],uv=[],ix=[],colors=[];const a=Math.cos(yaw),b=Math.sin(yaw),cx=a*(-worldX)-b*(11-worldZ),cz=b*(-worldX)+a*(11-worldZ);
  for(const e of people){
   const h=1.11*(.94+(e.q%11)*.011),w=h*.75,base=e.top-.025,centerZ=-e.depth+.18;
   const turn=Math.max(-.50,Math.min(.50,Math.atan2(cx-e.u,cz-centerZ))),c=Math.cos(turn),s=Math.sin(turn),n=p.length/3;
@@ -108,9 +117,10 @@ function addCrowdPortraits(g,people,yaw,worldX,worldZ,seed){
   let hash=Math.imul(e.id+1,0x9e3779b1)^Math.imul(seed,0x85ebca6b);hash=Math.imul(hash^(hash>>>16),0x7feb352d);hash=Math.imul(hash^(hash>>>15),0x846ca68b);hash^=hash>>>16;const k=hash&15,col=k%4,row=Math.floor(k/4),u0=col/4+.002,u1=(col+1)/4-.002,v0=1-(row+1)/4+.002,v1=1-row/4-.002;
   for(const [x,y] of [[-w/2,0],[w/2,0],[w/2,h],[-w/2,h]])p.push(e.u+x*c,base+y,centerZ-x*s);
   if(hash&16)uv.push(u1,v0,u0,v0,u0,v1,u1,v1);else uv.push(u0,v0,u1,v0,u1,v1,u0,v1);
+  const shade=Math.max(.53,.93-e.r*.067)*(.91+.09*(e.q%5)/4);for(let j=0;j<4;j++){const lower=j<2?.86:1;colors.push(shade*lower,shade*lower,Math.min(1,shade*lower*1.04));}
   ix.push(n,n+1,n+2,n,n+2,n+3);
  }
- const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(ix);geometry.computeBoundingSphere();
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setIndex(ix);geometry.computeBoundingSphere();
  const m=new THREE.Mesh(geometry,crowdAtlasMaterial);m.visible=crowdAtlasReady;g.add(m);crowdPhoto.push(m);
 }
 
@@ -171,7 +181,9 @@ function grandstand(parent,x,z,yaw,rows,seed){
   for(let col=0;col<4;col++){
    const a=slots.filter(s=>s.col===col);
    part(new THREE.BoxGeometry(.59,.12,.47),seatColors[col],a,(e,o)=>o.position.set(e.u,e.top+.24,-e.depth+.04));
+   part(new THREE.BoxGeometry(.54,.035,.41),seatColors[col],a,(e,o)=>o.position.set(e.u,e.top+.315,-e.depth+.04));
    part(new THREE.BoxGeometry(.58,.44,.115),seatColors[col],a,(e,o)=>{o.position.set(e.u,e.top+.47,-e.depth-.25);o.rotation.x=-.13;});
+   part(new THREE.BoxGeometry(.51,.39,.04),seatColors[col],a,(e,o)=>{o.position.set(e.u,e.top+.47,-e.depth-.18);o.rotation.x=-.13;});
   }
   // Visible molded pedestal and armrest trim. One call for the whole section.
   part(new THREE.BoxGeometry(.08,.21,.34),trimMat,slots.flatMap(e=>[-1,1].map(k=>({...e,k}))),(e,o)=>o.position.set(e.u+e.k*.315,e.top+.29,-e.depth+.025));
@@ -256,7 +268,7 @@ const cityVenues={
 let activeVenue='centre',venueTheme=null,fasciaContext=null,fasciaTexture=null;
 const sign=document.createElement('canvas');sign.width=1024;sign.height=160;const sx=sign.getContext('2d');
 function paintVenueSign(){
- const t=venueTheme;sx.fillStyle=t?.sign||'#071929';sx.fillRect(0,0,1024,160);sx.fillStyle=t?.secondary||'#65d9c4';sx.fillRect(0,0,1024,4);
+ const t=venueTheme,g=sx.createLinearGradient?.(0,0,1024,160);if(g){g.addColorStop(0,t?.sign||'#102d3b');g.addColorStop(.52,'#071825');g.addColorStop(1,t?.sign||'#102a37');}sx.fillStyle=g||t?.sign||'#071929';sx.fillRect(0,0,1024,160);sx.fillStyle=t?.secondary||'#65d9c4';sx.fillRect(0,0,1024,4);sx.globalAlpha=.28;for(const x of [12,1007])sx.fillRect(x,20,4,118);sx.globalAlpha=1;sx.fillRect(16,147,992,1);
  sx.fillStyle=t?.accent||'#b8f677';sx.font='bold 58px Arial';sx.textAlign='center';
  if(t)sx.fillText((t.city+' · '+t.name).toUpperCase(),512,79,960);else sx.fillText('ONLYBADMINTON ARENA',512,79);
  sx.fillStyle='#bed9e1';sx.font='24px Arial';sx.fillText(t?'ONLYBADMINTON ARENA   •   LOCAL CIRCUIT':'CENTRE COURT   •   EVERY RALLY. EVERY RIVAL.',512,125);
@@ -266,7 +278,10 @@ const tex=new THREE.CanvasTexture(sign);tex.colorSpace=THREE.SRGBColorSpace;tex.
 let boardContext=null,boardTexture=null,boardMesh=null,boardKey='';
 if(renderer){const board=document.createElement('canvas');board.width=768;board.height=216;boardContext=board.getContext('2d');boardTexture=new THREE.CanvasTexture(board);boardTexture.colorSpace=THREE.SRGBColorSpace;boardTexture.anisotropy=crispAnisotropy;box(0,5.98,-12.61,6.34,1.55,.20,trimMat,endShell);boardMesh=mesh(new THREE.PlaneGeometry(6,1.36),new THREE.MeshBasicMaterial({map:boardTexture}),0,5.98,-12.47,endShell);}
 function paintArenaBoard(){if(!boardContext)return;const k=activeVenue+'-'+(mode==='practice'?[practiceReturns,practiceFeeds]:points).join('-')+'-'+gameNumber+'-'+mode;if(k===boardKey)return;boardKey=k;
- const c=boardContext;c.fillStyle='#091c28';c.fillRect(0,0,768,216);c.fillStyle=venueTheme?.accent||'#7af4bf';c.fillRect(0,0,768,5);c.fillStyle='#3c646e';c.fillRect(368,47,4,130);c.font='800 29px Arial';c.textAlign='center';c.fillStyle='#c6e8df';c.fillText(mode==='practice'?'TRAINING':(venueTheme?.city.toUpperCase()||'CENTRE COURT')+'  /  GAME '+gameNumber,384,34);c.font='800 24px Arial';c.fillStyle='#bff781';c.fillText(mode==='practice'?'RETURNS':'HOME',194,68);c.fillStyle='#f6a988';c.fillText(mode==='practice'?'FEEDS':'AWAY',574,68);c.fillStyle='#f7fbff';c.font='900 104px Arial';c.fillText(mode==='practice'?practiceReturns:points[0],194,173);c.fillText(mode==='practice'?practiceFeeds:points[1],574,173);boardTexture.needsUpdate=true;
+ const c=boardContext,accent=venueTheme?.accent||'#8ef6bf',g=c.createLinearGradient(0,0,768,216);g.addColorStop(0,'#173345');g.addColorStop(.6,'#081b2a');g.addColorStop(1,'#132d40');c.fillStyle=g;c.fillRect(0,0,768,216);c.fillStyle=accent;c.fillRect(0,0,768,5);
+ c.strokeStyle='#436478';c.lineWidth=2;c.strokeRect(13,13,742,190);c.fillStyle='#102638';c.fillRect(20,48,354,142);c.fillRect(394,48,354,142);c.fillStyle='#345268';c.fillRect(382,48,4,143);
+ c.font='800 27px Arial';c.textAlign='center';c.fillStyle='#d8f3ee';c.fillText(mode==='practice'?'TRAINING':(venueTheme?.city.toUpperCase()||'CENTRE COURT')+'  /  GAME '+gameNumber,384,35);c.font='800 23px Arial';c.fillStyle='#bff781';c.fillText(mode==='practice'?'RETURNS':'HOME',197,74);c.fillStyle='#f6a988';c.fillText(mode==='practice'?'FEEDS':'AWAY',571,74);
+ c.font='900 100px Arial';c.fillStyle='#f7fbff';c.fillText(mode==='practice'?practiceReturns:points[0],197,172);c.fillText(mode==='practice'?practiceFeeds:points[1],571,172);boardTexture.needsUpdate=true;
 }
 
 // Original woven cord surface, stitched fabric tape and powder-coated
@@ -277,7 +292,7 @@ if(renderer){const t=equipmentTexture(wovenNetFabric()),netMaterial=new THREE.Me
 const tapeMaterial=renderer?new THREE.MeshStandardMaterial({color:0xffffff,map:equipmentTexture(stitchedTapeFabric()),roughness:.79}):M.white;tapeMaterial.name='ArenaStitchedTape';
 box(0,ed.tapeY,0,ed.tapeWidth,ed.tapeHeight,ed.tapeDepth,tapeMaterial);
 for(let x of [-3.10,3.10])box(x,1.10,0,.032,.76,.021,M.net);
-const postMaterial=new THREE.MeshStandardMaterial({color:0x324d5b,roughness:.38,metalness:.27});postMaterial.name='ArenaNetPost';
+const postMaterial=new THREE.MeshStandardMaterial({color:0x324d5b,roughness:.31,metalness:.45});postMaterial.name='ArenaNetPost';premiumSurfaceMaterials.add(postMaterial);premiumSurfaceMaterials.add(tapeMaterial);
 for(let s of [-1,1]){const x=s*ed.postX;cyl(x,.8,0,ed.postTopRadius,ed.postBottomRadius,ed.postHeight,postMaterial,scene,16);
  // Details fit wholly within the established visual post/base envelopes.
  cyl(x,1.574,0,.046,.048,.035,M.metal,scene,16);cyl(x,.105,0,.064,.0659,.032,M.metal,scene,16);
@@ -285,7 +300,7 @@ for(let s of [-1,1]){const x=s*ed.postX;cyl(x,.8,0,ed.postTopRadius,ed.postBotto
  for(const z of [-.17,.17])for(const dx of [-.13,.13])cyl(x+dx,.086, z,.012,.012,.007,M.metal,scene,8);
 }
 const shadowMat=new THREE.MeshBasicMaterial({color:0x0a1a1f,transparent:true,opacity:.40,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
-if(renderer){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,1,32,32,31);r.addColorStop(0,'#000000cc');r.addColorStop(.55,'#00000088');r.addColorStop(1,'#00000000');g.fillStyle=r;g.fillRect(0,0,64,64);shadowMat.map=new THREE.CanvasTexture(c);shadowMat.color.setHex(0xffffff);shadowMat.opacity=.85;}
+if(renderer){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,1,32,32,31);r.addColorStop(0,'#000000c0');r.addColorStop(.35,'#0000008c');r.addColorStop(.68,'#00000036');r.addColorStop(1,'#00000000');g.fillStyle=r;g.fillRect(0,0,64,64);shadowMat.map=new THREE.CanvasTexture(c);shadowMat.color.setHex(0xffffff);shadowMat.opacity=.85;}
 
 // Batch static court geometry by material to reduce per-frame GPU state changes.
 // Dynamic players, shuttle, markers, scoreboard texture and instanced stands
@@ -357,6 +372,25 @@ if(renderer){
   import('./assets/court-umpire.js?v=86').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
  }
 }
+// Prestige tier: original segmented floodlights and the upper LED ribbon.
+// No extra shadow-casting lights or full-screen postprocess; all fixtures
+// are baked static batches and removed from Low/Adaptive performance mode.
+if(renderer){
+ const ribbon=document.createElement('canvas');ribbon.width=1024;ribbon.height=64;const r=ribbon.getContext('2d'),g=r.createLinearGradient(0,0,0,64);g.addColorStop(0,'#102e43');g.addColorStop(.48,'#061c2b');g.addColorStop(1,'#102f43');r.fillStyle=g;r.fillRect(0,0,1024,64);r.fillStyle='#66cfdb';r.fillRect(0,0,1024,3);r.fillStyle='#94e9b9';r.fillRect(0,61,1024,2);r.textAlign='center';r.textBaseline='middle';r.font='800 27px Arial';r.fillStyle='#bde6e9';for(let i=0;i<3;i++){r.fillText(i%2?'CENTRE COURT':'ONLYBADMINTON ARENA',(i+.5)*1024/3,32,306);r.fillStyle='#477f8e';r.fillRect((i+1)*1024/3-2,14,4,35);r.fillStyle='#bde6e9';}r.globalAlpha=.08;r.fillStyle='#d5f8f3';for(let y=7;y<60;y+=4)r.fillRect(0,y,1024,1);r.globalAlpha=1;
+ const ribbonMap=new THREE.CanvasTexture(ribbon);ribbonMap.colorSpace=THREE.SRGBColorSpace;ribbonMap.anisotropy=crispAnisotropy;const ribbonMaterial=new THREE.MeshBasicMaterial({map:ribbonMap,toneMapped:false});
+ const fixtureBody=mat(0x1c2e40,.64),fixtureLens=new THREE.MeshBasicMaterial({color:0xe9f9ff,toneMapped:false}),fixtureDivider=mat(0x426079,.55);
+ const glow=document.createElement('canvas');glow.width=128;glow.height=64;const l=glow.getContext('2d'),falloff=l.createRadialGradient(64,32,3,64,32,62);falloff.addColorStop(0,'rgba(194,232,255,.15)');falloff.addColorStop(.35,'rgba(177,226,255,.075)');falloff.addColorStop(1,'rgba(141,214,255,0)');l.fillStyle=falloff;l.fillRect(0,0,128,64);const glowMap=new THREE.CanvasTexture(glow);glowMap.colorSpace=THREE.SRGBColorSpace;const glowMat=new THREE.MeshBasicMaterial({map:glowMap,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false});
+ for(const side of [-1,1]){const shell=sideShells[side>0?1:0],detail=new THREE.Group();detail.name='ArenaPremiumStadiumWing';shell.add(detail);premiumDetail.push(detail);
+  // Upper ribbon is beyond the audience's seating, not above the playable plane.
+  box(side*9.51,4.56,0,.12,.52,22.5,fixtureBody,detail);const banner=mesh(new THREE.PlaneGeometry(22.35,.43),ribbonMaterial,side*9.435,4.56,0,detail);banner.rotation.y=-side*Math.PI/2;
+  for(let j=0;j<6;j++){const z=-11+j*4.4;const light=box(side*5.5,7.08,z,1.73,.085,.46,fixtureBody,detail);light.rotation.z=side*.16;
+   for(let k=0;k<6;k++){const lens=box(side*5.5+(k-2.5)*.269,7.021,z,.222,.025,.34,fixtureLens,detail);lens.rotation.z=side*.16;}
+   for(const k of [-1,1])box(side*5.5,7.12,z+k*.255,1.78,.035,.045,fixtureDivider,detail);
+   const halo=mesh(new THREE.PlaneGeometry(2.4,.83),glowMat,side*5.5,7.015,z,detail);halo.rotation.set(-Math.PI/2,0,side*.16);halo.renderOrder=1;
+  }batchStatic(detail);
+ }
+ const far=new THREE.Group();far.name='ArenaPremiumEndRibbon';endShell.add(far);premiumDetail.push(far);for(const s of [-1,1]){box(s*8.28,4.59,-12.60,4.67,.45,.12,fixtureBody,far);mesh(new THREE.PlaneGeometry(4.54,.36),ribbonMaterial,s*8.28,4.59,-12.51,far);}batchStatic(far);
+}
 for(const shell of [...sideShells,endShell,roofShell])batchStatic(shell);
 batchStatic(scene);
 // Venue geometry is diffuse and stationary. Use the lighter diffuse lighting
@@ -374,7 +408,7 @@ function paintVenueFascia(){
  const c=fasciaContext;if(!c)return;const t=venueTheme;
  const colors=t?[t.sign,t.sign,t.sign,t.sign]:['#13354b','#0a2630','#163d42','#17232f'];
  const words=t?[t.city.toUpperCase(),t.name.toUpperCase(),'LOCAL CIRCUIT','MATCH POINT']:['CENTRE COURT','EVERY RALLY','RIVALRY SERIES','MATCH POINT'];
- for(let i=0;i<4;i++){const x=i*256;c.fillStyle=colors[i];c.fillRect(x,0,256,128);
+ for(let i=0;i<4;i++){const x=i*256,g=c.createLinearGradient(x,0,x+256,128);g.addColorStop(0,colors[i]);g.addColorStop(.66,'#081d2b');g.addColorStop(1,colors[i]);c.fillStyle=g;c.fillRect(x,0,256,128);c.globalAlpha=.18;c.fillStyle=t?.secondary||'#61d4dc';c.fillRect(x,2,256,2);c.fillRect(x+4,117,248,2);c.globalAlpha=.05;c.fillStyle='#d2f2ea';for(let y=6;y<114;y+=4)c.fillRect(x,y,256,1);c.globalAlpha=1;
   if(t){c.fillStyle=t.secondary;c.fillRect(x,0,256,5);c.fillRect(x+4,108,248,3);c.fillStyle=t.accent;c.fillRect(x+12,18,30,3);c.fillRect(x+214,18,30,3);}
   c.fillStyle=t?.accent||'#c4e6e9';c.textAlign='center';c.font='bold 25px Arial';if(t)c.fillText(words[i],x+128,57,232);else c.fillText(words[i],x+128,57);c.font='16px Arial';c.fillStyle=t?'#f0f0ea':'#bce86d';c.fillText('ONLYBADMINTON',x+128,86);
  }
@@ -2021,7 +2055,14 @@ function advanceSimulation(dt){
  return steps;
 }
 function setSceneDetail(){const low=qualityMode==='low'||(qualityMode==='auto'&&autoLowDetail);
- for(const o of crowdFull)o.visible=!crowdAtlasReady&&!low;for(const o of crowdPerformance)o.visible=!crowdAtlasReady&&low;for(const o of crowdPhoto)o.visible=crowdAtlasReady;
+ for(const o of crowdFull)o.visible=!crowdAtlasReady&&!low;for(const o of crowdPerformance)o.visible=!crowdAtlasReady&&low;for(const o of crowdPhoto)o.visible=crowdAtlasReady;for(const o of premiumDetail)o.visible=!low;
+ if(renderer&&premiumMaps){
+  const detailed=!low;if(detailed&&!stadiumReflection&&stadiumReflectionFactory)stadiumReflection=stadiumReflectionFactory();
+  const map=(m,key,value)=>{if(m[key]!==value){m[key]=value;m.needsUpdate=true;}};
+  map(M.court,'roughnessMap',detailed?premiumMaps.courtRoughness:null);map(M.outer,'normalMap',detailed?premiumMaps.outerNormal:null);map(M.floor,'normalMap',detailed?premiumMaps.walkNormal:null);M.outer.normalScale.set(.18,.18);M.floor.normalScale.set(.20,.20);
+  for(const [m,intensity] of [[M.court,.26],[M.outer,.17],[M.floor,.20],[postMaterial,.58],[M.line,.12]]){map(m,'envMap',detailed?stadiumReflection:null);m.envMapIntensity=intensity;}
+  M.court.normalScale.set(detailed?.30:.20,detailed?.30:.20);M.court.roughness=detailed?.78:.69;
+ }
 }
 setSceneDetail();
 function setGraphicsQuality(value,{persist=true}={}){
@@ -2416,24 +2457,43 @@ function drawAvatarPreview(target,options={}){
  if(!renderer||proModelStatus!=='ready'||phase!=='menu'||!target||typeof target.getContext!=='function')return false;
  const ctx=target.getContext('2d');if(!ctx||!canvas.width||!canvas.height)return false;
  if(!avatarScene){
-  avatarScene=new THREE.Scene();avatarScene.background=new THREE.Color(0x132b39);
-  avatarScene.add(new THREE.HemisphereLight(0xe3f0ff,0x263845,2.1));
-  const key=new THREE.DirectionalLight(0xfff1db,3.1);key.position.set(-2,4,-3);avatarScene.add(key);
-  const rim=new THREE.DirectionalLight(0x89d4ef,2);rim.position.set(2,3,2);avatarScene.add(rim);
-  const disc=mesh(new THREE.CylinderGeometry(.83,.87,.06,48),mat(0x193e49,.72),0,-.04,0,avatarScene);
+  avatarScene=new THREE.Scene();
+  // A studio cyclorama: soft navy-to-teal light falloff with a fine,
+  // neutral backdrop, so white shoes, skin and colored kits read clearly.
+  const backdrop=document.createElement('canvas');backdrop.width=backdrop.height=512;
+  const b=backdrop.getContext('2d'),bg=b.createLinearGradient(0,0,512,512);bg.addColorStop(0,'#071522');bg.addColorStop(.52,'#183744');bg.addColorStop(1,'#0a1c26');b.fillStyle=bg;b.fillRect(0,0,512,512);
+  const halo=b.createRadialGradient(270,175,12,270,175,310);halo.addColorStop(0,'rgba(75,139,146,.52)');halo.addColorStop(.5,'rgba(38,88,101,.24)');halo.addColorStop(1,'rgba(13,30,40,0)');b.fillStyle=halo;b.fillRect(0,0,512,512);
+  b.strokeStyle='rgba(146,203,204,.055)';b.lineWidth=1;for(let i=-512;i<768;i+=46){b.beginPath();b.moveTo(i,0);b.lineTo(i+512,512);b.stroke();}
+  const panel=new THREE.CanvasTexture(backdrop);panel.colorSpace=THREE.SRGBColorSpace;avatarScene.background=panel;
+  avatarScene.add(new THREE.HemisphereLight(0xe3f0ff,0x485054,1.35));
+  const key=new THREE.DirectionalLight(0xfff4e6,3.15);key.position.set(-2.4,4.5,-3.4);avatarScene.add(key);
+  const fill=new THREE.DirectionalLight(0xbfddff,.95);fill.position.set(2.6,2.4,-2.6);avatarScene.add(fill);
+  const rim=new THREE.DirectionalLight(0x8fdcf5,2.25);rim.position.set(2.2,3.4,2.2);avatarScene.add(rim);
+  // Grounded, brushed-metal presentation platform, separate from gameplay
+  // lighting and geometry. Soft contact shading costs one transparent plane.
+  const baseMat=new THREE.MeshStandardMaterial({color:0x101d24,roughness:.54,metalness:.34});
+  const topMat=new THREE.MeshStandardMaterial({color:0x28444b,roughness:.65,metalness:.12});
+  const edgeMat=new THREE.MeshStandardMaterial({color:0x527a84,roughness:.38,metalness:.68});
+  mesh(new THREE.CylinderGeometry(.93,.98,.055,64),baseMat,0,-.069,0,avatarScene);
+  mesh(new THREE.CylinderGeometry(.915,.94,.035,64),topMat,0,-.0275,0,avatarScene);
+  const edge=mesh(new THREE.TorusGeometry(.916,.008,8,72),edgeMat,0,-.035,0,avatarScene);edge.rotation.x=Math.PI/2;
+  const inlay=mesh(new THREE.TorusGeometry(.825,.0035,6,64),new THREE.MeshBasicMaterial({color:0x6d9ea2,transparent:true,opacity:.68}),0,-.008,0,avatarScene);inlay.rotation.x=Math.PI/2;
+  const shade=document.createElement('canvas');shade.width=shade.height=128;const c=shade.getContext('2d');const fade=c.createRadialGradient(64,64,4,64,64,60);fade.addColorStop(0,'rgba(1,9,13,.72)');fade.addColorStop(.37,'rgba(1,9,13,.43)');fade.addColorStop(1,'rgba(1,9,13,0)');c.fillStyle=fade;c.fillRect(0,0,128,128);
+  const shadowTex=new THREE.CanvasTexture(shade);const contact=mesh(new THREE.PlaneGeometry(1.48,1.12),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,toneMapped:false}),0,-.006,0,avatarScene);contact.rotation.x=-Math.PI/2;
  }
  const desired=target.width/target.height,sz=renderer.getSize(new THREE.Vector2()),vw=Math.min(sz.x,sz.y*desired),vh=vw/desired,vx=(sz.x-vw)/2,vy=(sz.y-vh)/2,ratio=renderer.getPixelRatio();
  const p=human,cam=new THREE.PerspectiveCamera(35,desired,.1,65);
  const wide=target.width>target.height;
  cam.position.set(.55,wide?1.52:1.65,wide?-3.15:-3.72);cam.lookAt(0,wide?1.24:1.01,0);const zoom=Number.isFinite(options?.zoom)?clamp(options.zoom,.8,1.4):1,yaw=Number.isFinite(options?.yawDegrees)?clamp(options.yawDegrees,-180,180):0;cam.zoom=zoom;cam.updateProjectionMatrix();
- const parent=p.root.parent,originalPosition=p.root.position.clone(),originalRotation=p.root.quaternion.clone(),tag=p.nameTag?.visible,oldViewport=renderer.getViewport(new THREE.Vector4());
+ const parent=p.root.parent,originalPosition=p.root.position.clone(),originalRotation=p.root.quaternion.clone(),tag=p.nameTag?.visible,oldViewport=renderer.getViewport(new THREE.Vector4()),oldExposure=renderer.toneMappingExposure;
  try{
+  renderer.toneMappingExposure=1.10;
   avatarScene.add(p.root);p.root.position.set(0,0,0);p.root.rotation.set(0,.20+yaw*Math.PI/180,0);if(p.nameTag)p.nameTag.visible=false;
   renderer.setViewport(vx,vy,vw,vh);renderer.render(avatarScene,cam);
   ctx.clearRect(0,0,target.width,target.height);
   ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);
   return true;
- }catch{return false;}finally{renderer.setViewport(oldViewport);parent.add(p.root);p.root.position.copy(originalPosition);p.root.quaternion.copy(originalRotation);if(p.nameTag)p.nameTag.visible=tag;}
+ }catch{return false;}finally{renderer.toneMappingExposure=oldExposure;renderer.setViewport(oldViewport);parent.add(p.root);p.root.position.copy(originalPosition);p.root.quaternion.copy(originalRotation);if(p.nameTag)p.nameTag.visible=tag;}
 }
 // Local presentation intermission. No simulation, game events, or player inputs are replayed.
 function getBroadcastOptions(){return network||mode==='practice'?{intro:false,replay:false}:{...broadcastOptions};}
@@ -2677,7 +2737,7 @@ function umpireProfile(){
  return {position:position.toArray(),forward:forward.toArray(),towardCourt:forward.dot(toward),camera:camera.position.toArray(),towardCamera:forward.dot(view),rotationY:courtOfficial.rotation.y,geometry,corners,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,model:courtOfficial.userData.official,seatY:model?.seatY??null,soleY:model?.soleY??null,headAngles:head?[head.rotation.x,head.rotation.y]:null,bounds:{min:bounds.min.toArray(),max:bounds.max.toArray()}};
 }
 const ArenaAPI={version:1,getCinematicState:()=>({impactFrames:0,slowRemaining,recordedImpact:!!decisiveHighlight,recordedElapsed:decisiveHighlight?.elapsed??0,cameraRetreat:0}),getTimingQA:()=>timingQAEnabled?{last:timingQALast,current:flight&&flight.from===1?{delta:flight.t-flight.plan.t*flight.duration,markerDistance:Math.hypot(human.x-flight.plan.zone.x,human.z-flight.plan.zone.z),eligible:legalLanding(flight)&&inContactWindow(human,flight,shuttle.position,flight.t/flight.duration),duration:flight.duration,planT:flight.plan.t}:null}:null,getUmpireProfile:umpireProfile,setPostureQAStage:stage=>{if(postureQAEnabled)postureQAStage=stage?String(stage):null;},getShotQA:()=>shotQAEnabled?shotQARows.slice():null,resetShotQA:()=>{if(shotQAEnabled){shotQARows.length=0;for(const p of players)p.shotQAActive=false;}},getVenue:venueInfo,getContactQA:()=>new URLSearchParams(location.search).has('contactqa')?players.map((p,slot)=>({slot,label:p.label,impacts:p.pro?.contactQARows?.slice()??[]})):null,getGaitQA:()=>gaitQAEnabled?{ticks:gaitQATicks.slice(),renders:gaitQARenders.slice()}:null,setGaitQAStage:stage=>{if(gaitQAEnabled)gaitQAStage=String(stage);},resetGaitQA:()=>{if(gaitQAEnabled){gaitQAStage='idle';gaitQALastTick=-1;gaitQATicks.length=gaitQARenders.length=0;}},getGroundShadowProfile:()=>profileEnabled?players.map(p=>({visible:!!p.groundShadow?.plane.visible,stats:p.groundShadow?.stats??null})):null,drawLiteDiagnostic:()=>{if(profileEnabled&&!renderer){drawSoftware();return true;}return false;},getCameraProfile:()=>{if(!profileEnabled)return null;const rect=stage.getBoundingClientRect(),proj=o=>{const p=o.project(camera);return [(rect.left+(p.x+1)*rect.width/2)/innerWidth,(rect.top+(1-p.y)*rect.height/2)/innerHeight,p.z];};return {viewport:[innerWidth,innerHeight],stage:[rect.left,rect.top,rect.width,rect.height],mode:cameraMode,actionOrbit,position:camera.position.toArray(),look:cameraLook.toArray(),fov:camera.fov,compactMarkerPitch,head:human.pro?proj(human.pro.bones.Head.getWorldPosition(v())):null,feet:human.pro?['LeftFoot','RightFoot'].map(n=>proj(human.pro.bones[n].getWorldPosition(v()))):null,net:proj(v(0,1.53,0)),shuttle:proj(shuttle.position.clone()),shuttleWorld:shuttle.position.toArray(),marker:marker.visible?proj(marker.position.clone()):null,markerGround:marker.visible?[-1,1].flatMap(x=>[-1,1].map(z=>proj(v(marker.position.x+x*HIT_ZONE_RADIUS,.055,marker.position.z+z*HIT_ZONE_RADIUS)))):null,markerRetreat:markerCameraRetreat,markerState:markerFeedbackState,nearCorners:[proj(v(-3.05,0,6.7)),proj(v(3.05,0,6.7))]};},getRenderProfile:()=>profileEnabled?frameProfiles.slice():null,resetRenderProfile:()=>{if(profileEnabled)frameProfiles.length=0;},getTutorial:()=>guidedLesson?{step:guidedLesson.step,distance:guidedLesson.distance,returns:practiceReturns}:null,getGraphics:()=>({mode:qualityMode,scale:renderScale,webgl:!!renderer,modelStatus:proModelStatus,cameraZoom,trailPoints:shuttleTrail.length,fallbackReason:renderer?null:useLite?'selected':'unavailable',nativeDpr:window.devicePixelRatio||1,maxScale:deviceScale,clarityFloor:autoClarityFloor(),backingWidth:canvas.width,backingHeight:canvas.height,cssWidth:stage.clientWidth,cssHeight:stage.clientHeight,detail:qualityMode==='low'||autoLowDetail&&qualityMode==='auto'?'performance':'full'}),setGraphicsQuality,startMatch:startExternalMatch,on(name,fn){if(typeof fn!=='function')return()=>{};if(!arenaListeners.has(name))arenaListeners.set(name,new Set());arenaListeners.get(name).add(fn);return()=>arenaListeners.get(name)?.delete(fn);},getStats:arenaStats,getVisualStats:()=>players.map(p=>p.pro?{label:p.label,head:p.pro.bones.Head.getWorldPosition(v()).toArray(),hips:p.pro.bones.Hips.getWorldPosition(v()).toArray(),shoulder:p.pro.bones.RightUpperArm.getWorldPosition(v()).toArray(),legRoots:['LeftUpperLeg','RightUpperLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),knees:['LeftLowerLeg','RightLowerLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),hands:['LeftHand','RightHand'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),elbows:['LeftLowerArm','RightLowerArm'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),feet:['LeftFoot','RightFoot'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),footTargets:p.footTargets?.map(f=>f?{swing:f.swing,position:[f.position.x,f.position.y,f.position.z]}:null)??null,racket:p.pro.racket.localToWorld(v(0,.63,0)).toArray(),contact:p.contactPos?.toArray()??null,stroke:p.stroke,swing:p.swing,swingAge:p.swingAge,swingMode:p.swingMode,impact:p.pro.impact??null,reach:p.pro.reachVisual??null}:null),getCosmeticCapabilities,getAthleteModel,setAthleteModel:model=>switchAthleteModel(model),getSnapshot:arenaSnapshot,isPaused:()=>paused,getBroadcastOptions,canReviewLastPoint,getBroadcastLock:()=>broadcastLock?{...broadcastLock}:null,setBroadcastLock,renderLiteIntro,getReplayVisual,renderReplayVisual,setCosmetics,drawAvatarPreview,openMenu:menu,connectNetwork,receiveInput,applySnapshot,disconnectNetwork,setNetworkConnected};
-ArenaAPI.getLightingProfile=()=>profileEnabled?{physical:activePhysicalShadows,map:key.shadow.map?[key.shadow.map.width,key.shadow.map.height]:null,casters:players.filter(p=>p.root.visible).reduce((n,p)=>{p.pro?.group?.traverse(o=>{if((o.isSkinnedMesh||p.pro?.procedural&&o.isMesh)&&o.castShadow)n++;});return n;},0),courtPBR:M.court.isMeshStandardMaterial,normal:!!M.court.normalMap,projected:activeProjectedShadows,crowdAtlas:crowdAtlasReady,exposure:renderer?.toneMappingExposure??null}:null;
+ArenaAPI.getLightingProfile=()=>profileEnabled?{physical:activePhysicalShadows,map:key.shadow.map?[key.shadow.map.width,key.shadow.map.height]:null,casters:players.filter(p=>p.root.visible).reduce((n,p)=>{p.pro?.group?.traverse(o=>{if((o.isSkinnedMesh||p.pro?.procedural&&o.isMesh)&&o.castShadow)n++;});return n;},0),courtPBR:M.court.isMeshStandardMaterial,normal:!!M.court.normalMap,roughnessTexture:!!M.court.roughnessMap,reflection:!!M.court.envMap,apronNormal:!!M.outer.normalMap,wood:!!M.floor.map,linePBR:M.line.isMeshStandardMaterial,detailFixtures:premiumDetail.filter(o=>o.visible).length,projected:activeProjectedShadows,crowdAtlas:crowdAtlasReady,exposure:renderer?.toneMappingExposure??null}:null;
 ArenaAPI.getCourtPresentationQA=()=>profileEnabled?{phase,paused,service:serviceZone.visible?{slot:players.indexOf(serviceActor),zone:[serviceZone.position.x,serviceZone.position.z,serviceZone.scale.x,serviceZone.scale.y],origin:[serviceOrigin.position.x,serviceOrigin.position.z,serviceOrigin.scale.x,serviceOrigin.scale.y],ring:serverRing.position.toArray(),actor:[serviceActor.root.position.x,serviceActor.root.position.z]}:null,landing:landingRing.visible?{...landingOutcome,ring:landingRing.position.toArray(),color:landingRing.material.color.getHexString()}:null,contactMarker:marker.visible,athleteState:$('athleteCue').dataset.state,athleteVisible:!$('athleteCue').hidden,release:lastReleaseCue&&clock<lastReleaseCue.until?{...lastReleaseCue}:null}:null;
 for(const event of ['matchStart','menu','modelReady','pause'])ArenaAPI.on(event,()=>swipeMode?.refreshCapabilities());
 ArenaAPI.on('matchStart',()=>seatWalkoutCoaches(!network&&mode!=='practice'));
@@ -2710,7 +2770,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 // Full skinned athlete and its motion library must load before WebGL play.
 async function prepareProAthletes(){
  if(!renderer)return;
- try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=86'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
+ try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=88'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;
   let requestedAthlete;
