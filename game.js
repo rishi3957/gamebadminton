@@ -3149,7 +3149,7 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
   ctx.fillStyle='#07131c';ctx.fillRect(0,0,target.width,target.height);ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);return true;
  }catch{return false;}finally{for(const r of replayRibbons)if(r)r.mesh.visible=false;renderer.setViewport(oldViewport);for(const [object,parent] of stagedParents)parent?.add(object);shadowMat.opacity=oldShadowOpacity;for(const [object,visible] of povHidden)object.visible=visible;applyReplayVisual(live);for(const [shell,visible] of shellState)shell.visible=visible;paintAthleteShadows(performance.now(),true);hidden.forEach((o,i)=>o.visible=vis[i]);}
 }
-const athleteModels=new Set(['male','female','court-male','court-female','procedural']);
+const athleteModels=new Set(['male','female','court-male','court-female','procedural','playernew']);
 const courtStyleFor=model=>model==='court-male'?'male':model==='court-female'?'female':null;
 function courtKitColor(color,model){
  const style=courtStyleFor(model);
@@ -3160,7 +3160,7 @@ const cosmeticKeys=['shirtColor','shoeColor','racketColor','skinColor','hairColo
 const cosmeticProps={shirtColor:'cosmeticColor',shoeColor:'cosmeticShoe',racketColor:'cosmeticRacket',skinColor:'cosmeticSkin',hairColor:'cosmeticHair',shortsColor:'cosmeticShorts'};
 const modelAppearanceKeys=['skinColor','hairColor','shoeColor','shortsColor'];
 const cosmeticHex=value=>typeof value==='string'&&/^#[a-fA-F0-9]{6}$/.test(value);
-function getCosmeticCapabilities(){if(!renderer)return cosmeticKeys.slice();return proModelStatus==='ready'?cosmeticKeys.concat('previewOrbit','athleteModel'):[];}
+function getCosmeticCapabilities(){if(!renderer)return cosmeticKeys.slice();return proModelStatus==='ready'?(humanVariant==='playernew'?['racketColor','previewOrbit','athleteModel']:cosmeticKeys.concat('previewOrbit','athleteModel')):[];}
 const ATHLETE_MODEL_KEY='arena.athleteModel';
 function getAthleteModel(){return humanVariant;}
 function configureAthleteTemplate(template){
@@ -3186,11 +3186,15 @@ async function switchAthleteModel(model,{initial=false}={}){
  proModelStatus='loading';if(!initial)arenaEmit('modelReady',{status:'loading'});
  try{
   if(!humanVariants[model]){
-   const style=model==='procedural'?'procedural':courtStyleFor(model);
+   const style=model==='procedural'?'procedural':model==='playernew'?'playernew':courtStyleFor(model);
    let template=maleAthleteTemplate;
    if(model==='female'||style==='female'){
-    const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=96');
+    const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=97');
     template=await loadFemaleAthlete(maleAthleteTemplate.sportsMotion,{courtStyle:!!style});
+    configureAthleteTemplate(template);
+   }else if(model==='playernew'){
+    const {loadPlayerNew}=await import('./assets/athlete-variant.js?v=97');
+    template=await loadPlayerNew(maleAthleteTemplate.sportsMotion,maleAthleteTemplate.racketAsset);
     configureAthleteTemplate(template);
    }
    humanVariants[model]=makeVariantAthlete(template,human,courtKitColor(human.cosmeticColor||'#b7ec55',model),.98,'07',style);
@@ -3260,7 +3264,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 // Full skinned athlete and its motion library must load before WebGL play.
 async function prepareProAthletes(){
  if(!renderer)return;
- try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=96'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
+ try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=97'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;
   let requestedAthlete;
