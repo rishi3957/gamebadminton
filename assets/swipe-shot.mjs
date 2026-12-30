@@ -96,7 +96,7 @@ export function installSwipeShotMode(actions){
  function clearHold(){clearTimeout(holdTimer);holdTimer=null}
  function rememberTap(g,now){clearTap();lastTap={x:g.x,y:g.y,time:now,state:g.state};guide.textContent='TAP AGAIN + SWIPE FOR TRICK';tapTimer=setTimeout(()=>{tapTimer=null;lastTap=null;guide.textContent=guideDefault()},TRICK_GESTURE.tapGapMs)}
  function hudRects(){
-  return [...doc.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,#trainingCoach,.court-chip,#powerDock>*:not(#assist),[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label')].flatMap(el=>{
+  return [...doc.querySelectorAll('.scoreboard,#serviceClock,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,#trainingCoach,.court-chip,#powerDock>*:not(#assist),[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label')].flatMap(el=>{
    if(el.hidden)return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];const r=el.getBoundingClientRect();return r.width>0&&r.height>0?[r]:[];
   });
  }
@@ -154,10 +154,10 @@ export function installSwipeShotMode(actions){
  }
  // Stable top-left shot title. Start below the score and skip any
  // overlapping lesson/coach panels rather than following the finger.
- const titleObstacles='.scoreboard,.guided-lesson,#trainingCoach,.telemetry,.formation-hud,.court-chip,.callout';
+ const titleObstacles='.scoreboard,#serviceClock,.guided-lesson,#trainingCoach,.telemetry,.formation-hud,.court-chip,.callout';
  function positionFeedback(){
   if(feedback.hidden)return;const court=stage.getBoundingClientRect(),card=feedback.getBoundingClientRect();
-  const left=8,w=card.width,h=card.height,score=doc.querySelector('.scoreboard');let top=score&&!score.hidden?Math.max(8,score.getBoundingClientRect().bottom-court.top+6):8;
+  const left=8,w=card.width,h=card.height,score=doc.querySelector('.scoreboard');let top=score&&!score.hidden&&getComputedStyle(score).visibility!=='hidden'?Math.max(8,score.getBoundingClientRect().bottom-court.top+6):8;
   const blockers=[...doc.querySelectorAll(titleObstacles)].flatMap(el=>{if(el.hidden)return[];const css=getComputedStyle(el),b=el.getBoundingClientRect();return css.display!=='none'&&css.visibility!=='hidden'&&b.width&&b.height&&(el.matches('.scoreboard')||b.left<court.left+left+w+5&&b.right>court.left+left-5)?[b]:[]}).sort((a,b)=>a.top-b.top);
   for(const b of blockers){if(b.top<court.top+top+h+5&&b.bottom>court.top+top-5)top=Math.max(top,b.bottom-court.top+6);}
   feedback.style.left=left+'px';feedback.style.top=clamp(top,8,Math.max(8,court.height-h-6))+'px';

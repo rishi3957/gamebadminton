@@ -189,6 +189,11 @@
   return rows;
  }
  function inside(m,r){const c=m.court;return r.x>=c.x+5-.1&&r.x+r.w<=c.x+c.w-5+.1&&r.y>=c.y+5-.1&&r.y+r.h<=c.y+c.h-5+.1;}
+ function fitControl(m,k,r,layout,appearance){
+  const rows=[r,...visibleRects(m,k,layout,appearance,r)],c=m.court;
+  const x0=Math.min(...rows.map(q=>q.x)),x1=Math.max(...rows.map(q=>q.x+q.w)),y0=Math.min(...rows.map(q=>q.y)),y1=Math.max(...rows.map(q=>q.y+q.h));
+  return {...r,x:r.x+Math.max(c.x+5-x0,Math.min(0,c.x+c.w-5-x1)),y:r.y+Math.max(c.y+5-y0,Math.min(0,c.y+c.h-5-y1))};
+ }
  function valid(m,k,r,layout,appearance=storedAppearance(m),legacySafe=false,packing=false){
   if(!inside(m,r))return false;
   const rows=visibleRects(m,k,layout,appearance,r);if(!rows.every(q=>inside(m,q)))return false;
@@ -212,10 +217,14 @@
    const explicit=Object.keys(layout).filter(visible);
    if(!explicit.some(other=>visibleRects(m,other,layout,appearance).some(r=>visibleRects(m,k,layout,appearance,desired).some(q=>overlaps(q,r)))))continue;
    const blockers=Object.keys(m.base).filter(other=>visible(other)&&!(other==='powerDock'&&!layout.powerDock)&&!(other==='assist'&&!layout.assist&&!layout.powerDock)).flatMap(other=>visibleRects(m,other,layout,appearance));
-   const c=m.court,w=desired.w,h=desired.h;
-   const xs=[desired.x,c.x+5,c.x+c.w-5-w,...blockers.flatMap(b=>[b.x-w-gap,b.x+b.w+gap])],ys=[desired.y,c.y+5,c.y+c.h-5-h,...blockers.flatMap(b=>[b.y-h-gap,b.y+b.h+gap])];
-   let best=null,cost=Infinity;for(const x of xs)for(const y of ys){const r=fit(m,{x,y,w,h});if(!inside(m,r)||visibleRects(m,k,layout,appearance,r).some(q=>!inside(m,q)||blockers.some(b=>overlaps(q,b))))continue;const d=Math.hypot(r.x-desired.x,r.y-desired.y);if(d<cost){cost=d;best=r;}}
-   if(best)layout[k]=encode(m,k,best,1);
+   const c=m.court;let best=null,bestScale=1;
+   for(const scale of [...new Set([1,.9,.8,.7,limits(m,k).min])]){
+    const w=desired.w*scale,h=desired.h*scale,x0=desired.x+(desired.w-w)/2,y0=desired.y+(desired.h-h)/2;
+    const xs=[x0,c.x+5,c.x+c.w-5-w,...blockers.flatMap(b=>[b.x-w-gap,b.x+b.w+gap])],ys=[y0,c.y+5,c.y+c.h-5-h,...blockers.flatMap(b=>[b.y-h-gap,b.y+b.h+gap])];
+    let cost=Infinity;for(const x of xs)for(const y of ys){const r=fitControl(m,k,{x,y,w,h},layout,appearance);if(!inside(m,r)||visibleRects(m,k,layout,appearance,r).some(q=>!inside(m,q)||blockers.some(b=>overlaps(q,b))))continue;const d=Math.hypot(r.x-x0,r.y-y0);if(d<cost){cost=d;best=r;bestScale=scale;}}
+    if(best)break;
+   }
+   if(best)layout[k]=encode(m,k,best,bestScale);
   }
   return layout;
  }
@@ -223,16 +232,21 @@
   if(!raw||typeof raw!=='object')return {};
   const result={};
   for(const [k,v] of Object.entries(raw)){if(!m.base[k]||!Array.isArray(v)||![2,3,4].includes(v.length)||!v.slice(0,2).every(x=>finite(x)&&Math.abs(x)<2)||v.length>=3&&!finite(v[2])||v.length===4&&v[3]!=='screen')continue;result[k]=v.slice();if(v.length>=3)result[k][2]=getScale(m,k,result)}
-  // An orientation may be reopened at a slightly different aspect ratio;
-  // fit to the visible court, then fall back to defaults if a collision
-  // cannot be resolved without moving another saved control.
-  for(const k of Object.keys(result)){const r=rectOf(m,k,result),f=fit(m,r);if(f.x!==r.x||f.y!==r.y)result[k]=encode(m,k,f,getScale(m,k,result))}
-  // Energy Drink has no fixed real-time size/visibility, and the default
-  // Power/Replay/Auto dock changes position between menu, serve and rally.
-  // Fit the user's saved center to the current viewport, but never discard
-  // it on transient geometry: the dock is laid out AGAINST that placed
-  // panel after paint(). New editor moves still reject actual overlap.
-  let changed=true;while(changed){changed=false;for(const k of Object.keys(result)){if(k!=='energyDrink'&&!isHud(k)&&!valid(m,k,rectOf(m,k,result),result,appearance,true)){delete result[k];changed=true}}}
+  // Revalidate transient viewport/phase geometry without erasing an
+  // explicit preference. First fit all saved centers, then move only a
+  // colliding explicit target to the nearest free place if necessary.
+  for(const k of Object.keys(result)){const r=rectOf(m,k,result),f=fitControl(m,k,r,result,appearance);if(f.x!==r.x||f.y!==r.y)result[k]=encode(m,k,f,getScale(m,k,result))}
+  for(const k of Object.keys(result)){
+   if(k==='energyDrink'||safeLook(appearance[k],k).hidden||valid(m,k,rectOf(m,k,result),result,appearance,true))continue;
+   const desired=rectOf(m,k,result),base=m.base[k],scale=getScale(m,k,result),blockers=Object.keys(m.base).filter(o=>o!==k&&o!=='energyDrink'&&!(isHud(o)&&!result[o])&&!(o==='assist'&&!result.assist)).flatMap(o=>visibleRects(m,o,result,appearance));
+   let best=null,bestScale=scale;for(const s of [...new Set([scale,limits(m,k).min])]){
+    const w=base.w*s,h=base.h*s,x0=desired.x+(desired.w-w)/2,y0=desired.y+(desired.h-h)/2,c=m.court;
+    const xs=[x0,c.x+5,c.x+c.w-5-w,...blockers.flatMap(b=>[b.x-w-gap,b.x+b.w+gap])],ys=[y0,c.y+5,c.y+c.h-5-h,...blockers.flatMap(b=>[b.y-h-gap,b.y+b.h+gap])];
+    let cost=Infinity;for(const x of xs)for(const y of ys){const r=fitControl(m,k,{x,y,w,h},result,appearance);if(!valid(m,k,r,result,appearance,true))continue;const d=Math.hypot(r.x-x0,r.y-y0);if(d<cost){best=r;bestScale=s;cost=d;}}
+    if(best)break;
+   }
+   if(best)result[k]=encode(m,k,best,bestScale);
+  }
   return result;
  }
  // Settings can reveal both actions in one step, even after the user
@@ -328,7 +342,7 @@
  function paintPreviewLook(k){const e=preview(k);if(!e)return;const v=safeLook(draftAppearance[k],k);e.dataset.ghosted=String(v.hidden);e.style.opacity=String(v.hidden?Math.max(.46,v.opacity/100*.62):v.opacity/100);e.textContent=labels(k)+(v.hidden?' · HIDDEN':'');e.setAttribute('aria-label',(v.hidden?'Hidden ':'')+labels(k)+' control');const option=editor.querySelector('[data-layout-select] option[value="'+k+'"]');if(option)option.textContent=labels(k)+(v.hidden?' (hidden)':'');}
  function changeLook(patch){
   const k=selectedKey;if(!k)return;const next={...draftAppearance,[k]:safeLook({...safeLook(draftAppearance[k],k),...patch},k)};
-  if(patch.hidden===false&&!valid(model,k,draftRect(k),draft,next)){hint('Move the hidden control to an open spot before showing.');return;}
+  if(patch.hidden===false&&!valid(model,k,draftRect(k),draft,next)&&!(isHud(k)&&!draft[k])){hint('Move the hidden control to an open spot before showing.');return;}
   draftAppearance=next;refreshPreviewRects();paintPreviewLook(k);selectControl(k);paintReachNotice();
   if(isReach(k)&&typeof patch.hidden==='boolean'){hint(reachMode(draftAppearance)==='auto'?'Both hidden: automatic reach with Auto Footwork.':'Manual reach: automatic Lunge & Dive disabled.');return;}
   hint(patch.hidden===true?'Hidden during play. Select its ghost or menu entry to show it again.':patch.hidden===false?'Control visible during play.':'Opacity affects visibility, not its touch response.');
@@ -358,7 +372,7 @@
  }
  function resizeControl(value){
   const k=selectedKey;if(!k)return;const b=model.base[k],old=draftRect(k),l=limits(model,k),s=Math.max(l.min,Math.min(l.max,Number(value)/100));if(!finite(s))return;
-  const proposal=fit(model,{x:old.x+old.w/2-b.w*s/2,y:old.y+old.h/2-b.h*s/2,w:b.w*s,h:b.h*s}),next={...draft,[k]:encode(model,k,proposal,s)};
+  const proposal=fitControl(model,k,{x:old.x+old.w/2-b.w*s/2,y:old.y+old.h/2-b.h*s/2,w:b.w*s,h:b.h*s},draft,draftAppearance),next={...draft,[k]:encode(model,k,proposal,s)};
   if(!valid(model,k,proposal,next,draftAppearance)){hint('Move this control to make room before enlarging.');selectControl(k);return}
   draft=next;refreshPreviewRects();selectControl(k);intro();
  }

@@ -204,3 +204,6 @@ body.mobile-ui #stage.layout-measure-energy .scoreboard{overflow:visible}
 body.mobile-ui #stage.layout-measure-energy #serviceClock[hidden]{display:block!important;visibility:hidden!important;min-height:28px}
 .arena-layout-control:is([data-key=scoreboard],[data-key=telemetry],[data-key=powerDock]){border-radius:9px;border-color:#9acfdf;background:linear-gradient(145deg,#193e52,#102936);color:#e3f5f5;text-shadow:0 1px 3px #001622;line-height:1.1;padding:3px;overflow-wrap:anywhere}
 .arena-layout-control:is([data-key=scoreboard],[data-key=telemetry],[data-key=powerDock])[data-ghosted=true]{border-style:dashed;background:#244857b8;color:#dcece8}
+/* A selected ghost/overlapping HUD can always be dragged after selecting
+   it from the dropdown; toolbar remains above every preview. */
+.arena-layout-control[data-selected=true]{z-index:1}
