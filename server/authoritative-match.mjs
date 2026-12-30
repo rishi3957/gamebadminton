@@ -1,7 +1,7 @@
 /* Renderer-free authoritative simulator prototype, sharing the browser's
  * numeric movement, shot, contact, scoring and shuttle functions.
  * Not deployed; a trusted authenticated gateway must own tick/slot/seed. */
-import {planShot,moveActor,planInterception,contactEligible,contactHeight,GROUND_CONTACT_HEIGHT,timingQuality,servicePositionLegal,serviceSign,constrainServiceStance,serviceCountdown,SERVICE_LIMIT_SECONDS,doublesServiceCourtActor,isGameWon,atContactMarker} from './match-rules.js';
+import {planShot,moveActor,planInterception,contactEligible,contactHeight,GROUND_CONTACT_HEIGHT,timingQuality,servicePositionLegal,serviceSign,constrainServiceStance,servicePartnerClearPosition,serviceCountdown,SERVICE_LIMIT_SECONDS,doublesServiceCourtActor,isGameWon,atContactMarker} from './match-rules.js';
 import {samplePosition,netCrossingPosition,legalLandingPure,landingFaultReason} from './shuttle-physics.js';
 import {makeReplayHeader,TrustedInputLedger,toEngineInput,replayDigest} from './match-ledger.mjs';
 const DT=1/60,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -80,6 +80,12 @@ export class AuthoritativeMatch{
   if(!serve&&this.flight&&this.flight.from!==from&&this.flight.serviceReceiverSlot!=null&&this.flight.serviceReceiverSlot!==p.slot){this.finishPoint(this.flight.from,'WRONG SERVICE RECEIVER');return;}
   const start=serve?vec(p.x+.12,1.15,p.z-side*.37):{...this.shuttle};start.y=Math.max(start.y,.45);
   if(serve&&!servicePositionLegal(p,this.points[from],this.mode)){this.finishPoint(1-from,'SERVICE FOOT FAULT');return;}
+  if(serve&&this.mode==='doubles'){
+   const receiver=this.actors[this.designatedServiceReceiver(from)];
+   for(const mate of this.actors.filter(a=>a.visible&&a!==p&&a!==receiver)){
+    const q=servicePartnerClearPosition(mate,p,receiver,start);mate.x=q.x;mate.z=q.z;mate.vx=mate.vz=0;mate.jumpUntil=mate.boostUntil=mate.lungeUntil=mate.diveUntil=0;
+   }
+  }
   const stroke=serve?(shot==='drop'?'shortServe':'flickServe'):shot==='smash'&&jumping?'jumpSmash':technique||(shot==='drop'&&Math.abs(start.z)<2.5?'net':shot);
   let aim=this.random()>.5?1:-1;const dx=p.moveX*side;
   aim=dx<-.24?-1:dx>.24?1:stroke==='backhand'?-side:stroke==='forehand'?side:opponent.x>0?-1:1;
