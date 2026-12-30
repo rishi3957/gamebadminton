@@ -1,0 +1,5 @@
+# Original stadium introduction audio
+
+- The applause is original, deterministic WebAudio synthesis from independently timed hand-clap impulses, stereo crowd air and short reflections. No melodic or musical content, fetched stadium recordings, samples or sound effects.
+- `arena-intro-announcer.wav` is original speech synthesis of “Welcome to Only Badminton Arena. Please welcome the players to centre court.” Generated locally with FFmpeg/CMU Flite RMS using `tools/generate-intro-announcer.py`, including light PA band filtering and short echo. 16 kHz mono PCM, about 5.44 seconds. It is an artificial voice and not a recording/imitation of an identified announcer. The previously included CMU Flite attribution and license notice are in [UMPIRE-VOICE-PROVENANCE.md](UMPIRE-VOICE-PROVENANCE.md).
+- Audio runs on the existing gesture-unlocked court AudioContext with the user's Sound and Volume preferences. Both sources are stopped at intro skip, normal completion, pause, menu, mute or visibility loss, including a delayed voice decode. No new context from an automatic presentation event.

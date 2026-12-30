@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {renderStadiumApplause,startStadiumIntro,INTRO_AUDIO_SECONDS} from '../arena-intro-audio.mjs';
+const rate=16000,[l,r]=renderStadiumApplause(rate),rms=a=>Math.sqrt(a.reduce((q,x)=>q+x*x,0)/a.length);
+assert.equal(l.length,Math.ceil(rate*INTRO_AUDIO_SECONDS));assert.equal(l.length,r.length);assert.ok(rms(l)>.035&&rms(l)<.20,'audible but quiet crowd bed');assert.ok(l.every(x=>Math.abs(x)<=.78));assert.notDeepEqual(l,r,'spatial stereo not duplicated mono');assert.deepEqual(renderStadiumApplause(rate)[0],l,'deterministic render-only noise');
+assert.ok(rms(l.slice(-Math.floor(rate*.20)))<rms(l.slice(rate,rate*2))*.15,'natural fade');assert.equal(renderStadiumApplause(100)[0].length,0);
+let created=[],stopped=0,decoded=0,decodeResolve;
+const node=()=>({connect(){},disconnect(){},gain:{value:1,setValueAtTime(){}}});
+const context={state:'running',currentTime:20,destination:node(),createGain:node,createBuffer(ch,n,sr){return {numberOfChannels:ch,duration:n/sr,copyToChannel(){}};},createBufferSource(){const s={...node(),start(t){s.started=t;},stop(){stopped++}};created.push(s);return s;},decodeAudioData(data,resolve){decoded++;decodeResolve=resolve;}};
+assert.equal(startStadiumIntro({...context,state:'suspended'},50),null);assert.equal(startStadiumIntro(context,0),null);assert.equal(created.length,0,'no audio if muted or not running');
+let handle=startStadiumIntro(context,50,{announcer:Promise.resolve(new ArrayBuffer(8))});assert.ok(handle.active);assert.equal(created.length,1);assert.equal(created[0].buffer.numberOfChannels,2);await Promise.resolve();await Promise.resolve();assert.equal(decoded,1);
+handle.stop();decodeResolve({duration:5,numberOfChannels:1});await Promise.resolve();await Promise.resolve();assert.equal(created.length,1,'skip cancels late decode');assert.equal(stopped,1);assert.equal(handle.active,false);
+handle=startStadiumIntro(context,50,{announcer:new ArrayBuffer(8)});await Promise.resolve();await Promise.resolve();decodeResolve({duration:5,numberOfChannels:1});await Promise.resolve();await Promise.resolve();assert.equal(created.length,3);assert.ok(Math.abs(created[2].started-20.47)<1e-7,'scheduled PA welcome');handle.stop();assert.equal(stopped,3,'both sources canceled by skip');
+console.log('V84 INTRO AUDIO PASS',{seconds:INTRO_AUDIO_SECONDS,stereoRms:[rms(l),rms(r)],sources:created.length,canceled:stopped});
