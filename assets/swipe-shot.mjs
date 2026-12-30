@@ -49,6 +49,7 @@ export function swipeLateralAim(dx,dy,deadZone=18){
  const lateral=dx/length, dead=.10, full=.50; // 30° already reaches the opposite lane.
  return Math.sign(lateral)*clamp((Math.abs(lateral)-dead)/(full-dead),0,1);
 }
+export function swipeDownward(dx,dy){return Number.isFinite(dx)&&Number.isFinite(dy)&&dy>0&&dy/Math.hypot(dx,dy)>=.5;}
 export function swipeDirection(dx,dy,deadZone=18,previous=null){
  if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.hypot(dx,dy)<deadZone)return null;
  let selected=null,best=-Infinity;
@@ -148,7 +149,7 @@ export function installSwipeShotMode(actions){
  }
  function updateMotion(g,e,now){
   const dx=e.clientX-g.x,dy=e.clientY-g.y;
-  g.distance=Math.hypot(dx,dy);g.peakDistance=Math.max(g.peakDistance,g.distance);g.aim=swipeLateralAim(dx,dy,g.deadZone);
+  g.distance=Math.hypot(dx,dy);g.downward=swipeDownward(dx,dy);g.peakDistance=Math.max(g.peakDistance,g.distance);g.aim=swipeLateralAim(dx,dy,g.deadZone);
   if(g.trickMotionAt===null&&g.peakDistance>=Math.min(TRICK_GESTURE.maxTapTravel,g.deadZone*.65)){g.trickMotionAt=now;clearHold();g.trickRequested=!!(g.eligible&&(g.tapArmed||trickHoldQualifies(g.downAt,now)));if(!g.trickRequested){actions.armTrick?.(false,g.state,null);guide.textContent=guideDefault()}}
   const requested=g.trickRequested?trickDirection(dx,dy,g.deadZone,g.requestedTrickType):null;if(g.requestedTrickType!==requested){g.requestedTrickType=requested;actions.armTrick?.(!!requested,g.state,requested);}
   if(Math.hypot(e.clientX-g.lastX,e.clientY-g.lastY)>=2){

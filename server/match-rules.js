@@ -269,12 +269,13 @@ export const isTrickStroke=stroke=>isRescueTrick(stroke)||isDeceptiveTrick(strok
 export function deceptiveTrickEligible({localX,localZ,height,energy,remaining=0}){
  return [localX,localZ,height,energy,remaining].every(Number.isFinite)&&energy>15&&height>=1.85&&localX>=-.20&&localX<=.85&&localZ>=-.85&&localZ<=.18&&remaining>=-.24&&remaining<=.12;
 }
+export const highBackhandContact=(localX,height)=>Number.isFinite(localX)&&Number.isFinite(height)&&localX<-.20&&height>=1.65;
 export const trickChance=difficulty=>difficulty===2?.25:difficulty===3?.50:0;
 export function emergencyTrick({localX,localZ,height,energy,speed=0,lateral=0,forward=0,lunge=false,remaining=Infinity,shuttleSpeed=0,manual=false}){
  if(![localX,localZ,height,energy,speed,lateral,forward,remaining,shuttleSpeed].every(Number.isFinite)||energy<=15)return null;
  // Reserve enough time for an ordinary return if the athlete isn't scrambling.
  const urgent=remaining<=.12&&remaining>=-.24;
- const behind=localX<-.25&&localZ>=-.10&&height>=.60&&height<=1.35;
+ const behind=localX<-.25&&localZ>=-.10&&height>=.60&&height<1.35;
  const tweener=Math.abs(localX)<.25&&localZ>=-.06&&height>.42&&height<.75;
  if(behind&&(manual||urgent&&shuttleSpeed>=8&&speed>=1.4&&(Math.abs(lateral)>=1||forward>=1)))return 'behindBack';
  if(tweener&&(manual||urgent&&(lunge||forward< -1.25)))return 'tweener';
