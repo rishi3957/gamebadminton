@@ -35,7 +35,7 @@ if(process.env.ARENA_LIVE_TEST!=='1')throw Error('Set ARENA_LIVE_TEST=1 to run l
  }
  try{
   const host=await peer('Host',url);await host.evaluate(()=>ArenaMultiplayer.open({mode:'singles',target:7,games:1,difficulty:0,footwork:'auto'}));
-  await locator(host,'[name=displayName]').fill('Arena QA Host');await locator(host,'[data-action=create]').click();
+  await locator(host,'[name=displayName]').fill('HostQA Arena');await locator(host,'[data-action=create]').click();
   await wait(host,()=>ArenaMultiplayer.network?.readyTransport||document.querySelector('.arena-online-status')?.dataset.state==='error');
   assert.ok(await host.evaluate(()=>ArenaMultiplayer.network?.readyTransport),await status(host));
   const invite=await locator(host,'.arena-online-invite-link').inputValue(),code=new URL(invite).searchParams.get('room');assert.match(code,/^\d{6}$/);assert.equal(new URL(invite).searchParams.has('lite'),false);
@@ -43,7 +43,7 @@ if(process.env.ARENA_LIVE_TEST!=='1')throw Error('Set ARENA_LIVE_TEST=1 to run l
   const copied=await host.evaluate(async()=>{try{return await navigator.clipboard.readText();}catch{return null;}});if(copied!==null)assert.equal(copied,invite);
   const guest=await peer('Guest',invite);await guest.locator('.arena-online').waitFor({state:'visible'});assert.equal(await locator(guest,'[name=code]').inputValue(),code);
   assert.equal(await guest.evaluate(()=>ArenaMultiplayer.network),null,'invite never signs in or joins until requested');
-  await locator(guest,'[name=displayName]').fill('Arena QA Guest');await locator(guest,'[data-action=join]').click();
+  await locator(guest,'[name=displayName]').fill('GuestQA Arena');await locator(guest,'[data-action=join]').click();
   await wait(guest,()=>ArenaMultiplayer.network?.readyTransport||document.querySelector('.arena-online-status')?.dataset.state==='error');
   assert.ok(await guest.evaluate(()=>ArenaMultiplayer.network?.readyTransport),await status(guest));
   const ids=await Promise.all([host,guest].map(p=>p.evaluate(()=>ArenaMultiplayer.network.user.id)));assert.notEqual(ids[0],ids[1],'distinct guest sessions');
@@ -60,7 +60,9 @@ if(process.env.ARENA_LIVE_TEST!=='1')throw Error('Set ARENA_LIVE_TEST=1 to run l
   await pumpUntil(async()=>{const v=await Promise.all([host,guest].map(p=>p.evaluate(()=>ArenaMultiplayer.network?.active&&Arena.getStats().phase==='ready')));return v.every(Boolean);});
   const matchId=await host.evaluate(()=>Arena.getStats().matchId);
   await pumpUntil(()=>guest.evaluate(id=>Arena.getStats().matchId===id&&qaOnline.received.some(x=>x.ok),matchId),20000);
-  console.log('LIVE authoritative initial snapshot synced to guest match ID');
+  assert.deepEqual(await host.evaluate(()=>Arena.getSnapshot().actors.slice(0,2).map(p=>p.displayName)),['YOU','GuestQA']);
+  assert.deepEqual(await guest.evaluate(()=>Arena.getSnapshot().actors.slice(0,2).map(p=>p.displayName)),['YOU','HostQA']);
+  console.log('LIVE authoritative initial snapshot synced to guest match ID and first names');
   await pumpUntil(()=>guest.evaluate(()=>Arena.getSnapshot().actors[0].visible),10000);
   const initial=await host.evaluate(()=>Arena.getSnapshot().actors[1].x);
   await guest.keyboard.down('ArrowLeft');await pumpSteps(8);await guest.keyboard.up('ArrowLeft');
