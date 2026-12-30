@@ -134,6 +134,11 @@ const profiles={
 // the physical shuttle trajectory. All new poses are original authoring.
 const rearLoad=make([-.24,1.58,.12],[-.64,1.94,.36],[-.50,1.28,.34],2.23,-.035,.75,[-.040,-.024,.030],.22,.10,[-.55,.49,-.12]);
 const rearLag=make([-.35,1.67,-.035],[-.64,1.42,.385],[-.53,1.13,.36],1.91,.02,.91,[-.032,.012,.015],.18,.10,[-.53,.79,-.10]);
+// Power backhand: elbow is raised and the wrist is cocked before the
+// fast opening of the forearm. The racket head trails below the hand,
+// unlike the clear/drop's gentler lag. Authored original visual motion.
+const rearSmashLoad=make([-.24,1.58,.12],[-.64,1.94,.36],[-.50,1.28,.34],2.23,-.065,.75,[-.072,-.039,.055],.29,.14,[-.55,.49,-.12]);
+const rearSmashLag=make([-.31,1.67,-.035],[-.58,1.22,.21],[-.53,1.13,.36],1.91,.02,1.02,[-.040,.004,.022],.07,.10,[-.53,.84,-.10]);
 const rearImpact=make([-.33,1.71,-.25],[-.58,2.20,-.49],[-.5,1.02,.33],1.39,.08,-.53,[-.023,.031,-.030],.12,.02,[-.40,.38,-.18]);
 const rearCarry=make([-.04,1.59,-.44],[.25,1.94,-.81],[-.47,.97,.25],.72,.13,-.89,[.012,.003,-.036],.03,-.08,[.24,.20,-.30]);
 const rearFinish=make([.30,1.37,-.35],[.68,1.36,-.81],[-.44,1.04,.18],.08,.18,-.99,[.025,-.016,-.026],-.08,-.07,[.52,-.12,-.13]);
@@ -154,10 +159,10 @@ const variants={
   make([-.20,1.11,-.42],[-.05,1.36,-.93],[-.46,1.07,.09],.05,.23,-.23,[.007,-.018,-.029],-.02,-.02,[-.17,-.37,-.24])),
 
  rearBackhand:P(.42,rearLoad,rearLag,rearImpact,rearCarry,rearFinish),
- rearBackhandSmash:P(.42,rearLoad,rearLag,
+ rearBackhandSmash:P(.42,rearSmashLoad,rearSmashLag,
   make([-.31,1.73,-.29],[-.61,2.18,-.53],[-.51,1.02,.29],1.30,.12,-.59,[-.020,.032,-.042],.14,.05,[-.39,.37,-.18]),
-  make([.12,1.43,-.47],[.47,1.42,-.93],[-.36,.99,.08],.43,.23,-1.05,[.016,-.005,-.046],.02,-.08,[.27,.01,-.35]),
-  make([.38,1.13,-.27],[.72,.84,-.64],[-.44,.99,.16],.03,.27,-1.23,[.031,-.035,-.025],-.08,-.12,[.53,-.28,-.15])),
+  make([-.18,1.53,-.43],[-.01,1.08,-.76],[-.44,1.03,.18],.62,.26,-1.20,[.030,-.025,-.065],-.02,-.13,[-.08,.15,-.32]),
+  make([.19,1.15,-.33],[.45,.74,-.64],[-.44,.99,.16],.04,.32,-1.23,[.043,-.035,-.030],-.08,-.10,[.40,-.25,-.19])),
  rearBackhandDrop:P(.42,rearLoad,rearLag,
   make([-.30,1.69,-.24],[-.54,2.17,-.49],[-.48,1.13,.31],1.41,.08,-.31,[-.018,.026,-.034],.12,.02,[-.39,.37,-.18]),
   make([-.19,1.50,-.42],[-.20,1.65,-.98],[-.41,1.05,.04],.62,.17,-.50,[-.008,.004,-.031],.05,-.05,[-.16,.02,-.31]),
@@ -240,7 +245,7 @@ const compact=new Set(['drive','backhandDrive','net','lungeNet','diveNet','short
 // rapid downward sweep; clear extends upward longer; drop and net check
 // quickly; lift/flick accelerate upward. Contact and recovery endpoints
 // remain exact. The keys preserve the original shot-specific pose guides.
-const RELEASE_KEYS={behindBack:[0,.31,.57,.83,1],tweener:[0,.33,.59,.85,1],clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.26,.50,.78,1],reverseSlice:[0,.18,.44,.76,1],fakeSmashDrop:[0,.29,.55,.80,1],drive:[0,.11,.29,.61,1],backhandDrive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.25,.49,.77,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.13,.32,.71,1],rearBackhandDrop:[0,.25,.49,.77,1]};
+const RELEASE_KEYS={behindBack:[0,.31,.57,.83,1],tweener:[0,.33,.59,.85,1],clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.26,.50,.78,1],reverseSlice:[0,.18,.44,.76,1],fakeSmashDrop:[0,.29,.55,.80,1],drive:[0,.11,.29,.61,1],backhandDrive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.25,.49,.77,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.18,.38,.73,1],rearBackhandDrop:[0,.25,.49,.77,1]};
 export function strokeReleaseKeys(type){return [...(RELEASE_KEYS[type]??RELEASE_KEYS.clear)];}
 // Keep the distinctive first release vector attached to the exact captured
 // contact rather than snapping immediately back to the generic authoring

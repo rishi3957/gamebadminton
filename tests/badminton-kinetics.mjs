@@ -189,3 +189,15 @@ assert.ok(Math.abs(sample('backhandDrive','prep',.51).twist)<.5,'mid-court punch
 console.log('V75 BACKHAND PREPARATION/RELEASE/RECOVERY PASS');
 
 for(const type of ['rearBackhand','rearBackhandSmash','rearBackhandDrop'])assert.equal(strokePreparationWindow(type),.42,'longer visual rear load only');
+
+// The smash must visibly whip down about the wrist without dragging the
+// whole arm from the backhand side straight into the forehand follow-through.
+const bhSmashLag=sample('rearBackhandSmash','prep',.79),bhSmashHit=sample('rearBackhandSmash','prep',1),bhSmashCut=sample('rearBackhandSmash','post',.18),bhClearCut=sample('rearBackhand','post',.18);
+assert.ok(bhSmashLag.hand[1]-bhSmashLag.tip[1]>.40&&bhSmashLag.elbow[1]>.80,'backhand smash specific cock and high leading elbow');
+assert.ok(bhSmashCut.hand[1]-bhSmashCut.tip[1]>.40&&Math.abs(bhSmashCut.hand[0]-bhSmashHit.hand[0])<.20,'compact downward wrist release');
+assert.ok(bhClearCut.tip[1]-bhSmashCut.tip[1]>.65,'rear power cut distinct from lifted clear');
+console.log('V76 REAR BACKHAND SMASH WRIST WHIP PASS');
+
+const bhSmashLoad=sample('rearBackhandSmash','prep',.51);
+assert.ok(bhSmashLoad.hip[0]<-.06&&bhSmashLoad.hip[2]>.04&&bhSmashLoad.hipLead-bhSmashLag.hipLead>.18,'rear power stroke preloads on rear support and starts hip rotation before elbow');
+assert.ok(bhSmashCut.hip[0]-bhSmashLoad.hip[0]>.09&&bhSmashLoad.hip[2]-bhSmashCut.hip[2]>.10&&bhSmashCut.lean>.23,'power stroke transfers torso and support through the racket release');
