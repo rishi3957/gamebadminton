@@ -1,7 +1,7 @@
 /* Original pre-match walk-out choreography. This module operates on visual
  * transforms only; it never reads or writes the authoritative match clock. */
 import * as THREE from '../three.module.min.js';
-export const WALKOUT_SECONDS=5.65;
+export const WALKOUT_SECONDS=10.05;
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),Y=V(0,1,0);
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
@@ -12,27 +12,44 @@ const toward=(a,b)=>Math.atan2(-(b[0]-a[0]),-(b[1]-a[1]));
 // Faster in the middle, a gentle start/stop so strides do not slip into
 // a hard position cut. Integrate a linearly ramped velocity profile.
 function travel(u,edge=.12){u=clamp(u);if(u<edge)return .5*u*u/edge/(1-edge);if(u>1-edge)return 1-.5*(1-u)**2/edge/(1-edge);return (u-.5*edge)/(1-edge);}
+export const WALKOUT_BEATS=Object.freeze({bench:1.55,departBench:2.65,net:5.40,departNet:6.25,service:8.65,end:WALKOUT_SECONDS});
 export function sampleWalkout(seconds,slot,service,doubles=false){
  const t=clamp(seconds,0,WALKOUT_SECONDS),side=slot%2===0?1:-1,mate=slot>=2,serviceYaw=Number.isFinite(service.yaw)?service.yaw:side===1?0:Math.PI;
- // The apron is unobstructed at x=4 m; beyond it stand the arena's rails.
- const entry=[-side*3.94,side*(mate?4.25:2.35)],pairX=doubles?(mate?1.0:-.80):0,net=[pairX,side*.76],end=[service.x,service.z];
- const wait=mate?.12:0,arrival=2.64,departure=3.43,jogEnd=5.51;
- const walkU=clamp((t-wait)/(arrival-wait)),jogU=clamp((t-departure)/(jogEnd-departure));
- const path=t<=arrival?[entry,net,travel(walkU,.13)]:t<departure?[net,net,0]:[net,end,travel(jogU,.16)];
+ const entry=[-side*(mate?3.81:3.95),side*(mate?1.82:2.90)],bench=[-side*(mate?2.94:3.24),side*(mate?3.70:4.36)],pairX=doubles?(mate?1.0:-.80):0,net=[pairX,side*.76],end=[service.x,service.z];
+ const wait=mate?.08:0,arrival=WALKOUT_BEATS.bench,depart=WALKOUT_BEATS.departBench,netAt=WALKOUT_BEATS.net,jogAt=WALKOUT_BEATS.departNet,jogEnd=WALKOUT_BEATS.service;
+ let path,walk=0,jog=0,yaw,legYaw,stage;
+ const entryYaw=toward(entry,bench),benchYaw=-side*Math.PI/2,approachYaw=toward(bench,net),netYaw=side===1?0:Math.PI,jogYaw=toward(net,end);
+ if(t<arrival){path=[entry,bench,travel(clamp((t-wait)/(arrival-wait)),.16)];walk=ramp(t,wait,wait+.18)*(1-ramp(t,1.31,arrival));legYaw=entryYaw;yaw=yawBetween(entryYaw,benchYaw,ramp(t,1.16,arrival));stage='entry';}
+ else if(t<depart){path=[bench,bench,0];legYaw=benchYaw;yaw=yawBetween(benchYaw,approachYaw,ramp(t,2.34,depart));stage='bench';}
+ else if(t<netAt){path=[bench,net,travel((t-depart)/(netAt-depart),.12)];walk=ramp(t,depart,depart+.18)*(1-ramp(t,5.08,netAt));legYaw=approachYaw;yaw=yawBetween(approachYaw,netYaw,ramp(t,4.86,netAt));stage='approach';}
+ else if(t<jogAt){path=[net,net,0];legYaw=netYaw;yaw=yawBetween(netYaw,jogYaw,ramp(t,6.08,jogAt));stage='salute';}
+ else if(t<jogEnd){path=[net,end,travel((t-jogAt)/(jogEnd-jogAt),.15)];jog=ramp(t,jogAt,jogAt+.18)*(1-ramp(t,8.32,jogEnd));legYaw=jogYaw;yaw=yawBetween(jogYaw,serviceYaw,ramp(t,8.18,jogEnd));stage='service';}
+ else{path=[end,end,0];yaw=serviceYaw;legYaw=yaw;stage='warmup';}
+ // Player turns towards the bench coach (outward) for the brief fist bump.
+ if(t>=arrival&&t<depart&&!mate){const turn=ramp(t,arrival,arrival+.16)*(1-ramp(t,2.23,2.51));yaw=yawBetween(yaw,side*Math.PI/2,turn);}
  const position=t>=jogEnd?end.slice():[lerp(path[0][0],path[1][0],path[2]),lerp(path[0][1],path[1][1],path[2])];
- const walkYaw=toward(entry,net),jogYaw=toward(net,end),faceNet=side===1?0:Math.PI;
- let yaw=t>=jogEnd?serviceYaw:t<=arrival?yawBetween(walkYaw,faceNet,ramp(t,1.93,arrival)):t<departure?yawBetween(faceNet,jogYaw,ramp(t,3.16,departure)):yawBetween(jogYaw,serviceYaw,ramp(t,4.82,jogEnd));
- const walk=ramp(t,wait,wait+.18)*(1-ramp(t,2.32,arrival)),jog=ramp(t,departure,departure+.18)*(1-ramp(t,5.09,jogEnd)),move=walk+jog;
- const wave=(ramp(t,.12+wait,.48+wait)*(1-ramp(t,1.23+wait,1.66+wait))),nod=ramp(t,2.55,2.80)*(1-ramp(t,2.93,3.12)),tap=ramp(t,2.55,2.93)*(1-ramp(t,3.06,3.30));
- const settle=ramp(t,5.15,WALKOUT_SECONDS);
- return {t,position,yaw,side,pairX,walk,jog,move,wave,nod,tap,settle,stage:t<2.52?'entry':t<3.43?'salute':'service',path:{from:path[0],to:path[1],fraction:path[2]},gaitDistance:Math.hypot(path[1][0]-path[0][0],path[1][1]-path[0][1])*path[2],gaitYaw:t<=arrival?walkYaw:jogYaw};
+ const wave=ramp(t,.13+wait,.45+wait)*(1-ramp(t,.88+wait,1.23+wait)),fist=mate?0:ramp(t,1.91,2.08)*(1-ramp(t,2.20,2.39));
+ const adjust=ramp(t,3.07,3.33)*(1-ramp(t,3.66,3.92)),shirt=ramp(t,4.03,4.26)*(1-ramp(t,4.44,4.70));
+ const nod=ramp(t,5.39,5.60)*(1-ramp(t,5.78,5.99)),tap=ramp(t,5.37,5.66)*(1-ramp(t,5.83,6.05)),official=ramp(t,5.91,6.03)*(1-ramp(t,6.08,6.23));
+ const warmT=clamp((t-8.65)/1.13),warmGain=ramp(t,8.65,8.76)*(1-ramp(t,9.64,9.78)),warmSwing=Math.sin(warmT*4*Math.PI)*warmGain,warmBounce=Math.sin(warmT*4*Math.PI)**2*warmGain;
+ const settle=ramp(t,9.75,WALKOUT_SECONDS);
+ return {t,position,yaw,side,pairX,walk,jog,move:walk+jog,wave,nod,tap,fist,adjust,shirt,official,warmSwing,warmBounce,settle,stage,path:{from:path[0],to:path[1],fraction:path[2]},gaitDistance:Math.hypot(path[1][0]-path[0][0],path[1][1]-path[0][1])*path[2],gaitYaw:legYaw};
+}
+export function sampleCoach(seconds,side){
+ const t=clamp(seconds,0,WALKOUT_SECONDS),entry=[-side*4.07,side*2.15],bench=[-side*3.87,side*4.36],seat=[-side*3.91,side*4.57],arrival=1.55;
+ const u=travel(clamp(t/arrival),.14),walk=ramp(t,0,.18)*(1-ramp(t,1.30,arrival));
+ const seatProgress=ramp(t,2.23,2.63),position=t<arrival?[lerp(entry[0],bench[0],u),lerp(entry[1],bench[1],u)]:[lerp(bench[0],seat[0],seatProgress),lerp(bench[1],seat[1],seatProgress)];
+ const facing=-side*Math.PI/2,entryYaw=toward(entry,bench),yaw=yawBetween(entryYaw,facing,ramp(t,1.14,arrival));
+ const drop=ramp(t,1.56,1.93),fist=ramp(t,1.91,2.08)*(1-ramp(t,2.20,2.39)),sit=ramp(t,2.38,2.75);
+ return {t,side,position,yaw,walk,move:walk,jog:0,drop,fist,sit,gaitDistance:Math.hypot(bench[0]-entry[0],bench[1]-entry[1])*u,gaitYaw:entryYaw,bagPosition:[-side*3.89,.20,side*5.25]};
 }
 export function walkoutCamera(seconds,gamePosition,gameLook,gameFov,aspect=2.13){
- const t=clamp(seconds,0,WALKOUT_SECONDS),entry=[-3.4,2.18,6.50],meet=[-3.90,1.93,1.26],depart=[-3.5,2.15,2.65];
- const first=ramp(t,0,2.68),second=ramp(t,2.90,3.65),last=ramp(t,3.48,WALKOUT_SECONDS);
- const pos=entry.map((v,i)=>lerp(lerp(v,meet[i],first),depart[i],second));
- const look=[lerp(-.15,0,first),lerp(.99,1.37,first),lerp(.25,0,first)];
- const fov=lerp(aspect<1.4?68:55,aspect<1.4?58:46,first);
+ const t=clamp(seconds,0,WALKOUT_SECONDS),entry=[-2.74,1.76,5.92],entryEnd=[-2.08,1.85,6.05],bench=[-1.58,1.82,5.84],net=[-3.84,2.08,1.22],crane=[-5.25,5.12,4.65];
+ const first=ramp(t,0,1.45),second=ramp(t,1.25,2.04),sweep=ramp(t,2.45,5.26),craneT=ramp(t,6.10,8.10),last=ramp(t,7.65,WALKOUT_SECONDS);
+ const pos=entry.map((v,i)=>lerp(lerp(lerp(lerp(v,entryEnd[i],first),bench[i],second),net[i],sweep),crane[i],craneT));
+ const entranceLook=[-1.7,1.0,1.8],benchLook=[-3.46,1.05,4.43],netLook=[0,1.37,0],craneLook=[-.15,1.22,0];
+ const look=entranceLook.map((v,i)=>lerp(lerp(lerp(v,benchLook[i],second),netLook[i],sweep),craneLook[i],craneT));
+ const fov=lerp(lerp(aspect<1.4?69:58,aspect<1.4?65:54,second),aspect<1.4?62:48,sweep)+(craneT*5);
  if(t>=WALKOUT_SECONDS)return {position:gamePosition.slice(),look:gameLook.slice(),fov:gameFov};
  return {position:pos.map((v,i)=>lerp(v,gamePosition[i],last)),look:look.map((v,i)=>lerp(v,gameLook[i],last)),fov:lerp(fov,gameFov,last)};
 }
@@ -45,7 +62,7 @@ function footGuide(s,left){
  const dir=V(-Math.sin(s.gaitYaw),0,-Math.cos(s.gaitYaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw));
  const root=V(s.position[0],0,s.position[1]),forward=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw));
  const base=root.clone().addScaledVector(right,left?-.15:.15).addScaledVector(forward,left?.035:-.035);base.y=.13;
- if(s.move<=.001)return {target:base,pitch:0};
+ if(s.move<=.001){base.y+=.045*(s.warmBounce||0);return {target:base,pitch:.23*(s.warmBounce||0)};}
  const running=s.jog>s.walk,cycle=running?1.62:1.22,support=running?.47:.59,lift=running?.15:.09;
  const offset=left?0:.5,phase=s.gaitDistance/cycle+offset,k=Math.floor(phase),f=phase-k,contact=(k-offset+.5*support)*cycle;
  const u=clamp((f-support)/(1-support)),d=contact+cycle*smooth(u)-s.gaitDistance,step=base.clone().addScaledVector(dir,d);step.y+=lift*Math.sin(Math.PI*u);
@@ -70,7 +87,7 @@ export function poseWalkout(actor,s,saved){
  // The world-space foot guides below keep the stance foot planted.
  for(const [name,rest] of Object.entries(pro.rest)){const joint=b[name],track=clip?.tracks?.[name];joint.position.copy(rest.position);const q=track?Q().fromArray(track.evaluate(clipTime)):rest.rotation;joint.quaternion.copy(rest.rotation).slerp(q,s.move);}
  const bob=.018*Math.cos(s.gaitDistance/cycle*4*Math.PI)*s.move+.025*s.jog;
- b.Hips.position.y=(.84+bob)/pro.scale;
+ b.Hips.position.y=(.89-.035*s.move+bob+.025*s.warmBounce)/pro.scale;
  const forward=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw));
  root.updateMatrixWorld(true);
  // The stationary salute uses both flat shoes; approach and departure use
@@ -82,18 +99,73 @@ export function poseWalkout(actor,s,saved){
  // lifts in an open-palmed crowd acknowledgment whilst the walk continues.
  const waveOsc=Math.sin(s.t*Math.PI*7)*s.wave;
  let leftTarget=at(-.26,.96,.08-oscillation*.14).lerp(at(-.52-s.wave*.04,1.68+.064*waveOsc,.12),s.wave);
+ leftTarget.lerp(at(.18,1.12,.23),s.adjust).lerp(at(-.10,1.29,.13),s.shirt);
+ if(s.fist>0)leftTarget.lerp(V(-s.side*3.54,1.23,s.side*4.36),s.fist);
  const leftHand=limb(pro,'LeftUpperArm','LeftLowerArm','LeftHand',leftTarget,right.clone().negate().addScaledVector(forward,.35));
  if(s.wave>.001){leftHand.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.12*s.wave,.10*waveOsc,.26*waveOsc)));leftHand.updateMatrixWorld(true);}
- const carryWrist=at(.26,.93,.08+oscillation*.095),carryTip=at(.44,1.52,.17+oscillation*.11),contact=V(s.pairX,1.70,0);
+ const carryWrist=at(.26+.15*s.warmSwing, .93+.19*Math.abs(s.warmSwing), .08+oscillation*.095+.18*Math.abs(s.warmSwing)),carryTip=at(.44+.55*s.warmSwing,1.52+.22*Math.abs(s.warmSwing),.17+oscillation*.11+.27*Math.abs(s.warmSwing)),contact=V(s.pairX,1.70,0);
  const shaftLength=world(b.RightHand).distanceTo(pro.racket.localToWorld(V(0,.81,0))),guide=at(.20,1.19,.34),axis=contact.clone().sub(guide).normalize();
  const tapWrist=contact.clone().addScaledVector(axis,-shaftLength),wristTarget=carryWrist.lerp(tapWrist,s.tap),tipTarget=carryTip.lerp(contact,s.tap);
  limb(pro,'RightUpperArm','RightLowerArm','RightHand',wristTarget,right.clone().addScaledVector(forward,-.16));orientRacket(pro,tipTarget);
  // Brief polite glance / nod towards opponent; head returns gently when
  // changing directions. No fabricated collision with the umpire or net.
  if(s.nod>.001)b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.25*s.nod,.08*s.nod*s.side,0)));
+ if(s.official>.001)b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.10*s.official,-s.side*.46*s.official,0)));
  if(s.wave>.001)b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(-.035*s.wave,-.22*s.wave,0)));
  if(s.settle>0){for(const [name,pose] of Object.entries(ready)){b[name].position.lerp(pose.p,s.settle);b[name].quaternion.slerp(pose.q,s.settle);}}
  if(pro.handMorph?.morphTargetInfluences){pro.handMorph.morphTargetInfluences[0]=lerp(.70,saved.handShape?.[0]??.70,s.settle);pro.handMorph.morphTargetInfluences[1]=lerp(1-.9*s.wave,saved.handShape?.[1]??1,s.settle);}
  root.updateMatrixWorld(true);
  return {root:root.position.toArray(),yaw:s.yaw,head:world(b.Head).toArray(),facing:V(0,0,1).applyQuaternion(pro.group.getWorldQuaternion(Q())).toArray(),leftHand:world(b.LeftHand).toArray(),rightHand:world(b.RightHand).toArray(),feet:[world(b.LeftFoot).toArray(),world(b.RightFoot).toArray()],racketTip:pro.racket.localToWorld(V(0,.81,0)).toArray()};
 }
+
+// Native courtside entourage, original kit props, entry portals and subtle
+// stadium beams. The group is never part of the players/authority array.
+const standard=(color,roughness=.75,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const luminous=color=>new THREE.MeshBasicMaterial({color,toneMapped:false});
+const mesh=(parent,geometry,material,x=0,y=0,z=0)=>{const o=new THREE.Mesh(geometry,material);o.position.set(x,y,z);parent.add(o);return o;};
+const box=(p,m,x,y,z,w,h,d)=>mesh(p,new THREE.BoxGeometry(w,h,d),m,x,y,z);
+function line(p,material,a,b,r=.018){const from=V(...a),to=V(...b),d=to.clone().sub(from),o=mesh(p,new THREE.CylinderGeometry(r,r,d.length(),8),material,...from.add(to).multiplyScalar(.5).toArray());o.quaternion.setFromUnitVectors(Y,d.normalize());return o;}
+function label(parent,text,color,x,y,z,w,h,rotation=0){if(typeof document==='undefined')return;const c=document.createElement('canvas');c.width=768;c.height=112;const ctx=c.getContext('2d');ctx.fillStyle='#071b27';ctx.fillRect(0,0,768,112);ctx.fillStyle=color;ctx.fillRect(0,0,768,5);ctx.fillStyle='#e6f5ed';ctx.font='800 46px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,384,58,728);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const o=mesh(parent,new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide,toneMapped:false}),x,y,z);o.rotation.y=rotation;return o;}
+function buildGate(parent,side,color){const gate=new THREE.Group(),wall=standard(0x071522),frame=standard(0x26394a,.42,.18),led=luminous(color);gate.position.set(-side*4.29,0,side*2.48);gate.rotation.y=side*Math.PI/2;parent.add(gate);
+ // At local z=-.10 the dark tunnel recess covers the existing court apron
+ // fascia. The open front is toward the playing area: no collision geometry.
+ box(gate,wall,0,1.05,-.08,1.83,2.15,.11);for(const x of [-.98,.98]){box(gate,frame,x,1.10,.04,.13,2.20,.22);box(gate,led,x,1.11,.16,.045,2.04,.025);}box(gate,frame,0,2.16,.04,2.09,.22,.27);box(gate,led,0,2.06,.18,1.80,.035,.025);box(gate,frame,0,2.34,.02,2.09,.18,.27);label(gate,side===1?'HOME  /  PLAYER ENTRY':'RIVAL  /  PLAYER ENTRY',side===1?'#c5f576':'#f49c77',0,2.33,.17,1.92,.16);
+ // Directional LED strips along the first step, visually anchored to floor.
+ for(const x of [-.87,.87])box(gate,led,x,.037,.33,.035,.02,.55);
+ return {gate,led};}
+function buildChair(parent,side){const chair=new THREE.Group(),pad=standard(0x20394a,.67),steel=standard(0x637384,.35,.6),edge=standard(0x152936);chair.position.set(-side*3.91,0,side*4.57);chair.rotation.y=-side*Math.PI/2;parent.add(chair);
+ box(chair,pad,0,.45,0,.46,.10,.43);box(chair,pad,0,.69,.20,.46,.39,.085);for(const x of [-.19,.19]){line(chair,steel,[x,.08,.17],[x,.43,.17]);line(chair,steel,[x,.08,-.17],[x,.43,-.17]);line(chair,steel,[x,.46,.18],[x,.88,.21]);line(chair,steel,[x,.43,-.17],[x,.43,.17]);}box(chair,edge,0,.11,0,.39,.035,.36);return chair;}
+function buildBag(parent,side){const bag=new THREE.Group(),fabric=standard(side===1?0x1f3b45:0x43313b,.90),trim=standard(0x0b1720,.80),accent=standard(side===1?0xaecd63:0xd88b69,.65),zip=standard(0x99a8b1,.42,.44);bag.name='ArenaTeamKitBag';parent.add(bag);
+ const shell=mesh(bag,new THREE.CapsuleGeometry(.17,.66,5,16),fabric);shell.rotation.x=Math.PI/2;shell.scale.set(1.09,1,.95);const front=mesh(bag,new THREE.CapsuleGeometry(.105,.56,4,12),accent,.115,.035,-.02);front.rotation.x=Math.PI/2;front.scale.set(.65,1,.70);
+ for(const z of [-.28,.27])box(bag,trim,0,.13,z,.32,.036,.055);for(const x of [-.105,.105])line(bag,trim,[x,.14,-.23],[x,.20,.02],.023);line(bag,trim,[-.105,.20,.02],[.105,.20,.02],.025);line(bag,zip,[.02,.169,-.39],[.02,.169,.38],.008);
+ // Two unmistakable textured racket grips peek out of the zippered end.
+ for(const [i,x] of [-.062,.065].entries()){line(bag,trim,[x,.05,.38],[x,.075,.71-i*.048],.021);for(let j=0;j<6;j++)line(bag,zip,[x-.01,.08,.52+j*.023-i*.04],[x+.01,.08,.53+j*.023-i*.04],.007);}
+ label(bag,'ARENA  /  PRO KIT',side===1?'#c5f576':'#f49c77',.179,.015,-.03,.38,.075,Math.PI/2);return bag;}
+function buildBeam(parent,side,color){const mat=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.048,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false}),beam=mesh(parent,new THREE.ConeGeometry(1,1,28,1,true),mat);beam.renderOrder=8;
+ const light=new THREE.SpotLight(color,0,12,.29,.7,1);light.position.set(-side*3.9,7.15,side*3);light.target.position.set(-side*3,0,side*2.7);parent.add(light,light.target);return {beam,light};}
+export function createWalkoutDressing(scene,makeCoach){const root=new THREE.Group();root.name='ArenaWalkoutEntourage';scene.add(root);const teams=[];
+ for(const side of [1,-1]){const gate=buildGate(root,side,side===1?0xc1ff78:0x77dfff),chair=buildChair(root,side),bag=buildBag(root,side),beam=buildBeam(root,side,side===1?0xe9ffca:0xcef0ff);let coach=null;try{coach=makeCoach?.(side)??null;}catch(e){console.warn('Native technical coach unavailable',e);}if(coach?.root)root.add(coach.root);if(coach?.shadow)root.add(coach.shadow);teams.push({side,gate,chair,bag,beam,coach});}
+ const dressing={root,teams};setWalkoutDressingSeated(dressing,false);return dressing;}
+function poseCoach(coach,s,bag){if(!coach?.pro)return null;const pro=coach.pro,b=pro.bones,root=coach.root;
+ root.position.set(s.position[0],0,s.position[1]);root.rotation.set(0,s.yaw,0);pro.group.rotation.set(0,Math.PI,0);coach.shadow.position.set(root.position.x,.05,root.position.z);
+ const clip=pro.motions.walk??pro.motions['idle-subtle'],cycle=1.22,clipTime=clip?.duration?((s.gaitDistance/cycle)%1)*clip.duration:0;
+ for(const [name,rest] of Object.entries(pro.rest)){const joint=b[name],track=clip?.tracks?.[name];joint.position.copy(rest.position);joint.quaternion.copy(rest.rotation).slerp(track?Q().fromArray(track.evaluate(clipTime)):rest.rotation,s.move);}
+ const bob=.015*Math.cos(s.gaitDistance/cycle*4*Math.PI)*s.move;b.Hips.position.y=(.885-.36*s.sit+.025*s.move+bob-.10*s.drop*(1-s.sit)*(1-s.fist))/pro.scale;
+ const fwd=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw)),at=(x,y,z)=>root.position.clone().addScaledVector(right,x).add(V(0,y,0)).addScaledVector(fwd,z);
+ if(s.drop>0&&s.sit<1)b.Hips.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.20*s.drop*(1-s.sit)*(1-s.fist),0,0)));root.updateMatrixWorld(true);
+ for(const left of [true,false]){const side=left?'Left':'Right',guide=footGuide(s,left),seated=at(left?-.13:.13,.13,.37),target=guide.target.lerp(seated,s.sit),foot=limb(pro,side+'UpperLeg',side+'LowerLeg',side+'Foot',target,fwd.clone().addScaledVector(right,left?-.08:.08));setWorldQ(foot,Q().setFromAxisAngle(Y,s.yaw+Math.PI));}
+ const oscillation=Math.sin(s.gaitDistance/cycle*2*Math.PI)*s.move,finalBag=V(...s.bagPosition),handleAt=finalBag.clone().add(V(0,.22,-s.side*.30));
+ const carrying=at(.28,.90,.05+oscillation*.065),rightTarget=carrying.lerp(handleAt,s.drop*(1-s.sit)).lerp(at(.12,.62,.23),s.sit);
+ const r=limb(pro,'RightUpperArm','RightLowerArm','RightHand',rightTarget,right.clone().addScaledVector(fwd,.10));const fistTarget=V(-s.side*3.54,1.23,s.side*4.36),leftTarget=at(-.27,.94,.07-oscillation*.16).lerp(fistTarget,s.fist).lerp(at(-.14,.62,.22),s.sit);limb(pro,'LeftUpperArm','LeftLowerArm','LeftHand',leftTarget,right.clone().negate().addScaledVector(fwd,.14));
+ // Bag handle follows native wrist during carried approach, then is set
+ // down beside the chair. The object stays there through the entire match.
+ const grip=world(r);bag.position.copy(grip.clone().add(V(0,-.20,0))).lerp(finalBag,s.drop);bag.rotation.set(0,yawBetween(s.yaw,0,s.drop),0);if(s.drop>=.999){bag.position.copy(finalBag);bag.rotation.set(0,0,0);}
+ if(pro.handMorph?.morphTargetInfluences){pro.handMorph.morphTargetInfluences[0]=.9*(1-s.sit);pro.handMorph.morphTargetInfluences[1]=s.fist>.5?.75:1;}
+ root.updateMatrixWorld(true);return {root:root.position.toArray(),head:world(b.Head).toArray(),hips:world(b.Hips).toArray(),hands:[world(b.LeftHand).toArray(),world(b.RightHand).toArray()],feet:[world(b.LeftFoot).toArray(),world(b.RightFoot).toArray()],bag:bag.position.toArray(),seated:s.sit>=.999,dropped:s.drop>=.999};}
+export function poseWalkoutDressing(dressing,t){if(!dressing)return [];dressing.root.visible=true;const states=[];
+ for(const team of dressing.teams){const s=sampleCoach(t,team.side),{beam,light}=team.beam;team.gate.led.color.set(team.side===1?0xc1ff78:0x77dfff).multiplyScalar(.84+.16*Math.sin(t*13)**2);const progress=clamp(t/3.3),goal=V(-team.side*lerp(3.75,2.0,progress),.06,team.side*lerp(2.48,4.10,progress)),origin=light.position;goal.x+=.26*Math.sin(t*3.1);light.target.position.copy(goal);light.intensity=14*(1-ramp(t,5.1,6.3));beam.visible=light.intensity>.01;beam.material.opacity=.045*(1-ramp(t,5.1,6.3));beam.position.copy(goal).lerp(origin,.5);const d=origin.clone().sub(goal);beam.quaternion.setFromUnitVectors(Y,d.clone().normalize());beam.scale.set(1.25,d.length(),1.25);
+ const state=poseCoach(team.coach,s,team.bag);if(state)states.push({...state,side:team.side});else{team.bag.position.fromArray(s.bagPosition);states.push({side:team.side,bag:s.bagPosition,seated:s.sit>=.999,dropped:s.drop>=.999});}}
+ return states;
+}
+export function setWalkoutDressingSeated(dressing,visible=true){if(!dressing)return [];if(!visible){dressing.root.visible=false;for(const t of dressing.teams){t.beam.beam.visible=false;t.beam.light.intensity=0;}return [];}
+ const seats=poseWalkoutDressing(dressing,WALKOUT_SECONDS);for(const t of dressing.teams){t.beam.beam.visible=false;t.beam.light.intensity=0;}return seats;}
