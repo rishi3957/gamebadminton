@@ -57,3 +57,18 @@ for(const mode of ['singles','doubles'])for(const side of [-1,1]){
  assert(landingFaultReason({...f,serve:true,b:{...f.b,z:-side*1}})==='SERVICE FAULT','short serve remains service fault');
 }
 console.log('OWN HALF LANDING RULE PASS: both sides, both formats, net-plane, net/clear/serve controls');
+
+// V78 identical power/height/aim comparator, including AI and both sides.
+// High frontcourt contacts can be steep; low rear-court contacts cannot
+// cross the tape at that angle without inventing lift.
+for(const controlled of [false,true])for(const side of [-1,1]){
+ const opts={side,shot:'smash',serve:false,quality:.98,power:.66,aim:side,controlled,jumping:false,energy:100,difficulty:3,mode:'singles',from:side===1?0:1,localFatigue:true,random:()=>.5};
+ const start={x:-side*.33,y:2.42,z:side*1.2},fh=planShot({...opts,start,stroke:'smash'}),bh=planShot({...opts,start,stroke:'backhandSmash'}),f={a:start,b:bh.velocity.landing,...bh.velocity,duration:bh.duration};
+ const speed=v=>Math.hypot(v.vx,v.vy,v.vz),angle=-Math.atan2(f.vy,Math.hypot(f.vx,f.vz))*180/Math.PI;
+ assert.ok(Math.abs(speed(bh.velocity)/speed(fh.velocity)-.875)<1e-8);
+ assert.ok(angle>=15-1e-8&&angle<=25+1e-8&&netCrossingPosition(f).p.y>1.55&&legalLandingPure(f,'singles'));
+ const low={x:-side*.33,y:1.65,z:side*3.85},q=planShot({...opts,start:low,stroke:'backhandSmash'}),bad={a:low,b:q.velocity.landing,...q.velocity,duration:q.duration};
+ assert.ok(bad.vy<=0&&(!netCrossingPosition(bad)||netCrossingPosition(bad).p.y<=1.55),'low deep impossible backhand has real fault rather than magic lift');
+ if(controlled){const out=planShot({...opts,start:{x:-side*.33,y:2.25,z:side*2},stroke:'backhandSmash',power:1,swipeAim:side,poweredSwipe:true});assert.ok(!legalLandingPure({a:{x:-side*.33,y:2.25,z:side*2},b:out.velocity.landing,...out.velocity,duration:out.duration},'singles'));}
+}
+console.log('V78 BACKHAND SMASH PHYSICS PASS: both sides and roles, exact reduced impulse, feasible steep angle, low net, overpower out');
