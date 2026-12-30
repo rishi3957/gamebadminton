@@ -126,6 +126,18 @@ const mesh=(parent,geometry,material,x=0,y=0,z=0)=>{const o=new THREE.Mesh(geome
 const box=(p,m,x,y,z,w,h,d)=>mesh(p,new THREE.BoxGeometry(w,h,d),m,x,y,z);
 function line(p,material,a,b,r=.018){const from=V(...a),to=V(...b),d=to.clone().sub(from),o=mesh(p,new THREE.CylinderGeometry(r,r,d.length(),8),material,...from.add(to).multiplyScalar(.5).toArray());o.quaternion.setFromUnitVectors(Y,d.normalize());return o;}
 function label(parent,text,color,x,y,z,w,h,rotation=0){if(typeof document==='undefined')return;const c=document.createElement('canvas');c.width=768;c.height=112;const ctx=c.getContext('2d');ctx.fillStyle='#071b27';ctx.fillRect(0,0,768,112);ctx.fillStyle=color;ctx.fillRect(0,0,768,5);ctx.fillStyle='#e6f5ed';ctx.font='800 46px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,384,58,728);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const o=mesh(parent,new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide,toneMapped:false}),x,y,z);o.rotation.y=rotation;return o;}
+// Coach keeps the native skeleton, face, hair and hands but wears a
+// contrasting track jacket and full-length trousers instead of match shorts.
+// The textile sleeves / trouser legs are attached to the same moving bones.
+export function dressNativeCoach(coach,side){if(!coach?.pro)return;
+ const pro=coach.pro,jacket=standard(side===1?0x34596d:0x654b5a,.91),trousers=standard(0x172833,.92),stripe=standard(side===1?0x88b5b3:0xbda49c,.85),zip=standard(0xbfc8c3,.55);
+ function covering(boneName,nextName,radius,material,endGap=0){const bone=pro.bones[boneName],delta=pro.rest[nextName].position.clone(),len=delta.length();if(!bone||len<.05)return;
+  const d=delta.clone().normalize(),section=Math.max(.015,len-2*radius-endGap),coat=mesh(bone,new THREE.CapsuleGeometry(radius,section,4,10),material,...d.clone().multiplyScalar((len-endGap)*.5).toArray());coat.quaternion.setFromUnitVectors(Y,d);coat.name='ArenaCoachTrackwear';
+  return {bone,d,len};}
+ for(const name of ['Left','Right']){covering(name+'UpperArm',name+'LowerArm',.087,jacket,.015);covering(name+'LowerArm',name+'Hand',.064,jacket,.045);const thigh=covering(name+'UpperLeg',name+'LowerLeg',.108,trousers,.015),calf=covering(name+'LowerLeg',name+'Foot',.082,trousers,.055);
+  for(const leg of [thigh,calf])if(leg){const sideOffset=name==='Left'?.071:-.071,from=leg.d.clone().multiplyScalar(.06),to=leg.d.clone().multiplyScalar(leg.len-.075);from.x+=sideOffset;to.x+=sideOffset;line(leg.bone,stripe,from.toArray(),to.toArray(),.009);}}
+ const chest=pro.bones.Chest;if(chest){const z=.115;line(chest,zip,[0,-.11,z],[0,.055,z],.008);box(chest,jacket,-.028,.038,z,.023,.055,.012);box(chest,jacket,.028,.038,z,.023,.055,.012);}
+}
 function buildGate(parent,side,color){const gate=new THREE.Group(),wall=standard(0x071522),frame=standard(0x26394a,.42,.18),led=luminous(color);gate.position.set(-side*4.29,0,side*2.48);gate.rotation.y=side*Math.PI/2;parent.add(gate);
  // At local z=-.10 the dark tunnel recess covers the existing court apron
  // fascia. The open front is toward the playing area: no collision geometry.
@@ -144,7 +156,7 @@ function buildBag(parent,side){const bag=new THREE.Group(),fabric=standard(side=
 function buildBeam(parent,side,color){const mat=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.048,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false}),beam=mesh(parent,new THREE.ConeGeometry(1,1,28,1,true),mat);beam.renderOrder=8;
  const light=new THREE.SpotLight(color,0,12,.29,.7,1);light.position.set(-side*3.9,7.15,side*3);light.target.position.set(-side*3,0,side*2.7);parent.add(light,light.target);return {beam,light};}
 export function createWalkoutDressing(scene,makeCoach){const root=new THREE.Group();root.name='ArenaWalkoutEntourage';scene.add(root);const teams=[];
- for(const side of [1,-1]){const gate=buildGate(root,side,side===1?0xc1ff78:0x77dfff),chair=buildChair(root,side),bag=buildBag(root,side),beam=buildBeam(root,side,side===1?0xe9ffca:0xcef0ff);let coach=null;try{coach=makeCoach?.(side)??null;}catch(e){console.warn('Native technical coach unavailable',e);}if(coach?.root)root.add(coach.root);if(coach?.shadow)root.add(coach.shadow);teams.push({side,gate,chair,bag,beam,coach});}
+ for(const side of [1,-1]){const gate=buildGate(root,side,side===1?0xc1ff78:0x77dfff),chair=buildChair(root,side),bag=buildBag(root,side),beam=buildBeam(root,side,side===1?0xe9ffca:0xcef0ff);let coach=null;try{coach=makeCoach?.(side)??null;}catch(e){console.warn('Native technical coach unavailable',e);}if(coach?.root){dressNativeCoach(coach,side);root.add(coach.root);}if(coach?.shadow)root.add(coach.shadow);teams.push({side,gate,chair,bag,beam,coach});}
  const dressing={root,teams};setWalkoutDressingSeated(dressing,false);return dressing;}
 function poseCoach(coach,s,bag){if(!coach?.pro)return null;const pro=coach.pro,b=pro.bones,root=coach.root;
  root.position.set(s.position[0],0,s.position[1]);root.rotation.set(0,s.yaw,0);pro.group.rotation.set(0,Math.PI,0);coach.shadow.position.set(root.position.x,.05,root.position.z);
