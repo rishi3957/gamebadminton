@@ -31,7 +31,7 @@ window.qaServiceSightline=()=>{
  const old=partner.x;for(let i=0;i<12;i++){if(i%4===0)Arena.receiveInput(2,{seq:4+i,moveX:1,moveZ:0,assist:false});update(1/60)}const blockedIntoLine=!blocked()[0];const clearX=partner.x;for(let i=0;i<12;i++){if(i%4===0)Arena.receiveInput(2,{seq:20+i,moveX:-1,moveZ:0,assist:false});update(1/60)}const moved=Math.abs(partner.x-clearX)>.05;
  keyboardCharge=null;const serve=qaServiceServe();Arena.receiveInput(2,{seq:100,action:'jump'});const rallyJump=remoteControls.get(2).jumpUntil>clock;Arena.disconnectNetwork();return {before,jumpedBefore,free,clear,calm,blockedAction,blockedIntoLine,moved,serve,rallyJump};
 };
-window.qaServiceImage=()=>{updateCamera(0,true);paintCourtWorld();if(renderer){const cam=new THREE.PerspectiveCamera(42,canvas.width/canvas.height,.1,80);cam.position.set(0,15,11);cam.lookAt(0,0,0);renderer.render(scene,cam)}else drawSoftware();return canvas.toDataURL('image/png')};
+window.qaServiceImage=()=>{const saved=cameraMode;cameraMode=renderer?'high':saved;updateCamera(0,true);paintCourtWorld();if(renderer)renderer.render(scene,camera);else drawSoftware();const png=canvas.toDataURL('image/png');cameraMode=saved;updateCamera(0,true);return png};
 `;
 const server=http.createServer((req,res)=>{const route=new URL(req.url,'http://localhost').pathname,f=path.resolve(root,'.'+(route==='/'?'/index.html':route));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();try{let b=fs.readFileSync(f);if(route==='/game.js')b=b.toString().replaceAll('requestAnimationFrame(tick)','void 0')+'\n'+fixture;res.setHeader('content-type',mime[path.extname(f)]||'application/octet-stream');res.end(b)}catch{res.writeHead(404).end()}});
 const near=(a,b,t=1e-6)=>Math.abs(a-b)<t;
