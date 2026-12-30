@@ -160,8 +160,8 @@ export function makeArenaMaterial(mat,color,number){
     vec3 hairTint=arenaFaceHair.rgb*clamp(lum/.083,.19,1.55);
     diffuseColor.rgb=mix(mix(base,skinTint,skin*arenaFaceSkin.a),hairTint,hair*arenaFaceHair.a);
     // A knitted court headband follows the existing sculpt, not the bone.
-    float band=smoothstep(1.623,1.627,arenaRest.y)*(1.-smoothstep(1.645,1.649,arenaRest.y));
-    float bandEdge=(1.-smoothstep(.0015,.0035,abs(arenaRest.y-1.632)))*band;
+    float band=smoothstep(1.673,1.677,arenaRest.y)*(1.-smoothstep(1.695,1.699,arenaRest.y));
+    float bandEdge=(1.-smoothstep(.0015,.0035,abs(arenaRest.y-1.682)))*band;
     float knit=sin(arenaRest.x*440.+arenaRest.z*310.)*(1.-smoothstep(.6,2.4,fwidth(arenaRest.x*440.+arenaRest.z*310.)));
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.055,.073,.076)*(1.+.07*knit),vec3(.44,.49,.48),bandEdge*.9),band*.93);
     diffuseColor.a=1.;
