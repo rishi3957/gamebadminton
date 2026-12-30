@@ -38,11 +38,12 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
   await button.click();await dialog.waitFor({state:'visible',timeout:20000});
   assert.equal(await p.evaluate(()=>Arena.getBroadcastLock()?.kind),'replay');
   const replayInfo=await p.evaluate(()=>ArenaReplay.getInfo());assert.ok(replayInfo.frames>=2);assert.equal(replayInfo.visualFrames>0,!lite);
+  if(await p.evaluate(()=>ArenaReplay.getInfo().playback?.playing))await dialog.locator('[data-rp-play]').click();
   const speed=dialog.locator('select').first(),opts=await speed.locator('option').evaluateAll(o=>o.map(e=>[e.value,e.textContent]));
   for(const n of [.25,.5,1])assert.ok(opts.some(x=>Number(x[0])===n),'speed selector '+n);
   if(!lite){const views=await dialog.locator('[data-rp-view]').all();assert.ok(views.length>=3,'camera controls');for(const b of views){const disabled=await b.isDisabled();if(!disabled)await b.click();}}
   const range=dialog.locator('input[type=range]');await range.evaluate(el=>{el.value=String(Number(el.max)*.51);el.dispatchEvent(new Event('input',{bubbles:true}));});
-  await speed.selectOption(opts.find(x=>Number(x[0])===.25)[0]);await p.screenshot({path:path.join(out,'replay.png')});
+  await speed.selectOption(opts.find(x=>Number(x[0])===.25)[0]);assert.ok(await p.evaluate(()=>ArenaReplay.getInfo().playback.timeMs>0),'timeline seek');await p.screenshot({path:path.join(out,'replay.png')});
   same(before,await snap(),'replay controls leave engine untouched');
   await dialog.locator('[data-rp-close]').click();await dialog.waitFor({state:'hidden'});assert.equal(await p.evaluate(()=>Arena.isPaused()),false);
   same(before,await snap(),'exit replay');
@@ -50,7 +51,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
   const energyBefore=before.actors[0].energy;
   await p.locator('#energyDrink').click();assert.equal((await snap()).phase,'recovery');
   assert.equal(await p.evaluate(()=>ArenaReplay.open()),false,'cannot replay during hydration');
-  let peak;for(let i=0;i<4;i++){await p.evaluate(()=>{for(let n=0;n<45;n++)v83Step();});peak=await snap();assert.deepEqual(peak.points,before.points);assert.equal(peak.serverSlot,before.serverSlot);assert.equal(peak.phase,'recovery');}
+  let peak;for(let i=0;i<4;i++){await p.evaluate(()=>{for(let n=0;n<45;n++)v83Step();});peak=await snap();assert.deepEqual(peak.points,before.points);assert.equal(peak.serverSlot,before.serverSlot);assert.equal(peak.phase,'recovery');if(i===2){await p.evaluate(()=>v83Render());await p.screenshot({path:path.join(out,'hydration-drink.png')});}}
   assert.ok(Math.abs(peak.actors[0].energy-energyBefore)<1e-6,'energy still unchanged before 3.5s');
   await p.evaluate(()=>v83Render());await p.screenshot({path:path.join(out,'hydration.png')});
   assert.ok(await stepUntil("Arena.getStats().phase!=='recovery'",60)>=0,'recovery exits');
