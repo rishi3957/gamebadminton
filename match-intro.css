@@ -1,16 +1,29 @@
-/* Full match walk-out: on-court broadcast imagery with a persistent bottom-
-   right transport control. Existing replay CSS remains independent. */
-.arena-walkout{width:min(94vw,1040px);padding:0;background:#091921;border-color:#54726d;border-radius:14px;box-shadow:0 24px 80px #000d}
-.arena-walkout::backdrop{background:#020b12ed}
-.arena-walkout .bc-top{min-height:37px;padding:8px 15px;background:linear-gradient(115deg,#17343b,#081920);justify-content:flex-start}
-.arena-walkout .bc-game{margin-left:auto;color:#d7f4e1;font-size:10px;font-weight:850;letter-spacing:.12em;white-space:nowrap}
-.arena-walkout .bc-stage{position:relative;background:#091920}
-.arena-walkout .bc-stage canvas{aspect-ratio:auto;max-height:65dvh;width:100%;height:auto;object-fit:contain}
-.arena-walkout .bc-scene{position:absolute;top:10px;left:12px;max-width:90%;padding:7px 9px;color:#e7f4f1;background:#0a1c29e0;border-left:3px solid #c7f475;border-radius:2px;font-size:10px;font-weight:850;letter-spacing:.10em;pointer-events:none}
-.arena-walkout .bc-bottom{padding:8px 13px;min-height:44px;display:flex;justify-content:space-between;gap:10px;align-items:center;background:linear-gradient(110deg,#10282b,#08191e)}
-.arena-walkout .bc-bottom>div{display:grid;gap:2px;min-width:0}
+/* Edge-to-edge stadium broadcast. All graphics overlay the picture without
+   reserving a card, letterbox, or a separate footer outside the footage. */
+.arena-broadcast.arena-walkout{position:fixed;inset:0;margin:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;padding:0;border:0;border-radius:0;box-shadow:none;overflow:hidden;background:#07131c;isolation:isolate}
+.arena-walkout::backdrop{background:#07131c}
+.arena-walkout .bc-combined{position:absolute;inset:0;background:#07131c}
+.arena-walkout .bc-stage{position:absolute;inset:0;background:#07131c}
+.arena-walkout .bc-stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:fill}
+.arena-walkout .bc-stage::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#06101baf,transparent 20%,transparent 66%,#06101bd9)}
+.arena-walkout .bc-top{position:absolute;z-index:3;top:0;left:0;right:0;min-height:0;padding:max(18px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) 10px max(22px,env(safe-area-inset-left));background:none;justify-content:flex-start;text-shadow:0 2px 8px #000}
+.arena-walkout .bc-game{margin-left:auto;color:#e9f4fa;font-size:11px;font-weight:850;letter-spacing:.12em;white-space:nowrap}
+.arena-walkout .bc-scene{position:absolute;z-index:2;top:max(58px,calc(env(safe-area-inset-top) + 42px));left:max(22px,env(safe-area-inset-left));max-width:90%;padding:7px 10px;color:#ecf7f8;background:#071b28df;border-left:3px solid #c7f475;border-radius:2px;font-size:10px;font-weight:850;letter-spacing:.10em;pointer-events:none}
+.arena-walkout .bc-roster{position:absolute;z-index:2;left:max(22px,env(safe-area-inset-left));right:max(22px,env(safe-area-inset-right));bottom:max(84px,calc(env(safe-area-inset-bottom) + 76px));width:min(540px,calc(100% - 44px));gap:0;background:none;pointer-events:none}
+.arena-walkout .bc-roster .bc-team,.arena-walkout .bc-roster .bc-name{background:transparent}
+.arena-walkout .bc-roster .bc-name{min-height:0;padding:7px 16px;background:linear-gradient(100deg,#071923dd,#07192391);border-top:2px solid #a7e96a}
+.arena-walkout .bc-roster .bc-away .bc-name{background:linear-gradient(270deg,#071923dd,#07192391);border-color:#ffa878}
+.arena-walkout .bc-name b{font-size:clamp(16px,2.2vw,25px);text-shadow:0 1px 5px #000}
+.arena-walkout .bc-roster .bc-vs{padding:7px;font-size:11px}
+.arena-walkout .bc-bottom{position:absolute;z-index:3;left:0;right:0;bottom:0;padding:12px max(22px,env(safe-area-inset-right)) max(18px,calc(env(safe-area-inset-bottom) + 9px)) max(22px,env(safe-area-inset-left));background:none;min-height:0;display:flex;justify-content:space-between;gap:12px;align-items:center;text-shadow:0 2px 5px #000}
+.arena-walkout .bc-bottom>div{display:grid;gap:3px;min-width:0}
 .arena-walkout [data-bc-detail]{font-size:9px;letter-spacing:.10em}
-.arena-walkout [data-bc-skip]{min-height:44px;min-width:132px;padding:10px 13px;font-size:12px;flex-shrink:0;letter-spacing:.035em;background:#c8fa70;color:#11221a;border:1px solid #d7ff9a;box-shadow:0 4px 15px #0006}
+.arena-walkout [data-bc-skip]{min-height:48px;min-width:144px;padding:12px 16px;font-size:12px;flex-shrink:0;letter-spacing:.065em;background:#c8fa70;color:#11221a;border:1px solid #d7ff9a;box-shadow:0 4px 15px #0008;text-shadow:none;touch-action:manipulation}
 .arena-walkout [data-bc-skip]:hover{background:#e0ffac}
-@media(max-width:540px) and (orientation:portrait){.arena-walkout{width:95vw}.arena-walkout .bc-top{padding:6px 8px}.arena-walkout .bc-game{display:none}.arena-walkout .bc-stage canvas{max-height:58dvh}.arena-walkout .bc-bottom{padding:8px}.arena-walkout [data-bc-skip]{min-width:116px;font-size:11px}.arena-walkout .bc-bottom b{font-size:10px;letter-spacing:.035em}}
-@media(max-height:520px) and (orientation:landscape){.arena-walkout{width:min(92vw,760px)}.arena-walkout .bc-top{min-height:24px;padding:3px 9px}.arena-walkout .bc-stage canvas{max-height:54dvh}.arena-walkout .bc-roster .bc-name{min-height:34px;padding:3px 10px}.arena-walkout .bc-name b{font-size:14px}.arena-walkout .bc-name small{font-size:8px}.arena-walkout .bc-bottom{padding:3px 9px;min-height:44px}.arena-walkout .bc-bottom b{font-size:12px}.arena-walkout [data-bc-detail]{display:none}.arena-walkout .bc-scene{top:5px;left:6px;padding:4px 7px;font-size:9px}}
+.arena-walkout .bc-progress{position:absolute;z-index:4;bottom:0;left:0;right:0;height:3px;background:#233740}
+@media(max-width:540px) and (orientation:portrait){.arena-walkout .bc-top{padding-inline:12px;gap:7px}.arena-walkout .bc-game{display:none}.arena-walkout .bc-scene{left:12px;top:max(50px,calc(env(safe-area-inset-top) + 34px))}.arena-walkout .bc-bottom{padding-inline:12px}.arena-walkout .bc-roster{left:12px;right:12px;width:auto}.arena-walkout [data-bc-skip]{min-width:120px;font-size:11px}.arena-walkout .bc-bottom b{font-size:10px;letter-spacing:.035em}}
+@media(max-height:520px) and (orientation:landscape){.arena-walkout .bc-top{padding:8px max(12px,env(safe-area-inset-right)) 5px max(12px,env(safe-area-inset-left))}.arena-walkout .bc-roster{bottom:max(63px,calc(env(safe-area-inset-bottom) + 60px));left:max(12px,env(safe-area-inset-left));width:min(310px,44vw)}.arena-walkout .bc-roster .bc-name{min-height:0;padding:4px 12px}.arena-walkout .bc-name b{font-size:14px}.arena-walkout .bc-name small{font-size:8px}.arena-walkout .bc-bottom{padding:5px max(12px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}.arena-walkout .bc-bottom b{font-size:11px}.arena-walkout [data-bc-detail]{display:none}.arena-walkout .bc-scene{top:35px;left:max(12px,env(safe-area-inset-left));padding:4px 7px;font-size:9px}}
+/* Mobile viewport stylesheet deliberately insets ordinary dialogs. A
+   cinematic must instead cover the entire measured visual viewport. */
+body.arena-vv-mobile dialog.arena-walkout[open]{inset:auto;left:var(--arena-vv-left,0px);top:var(--arena-vv-top,0px);width:var(--arena-vv-width,100vw);height:var(--arena-vv-height,100dvh);max-width:none;max-height:none;transform:none;overflow:hidden;touch-action:none}
+body.arena-vv-mobile .arena-broadcast.arena-walkout .bc-stage canvas{max-height:none;height:100%}

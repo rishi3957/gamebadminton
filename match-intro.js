@@ -13,7 +13,9 @@
  broadcast.addEventListener('keydown',e=>{if(['Space','Enter'].includes(e.code)||e.key===' '){e.preventDefault();e.stopPropagation();close();}});
  broadcast.addEventListener('cancel',e=>{e.preventDefault();close();});broadcast.addEventListener('close',()=>{if(presentation&&!broadcast.open)close();});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)close();});
- function draw(t){const result=arena.renderMatchIntro?.(canvas,t/1000);if(result){visual=result;draws++;return true;}if(arena.renderLiteIntro?.(canvas)){intro.classList.add('bc-lite');draws++;return true;}return false;}
+ // Render at real viewport aspect, using a bounded physical pixel budget.
+ function sizePicture(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),g=arena.getGraphics?.(),dpr=Math.max(1,Math.min(g?.mode==='low'?1:1.65,devicePixelRatio||1)),scale=Math.min(dpr,Math.sqrt(1500000/(w*h)),1920/Math.max(w,h));const bw=Math.max(1,Math.round(w*scale)),bh=Math.max(1,Math.round(h*scale));if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}}
+ function draw(t){sizePicture();const result=arena.renderMatchIntro?.(canvas,t/1000);if(result){visual=result;draws++;return true;}if(arena.renderLiteIntro?.(canvas)){intro.classList.add('bc-lite');draws++;return true;}return false;}
  function loop(now){if(!presentation)return;if(arena.getBroadcastLock?.()?.id!==presentation.id){close();return;}
   const wall=performance.now(),elapsed=Math.max(0,wall-start);if(elapsed>=duration){close();return;}
   progress.style.transform='scaleX('+Math.max(0,1-elapsed/duration)+')';const beat=elapsed<1550?'STADIUM WALK-OUT · TEAM ENTRY':elapsed<2650?'TECHNICAL AREA · KIT & COACH':elapsed<5400?'PLAYERS APPROACH THE NET':elapsed<6250?'UMPIRE SALUTE · RACKET TAP':elapsed<8650?'TAKING SERVICE POSITIONS':'WARM-UP · READY FOR GAME 1';q('[data-bc-scene]').textContent=beat;
@@ -25,8 +27,7 @@
  function open(st){if(presentation||document.hidden||st.gameNumber!==1||!arena.getBroadcastOptions?.().intro||!arena.setBroadcastLock?.('intro',true,st.matchId))return false;
   try{
    presentation={kind:'intro',id:st.matchId};draws=0;drawCost=0;visual=null;intro.classList.remove('bc-lite');
-   const opts=arena.getBroadcastOptions?.(),venue=arena.getVenue?.(),doubles=st.mode==='doubles',portrait=innerWidth<innerHeight;
-   canvas.width=portrait?760:960;canvas.height=portrait?540:450;
+   const opts=arena.getBroadcastOptions?.(),venue=arena.getVenue?.(),doubles=st.mode==='doubles';
    q('[data-bc-label]').textContent=opts?.source==='cup'?'CIRCUIT MATCH':'QUICK MATCH';q('[data-bc-meta]').textContent=(venue?.name||'Centre Court')+' · '+st.mode.toUpperCase();q('[data-bc-home]').textContent=doubles?'YOU + PARTNER':'YOU';q('[data-bc-away]').textContent=doubles?'RIVAL 1 + RIVAL 2':opts?.opponent||'RIVAL';q('[data-bc-caption]').textContent='TO '+st.target+' POINTS · '+(st.games===3?'BEST OF THREE':'ONE GAME');
    progress.style.transform='scaleX(1)';q('[data-bc-scene]').textContent='STADIUM WALK-OUT · TEAM ENTRY';broadcast.showModal();skip.focus({preventScroll:true});
    if(!draw(0)){close();return false;}

@@ -26,7 +26,7 @@ const root=path.resolve(__dirname,'..'),out=process.env.ARENA_ARTIFACTS||'/tmp/v
  console.log('MATCH FINISHED',JSON.stringify({native,online,points:history.length,score:s.points,games:s.gamesWon}));
  assert.ok(history.length>=7);
  for(const p of [h,g].filter(Boolean)){
-  const info=await p.evaluate(()=>ArenaReplay.getInfo()),ar=info.archive;assert.equal(ar.points,history.length,JSON.stringify(ar.clips));assert.equal(ar.winningPoint,history.length);assert.ok(ar.frames<=ar.maxFrames);
+  const info=await p.evaluate(()=>ArenaReplay.getInfo()),ar=info.archive;assert.equal(ar.points,history.length,JSON.stringify(ar.clips));assert.equal(ar.winningPoint,history.length);assert.ok(ar.frames<=ar.maxFrames);assert.ok(ar.estimatedBytes<=ar.maxBytes);assert.ok(ar.interPointFrames>0,'actual serve and between-point samples recorded');
   assert.deepEqual(ar.clips.map(({number,game,points,winner,winning,reason})=>({number,game,points,winner,winning,reason})),p===h?history:history.map(r=>({...r,points:[...r.points].reverse(),winner:1-r.winner})));
   const before=await p.evaluate(()=>Arena.getSnapshot()),dlg=p.locator('.arena-replay'),full=p.locator('#result [data-replay-kind=full]'),win=p.locator('#result [data-replay-kind=winning]'),last=p.locator('#result [data-arena-replay]');
   for(const btn of [full,win,last])assert.equal(await btn.isVisible(),true);
@@ -34,8 +34,17 @@ const root=path.resolve(__dirname,'..'),out=process.env.ARENA_ARTIFACTS||'/tmp/v
   const inf=()=>p.evaluate(()=>ArenaReplay.getInfo());
   await full.click();await dlg.waitFor({state:'visible'});await dlg.locator('[data-rp-restart]').click();assert.equal((await inf()).kind,'full');assert.equal((await inf()).playback.point,1);assert.equal(await dlg.locator('[data-rp-point]').count(),history.length);
   const total=(await inf()).durationMs;assert.ok(total>=ar.clips.reduce((sum,c)=>sum+c.durationMs,0));
+  assert.equal((await inf()).playback.continuous,true);assert.equal((await inf()).playback.recordedPhase,'ready');assert.deepEqual((await inf()).playback.recordedPoints,[0,0]);
+  const origin=ar.clips[0].firstTimeMs,first=ar.clips[0],second=ar.clips[1];assert.ok(Math.abs(total-(ar.clips.at(-1).endTimeMs-origin))<.001,'global timeline keeps actual match time');
+  assert.ok(second.rallyStartMs>first.endTimeMs+200,'real recorded point/serve break exists');
+  const breakMs=Math.floor((first.endTimeMs+second.rallyStartMs)/2-origin);await seek(breakMs);
+  const breakInfo=(await inf()).playback;assert.ok(['point','ready','interval','nextgame','recovery'].includes(breakInfo.recordedPhase),'actual inter-point phase');assert.deepEqual(breakInfo.recordedPoints,first.points,'actual score not future point result');
+  if(native)await dlg.locator('[data-rp-view=player-pov]').click();
+  const selected=(await inf()).view,start=Math.floor(first.endTimeMs-origin-100);await seek(start);await dlg.locator('select').selectOption('2');await dlg.locator('[data-rp-play]').click();
+  await p.waitForFunction(cut=>{const q=ArenaReplay.getInfo().playback;return q?.playing&&q.continuous&&q.sourceTimeMs>cut;},second.firstTimeMs+200,{timeout:30000});const crossing=await inf();assert.equal(crossing.view,selected,'camera stays selected across actual chapter boundary');assert.equal(crossing.playback.point,second.number);assert.deepEqual(crossing.playback.recordedPoints,first.points);assert.equal(crossing.playback.playing,true);await dlg.locator('[data-rp-play]').click();
+  console.log('CONTINUOUS BOUNDARY PASS',JSON.stringify({side:p===h?'host/local':'guest',total,breakPhase:breakInfo.recordedPhase,score:breakInfo.recordedPoints,from:first.endTimeMs,to:crossing.playback.sourceTimeMs,view:selected}));
   await seek(Math.ceil(total));assert.equal((await inf()).playback.point,history.length);assert.equal((await inf()).playback.ended,true);assert.match(await dlg.locator('[data-rp-state]').textContent(),/MATCH COMPLETE/);
-  const mid=Math.min(3,history.length-1);await dlg.locator('[data-rp-point="'+mid+'"]').click();await dlg.locator('[data-rp-restart]').click();assert.equal((await inf()).kind,'point');assert.equal((await inf()).playback.point,mid+1);
+  const mid=Math.min(3,history.length-1);await dlg.locator('[data-rp-point="'+mid+'"]').click();await dlg.locator('[data-rp-restart]').click();assert.equal((await inf()).kind,'point');assert.equal((await inf()).playback.point,mid+1);assert.equal((await inf()).playback.continuous,false);assert.ok(['flight','point','ending'].includes((await inf()).playback.recordedPhase),'individual clip starts at rally');
   await dlg.locator('[data-rp-next]').click();await dlg.locator('[data-rp-restart]').click();assert.equal((await inf()).playback.point,mid+2);
   await dlg.locator('[data-rp-prev]').click();await dlg.locator('[data-rp-restart]').click();assert.equal((await inf()).playback.point,mid+1);
   await dlg.locator('[data-rp-all]').click();await dlg.locator('[data-rp-restart]').click();assert.equal((await inf()).kind,'full');
