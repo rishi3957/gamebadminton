@@ -78,7 +78,7 @@ export function installSwipeShotMode(actions){
  // buttons, relocated controls and HUD remain separate, untouched targets.
  const feedback=doc.createElement('div');feedback.id='arena-swipe-feedback';feedback.hidden=true;feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
  feedback.innerHTML='<span class="swipe-name"></span><small class="swipe-aim"></small>';stage.append(feedback);
- const meter=doc.createElement('div');meter.id='arena-swipe-power-meter';meter.hidden=true;meter.setAttribute('role','meter');meter.setAttribute('aria-label','Swipe power');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax','100');meter.innerHTML='<span class="swipe-meter-label"><span class="swipe-power-caption">SWIPE POWER</span> <strong>0%</strong></span><span class="swipe-meter-track"><i></i></span>';stage.append(meter);
+ const meter=doc.createElement('div');meter.id='arena-swipe-power-meter';meter.hidden=true;meter.setAttribute('role','meter');meter.setAttribute('aria-label','Swipe power');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax','100');meter.innerHTML='<span class="swipe-meter-label"><span class="swipe-power-caption">SWIPE POWER</span> <strong>0%</strong></span><span class="swipe-meter-track"><i></i></span>';const powerDock=doc.querySelector('#powerDock');(powerDock||stage).append(meter);
  let meterTimer=null;
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
  function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing(),caption=serving?'SERVE POWER':'SWIPE POWER';meter.querySelector('.swipe-power-caption').textContent=caption;meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));meter.dataset.zone=serving?'serve':power<.27?'net-risk':power>.86?'out-risk':'normal';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';meter.querySelector('i').style.width=n+'%'}
@@ -96,7 +96,7 @@ export function installSwipeShotMode(actions){
  function clearHold(){clearTimeout(holdTimer);holdTimer=null}
  function rememberTap(g,now){clearTap();lastTap={x:g.x,y:g.y,time:now,state:g.state};guide.textContent='TAP AGAIN + SWIPE FOR TRICK';tapTimer=setTimeout(()=>{tapTimer=null;lastTap=null;guide.textContent=guideDefault()},TRICK_GESTURE.tapGapMs)}
  function hudRects(){
-  return [...doc.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,.court-chip,#chargeGauge,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label')].flatMap(el=>{
+  return [...doc.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,.court-chip,#powerDock,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label')].flatMap(el=>{
    if(el.hidden)return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];const r=el.getBoundingClientRect();return r.width>0&&r.height>0?[r]:[];
   });
  }
@@ -106,15 +106,47 @@ export function installSwipeShotMode(actions){
   // starting on a visible HUD into a shot simply because the canvas got it.
   return hudRects().some(r=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom);
  }
+ // Keep the only visible power indicator in the right-hand dock. Choose
+ // a vertical slot that doesn't overlap current HUD or thumb controls;
+ // the dock never follows the player or the gesture's x coordinate.
+ const dockObstacles='.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,.court-chip,#energyDrinkPanel,[data-last-point-replay],.control-head,.shot-heading,.mobile-controls button,#joystick,#assist,#arena-swipe-guide';
+ let dockFrame=null;
+ function placeDock(){
+  dockFrame=null;if(!powerDock)return;const r=stage.getBoundingClientRect(),d=powerDock.getBoundingClientRect();
+  if(!r.width||!r.height||!d.width||!d.height)return;
+  const preferred=(r.height-d.height)*.48,minY=5,maxY=Math.max(minY,r.height-d.height-5);
+  const oldInset=Number.parseFloat(powerDock.style.getPropertyValue('--power-dock-inset'))||0;
+  const maxX=d.left-r.left+oldInset,minX=Math.min(maxX,r.width*.5+2);
+  const blocked=[...doc.querySelectorAll(dockObstacles)].flatMap(el=>{
+   if(el.hidden)return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];
+   const b=el.getBoundingClientRect();return b.width>0&&b.height>0&&b.right>r.left+minX?[b]:[];
+  });
+  const ys=[preferred,minY,maxY,...blocked.flatMap(b=>[b.top-r.top-d.height-3,b.bottom-r.top+3])];
+  const xs=[maxX,minX,...blocked.flatMap(b=>[b.left-r.left-d.width-3,b.right-r.left+3])];
+  let best={top:clamp(preferred,minY,maxY),left:maxX,score:Infinity};
+  for(const y of ys)for(const x of xs){
+   const top=clamp(y,minY,maxY),left=clamp(x,minX,maxX);
+   const overlap=blocked.reduce((sum,b)=>sum+Math.max(0,Math.min(r.top+top+d.height+2,b.bottom)-Math.max(r.top+top-2,b.top))*Math.max(0,Math.min(r.left+left+d.width+2,b.right)-Math.max(r.left+left-2,b.left)),0);
+   const score=overlap*1000+Math.abs(top-preferred)+1.6*Math.abs(left-maxX);
+   if(score<best.score)best={top,left,score};
+  }
+  const next=Math.round(best.top)+'px',inset=Math.max(0,Math.round(maxX-best.left))+'px';
+  if(powerDock.style.top!==next)powerDock.style.top=next;
+  if(powerDock.style.getPropertyValue('--power-dock-inset')!==inset)powerDock.style.setProperty('--power-dock-inset',inset);
+ }
+ function queueDock(){if(dockFrame===null)dockFrame=requestAnimationFrame(placeDock);}
+ if(powerDock){
+  if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(queueDock);ro.observe(stage);ro.observe(powerDock);for(const el of doc.querySelectorAll(dockObstacles))ro.observe(el);}
+  if(typeof MutationObserver==='function'){const mo=new MutationObserver(queueDock);for(const el of doc.querySelectorAll(dockObstacles))mo.observe(el,{attributes:true,attributeFilter:el.matches('.mobile-controls button,#joystick,#assist,#energyDrinkPanel')?['hidden','style']:['hidden']});}
+  window.addEventListener('resize',queueDock);window.addEventListener('arena-viewport-resize',queueDock);doc.addEventListener('arena:shot-input',queueDock);queueDock();
+ }
  function positionFeedback(x,y){
-  const r=stage.getBoundingClientRect(),b=feedback.getBoundingClientRect(),w=b.width||120,h=b.height||26,mw=meter.offsetWidth||128,mh=meter.offsetHeight||34;
-  const rects=hudRects(),total=h+mh+5,wide=Math.max(w,mw),px=x-r.left-wide/2,py=y-r.top-total-20;
-  const candidates=[[px,py],[px,y-r.top+18],[px,r.height*.35],[r.width*.5-wide/2,r.height*.36],[r.width*.5-wide/2,r.height*.50],[5,r.height*.28],[r.width-wide-5,r.height*.28]];
+  const r=stage.getBoundingClientRect(),b=feedback.getBoundingClientRect(),w=b.width||120,h=b.height||26;
+  const rects=hudRects(),px=x-r.left-w/2,py=y-r.top-h-20;
+  const candidates=[[px,py],[px,y-r.top+18],[px,r.height*.35],[r.width*.5-w/2,r.height*.36],[r.width*.5-w/2,r.height*.50],[5,r.height*.28],[r.width-w-5,r.height*.28]];
   const overlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
-  const opts=candidates.map(([a,b])=>{const left=clamp(a,5,Math.max(5,r.width-wide-5)),top=clamp(b,5,Math.max(5,r.height-total-5)),screen={left:left+r.left,right:left+r.left+wide,top:top+r.top,bottom:top+r.top+total};return {left,top,score:rects.reduce((sum,hud)=>sum+overlap(screen,hud),0)*1000+Math.hypot(left-px,top-py)};});
-  const best=opts.sort((a,b)=>a.score-b.score)[0];
-  feedback.style.left=(best.left+(wide-w)/2)+'px';feedback.style.top=(best.top+mh+5)+'px';
-  meter.style.left=(best.left+(wide-mw)/2)+'px';meter.style.top=best.top+'px';
+  const opts=candidates.map(([a,b])=>{const left=clamp(a,5,Math.max(5,r.width-w-5)),top=clamp(b,5,Math.max(5,r.height-h-5)),screen={left:left+r.left,right:left+r.left+w,top:top+r.top,bottom:top+r.top+h};return {left,top,score:rects.reduce((sum,hud)=>sum+overlap(screen,hud),0)*1000+Math.hypot(left-px,top-py)};});
+  const best=opts.sort((a,b)=>a.score-b.score)[0];feedback.style.left=best.left+'px';feedback.style.top=best.top+'px';
  }
  function display(type){
   const label=feedback.querySelector('.swipe-name'),aimLabel=feedback.querySelector('.swipe-aim'),serving=actions.isServing();
