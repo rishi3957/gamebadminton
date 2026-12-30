@@ -24,3 +24,6 @@ The final V75 runtime with the training-input fix and cache keys passed `npm tes
 - Smash 122.20° preparation, 74.48° impact, 0.641 mm error, 222 planted samples.
 - Drop 122.13° preparation, 80.73° impact, 1.089 mm error, 196 planted samples.
 All recovered; preparation-to-contact tip steps 38.8–42.5 mm. Baseline native peak shoulder turn 95.51° (different actual contact height; no claim of identical geometry). Candidate clear load maintained >90° body turn for 13 ticks versus six in baseline; >110° for eight candidate ticks and zero baseline ticks. No claim of pixel-perfect reference or natural-rally frequency.
+
+## Final retained 0.42-second reference refinement
+The 0.35-second candidate was then extended to a 0.42-second *visual-only* preparation for the three rear backhand variants (ordinary strokes and gameplay timing windows unchanged). The candidate's elbow-loaded phase below 90° grew from three fixed ticks to five, about 67 ms versus 34 ms, and maximum clear hand step fell from 226 to 152 mm in the matched native drill. Three isolated exact runtime native gates passed: peak shoulder turn 123.45–123.52°, contact error 1.07, 1.70 and 1.81 mm; planted feet and racket continuity retained. Racket/grip diagnostics remained safe at contact. This longer preparation is the final animation, not the 0.35-second intermediate.
