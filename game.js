@@ -2728,7 +2728,7 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
  const ctx=target.getContext('2d');if(!ctx)return false;const live=getReplayVisual();if(!live)return false;
  const hidden=[marker,markerFill,serviceZone,serviceOrigin,serverRing,landingRing,trailLine,boardMesh,...players.map(p=>p.whipRibbon?.mesh),...(String(angle).startsWith('intro-')?players.map(p=>p.nameTag):[]),...(angle==='intro-versus'?[shuttle,birdShadow]:[])].filter(Boolean),vis=hidden.map(o=>o.visible),oldViewport=renderer.getViewport(new THREE.Vector4());
  if(!replayCamera)replayCamera=new THREE.PerspectiveCamera(52,canvas.width/canvas.height,.10,65);
- const stagedParents=[],oldShadowOpacity=shadowMat.opacity,shellState=[...sideShells,endShell,roofShell].map(o=>[o,o.visible]);let renderScene=scene;
+ const stagedParents=[],povHidden=[],oldShadowOpacity=shadowMat.opacity,shellState=[...sideShells,endShell,roofShell].map(o=>[o,o.visible]);let renderScene=scene;
  try{applyReplayVisual(a,b,clamp(t,0,1));for(const o of hidden)o.visible=false;
   const desired=target.width/target.height,sz=renderer.getSize(new THREE.Vector2()),vw=Math.min(sz.x,sz.y*desired),vh=vw/desired,vx=(sz.x-vw)/2,vy=(sz.y-vh)/2,ratio=renderer.getPixelRatio();
   replayCamera.aspect=desired;replayCamera.up.set(0,1,0);replayCamera.fov=angle==='behind'?46:52;replayCamera.updateProjectionMatrix();
@@ -2803,6 +2803,40 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
    if(closest&&contact>.10){bounds.push({p:closest.root.position.clone().add(v(0,.95,0)),r:1.05});if(closest.pro?.racket)bounds.push({p:closest.pro.racket.localToWorld(v(0,.63,0)),r:.27});}
    const d=cameraRetreat(bounds.map(({p,r})=>({...replayCamera.worldToLocal(p.clone()),radius:r})),{fov:replayCamera.fov,aspect:desired,safeX:.82,safeY:.83});
    if(d>0)replayCamera.position.add(v(0,0,d).applyQuaternion(replayCamera.quaternion));
+  }else if(angle==='umpire'){
+   // The camera is mounted just above and court-side of the actual chair,
+   // not behind the official's head or in the spectator shell.
+   replayCamera.fov=82;replayCamera.position.set(3.30,3.25,.34);replayCamera.lookAt(-.48,clamp(.9+ball.y*.18,1.0,2.55),clamp(ball.z*.68,-3.25,3.25));replayCamera.updateProjectionMatrix();
+  }else if(angle==='tape'){
+   // Tape-level mini camera just inside the west post. Lower than the
+   // existing side-net view, with the real woven net and service lines.
+   replayCamera.fov=80;replayCamera.position.set(-2.83,1.67,.30);replayCamera.lookAt(.28,clamp(.92+ball.y*.35,1.1,2.6),clamp(ball.z*.60,-3.65,3.65));replayCamera.updateProjectionMatrix();
+  }else if(angle==='player-pov'||angle==='opponent-pov'){
+   // First-person lens follows the actual recorded eye/head position.
+   // Stable horizon + bounded tracking yaw/pitch make a fast smash
+   // watchable. The alternate POV uses the opponent rig and court side.
+   const athlete=angle==='player-pov'?human:cpu,root=athlete.root.position,sign=root.z>=0?1:-1;
+   const eye=athlete.pro?.bones.Head?.getWorldPosition(v())??root.clone().add(v(0,1.64,0));eye.y+=.065;
+   const dx=ball.x-eye.x,dz=ball.z-eye.z,distance=Math.hypot(dx,dz);
+   const yaw=clamp(Math.atan2(dx,-sign*dz),-1.22,1.22),pitch=clamp(Math.atan2(ball.y-eye.y,Math.max(.85,distance)),-.44,.76);
+   const forward=v(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-sign*Math.cos(yaw)*Math.cos(pitch));
+   replayCamera.fov=70;replayCamera.position.copy(eye).addScaledVector(forward,.14);replayCamera.lookAt(eye.clone().addScaledVector(forward,7));replayCamera.updateProjectionMatrix();
+   // Only the viewpoint athlete's own rendering surfaces are concealed
+   // from the near lens. Keep racket geometry and its original world
+   // pose, and hide the floating name tag. Restore in the same render
+   // transaction; never hide the real live actor or modify its rig.
+   const racket=athlete.pro?.racket,keep=new Set();if(racket){racket.traverse(o=>keep.add(o));for(let o=racket.parent;o&&o!==athlete.root;o=o.parent)keep.add(o);}
+   athlete.root.traverse(o=>{if((o.isMesh||o.isSprite||o.isLine)&&!keep.has(o)){povHidden.push([o,o.visible]);o.visible=false;}});
+   if(athlete.nameTag&&!povHidden.some(([o])=>o===athlete.nameTag)){povHidden.push([athlete.nameTag,athlete.nameTag.visible]);athlete.nameTag.visible=false;}
+  }else if(angle==='corner'){
+   // Low off-court diagonal shows the entire tactical depth with near
+   // sideline perspective, unlike the straight central baseline view.
+   const sign=p.z>=0?1:-1;replayCamera.fov=64;replayCamera.position.set(-5.15,3.05,sign*8.25);replayCamera.lookAt(ball.x*.16,1.05,ball.z*.18);replayCamera.updateProjectionMatrix();
+  }else if(angle==='cable'){
+   // Elevated cable-crane lens travels along the rally rather than the
+   // fixed overhead view. Every position derives from recorded frames,
+   // so seeking backwards never depends on prior camera motion.
+   replayCamera.fov=58;replayCamera.position.set(-3.75+ball.x*.32,clamp(6.75+ball.y*.28,6.8,9.1),clamp(ball.z*.62+3.9,-6.5,8.1));replayCamera.lookAt(ball.x*.46,.82+ball.y*.15,ball.z*.66);replayCamera.updateProjectionMatrix();
   }else if(angle==='behind'){
    const sign=p.z>=0?1:-1;
    replayCamera.fov=54;replayCamera.position.set(p.x*.28,4.8,sign*9.6);replayCamera.lookAt(ball.x*.13,.8,ball.z*.15);replayCamera.updateProjectionMatrix();
@@ -2816,7 +2850,7 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
    paintAthleteShadows(performance.now(),true);paintRecordedRibbons(a,b,clamp(t,0,1));
   }renderer.setViewport(vx,vy,vw,vh);renderer.render(renderScene,replayCamera);
   ctx.fillStyle='#07131c';ctx.fillRect(0,0,target.width,target.height);ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);return true;
- }catch{return false;}finally{for(const r of replayRibbons)if(r)r.mesh.visible=false;renderer.setViewport(oldViewport);for(const [object,parent] of stagedParents)parent?.add(object);shadowMat.opacity=oldShadowOpacity;applyReplayVisual(live);for(const [shell,visible] of shellState)shell.visible=visible;paintAthleteShadows(performance.now(),true);hidden.forEach((o,i)=>o.visible=vis[i]);}
+ }catch{return false;}finally{for(const r of replayRibbons)if(r)r.mesh.visible=false;renderer.setViewport(oldViewport);for(const [object,parent] of stagedParents)parent?.add(object);shadowMat.opacity=oldShadowOpacity;for(const [object,visible] of povHidden)object.visible=visible;applyReplayVisual(live);for(const [shell,visible] of shellState)shell.visible=visible;paintAthleteShadows(performance.now(),true);hidden.forEach((o,i)=>o.visible=vis[i]);}
 }
 const athleteModels=new Set(['male','female','court-male','court-female','procedural']);
 const courtStyleFor=model=>model==='court-male'?'male':model==='court-female'?'female':null;
