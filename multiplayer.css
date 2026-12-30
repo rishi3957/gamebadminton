@@ -1,6 +1,6 @@
 .arena-online {color:#eef9ff;border:1px solid #34505d;background:#0c1a24;border-radius:24px;padding:0;width:min(calc(100vw - 24px),490px);max-height:92dvh;overflow:auto;font:500 14px/1.5 system-ui;box-shadow:0 30px 80px #0009}
 .arena-online::backdrop{background:#040c14cc;backdrop-filter:blur(8px)}
-.arena-online-shell{padding:24px}.arena-online header{display:flex;justify-content:space-between;align-items:flex-start}.arena-online-kicker{color:#7bdfc9;letter-spacing:2px;font-size:10px;font-weight:800}.arena-online h2{font-size:28px;margin:2px 0 12px;letter-spacing:-1px}
+.arena-online-shell{padding:24px}.arena-online header{position:static;display:flex;justify-content:space-between;align-items:flex-start;width:auto;height:auto;padding:0;border:none;background:transparent}.arena-online-kicker{color:#7bdfc9;letter-spacing:2px;font-size:10px;font-weight:800}.arena-online h2{font-size:28px;margin:2px 0 12px;letter-spacing:-1px}
 .arena-online-status{color:#b0c8d7;background:#152b38;border:1px solid #294b58;border-radius:12px;padding:10px 12px;min-height:38px;box-sizing:border-box;margin:0 0 16px}
 .arena-online-status[data-state=error]{color:#ffc5ba;background:#392325;border-color:#663d40}
 .arena-online label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#adc7d3;margin:10px 0}
@@ -9,6 +9,16 @@
 .arena-online .arena-online-close{width:44px;padding:0}.arena-online-row{display:flex;gap:8px}.arena-online-row button{flex:1}.arena-online small{display:block;color:#8aa7ba;margin-top:16px}.arena-online-setup>button,.arena-online-lobby>button{width:100%;margin-top:8px}
 .arena-online-code{letter-spacing:2px;color:#94b5c4;font-size:12px}.arena-online-code strong{font-size:28px;color:#70ebcb;margin-left:10px;font-variant-numeric:tabular-nums}
 .arena-online ul{padding:0;list-style:none;margin:12px 0;display:grid;gap:7px}.arena-online li{display:flex;align-items:center;justify-content:space-between;gap:9px;border-radius:10px;background:#132a36;padding:12px}.arena-online li b{color:#8aa7ba;font-size:11px;white-space:nowrap}.arena-online li b[data-ready=true]{color:#70ebcb}
+.arena-online-invite-banner{margin:0 0 14px;padding:11px 13px;border:1px solid #4f917d;border-radius:12px;background:#17372f;color:#b9f4dc;font-size:13px}
+.arena-online-room-card{display:grid;gap:8px;padding:14px;background:linear-gradient(140deg,#112f36,#102530);border:1px solid #316458;border-radius:14px}
+.arena-online-code{display:flex;align-items:center;justify-content:space-between;gap:8px}.arena-online-code strong{font-size:32px;letter-spacing:.11em;line-height:1.1}
+.arena-online-occupancy{color:#b3d0db;font-size:12px}
+.arena-online-share-row{display:flex;flex-wrap:wrap;gap:7px}.arena-online-share-row button{flex:1;min-width:72px;font-size:12px;padding:9px 11px}.arena-online-share-row button.primary{flex:1.6;white-space:nowrap}
+.arena-online .arena-online-invite-link{width:100%;min-height:38px;padding:8px 10px;font-size:12px;background:#091b26;color:#b5d3df;border-style:dashed}
+.arena-online-share-feedback{min-height:16px;margin:0;color:#b4f1d6;font-size:12px;line-height:1.3}
+.arena-online-ready-help{margin:10px 0 2px;color:#b3c8d2;font-size:12px}
+.arena-online button:focus-visible,.arena-online input:focus-visible,.arena-online select:focus-visible{outline:2px solid #70ebcb;outline-offset:2px}
+@media(max-height:560px){.arena-online-shell{padding:14px}.arena-online h2{font-size:23px;margin-bottom:8px}.arena-online-status{margin-bottom:10px}.arena-online-room-card{padding:10px;gap:6px}.arena-online ul{margin:8px 0}.arena-online li{padding:9px}}
 .arena-online [hidden]{display:none!important}
 .online-result-status{border:1px solid #48646a;background:#12272d;color:#cde8d4!important;border-radius:8px;padding:9px 12px;font-size:12px!important;line-height:1.45!important}
 
