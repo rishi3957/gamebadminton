@@ -26,11 +26,11 @@ const root=path.resolve(__dirname,'..');
  await start('singles');await step(360);assert.equal((await snapshot()).serviceCountdown,9);await p.keyboard.press('Space');assert.equal((await snapshot()).phase,'flight');await clock.waitFor({state:'hidden'});
  // Host remote movement and mirrored guest read-only countdown.
  await p.evaluate(()=>{Arena.connectNetwork({role:'host',localSlot:0,remoteSlots:[1,2,3]});Arena.startMatch({mode:'doubles',target:21,footwork:'manual',multiplayer:true,seed:419});});
- await p.evaluate(()=>{for(let i=0;i<55;i++){Arena.receiveInput(1,{seq:i+1,moveX:-1,moveZ:-1});qaStep(6);}});
- let s=await snapshot();assert(s.actors[1].x<=-.499&&s.actors[1].z<=-2.479);assert.equal(s.serviceCountdown,10);
+ await p.evaluate(()=>{for(let i=0;i<55;i++){Arena.receiveInput(1,{seq:i+1,moveX:-1,moveZ:-1});Arena.receiveInput(3,{seq:i+1,moveX:1,moveZ:-1});qaStep(6);}});
+ let s=await snapshot();assert(s.actors[1].x<=-.499&&s.actors[1].z<=-2.479);assert.equal(s.serviceCountdown,10);assert.equal(s.readyReceiverSlot,1);assert(s.actors[3].x<-.1&&s.actors[3].z>-1.98&&s.actors[3].z<=-.85,'remote doubles partner can cross centre line and front service line on own half');
  const guestCtx=await browser.newContext(),g=await guestCtx.newPage();g.on('pageerror',e=>errors.push(e.message));await g.goto(url);await g.waitForFunction(()=>window.Arena&&window.qaStep);
  await g.evaluate(s=>{Arena.connectNetwork({role:'guest',localSlot:1,remoteSlots:[]});Arena.applySnapshot(s);},s);
- let q=await g.evaluate(()=>Arena.getSnapshot());assert.equal(q.serviceCountdown,10);assert.equal(q.actors[0].x,-s.actors[1].x);assert.equal(q.actors[0].z,-s.actors[1].z);assert.match(await g.locator('#serviceClock').textContent(),/RIVAL SERVE · 10s/);
+ let q=await g.evaluate(()=>Arena.getSnapshot());assert.equal(q.serviceCountdown,10);assert.equal(q.readyReceiverSlot,0);assert.equal(q.actors[2].x,-s.actors[3].x);assert.equal(q.actors[0].x,-s.actors[1].x);assert.equal(q.actors[0].z,-s.actors[1].z);assert.match(await g.locator('#serviceClock').textContent(),/RIVAL SERVE · 10s/);
  await g.evaluate(()=>qaStep(900));assert.equal((await g.evaluate(()=>Arena.getSnapshot())).serviceCountdown,10);
  await step(570);s=await snapshot();assert.deepEqual(s.points,[0,1]);await g.evaluate(s=>Arena.applySnapshot(s),s);q=await g.evaluate(()=>Arena.getSnapshot());assert.deepEqual(q.points,[1,0]);assert.equal(q.serviceCountdown,null);assert.deepEqual(errors,[]);
  console.log('ACTUAL HOST REMOTE CLAMP + GUEST MIRROR CLOCK PASS');
