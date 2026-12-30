@@ -11,13 +11,62 @@
  const finite=Number.isFinite,gap=3;
  const overlaps=(a,b,g=gap)=>a.x<b.x+b.w+g&&a.x+a.w+g>b.x&&a.y<b.y+b.h+g&&a.y+a.h+g>b.y;
  const getSaved=()=>{try{const p=JSON.parse(localStorage.getItem(STORE));if(!p||typeof p!=='object'||Array.isArray(p))return {};if(!p.swipe){const migrated={};for(const o of ['portrait','landscape']){const v=p[o];if(v&&typeof v==='object'){const keep=Object.fromEntries(Object.entries(v).filter(([k,a])=>['joystick','lunge','dive','sprint','split','bhToggle','jump','assist'].includes(k)&&Array.isArray(a)&&a.length===2));if(Object.keys(keep).length)migrated[o]=keep}}if(Object.keys(migrated).length)p.swipe=migrated}return p}catch{return {}}};
- let saved=getSaved(),editor,draft,model,drag,opener,resizeId,selectedKey,drafts,draftSprint,sprintDrafts;
- const defaultSprint=()=>({radius:115,direction:'any'});
- const safeSprint=v=>({radius:finite(v?.radius)?Math.round(Math.max(85,Math.min(180,v.radius))):115,direction:['any','up','down','left','right'].includes(v?.direction)?v.direction:'any'});
- const storedSprint=m=>safeSprint(saved.sprintSettings?.[m.mode]?.[m.orientation]);
- function storeSprint(m,v){saved={...saved,sprintSettings:{...saved.sprintSettings,[m.mode]:{...saved.sprintSettings?.[m.mode],[m.orientation]:safeSprint(v)}}};}
- function paintSprint(el,config){if(!el)return;const v=safeSprint(config);el.dataset.sprintRadius=String(v.radius);el.dataset.sprintDirection=v.direction;el.style.setProperty('--joy-sprint-radius',v.radius+'%');el.style.setProperty('--joy-sprint-edge',((100-v.radius)/2)+'%');}
- const slot=m=>m.mode+':'+m.orientation;
+ let saved=getSaved(),editor,draft,model,drag,opener,resizeId,selectedKey,drafts,draftSprint,sprintDrafts,draftAppearance,appearanceDrafts;
+ const slot=m=>m.mode+':'+m.orientation,measurements=new Map(),hiddenState=new WeakMap();
+ const MIN_SPRINT=24,MAX_SPRINT=240;
+ const baseSprint=m=>Math.round(Math.min(m?.base?.joystick?.w||116,m?.base?.joystick?.h||116)*.5*1.15);
+ const defaultSprint=m=>({radiusPx:baseSprint(m),direction:'any'});
+ // V89 stores physical CSS pixels, not a fraction of the MOVE element.
+ // Old percentages are frozen at their previous physical radius using the
+ // saved MOVE scale and current unscaled orientation measurement.
+ function safeSprint(v,m,legacyScale=1){
+  const base=Math.min(m?.base?.joystick?.w||116,m?.base?.joystick?.h||116)*.5;
+  const px=finite(v?.radiusPx)?v.radiusPx:base*legacyScale*(finite(v?.radius)?Math.max(85,Math.min(180,v.radius)):115)/100;
+  return {radiusPx:Math.round(Math.max(MIN_SPRINT,Math.min(MAX_SPRINT,px))),direction:['any','up','down','left','right'].includes(v?.direction)?v.direction:'any'};
+ }
+ function storedSprint(m){
+  const v=saved.sprintSettings?.[m.mode]?.[m.orientation],oldScale=m.base?.joystick?getScale(m,'joystick',stored(m)):1;
+  return safeSprint(v,m,oldScale);
+ }
+ function storeSprint(m,v){saved={...saved,sprintSettings:{...saved.sprintSettings,[m.mode]:{...saved.sprintSettings?.[m.mode],[m.orientation]:safeSprint(v,m)}}};}
+ function persist(){try{localStorage.setItem(STORE,JSON.stringify(saved))}catch{}}
+ function migrateSprint(m){
+  const old=saved.sprintSettings?.[m.mode]?.[m.orientation];
+  // Only migrate actual old preferences/layouts. True defaults stay
+  // responsive to the base orientation until explicitly saved.
+  if(!finite(old?.radiusPx)&&(finite(old?.radius)||finite(stored(m)?.joystick?.[2]))){storeSprint(m,storedSprint(m));persist();}
+ }
+ function paintSprint(el,config,m){
+  if(!el)return;const v=safeSprint(config,m),r=box(el);
+  const sx=r.w/Math.max(1,el.offsetWidth||r.w),sy=r.h/Math.max(1,el.offsetHeight||r.h);
+  const rx=v.radiusPx/Math.max(.01,sx),ry=v.radiusPx/Math.max(.01,sy);
+  el.dataset.sprintRadiusPx=String(v.radiusPx);el.dataset.sprintDirection=v.direction;
+  // The pseudo-elements live INSIDE the scaled joystick. Divide out its
+  // actual independent axes so the resulting screen-space ring is circular.
+  el.style.setProperty('--joy-sprint-diameter-x',2*rx+'px');el.style.setProperty('--joy-sprint-diameter-y',2*ry+'px');
+  el.style.setProperty('--joy-sprint-edge-x','calc(50% - '+rx+'px)');el.style.setProperty('--joy-sprint-edge-y','calc(50% - '+ry+'px)');
+ }
+ const safeLook=(v,k)=>({opacity:finite(v?.opacity)?Math.round(Math.max(25,Math.min(100,v.opacity))):100,hidden:typeof v?.hidden==='boolean'?v.hidden:k==='split'});
+ const storedAppearance=m=>saved.controlSettings?.[m.mode]?.[m.orientation]||{};
+ function storeAppearance(m,value){saved={...saved,controlSettings:{...saved.controlSettings,[m.mode]:{...saved.controlSettings?.[m.mode],[m.orientation]:value}}};}
+ function safeAppearance(m,raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return {};
+  return Object.fromEntries(Object.entries(raw).filter(([k,v])=>m.base[k]&&v&&typeof v==='object'&&!Array.isArray(v)).map(([k,v])=>[k,safeLook(v,k)]));
+ }
+ function paintLook(el,config){
+  if(!el)return;const v=config||{opacity:100,hidden:false};
+  if(v.opacity===100)el.style.removeProperty('opacity');else el.style.opacity=String(v.opacity/100);
+  if(v.hidden&&!hiddenState.has(el)){
+   hiddenState.set(el,{tab:el.getAttribute('tabindex'),aria:el.getAttribute('aria-hidden'),inert:el.inert});
+   if(el===document.activeElement||el.contains(document.activeElement))document.activeElement.blur();
+   el.inert=true;el.setAttribute('tabindex','-1');el.setAttribute('aria-hidden','true');el.dataset.layoutHidden='true';
+  }else if(!v.hidden&&hiddenState.has(el)){
+   const old=hiddenState.get(el);hiddenState.delete(el);el.inert=old.inert;
+   if(old.tab===null)el.removeAttribute('tabindex');else el.setAttribute('tabindex',old.tab);
+   if(old.aria===null)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden',old.aria);
+   delete el.dataset.layoutHidden;
+  }
+ }
  // V54-V58 legacy arrays [dx/width,dy/height] remain valid. V59 adds
  // scale and normalized absolute screen-center for new edits, plus a
  // distinct Swipe orientation map. Legacy offsets remain readable.
@@ -50,13 +99,13 @@
  function rectOf(m,k,layout){const b=m.base[k],v=layout[k],s=getScale(m,k,layout),absolute=Array.isArray(v)&&v[3]==='screen',cx=absolute?m.left+v[0]*m.w:b.x+b.w/2+(Array.isArray(v)&&finite(v[0])?v[0]*m.w:0),cy=absolute?m.top+v[1]*m.h:b.y+b.h/2+(Array.isArray(v)&&finite(v[1])?v[1]*m.h:0);return {x:cx-b.w*s/2,y:cy-b.h*s/2,w:b.w*s,h:b.h*s}}
  function encode(m,k,r,s=getScale(m,k,draft)){return [(r.x+r.w/2-m.left)/m.w,(r.y+r.h/2-m.top)/m.h,s,'screen']}
  function fit(m,r){const c=m.court;return {...r,x:Math.max(c.x+5,Math.min(c.x+c.w-5-r.w,r.x)),y:Math.max(c.y+5,Math.min(c.y+c.h-5-r.h,r.y))}}
- function valid(m,k,r,layout){
+ function valid(m,k,r,layout,appearance=storedAppearance(m)){
   const c=m.court;
   if(r.x<c.x+5-.1||r.x+r.w>c.x+c.w-5+.1||r.y<c.y+5-.1||r.y+r.h>c.y+c.h-5+.1)return false;
   if(m.obstacles.some(o=>o.name==='Score'&&overlaps(r,o.rect,3)))return false;
-  return Object.keys(m.base).every(other=>other===k||!overlaps(r,rectOf(m,other,layout)));
+  return safeLook(appearance[k],k).hidden||Object.keys(m.base).every(other=>other===k||safeLook(appearance[other],other).hidden||!overlaps(r,rectOf(m,other,layout)));
  }
- function safeLayout(m,raw){
+ function safeLayout(m,raw,appearance=storedAppearance(m)){
   if(!raw||typeof raw!=='object')return {};
   const result={};
   for(const [k,v] of Object.entries(raw)){if(!m.base[k]||!Array.isArray(v)||![2,3,4].includes(v.length)||!v.slice(0,2).every(x=>finite(x)&&Math.abs(x)<2)||v.length>=3&&!finite(v[2])||v.length===4&&v[3]!=='screen')continue;result[k]=v.slice();if(v.length>=3)result[k][2]=getScale(m,k,result)}
@@ -64,11 +113,10 @@
   // fit to the visible court, then fall back to defaults if a collision
   // cannot be resolved without moving another saved control.
   for(const k of Object.keys(result)){const r=rectOf(m,k,result),f=fit(m,r);if(f.x!==r.x||f.y!==r.y)result[k]=encode(m,k,f,getScale(m,k,result))}
-  let changed=true;while(changed){changed=false;for(const k of Object.keys(result)){if(!valid(m,k,rectOf(m,k,result),result)){delete result[k];changed=true}}}
+  let changed=true;while(changed){changed=false;for(const k of Object.keys(result)){if(!valid(m,k,rectOf(m,k,result),result,appearance)){delete result[k];changed=true}}}
   return result;
  }
- function paint(m,layout,sprint=storedSprint(m)){
-  paintSprint(document.querySelector('#joystick'),sprint);
+ function paint(m,layout,sprint=storedSprint(m),appearance=storedAppearance(m)){
   for(const e of allControls()){e.style.removeProperty('translate');e.style.removeProperty('scale')}
   // Measure scaled rectangles before translating. This also handles the
   // joystick's existing translateX(-50%) and Auto's centered parent.
@@ -80,57 +128,76 @@
   const scaled=targets.map(({e,target})=>{const r=box(e);return [e,target.x-r.x,target.y-r.y]});
   for(const [e,x,y] of scaled)e.style.translate=x+'px '+y+'px';
   group?.classList.remove('layout-measure');
+  const active=new Set(controls());for(const e of allControls())paintLook(e,active.has(e)?safeLook(appearance[key(e)],key(e)):null);
+  paintSprint(document.querySelector('#joystick'),sprint,m);
  }
- function apply(){if(!document.body.classList.contains('mobile-ui')||editor&&!editor.hidden)return;const m=measure();if(m)paint(m,safeLayout(m,stored(m)))}
+ function apply(){
+  if(editor&&!editor.hidden)return;
+  if(!document.body.classList.contains('mobile-ui')){for(const e of allControls()){paintLook(e,null);e.style.removeProperty('translate');e.style.removeProperty('scale')}return;}
+  const m=measure();if(m){measurements.set(slot(m),m);migrateSprint(m);paint(m,safeLayout(m,stored(m)))}
+ }
  function labels(k){return {joystick:'MOVE',bhToggle:'BH',assist:'AUTO',backhand:'DEFEND',forehand:'ATTACK'}[k]||k.toUpperCase()}
  const preview=k=>editor.querySelector('[data-key="'+k+'"]');
  function setRect(e,r){Object.assign(e.style,{left:(r.x-model.left)+'px',top:(r.y-model.top)+'px',width:r.w+'px',height:r.h+'px'});if(e.dataset.key){const b=model.base[e.dataset.key],s=Math.min(r.w/b.w,r.h/b.h);e.style.fontSize=Math.max(8,10*s)+'px'}}
  function hint(s){editor.querySelector('.arena-layout-help').textContent=s}
- function intro(){hint((selectedKey==='joystick'?'Drag MOVE · sprint radius 100% = edge · ':'Drag anywhere • tap a control to resize • ')+(model.mode==='swipe'?'Swipe':'Buttons')+' · '+(model.orientation==='portrait'?'Portrait':'Landscape'))}
+ function intro(){hint((selectedKey==='joystick'?'Drag MOVE · sprint distance stays independent · ':'Drag anywhere • tap a control to resize • ')+(model.mode==='swipe'?'Swipe':'Buttons')+' · '+(model.orientation==='portrait'?'Portrait':'Landscape'))}
  function selectControl(k){
   if(!model.base[k])return;selectedKey=k;
   for(const e of editor.querySelectorAll('[data-key]')){const on=String(e.dataset.key===k);e.dataset.selected=on;e.setAttribute('aria-pressed',on)}
   const size=editor.querySelector('[data-layout-size]'),l=limits(model,k),s=getScale(model,k,draft);
   editor.querySelector('[data-layout-select]').value=k;size.min=String(Math.round(l.min*100));size.max=String(Math.round(l.max*100));size.value=String(Math.round(s*100));editor.querySelector('[data-layout-size-value]').textContent=Math.round(s*100)+'%';
   const panel=editor.querySelector('[data-layout-sprint-controls]');panel.hidden=k!=='joystick';if(!panel.hidden)paintSprintEditor();
+  const v=safeLook(draftAppearance[k],k),opacity=editor.querySelector('[data-layout-opacity]'),visibility=editor.querySelector('[data-layout-visibility]');
+  opacity.value=String(v.opacity);editor.querySelector('[data-layout-opacity-value]').textContent=v.opacity+'%';
+  visibility.textContent=v.hidden?'Show control':'Hide control';visibility.setAttribute('aria-pressed',String(v.hidden));
  }
- function paintSprintEditor(){const v=safeSprint(draftSprint),r=editor.querySelector('[data-layout-sprint-radius]'),d=editor.querySelector('[data-layout-sprint-direction]');r.value=String(v.radius);d.value=v.direction;editor.querySelector('[data-layout-sprint-value]').textContent=v.radius+'%';paintSprint(preview('joystick'),v);paintSprint(document.querySelector('#joystick'),v);}
+ function paintSprintEditor(){const v=safeSprint(draftSprint,model),r=editor.querySelector('[data-layout-sprint-radius]'),d=editor.querySelector('[data-layout-sprint-direction]');r.value=String(v.radiusPx);d.value=v.direction;editor.querySelector('[data-layout-sprint-value]').textContent=v.radiusPx+' px';paintSprint(preview('joystick'),v,model);}
+ function paintPreviewLook(k){const e=preview(k);if(!e)return;const v=safeLook(draftAppearance[k],k);e.dataset.ghosted=String(v.hidden);e.style.opacity=String(v.hidden?Math.max(.46,v.opacity/100*.62):v.opacity/100);e.textContent=labels(k)+(v.hidden?' · HIDDEN':'');e.setAttribute('aria-label',(v.hidden?'Hidden ':'')+labels(k)+' control');const option=editor.querySelector('[data-layout-select] option[value="'+k+'"]');if(option)option.textContent=labels(k)+(v.hidden?' (hidden)':'');}
+ function changeLook(patch){
+  const k=selectedKey;if(!k)return;const next={...draftAppearance,[k]:safeLook({...safeLook(draftAppearance[k],k),...patch},k)};
+  if(patch.hidden===false&&!valid(model,k,rectOf(model,k,draft),draft,next)){hint('Move the hidden control to an open spot before showing.');return;}
+  draftAppearance=next;paintPreviewLook(k);selectControl(k);
+  hint(patch.hidden===true?'Hidden during play. Select its ghost or menu entry to show it again.':patch.hidden===false?'Control visible during play.':'Opacity affects visibility, not its touch response.');
+ }
  function placeEditor(){
   const area=editor.querySelector('.arena-layout-items');area.replaceChildren();
   for(const o of model.obstacles){const el=document.createElement('div');el.className='arena-layout-obstacle';el.textContent=o.name;setRect(el,o.rect);area.append(el)}
   for(const k of Object.keys(model.base)){const e=document.createElement('button');e.type='button';e.className='arena-layout-control';e.dataset.key=k;e.textContent=labels(k);e.setAttribute('aria-label','Move '+labels(k)+' control');setRect(e,rectOf(model,k,draft));area.append(e)}
   const select=editor.querySelector('[data-layout-select]');select.replaceChildren(...Object.keys(model.base).map(k=>{const el=document.createElement('option');el.value=k;el.textContent=labels(k);return el}));
-  paintSprint(preview('joystick'),draftSprint);selectControl(model.base[selectedKey]?selectedKey:Object.keys(model.base)[0]);
+  for(const k of Object.keys(model.base))paintPreviewLook(k);paintSprint(preview('joystick'),draftSprint,model);selectControl(model.base[selectedKey]?selectedKey:Object.keys(model.base)[0]);
  }
  function open(e){
   if(!document.body.classList.contains('mobile-ui'))return;
   const arena=window.Arena;if(arena&&arena.getStats().phase!=='menu'&&!arena.isPaused())return;
-  opener=e;model=measure();if(!model)return;drafts={};sprintDrafts={};draft=safeLayout(model,stored(model));draftSprint=storedSprint(model);selectedKey=null;
-  editor.hidden=false;paint(model,draft,draftSprint);placeEditor();intro();editor.querySelector('[data-layout-action=save]').focus({preventScroll:true});
+  opener=e;model=measure();if(!model)return;measurements.set(slot(model),model);migrateSprint(model);
+  drafts={};sprintDrafts={};appearanceDrafts={};draftAppearance=safeAppearance(model,storedAppearance(model));draft=safeLayout(model,stored(model),draftAppearance);draftSprint=storedSprint(model);selectedKey=null;
+  editor.hidden=false;paint(model,draft,draftSprint,draftAppearance);placeEditor();intro();editor.querySelector('[data-layout-action=save]').focus({preventScroll:true});
  }
  function close(action){
-  if(action==='save'){drafts[slot(model)]=draft;sprintDrafts[slot(model)]=safeSprint(draftSprint);for(const [id,value] of Object.entries(drafts)){const [mode,orientation]=id.split(':');storeSlot({mode,orientation},value)}for(const [id,value] of Object.entries(sprintDrafts)){const [mode,orientation]=id.split(':');storeSprint({mode,orientation},value)}try{localStorage.setItem(STORE,JSON.stringify(saved))}catch{}}
+  if(action==='save'){drafts[slot(model)]=draft;sprintDrafts[slot(model)]=safeSprint(draftSprint,model);appearanceDrafts[slot(model)]=draftAppearance;for(const [id,value] of Object.entries(drafts)){const [mode,orientation]=id.split(':');storeSlot({mode,orientation},value)}for(const [id,value] of Object.entries(sprintDrafts)){const [mode,orientation]=id.split(':');storeSprint({mode,orientation},value)}for(const [id,value] of Object.entries(appearanceDrafts)){const [mode,orientation]=id.split(':');storeAppearance({mode,orientation},value)}persist()}
   editor.hidden=true;drag=null;apply();opener?.focus({preventScroll:true});opener=null;
  }
  function tryMove(k,x,y,e){
   const old=rectOf(model,k,draft),proposal={...old,x,y},next={...draft,[k]:encode(model,k,proposal)};
-  if(!valid(model,k,proposal,next)){e.dataset.blocked='true';hint('Keep controls inside the screen and apart.');return false}
+  if(!valid(model,k,proposal,next,draftAppearance)){e.dataset.blocked='true';hint('Keep controls inside the screen and apart.');return false}
   delete e.dataset.blocked;draft=next;setRect(e,proposal);intro();return true;
  }
  function resizeControl(value){
   const k=selectedKey;if(!k)return;const b=model.base[k],old=rectOf(model,k,draft),l=limits(model,k),s=Math.max(l.min,Math.min(l.max,Number(value)/100));if(!finite(s))return;
   const proposal=fit(model,{x:old.x+old.w/2-b.w*s/2,y:old.y+old.h/2-b.h*s/2,w:b.w*s,h:b.h*s}),next={...draft,[k]:encode(model,k,proposal,s)};
-  if(!valid(model,k,proposal,next)){hint('Move this control to make room before enlarging.');selectControl(k);return}
+  if(!valid(model,k,proposal,next,draftAppearance)){hint('Move this control to make room before enlarging.');selectControl(k);return}
   draft=next;setRect(preview(k),proposal);selectControl(k);intro();
  }
  function init(){
   if(editor)return;editor=document.createElement('div');editor.id='arena-layout-editor';editor.hidden=true;editor.setAttribute('role','dialog');editor.setAttribute('aria-modal','true');editor.setAttribute('aria-label','Customize touch controls');
-  editor.innerHTML='<div class="arena-layout-court"></div><div class="arena-layout-items"></div><div class="arena-layout-tools"><div class="arena-layout-toolbar"><strong>Full screen layout</strong><button type="button" data-layout-action="flip" aria-label="Move editor toolbar">⇅</button><button type="button" data-layout-action="reset">Reset</button><button type="button" data-layout-action="cancel">Cancel</button><button type="button" data-layout-action="save">Save</button></div><div class="arena-layout-sizing"><select data-layout-select aria-label="Select control to resize"></select><label>Size <output data-layout-size-value>100%</output><input type="range" data-layout-size aria-label="Selected control size" min="50" max="225" step="1" value="100"></label></div><div class="arena-layout-sprint" data-layout-sprint-controls hidden><label>Sprint radius <output data-layout-sprint-value>115%</output><input type="range" data-layout-sprint-radius aria-label="Sprint activation distance as percent of joystick radius" min="85" max="180" step="5" value="115"></label><label>Direction<select data-layout-sprint-direction aria-label="Sprint activation direction"><option value="any">Any</option><option value="up">Up</option><option value="down">Down</option><option value="left">Left</option><option value="right">Right</option></select></label></div><p class="arena-layout-help" role="status"></p></div>';
+  editor.innerHTML='<div class="arena-layout-court"></div><div class="arena-layout-items"></div><div class="arena-layout-tools"><div class="arena-layout-toolbar"><strong>Full screen layout</strong><button type="button" data-layout-action="flip" aria-label="Move editor toolbar">⇅</button><button type="button" data-layout-action="reset">Reset</button><button type="button" data-layout-action="cancel">Cancel</button><button type="button" data-layout-action="save">Save</button></div><div class="arena-layout-sizing"><select data-layout-select aria-label="Select touch control"></select><label>Size <output data-layout-size-value>100%</output><input type="range" data-layout-size aria-label="Selected control size" min="50" max="225" step="1" value="100"></label></div><div class="arena-layout-appearance"><label>Opacity <output data-layout-opacity-value>100%</output><input type="range" data-layout-opacity aria-label="Selected control opacity" min="25" max="100" step="1" value="100"></label><button type="button" data-layout-visibility aria-label="Hide or show selected control">Hide control</button></div><div class="arena-layout-sprint" data-layout-sprint-controls hidden><label>Sprint radius <output data-layout-sprint-value>67 px</output><input type="range" data-layout-sprint-radius aria-label="Sprint activation distance in screen pixels" min="24" max="240" step="1" value="67"></label><label>Direction<select data-layout-sprint-direction aria-label="Sprint activation direction"><option value="any">Any</option><option value="up">Up</option><option value="down">Down</option><option value="left">Left</option><option value="right">Right</option></select></label></div><p class="arena-layout-help" role="status"></p></div>';
   document.body.append(editor);
   editor.querySelector('[data-layout-select]').addEventListener('change',e=>{selectControl(e.target.value);intro()});
   editor.querySelector('[data-layout-size]').addEventListener('input',e=>resizeControl(e.target.value));
-  editor.querySelector('[data-layout-sprint-radius]').addEventListener('input',e=>{draftSprint=safeSprint({...draftSprint,radius:Number(e.target.value)});paintSprintEditor();hint('Pull the MOVE stick beyond the dashed ring to sprint. 100% = edge.');});
-  editor.querySelector('[data-layout-sprint-direction]').addEventListener('change',e=>{draftSprint=safeSprint({...draftSprint,direction:e.target.value});paintSprintEditor();hint('Sprint activates in the chosen direction beyond the ring.');});
+  editor.querySelector('[data-layout-opacity]').addEventListener('input',e=>changeLook({opacity:Number(e.target.value)}));
+  editor.querySelector('[data-layout-visibility]').addEventListener('click',()=>changeLook({hidden:!safeLook(draftAppearance[selectedKey],selectedKey).hidden}));
+  editor.querySelector('[data-layout-sprint-radius]').addEventListener('input',e=>{draftSprint=safeSprint({...draftSprint,radiusPx:Number(e.target.value)},model);paintSprintEditor();hint('Pull beyond the dashed ring to sprint. MOVE size does not change this distance.');});
+  editor.querySelector('[data-layout-sprint-direction]').addEventListener('change',e=>{draftSprint=safeSprint({...draftSprint,direction:e.target.value},model);paintSprintEditor();hint('Sprint activates in the chosen direction beyond the ring.');});
   // Direct touch selection must work even on mobile browsers that suppress
   // a compatibility click or omit a PointerEvent after a prior drag.
   editor.addEventListener('touchstart',e=>{const b=e.target.closest('[data-key]');if(b)selectControl(b.dataset.key)},{passive:true});
@@ -141,10 +208,10 @@
     // control's own size, and reject a swap that would overlap elsewhere.
     const k=drag.k,other=Object.keys(model.base).find(n=>{if(n===k)return false;const r=rectOf(model,n,draft);return e.clientX>=r.x&&e.clientX<=r.x+r.w&&e.clientY>=r.y&&e.clientY<=r.y+r.h});
     if(other){const a=drag.start,b=rectOf(model,other,draft),ra={...a,x:b.x+(b.w-a.w)/2,y:b.y+(b.h-a.h)/2},rb={...b,x:a.x+(a.w-b.w)/2,y:a.y+(a.h-b.h)/2};const next={...draft,[k]:encode(model,k,ra),[other]:encode(model,other,rb)};
-      if(valid(model,k,ra,next)&&valid(model,other,rb,next)){draft=next;setRect(drag.b,ra);setRect(preview(other),rb)}}
+      if(valid(model,k,ra,next,draftAppearance)&&valid(model,other,rb,next,draftAppearance)){draft=next;setRect(drag.b,ra);setRect(preview(other),rb)}}
    }delete drag.b.dataset.active;delete drag.b.dataset.blocked;drag=null;intro()}});
   let toolbarTimer=null,suppressedTap=null;
-  function runToolbar(action){if(editor.hidden)return;if(action==='reset'){draft={};draftSprint=defaultSprint();placeEditor();intro()}else if(action==='flip'){const t=editor.querySelector('.arena-layout-tools');t.dataset.bottom=String(t.dataset.bottom!=='true')}else if(action==='save'||action==='cancel')close(action)}
+  function runToolbar(action){if(editor.hidden)return;if(action==='reset'){draft={};draftAppearance={};draftSprint=defaultSprint(model);placeEditor();intro()}else if(action==='flip'){const t=editor.querySelector('.arena-layout-tools');t.dataset.bottom=String(t.dataset.bottom!=='true')}else if(action==='save'||action==='cancel')close(action)}
   // Keep the editor above the court until the completed click. Some touch
   // browsers omit click after moving; suppress late compatibility clicks.
   editor.addEventListener('pointerup',e=>{const action=e.target.dataset.layoutAction;if(!action||editor.hidden)return;clearTimeout(toolbarTimer);const x=e.clientX,y=e.clientY;toolbarTimer=setTimeout(()=>{if(editor.hidden)return;suppressedTap={x,y,until:performance.now()+1200};runToolbar(action)},450)});
@@ -157,14 +224,14 @@
   function settings(){const career=document.querySelector('#arena-career');if(career){const c=[...career.querySelectorAll('.ac-card')].find(e=>e.querySelector('h2')?.textContent==='Controls');if(c)addEntry(c)}addEntry(document.querySelector('#pauseOverlay .panel'))}
   let careerObserver;function observeCareer(){const career=document.querySelector('#arena-career');if(career&&!careerObserver){careerObserver=new MutationObserver(settings);careerObserver.observe(career,{childList:true,subtree:true});settings();return true}return false}
   settings();if(!observeCareer()){const observer=new MutationObserver(()=>{if(observeCareer())observer.disconnect()});observer.observe(document.body,{childList:true})}
-  const remeasure=()=>{clearTimeout(resizeId);resizeId=setTimeout(()=>{if(!editor.hidden){drafts[slot(model)]=draft;sprintDrafts[slot(model)]=safeSprint(draftSprint);model=measure();if(!model)return;draft=safeLayout(model,drafts[slot(model)]||stored(model));draftSprint=sprintDrafts[slot(model)]||storedSprint(model);drag=null;placeEditor();intro()}else apply()},80)};
+  const remeasure=()=>{clearTimeout(resizeId);resizeId=setTimeout(()=>{if(!editor.hidden){drafts[slot(model)]=draft;sprintDrafts[slot(model)]=safeSprint(draftSprint,model);appearanceDrafts[slot(model)]=draftAppearance;model=measure();if(!model)return;measurements.set(slot(model),model);migrateSprint(model);draftAppearance=safeAppearance(model,appearanceDrafts[slot(model)]||storedAppearance(model));draft=safeLayout(model,drafts[slot(model)]||stored(model),draftAppearance);draftSprint=sprintDrafts[slot(model)]||storedSprint(model);drag=null;placeEditor();intro()}else apply()},80)};
   window.addEventListener('resize',remeasure);window.addEventListener('arena-viewport-resize',remeasure);
   // Reposition only at an actual serve/rally class transition, not each
   // score/timing-frame update. The measurement's temporary class changes
   // coalesce back to the same final state and do not recurse.
   const shots=document.querySelector('.touch-shots');let lastServe=shots?.classList.contains('serve-state');if(shots)new MutationObserver(()=>{const next=shots.classList.contains('serve-state');if(next!==lastServe){lastServe=next;apply()}}).observe(shots,{attributes:true,attributeFilter:['class']});
   apply();window.addEventListener('load',apply,{once:true});
-  window.ArenaTouchLayout={get:()=>JSON.parse(JSON.stringify(saved)),getSprint:()=>storedSprint({mode:mode(),orientation:orientation()}),apply};
+  window.ArenaTouchLayout={get:()=>JSON.parse(JSON.stringify(saved)),getSprint:()=>{const m={mode:mode(),orientation:orientation()};return storedSprint(measurements.get(slot(m))||m)},getAppearance:()=>JSON.parse(JSON.stringify(storedAppearance({mode:mode(),orientation:orientation()}))),apply};
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

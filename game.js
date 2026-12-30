@@ -2242,12 +2242,12 @@ const joystick=$('joystick');
 const touchBy=(list,id)=>Array.from(list||[]).find(t=>t.identifier===id);
 const consume=e=>{if(e.cancelable)e.preventDefault();};
 function updateJoystick(e){let rect=joystick.getBoundingClientRect(),rx=e.clientX-(rect.left+rect.width/2),rz=e.clientY-(rect.top+rect.height/2),max=rect.width*.31,raw=Math.hypot(rx,rz),len=raw||1,k=Math.min(1,max/len);if(!(max>0)){clearJoystick();return;}let x=rx*k,y=rz*k;joyX=Math.abs(x/max)>.10?x/max:0;joyZ=Math.abs(y/max)>.10?y/max:0;const localScale=(joystick.offsetWidth||rect.width)/Math.max(1,rect.width);$('joyKnob').style.transform='translate(calc(-50% + '+(x*localScale)+'px),calc(-50% + '+(y*localScale)+'px))';
- const radius=clamp(Number(joystick.dataset.sprintRadius)||115,85,180)/100,ratio=raw/(Math.min(rect.width,rect.height)*.5||1),direction=joystick.dataset.sprintDirection||'any',axis={up:-rz/len,down:rz/len,left:-rx/len,right:rx/len}[direction]??1;
- // A release band of 16% of the visual radius and wider angle on exit
+ const physical=Number(joystick.dataset.sprintRadiusPx),base=Math.min(rect.width,rect.height)*.5||1,absolute=Number.isFinite(physical)&&physical>0,radius=absolute?clamp(physical,24,240):clamp(Number(joystick.dataset.sprintRadius)||115,85,180)/100*base,releaseBand=absolute?clamp(radius*.14,4,24):base*.16,direction=joystick.dataset.sprintDirection||'any',axis={up:-rz/len,down:rz/len,left:-rx/len,right:rx/len}[direction]??1;
+ // The release band follows the independent screen-space threshold; wider angle on exit
  // suppress tremor at the threshold. An unsuccessful crossing (cooldown,
  // low stamina) stays latched until the player deliberately pulls inside.
- if(joySprintLatched){if(ratio<radius-.16||axis<.34)stopJoystickSprint(true);return;}
- if(ratio>=radius&&axis>=.57){joySprintLatched=true;if(sprint('joystick')){if(network?.role==='guest')joySprintRequested=true;else if(network)joySprintBurstOwned=true;}paintJoystickSprint();}
+ if(joySprintLatched){if(raw<radius-releaseBand||axis<.34)stopJoystickSprint(true);return;}
+ if(raw>=radius&&axis>=.57){joySprintLatched=true;if(sprint('joystick')){if(network?.role==='guest')joySprintRequested=true;else if(network)joySprintBurstOwned=true;}paintJoystickSprint();}
 }
 function canControl(){return !paused&&['flight','ready'].includes(phase);}
 $('energyDrink')?.addEventListener('click',requestRecovery);
