@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const read=path=>{const b=fs.readFileSync(new URL(path,import.meta.url));const n=b.readUInt32LE(12);return {g:JSON.parse(b.subarray(20,20+n)),bin:b.subarray(28+n)};};
+const glb=read('../assets/playernew.glb'),base=read('../assets/court-athlete.glb'),{g,bin}=glb;
+const bytes=(m,i)=>{const a=m.g.accessors[i],v=m.g.bufferViews[a.bufferView];const n=({SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16})[a.type],word=({5121:1,5123:2,5125:4,5126:4})[a.componentType];assert.ok(!v.byteStride||v.byteStride===n*word);const start=(v.byteOffset||0)+(a.byteOffset||0);return m.bin.subarray(start,start+a.count*n*word);};
+const floats=(m,i)=>{const b=bytes(m,i);return Array.from({length:b.length/4},(_,j)=>b.readFloatLE(j*4));};
+assert.equal(g.asset.extras.sourceHasSkin,false);assert.equal(g.asset.extras.sourceTriangles,59848);assert.equal(g.skins.length,1);assert.deepEqual(g.nodes,base.g.nodes);
+assert.deepEqual(g.skins[0].joints,base.g.skins[0].joints);assert.deepEqual(bytes(glb,g.skins[0].inverseBindMatrices),bytes(base,base.g.skins[0].inverseBindMatrices));assert.equal(g.animations.length,16);
+for(let i=0;i<g.animations.length;i++){const a=g.animations[i],b=base.g.animations[i];assert.equal(a.name,b.name);assert.deepEqual(a.channels,b.channels);assert.equal(a.samplers.length,b.samplers.length);for(let j=0;j<a.samplers.length;j++){assert.deepEqual(bytes(glb,a.samplers[j].input),bytes(base,b.samplers[j].input));assert.deepEqual(bytes(glb,a.samplers[j].output),bytes(base,b.samplers[j].output));}}
+const p=g.meshes[0].primitives[0],at=p.attributes,pos=floats(glb,at.POSITION),normal=floats(glb,at.NORMAL),weights=floats(glb,at.WEIGHTS_0),joints=bytes(glb,at.JOINTS_0);assert.equal(g.accessors[at.POSITION].count,47310);assert.equal(g.accessors[p.indices].count/3,59848);assert.equal(g.materials[p.material].name,'PlayerNewOriginal');assert.equal(g.images.length,3);assert.ok(g.images.every(i=>i.bufferView!=null&&!i.uri));assert.ok(pos.every(Number.isFinite));const influences=new Set();
+for(let i=0;i<weights.length;i+=4){let sum=0;for(let k=0;k<4;k++){const w=weights[i+k],j=joints.readUInt16LE((i+k)*2);assert.ok(w>=0&&j<17);sum+=w;if(w>0)influences.add(j);}assert.ok(Math.abs(sum-1)<1e-6);}
+for(let i=0;i<normal.length;i+=3){assert.ok(Math.hypot(normal[i],normal[i+1],normal[i+2])>.99);}
+assert.equal(influences.size,17);assert.ok(g.accessors[at.POSITION].min[1]===0&&g.accessors[at.POSITION].max[1]>1.75);console.log('PLAYERNEW RIG PASS: exact canonical 17 joints and 16 motion clips, normalized skin, source texture geometry, independent asset');

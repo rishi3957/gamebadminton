@@ -828,39 +828,41 @@ body.mobile-landscape .training-coach,body.mobile-landscape .guided-lesson{top:7
 body.mobile-ui .left-thumb>.touch-label{display:none!important}
 #joyKnob{display:grid;place-items:center}
 #joyKnob .joy-caption{font-size:clamp(8px,1.3vmin,11px);font-weight:900;letter-spacing:.025em;line-height:1;color:#16301b;text-shadow:0 1px 0 #d6ffab70;pointer-events:none;user-select:none}
-/* V95 slim power rail: only the amount is shown before contact. The wider
-   replay/confirmed-contact cards reserve room only when actually visible. */
-#powerDock{width:min(46px,calc(50% - 14px))}
-#powerDock:has(>.last-point-replay:not([hidden])),#powerDock:has(>#contactFeedback:not([hidden])){width:min(92px,calc(50% - 14px))}
+/* Slim power rail and confirmed-contact card directly beneath it. */
+#powerDock{width:min(92px,calc(50% - 14px))}
 #powerDock>.power-readout,#powerDock>.charge-gauge,#powerDock>#arena-swipe-power-meter{width:46px;max-width:100%;justify-self:end;min-height:calc(var(--power-track-height) + 32px);padding:4px 3px}
 #powerDock small,#powerDock .swipe-power-caption{font-size:8px;letter-spacing:0}
 #powerDock #powerValue,#powerDock #chargeGaugeText{font-size:11px;font-weight:900}
 #powerDock .charge-label{flex-direction:column;gap:1px}
 #powerDock #chargeGaugeZone[hidden]{display:none!important}
 #powerDock .power-readout i,#powerDock .charge-track,#powerDock .swipe-meter-track{width:13px}
-#powerDock #contactFeedback{grid-area:3/1;justify-self:end;width:100%;padding:5px 4px;text-align:center;border:1px solid #77cda1;border-radius:7px;color:#dbffad;background:#102b29f4;box-shadow:0 3px 10px #00171380;font-variant-numeric:tabular-nums;pointer-events:none;display:flex;flex-direction:column;gap:3px}
-#powerDock #contactFeedback[hidden]{display:none!important}
+#powerDock #contactFeedback{grid-area:2/1;justify-self:end;width:100%;padding:5px 4px;text-align:center;border:1px solid #77cda1;border-radius:7px;color:#dbffad;background:#102b29f4;box-shadow:0 3px 10px #00171380;font-variant-numeric:tabular-nums;pointer-events:none;display:flex;flex-direction:column;gap:3px}
+#powerDock #contactFeedback[hidden]{display:flex!important;visibility:hidden;pointer-events:none}
 #powerDock #contactFeedback b{font-size:11px;line-height:1.15;color:#e5ffb7}
 #powerDock #contactFeedback small{font-size:9px;color:#cbe9c2;line-height:1.1;font-weight:850}
 #powerDock #contactFeedback[data-grade=EARLY],#powerDock #contactFeedback[data-grade=LATE],#powerDock #contactFeedback[data-grade=STRETCH],#powerDock #contactFeedback:is([data-zone=low],[data-zone=over]){border-color:#f3b77f;background:#352a21ef}
 #powerDock #contactFeedback:is([data-zone=low],[data-zone=over]) small{color:#ffd095}
-#powerDock:has(>#contactFeedback:not([hidden])){row-gap:5px}
-#powerDock:not(:has(>.last-point-replay:not([hidden])))>#contactFeedback{grid-area:2/1}
 @media(max-width:360px) and (orientation:portrait){
- #powerDock:has(>.last-point-replay:not([hidden])),#powerDock:has(>#contactFeedback:not([hidden])){width:min(76px,calc(50% - 14px))}
+ #powerDock{width:min(76px,calc(50% - 14px))}
 }
 
-/* Default Auto Footwork is the actual control, docked below Replay (or
-   Power when Replay isn't available). Saved layouts keep their own location. */
+/* Default Auto Footwork is the actual control below Replay. Saved layouts keep their own location. */
 #powerDock{--dock-assist-width:90px;--dock-assist-height:38px}
 body.mobile-ui #powerDock{--dock-assist-width:54px;--dock-assist-height:42px}
 body.mobile-landscape #powerDock{--dock-assist-width:79px;--dock-assist-height:33px}
-#powerDock:has(>#assist:not([data-layout-hidden=true])):not(:has(>.last-point-replay:not([hidden]),>#contactFeedback:not([hidden]))){width:min(var(--dock-assist-width),calc(50% - 14px))}
-#powerDock>#assist{grid-area:3/1;justify-self:end;position:relative;z-index:1;min-width:0;width:var(--dock-assist-width);max-width:100%;height:var(--dock-assist-height);min-height:var(--dock-assist-height);margin:5px 0 0;padding:4px 2px;border-radius:9px;background:#132d3be8;border:1px solid #acc9d2ac;color:#e3f6ef;font:800 9px/1.12 system-ui,sans-serif;text-align:center;white-space:normal;pointer-events:auto;touch-action:manipulation}
+
+#powerDock>#assist{grid-area:4/1;justify-self:end;position:relative;z-index:1;min-width:0;width:var(--dock-assist-width);max-width:100%;height:var(--dock-assist-height);min-height:var(--dock-assist-height);margin:5px 0 0;padding:4px 2px;border-radius:9px;background:#132d3be8;border:1px solid #acc9d2ac;color:#e3f6ef;font:800 9px/1.12 system-ui,sans-serif;text-align:center;white-space:normal;pointer-events:auto;touch-action:manipulation}
 #powerDock>#assist[aria-pressed=true]{border-color:#befa68;color:#e2ffaf}
-#powerDock:not(:has(>.last-point-replay:not([hidden])))>#assist{grid-area:2/1;margin-top:8px}
-#powerDock:has(>#contactFeedback:not([hidden])):not(:has(>.last-point-replay:not([hidden])))>#assist{margin-top:5px}
-#powerDock:has(>#assist:not([data-layout-hidden=true]))>#contactFeedback{grid-area:4/1}
-#powerDock:has(>#assist:not([data-layout-hidden=true])):not(:has(>.last-point-replay:not([hidden])))>#contactFeedback{grid-area:3/1}
+
+
+
 #stage:not(.layout-measure-energy) #powerDock>#assist[data-layout-hidden=true]{display:none!important}
 #stage.layout-measure-energy #powerDock>#assist{max-width:none}
+
+/* Reserve both transient card rows in every layout. Confirmed contact
+   sits directly below Power; Replay and default Auto never jump on a hit. */
+#powerDock{--dock-replay-height:40px;--dock-feedback-height:52px;row-gap:5px}
+#powerDock #contactFeedback{height:var(--dock-feedback-height);box-sizing:border-box;justify-content:center}
+@media(max-height:360px) and (orientation:landscape){
+ body.mobile-ui #powerDock{--dock-replay-height:34px}
+}

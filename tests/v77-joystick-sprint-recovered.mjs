@@ -55,3 +55,11 @@ for(const [w,h] of [[100,100],[160,132]]){
  m.clearJoystick();
 }
 console.log('V89 physical sprint radius PASS at 100×100 and 160×132 Move sizes');
+// V97 fresh fallback without the layout module: radial distance is 160%
+// of base radius, i.e. 60% beyond MOVE's outer edge.
+delete joy.dataset.sprintRadiusPx;delete joy.dataset.sprintRadius;delete joy.dataset.sprintDirection;
+API.startMatch({mode:'singles',target:21,games:1,difficulty:0});
+joy.getBoundingClientRect=()=>({left:0,top:100,width:100,height:100});
+m.updateJoystick({clientX:50,clientY:71});assert(!m.isSprinting(),'79px remains below V97 default');
+m.updateJoystick({clientX:50,clientY:69});assert(m.isSprinting(),'81px crosses V97 default');
+m.clearJoystick();console.log('V97 160% radius fallback PASS');

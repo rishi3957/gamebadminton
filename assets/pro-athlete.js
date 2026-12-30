@@ -116,10 +116,7 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07',style=
   if(!o.isSkinnedMesh)return;
   if(o.material?.name==='ArenaGrabBody')recoveryFemale=true;
   o.frustumCulled=false;
-  const kit=recolor(o.material,color,number,style);
-  o.material=kit.mat;
-  tints.push(kit.tint);
-  appearanceTints.push(kit.appearance);
+  if(style==='playernew'){o.material=o.material.clone();}else{const kit=recolor(o.material,color,number,style);o.material=kit.mat;tints.push(kit.tint);appearanceTints.push(kit.appearance);}
   o.castShadow=false;o.receiveShadow=false;
  });
  const handMorph=installNativeHandMorphs(rig);
@@ -136,7 +133,7 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07',style=
  // A genuine skinned outsole differs from the procedural proxy ankle datum.
  // Cache its low vertex indices once. During rare pitched reach actions,
  // test actual posed sole against court floor, never move an x/z lock.
- let soleProbe=null;rig.traverse(o=>{if(!o.isSkinnedMesh||o.material.name!=='ArenaShoes')return;const pos=o.geometry.attributes.position,indices={Left:[],Right:[]};for(let i=0;i<pos.count;i++)if(pos.getY(i)<.030)indices[pos.getX(i)>0?'Left':'Right'].push(i);soleProbe={mesh:o,indices};});
+ let soleProbe=null;rig.traverse(o=>{if(!o.isSkinnedMesh||!['ArenaShoes','PlayerNewOriginal'].includes(o.material.name))return;const pos=o.geometry.attributes.position,indices={Left:[],Right:[]};for(let i=0;i<pos.count;i++)if(pos.getY(i)<.030)indices[pos.getX(i)>0?'Left':'Right'].push(i);soleProbe={mesh:o,indices};});
  // Local root translation is removed from authored locomotion; physics moves the athlete.
  const motions={};
  for(const name of ['idle-subtle','walk','jog','sprint']){const c=template.animations.find(a=>a.name===name);if(c){const tracks={};for(const track of c.tracks){const m=/^(.*)\.quaternion$/.exec(track.name);if(m&&bones[m[1]]&&track.ValueTypeName==='quaternion')tracks[m[1]]=track.createInterpolant();}motions[name]={duration:c.duration,tracks};}}

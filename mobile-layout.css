@@ -124,7 +124,7 @@ body.mobile-ui .app{overflow:clip}
 /* V77: sprint is part of the movement stick. The threshold ring is purely
    visual, never another touch surface and never a collision obstacle. */
 body.mobile-ui #sprint{display:none!important}
-body.mobile-ui #joystick,.arena-layout-control[data-key=joystick]{--joy-sprint-diameter-x:60%;--joy-sprint-diameter-y:60%;--joy-sprint-edge-x:20%;--joy-sprint-edge-y:20%;overflow:visible}
+body.mobile-ui #joystick,.arena-layout-control[data-key=joystick]{--joy-sprint-diameter-x:160%;--joy-sprint-diameter-y:160%;--joy-sprint-edge-x:-30%;--joy-sprint-edge-y:-30%;overflow:visible}
 body.mobile-ui #joystick::after,.arena-layout-control[data-key=joystick]::after{content:"";position:absolute;left:50%;top:50%;width:var(--joy-sprint-diameter-x);height:var(--joy-sprint-diameter-y);transform:translate(-50%,-50%);border:1px dashed #b9ed9d77;border-radius:50%;pointer-events:none;box-sizing:border-box}
 body.mobile-ui #joystick::before,.arena-layout-control[data-key=joystick]::before{content:"SPRINT";position:absolute;left:50%;top:var(--joy-sprint-edge-y);transform:translate(-50%,-60%);font-size:8px;line-height:1;font-weight:900;color:#ddf6d5;padding:3px 4px;background:#173a34de;border:1px solid #b9ed9d99;border-radius:5px;pointer-events:none;white-space:nowrap;z-index:1}
 :is(#joystick,.arena-layout-control[data-key=joystick])[data-sprint-direction=down]::before{top:auto;bottom:var(--joy-sprint-edge-y);transform:translate(-50%,60%)}

@@ -22,3 +22,12 @@ export async function loadFemaleAthlete(sharedMotion,{courtStyle=false}={}){
  template.sportsMotion=sharedMotion;
  return template;
 }
+
+/** User-supplied PlayerNew visual reposed to the existing complete court rig. */
+export async function loadPlayerNew(sharedMotion,racketAsset){
+ const template=await loadCachedModel(new GLTFLoader(),new URL('./playernew.glb',import.meta.url));
+ const bones=new Set();let mesh=null;
+ template.scene.traverse(o=>{if(o.isBone)bones.add(o.name);if(o.isSkinnedMesh&&o.material?.name==='PlayerNewOriginal')mesh=o;});
+ if(bones.size!==17||!bones.has('RightHand')||!bones.has('LeftFoot')||template.animations.length!==16||mesh?.geometry.attributes.position.count!==47310)throw Error('PlayerNew canonical rig unavailable');
+ template.sportsMotion=sharedMotion;template.racketAsset=racketAsset??null;return template;
+}

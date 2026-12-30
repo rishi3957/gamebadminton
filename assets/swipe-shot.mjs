@@ -86,7 +86,7 @@ export function installSwipeShotMode(actions){
  const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const tricksAvailable=()=>actions.tricksAvailable?.()!==false,guideDefault=()=>('SWIPE · ↑ CLEAR / ↓ SMASH'+(tricksAvailable()?' · HOLD OR DOUBLE-TAP FOR TRICKS':'')),guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault();stage.append(guide);
  let mode=preferredShotInput();
  let preferredMode=mode;
- let gesture=null,menuObserver=null,lastTap=null,holdTimer=null,tapTimer=null;const courtTouches=new Set();
+ let gesture=null,menuObserver=null,lastTap=null,holdTimer=null,tapTimer=null,retained=null,pendingCommit=false,releasing=false;const courtTouches=new Set();
  function refreshCapabilities(){
   const available=tricksAvailable();
   for(const el of doc.querySelectorAll('[data-arena-trick-help]'))el.hidden=!available;
@@ -118,15 +118,26 @@ export function installSwipeShotMode(actions){
   const oldInset=Number.parseFloat(powerDock.style.getPropertyValue('--power-dock-inset'))||0;
   const maxX=d.left-r.left+oldInset,minX=Math.min(maxX,r.width*.5+2);
   const blocked=[...doc.querySelectorAll(dockObstacles)].flatMap(el=>{
-   if(el.hidden||powerDock.contains(el))return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];
+   if(powerDock.contains(el))return [];
+   // An explicit Energy Drink layout owns its rectangle even while
+   // game eligibility hides the element; default dock reflows around it.
+   if(el.id==='energyDrinkPanel'){
+    const reserved=window.ArenaTouchLayout?.getEnergyDockRect?.();
+    if(reserved)return reserved.right>r.left+minX?[reserved]:[];
+   }
+   if(el.hidden)return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];
    const b=el.getBoundingClientRect();return b.width>0&&b.height>0&&b.right>r.left+minX?[b]:[];
   });
-  const ys=[preferred,minY,maxY,...blocked.flatMap(b=>[b.top-r.top-d.height-3,b.bottom-r.top+3])];
-  const xs=[maxX,minX,...blocked.flatMap(b=>[b.left-r.left-d.width-3,b.right-r.left+3])];
+  // A slim meter above wider rows does not occupy the empty left
+  // corners of its bounding grid. Include reserved replay/feedback rows
+  // in the collision footprint, even while their visibility is hidden.
+  const shapes=[...powerDock.children].filter(el=>!el.matches('#chargeGauge,#arena-swipe-power-meter')).map(el=>el.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0).map(b=>({left:b.left-d.left,right:b.right-d.left,top:b.top-d.top,bottom:b.bottom-d.top}));
+  const ys=[preferred,minY,maxY,...blocked.flatMap(b=>shapes.flatMap(q=>[b.top-r.top-q.bottom-3,b.bottom-r.top-q.top+3]))];
+  const xs=[maxX,minX,...blocked.flatMap(b=>shapes.flatMap(q=>[b.left-r.left-q.right-3,b.right-r.left-q.left+3]))];
   let best={top:clamp(preferred,minY,maxY),left:maxX,score:Infinity};
   for(const y of ys)for(const x of xs){
    const top=clamp(y,minY,maxY),left=clamp(x,minX,maxX);
-   const overlap=blocked.reduce((sum,b)=>sum+Math.max(0,Math.min(r.top+top+d.height+2,b.bottom)-Math.max(r.top+top-2,b.top))*Math.max(0,Math.min(r.left+left+d.width+2,b.right)-Math.max(r.left+left-2,b.left)),0);
+    const overlap=blocked.reduce((sum,b)=>sum+shapes.reduce((n,q)=>n+Math.max(0,Math.min(r.top+top+q.bottom+2,b.bottom)-Math.max(r.top+top+q.top-2,b.top))*Math.max(0,Math.min(r.left+left+q.right+2,b.right)-Math.max(r.left+left+q.left-2,b.left)),0),0);
    const score=overlap*1000+Math.abs(top-preferred)+1.6*Math.abs(left-maxX);
    if(score<best.score)best={top,left,score};
   }
@@ -141,22 +152,29 @@ export function installSwipeShotMode(actions){
   if(typeof MutationObserver==='function'){const mo=new MutationObserver(queueDock);for(const el of doc.querySelectorAll(dockObstacles))mo.observe(el,{attributes:true,attributeFilter:el.matches('.mobile-controls button,#joystick,#assist,#energyDrinkPanel')?['hidden','style','data-layout-hidden']:['hidden']});}
   window.addEventListener('resize',queueDock);window.addEventListener('arena-viewport-resize',queueDock);doc.addEventListener('arena:shot-input',queueDock);queueDock();
  }
- function positionFeedback(x,y){
-  const r=stage.getBoundingClientRect(),b=feedback.getBoundingClientRect(),w=b.width||120,h=b.height||26;
-  const rects=hudRects(),px=x-r.left-w/2,py=y-r.top-h-20;
-  const candidates=[[px,py],[px,y-r.top+18],[px,r.height*.35],[r.width*.5-w/2,r.height*.36],[r.width*.5-w/2,r.height*.50],[5,r.height*.28],[r.width-w-5,r.height*.28]];
-  const overlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
-  const opts=candidates.map(([a,b])=>{const left=clamp(a,5,Math.max(5,r.width-w-5)),top=clamp(b,5,Math.max(5,r.height-h-5)),screen={left:left+r.left,right:left+r.left+w,top:top+r.top,bottom:top+r.top+h};return {left,top,score:rects.reduce((sum,hud)=>sum+overlap(screen,hud),0)*1000+Math.hypot(left-px,top-py)};});
-  const best=opts.sort((a,b)=>a.score-b.score)[0];feedback.style.left=best.left+'px';feedback.style.top=best.top+'px';
+ // Stable top-left shot title. Start below the score and skip any
+ // overlapping lesson/coach panels rather than following the finger.
+ const titleObstacles='.scoreboard,.guided-lesson,#trainingCoach,.telemetry,.formation-hud,.court-chip,.callout';
+ function positionFeedback(){
+  if(feedback.hidden)return;const court=stage.getBoundingClientRect(),card=feedback.getBoundingClientRect();
+  const left=8,w=card.width,h=card.height,score=doc.querySelector('.scoreboard');let top=score&&!score.hidden?Math.max(8,score.getBoundingClientRect().bottom-court.top+6):8;
+  const blockers=[...doc.querySelectorAll(titleObstacles)].flatMap(el=>{if(el.hidden)return[];const css=getComputedStyle(el),b=el.getBoundingClientRect();return css.display!=='none'&&css.visibility!=='hidden'&&b.width&&b.height&&(el.matches('.scoreboard')||b.left<court.left+left+w+5&&b.right>court.left+left-5)?[b]:[]}).sort((a,b)=>a.top-b.top);
+  for(const b of blockers){if(b.top<court.top+top+h+5&&b.bottom>court.top+top-5)top=Math.max(top,b.bottom-court.top+6);}
+  feedback.style.left=left+'px';feedback.style.top=clamp(top,8,Math.max(8,court.height-h-6))+'px';
  }
+ if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(positionFeedback);for(const el of [stage,feedback,...doc.querySelectorAll(titleObstacles)])ro.observe(el);}
+ if(typeof MutationObserver==='function'){const mo=new MutationObserver(positionFeedback);for(const el of doc.querySelectorAll(titleObstacles))mo.observe(el,{attributes:true,attributeFilter:['hidden','class']});}
+ function resetSelection(){retained=null;pendingCommit=false;display(null);}
+ function commitStroke(label){if(mode!=='swipe'||!pendingCommit||!retained||!label)return;retained.label=label;pendingCommit=false;if(!gesture)display(null);}
  function display(type){
   const label=feedback.querySelector('.swipe-name'),aimLabel=feedback.querySelector('.swipe-aim'),serving=actions.isServing();
-  feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.dataset.trickRequested=String(!!type&&!!gesture?.requestedTrickType);feedback.dataset.requestedTrickType=type?gesture?.requestedTrickType||'':'';feedback.hidden=!type;guide.hidden=mode!=='swipe'||!!type;
+  feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.dataset.trickRequested=String(!!type&&!!gesture?.requestedTrickType);feedback.dataset.requestedTrickType=type?gesture?.requestedTrickType||'':'';feedback.hidden=mode!=='swipe'||!type&&!retained;guide.hidden=mode!=='swipe'||!!type;feedback.dataset.retained=String(!type&&!!retained);
   const normal=type?(serving?(type==='backhand'||type==='drop'||type==='net'?'SHORT SERVE':'FLICK SERVE'):actions.label(type,gesture)):'';
   const suppressed=type&&gesture?.requestedTrickType&&actions.backhandPriority?.(type,gesture);
   if(suppressed){feedback.dataset.trickRequested='false';feedback.dataset.requestedTrickType='';}
-  label.textContent=type&&gesture?.requestedTrickType&&!suppressed?trickName(gesture.requestedTrickType):normal;
+  label.textContent=type&&gesture?.requestedTrickType&&!suppressed?trickName(gesture.requestedTrickType):type?normal:retained?.label||'';
   if(!type){refreshCapabilities();feedback.dataset.power='';feedback.dataset.aim='';aimLabel.textContent='';}
+  positionFeedback();
  }
  function cancel(resetTouches=true,preserveTap=false){
   clearHold();if(!preserveTap)clearTap();clearMeter();if(resetTouches) courtTouches.clear();
@@ -217,7 +235,7 @@ export function installSwipeShotMode(actions){
   // inside the dead zone or cancelling never strikes.
   const current=gesture,now=gestureTime(e),dx=e.clientX-current.x,dy=e.clientY-current.y;updateMotion(current,e,now);
   const type=swipeDirection(dx,dy,current.deadZone,current.type);
-  if(type&&actions.valid(current.state)){clearTap();clearHold();select(type,now);current.releasedAt=now;const power=current.powerAt(now);current.paintPower(power);positionFeedback(e.clientX,e.clientY);gesture=null;actions.release(type,current.started,current,power);actions.armTrick?.(false,current.state);display(null);finishMeter()}
+  if(type&&actions.valid(current.state)){clearTap();clearHold();select(type,now);current.releasedAt=now;const power=current.powerAt(now);current.paintPower(power);retained={label:feedback.querySelector('.swipe-name').textContent};pendingCommit=true;gesture=null;releasing=true;try{actions.release(type,current.started,current,power)}finally{releasing=false}actions.armTrick?.(false,current.state);display(null);finishMeter()}
   else if(current.eligible&&actions.valid(current.state)&&current.peakDistance<TRICK_GESTURE.maxTapTravel&&current.trickMotionAt===null&&now-current.downAt<=TRICK_GESTURE.tapMs){rememberTap(current,now);cancel(true,true)}
   else cancel();
  }
@@ -237,7 +255,7 @@ export function installSwipeShotMode(actions){
  }
  function set(next,{persist=true}={}){
   if(!['buttons','swipe'].includes(next)||!actions.canSwitch())return false;
-  cancel();mode=next;if(persist){preferredMode=next;try{localStorage.setItem(STORE,preferredMode)}catch{}}sync();return true;
+  cancel();if(mode!==next)resetSelection();mode=next;if(persist){preferredMode=next;try{localStorage.setItem(STORE,preferredMode)}catch{}}sync();return true;
  }
  // A drill may temporarily require Swipe without changing the user's saved
  // control preference, even if the tab closes/reloads without a menu event.
@@ -258,5 +276,5 @@ export function installSwipeShotMode(actions){
  const obs=new MutationObserver(()=>{if(!gesture)display(null);else display(gesture.type)});
  obs.observe(shots,{attributes:true,attributeFilter:['class']});
  const bh=doc.querySelector('#bhToggle');if(bh)obs.observe(bh,{attributes:true,attributeFilter:['aria-pressed']});
- const api={get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel};window.ArenaSwipeMode=api;sync();return api;
+ const api={get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel,resetSelection,commitStroke,isReleasing:()=>releasing};window.ArenaSwipeMode=api;sync();return api;
 }
