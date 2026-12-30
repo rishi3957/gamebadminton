@@ -142,3 +142,19 @@ body.mobile-ui #joystick[data-sprint-state=requested]::before{content:"SPRINT";b
 .arena-layout-sprint output{font-variant-numeric:tabular-nums;min-width:31px;color:#befa68}
 .arena-layout-sprint input{min-width:24px;flex:1;accent-color:#befa68;touch-action:none}
 .arena-layout-sprint select{font-size:12px;background:#173944;color:#effdf9;border:1px solid #85b6ad;border-radius:7px;padding:3px;min-height:28px}
+
+/* Smart Buttons mode only. Preserve the existing three control identities
+   so custom layouts survive, while removing the obsolete shot targets. */
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots>.touch-shot:not([data-smart-button]),
+body.mobile-ui:not(.arena-swipe-mode) #bhToggle{display:none!important}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots{height:calc(var(--shot-h) + var(--smash-size) + var(--shot-gap))}
+body.mobile-ui:not(.arena-swipe-mode) .shot-heading{justify-content:flex-end;gap:9px}
+body.mobile-ui:not(.arena-swipe-mode) .shot-heading .touch-label{font-size:9px;visibility:visible}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots .touch-shot[data-smart-button=defend]{right:calc(var(--smash-size) + var(--shot-gap));bottom:0;top:auto}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots .touch-shot[data-smart-button=attack]{right:0;bottom:calc(var(--smash-size) + var(--shot-gap))!important;top:auto!important}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots .touch-shot[data-smart-button=attack]:not(.serve-state *){background:radial-gradient(circle at 40% 25%,#407e76ef,#194549e6);border-color:#9fd9cd}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots .touch-shot[data-smart-button] small{font-size:7.5px;letter-spacing:0}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots.serve-state .touch-shot[data-smart-button=smash]{display:none!important}
+body.mobile-ui:not(.arena-swipe-mode) .mobile-controls.layout-measure .touch-shots.serve-state .touch-shot[data-smart-button=smash]{display:none!important}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots[data-contact-cue=soft] .touch-shot[data-smart-button=attack],
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots[data-contact-cue=net] .touch-shot[data-smart-button=defend]{border-color:#d7ffeb;box-shadow:inset 0 0 0 2px #a8edaa,0 0 10px #a7ebaa70}

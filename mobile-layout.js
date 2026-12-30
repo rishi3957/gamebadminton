@@ -6,7 +6,7 @@
  const orientation=()=>document.body.classList.contains('mobile-landscape')?'landscape':'portrait';
  const mode=()=>document.body.classList.contains('arena-swipe-mode')?'swipe':'buttons';
  const allControls=()=>Array.from(document.querySelectorAll(selector));
- const controls=()=>allControls().filter(e=>mode()==='swipe'?!e.dataset.mobileShot:true);
+ const controls=()=>allControls().filter(e=>mode()==='swipe'?!e.dataset.mobileShot:(!e.dataset.mobileShot||!!e.dataset.smartButton)&&e.id!=='bhToggle');
  const box=e=>{const r=e.getBoundingClientRect();return{x:r.left,y:r.top,w:r.width,h:r.height}};
  const finite=Number.isFinite,gap=3;
  const overlaps=(a,b,g=gap)=>a.x<b.x+b.w+g&&a.x+a.w+g>b.x&&a.y<b.y+b.h+g&&a.y+a.h+g>b.y;
@@ -73,7 +73,7 @@
   // Measure scaled rectangles before translating. This also handles the
   // joystick's existing translateX(-50%) and Auto's centered parent.
   const group=document.querySelector('.mobile-controls');group?.classList.add('layout-measure');
-  const targets=controls().filter(e=>layout[key(e)]&&m.base[key(e)]).map(e=>({e,actual:box(e),target:rectOf(m,key(e),layout)}));
+  const targets=controls().filter(e=>layout[key(e)]&&m.base[key(e)]&&box(e).w>0).map(e=>({e,actual:box(e),target:rectOf(m,key(e),layout)}));
   // Some serve-state intrinsic dimensions differ (e.g. the pad's height).
   // Compensate those axes so the stored rectangle/hit surface is identical.
   for(const {e,actual,target} of targets)e.style.scale=(target.w/Math.max(1,actual.w))+' '+(target.h/Math.max(1,actual.h));
@@ -82,7 +82,7 @@
   group?.classList.remove('layout-measure');
  }
  function apply(){if(!document.body.classList.contains('mobile-ui')||editor&&!editor.hidden)return;const m=measure();if(m)paint(m,safeLayout(m,stored(m)))}
- function labels(k){return {joystick:'MOVE',bhToggle:'BH',assist:'AUTO',backhand:'BACKHAND',forehand:'FOREHAND'}[k]||k.toUpperCase()}
+ function labels(k){return {joystick:'MOVE',bhToggle:'BH',assist:'AUTO',backhand:'DEFEND',forehand:'ATTACK'}[k]||k.toUpperCase()}
  const preview=k=>editor.querySelector('[data-key="'+k+'"]');
  function setRect(e,r){Object.assign(e.style,{left:(r.x-model.left)+'px',top:(r.y-model.top)+'px',width:r.w+'px',height:r.h+'px'});if(e.dataset.key){const b=model.base[e.dataset.key],s=Math.min(r.w/b.w,r.h/b.h);e.style.fontSize=Math.max(8,10*s)+'px'}}
  function hint(s){editor.querySelector('.arena-layout-help').textContent=s}

@@ -733,3 +733,20 @@ body.mobile-landscape #energyDrinkStatus{flex:1;min-width:0;font-size:8px}
 /* The standard scorecard clips its internal panels; allow the timer to
    extend below it only while the clock is displayed. */
 .scoreboard:has(.service-clock:not([hidden])){overflow:visible}
+
+/* V89: simple visible desktop Buttons input, no Swipe surface changes. */
+body:not(.arena-swipe-mode) .shot-grid{grid-template-columns:repeat(3,minmax(0,1fr));height:auto;min-height:50px}
+body:not(.arena-swipe-mode) .shot-grid .shot:not([data-smart-button]),body:not(.arena-swipe-mode) #serve{display:none!important}
+body:not(.arena-swipe-mode) .shot-grid.serve-state{grid-template-columns:repeat(2,minmax(0,1fr))}
+body:not(.arena-swipe-mode) .shot-grid.serve-state [data-smart-button=smash]{display:none!important}
+body:not(.arena-swipe-mode) .shot-grid [data-smart-button=attack]{order:1;background:#214c4c;color:#d8fbef;border-color:#74a9a4}
+body:not(.arena-swipe-mode) .shot-grid [data-smart-button=defend]{order:2;background:#24394e;color:#d5e8ff;border-color:#7798ae}
+body:not(.arena-swipe-mode) .shot-grid [data-smart-button=smash]{order:3}
+body:not(.arena-swipe-mode) .shot-grid .shot{min-height:47px;padding:5px 10px}
+body:not(.arena-swipe-mode) .shot-grid .shot small{font-size:10px}
+body:not(.arena-swipe-mode) .shot-grid .shot:disabled{opacity:.55}
+body.arena-swipe-mode .buttons-auto-key{display:none}
+@media(min-width:701px) and (pointer:fine){
+ body.desktop-immersive:not(.mobile-ui):not(.arena-swipe-mode) .controls{display:flex;max-width:520px;margin:6px auto 2px}
+ body.desktop-immersive:not(.mobile-ui):not(.arena-swipe-mode) .controls .move,body.desktop-immersive:not(.mobile-ui):not(.arena-swipe-mode) .controls .shots>.label{display:none}
+}

@@ -319,3 +319,29 @@ export function emergencyTrick({localX,localZ,height,energy,speed=0,lateral=0,fo
  if(tweener&&(manual||urgent&&(lunge||forward< -1.25)))return 'tweener';
  return null;
 }
+
+// Pure badminton shot intent for the three smart Buttons controls. The
+// caller owns actual reach, contact timing, movement, charge and legality.
+export const isSmartButton=action=>['attack','defend','smash','auto'].includes(action);
+export function chooseSmartButton(action,{height=1.2,depth=4,lateral=0,jump=false,serving=false}={}){
+ if(!isSmartButton(action))return null;
+ if(serving)return action==='defend'?{shot:'drop',technique:'shortServe',label:'SHORT SERVE'}:{shot:'clear',technique:'flickServe',label:'FLICK SERVE'};
+ const h=Number.isFinite(height)?height:1.2,z=Number.isFinite(depth)?Math.abs(depth):4,x=Number.isFinite(lateral)?lateral:0;
+ const near=z<2.35,high=h>=1.85,bh=x<-.30,highBH=highBackhandContact(x,h);
+ const clear=()=>({shot:'clear',technique:bh?'backhand':'forehand',label:h<1.65?(bh?'BACKHAND LIFT':'DEFENSIVE LIFT'):(bh?'BACKHAND CLEAR':'CLEAR')});
+ const drop=()=>({shot:'drop',technique:bh?'backhandDrop':'drop',label:bh?'BACKHAND DROP':'DROP SHOT'});
+ const net=()=>({shot:'net',technique:'net',label:'NET SHOT'});
+ const drive=()=>({shot:'drive',technique:bh?'backhandDrive':'drive',label:bh?'BACKHAND DRIVE':'FLAT DRIVE'});
+ const smash=()=>({shot:'smash',technique:highBH||bh?'backhandSmash':jump?'jumpSmash':'smash',label:highBH||bh?'BACKHAND SMASH':jump?'JUMP SMASH':'SMASH'});
+ if(action==='auto')action=high||highBH?'smash':h<1.35?'defend':'attack';
+ // Smash is a directional attacking intent, never a forced overhead at
+ // waist height. The UI communicates the actual safe fallback.
+ if(action==='smash')return high||highBH?smash():h>=1.50?drive():near&&h>=1.05?net():clear();
+ if(action==='defend')return near&&h>=1.25&&h<1.65?net():clear();
+ // Attacking placement: checked drop from overhead/deep court, a flat
+ // midcourt drive, tight net when reachable, or lift when too low to attack.
+ if(near&&h>=1.05&&h<1.65)return net();
+ if(high||highBH)return z>=3.75||near?drop():drive();
+ if(h>=1.42)return drive();
+ return clear();
+}
