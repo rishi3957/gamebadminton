@@ -4,24 +4,24 @@
 import * as THREE from '../three.module.min.js';
 import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=86';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
-import {makeArenaMaterial} from './athlete-materials.js?v=85';
-import {refineOrganicGeometry,sampleLivingMotion} from './athlete-organic.mjs?v=84';
+import {makeArenaMaterial} from './athlete-materials.js?v=86';
+import {refineOrganicGeometry,sampleLivingMotion} from './athlete-organic.mjs?v=86';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {clone} from './vendor/SkeletonUtils.js';
-import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=84';
-import {isTrickShot,solveTrickShotChain,trickChainClearance,trickRacketClearance,trickShaftTorsoClearance} from './trick-shot-chain.js?v=84';
-import {solveVisualContactChain,anatomicalGripChain} from './contact-chain.js?v=84';
-import {racketFaceOrientation,refineContactFaceChain,continuousGripChain} from './racket-face.js?v=84';
-import {extendRacketGrip,installNativeHandMorphs,setNativeHandShape,sampleGripProfile,chooseNativeGripRoll,freeHandOrientation} from './hand-biomechanics.js?v=85.1';
-import {freeArmSupport} from './off-arm-kinetics.js?v=84';
-import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=84';
-import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=84';
-import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms,sampleNeutralCarriage,readyStanceGain,readyPelvisCorrection,readyArmGuides} from './body-balance.js?v=85';
+import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=86';
+import {isTrickShot,solveTrickShotChain,trickChainClearance,trickRacketClearance,trickShaftTorsoClearance} from './trick-shot-chain.js?v=86';
+import {solveVisualContactChain,anatomicalGripChain} from './contact-chain.js?v=86';
+import {racketFaceOrientation,refineContactFaceChain,continuousGripChain} from './racket-face.js?v=86';
+import {extendRacketGrip,installNativeHandMorphs,setNativeHandShape,sampleGripProfile,chooseNativeGripRoll,freeHandOrientation} from './hand-biomechanics.js?v=86';
+import {freeArmSupport} from './off-arm-kinetics.js?v=86';
+import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=86';
+import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=86';
+import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms,sampleNeutralCarriage,readyStanceGain,readyPelvisCorrection,readyArmGuides} from './body-balance.js?v=86';
 import {sampleRecoveryAnimation,recoveryHandTarget,recoveryPropOrientation,updateRecoveryProps} from './recovery-animation.js?v=86';
-import {sampleFatiguePosture} from './fatigue-posture.js?v=84';
-import {sampleGaitDynamics,sampleCourtTravel,easeSupportDynamics} from './gait-dynamics.js?v=84';
-import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance,sampleJumpLandingBlend,sampleJumpSmashBody,sampleBackhandSmashDrive,isBackhandVisualStroke,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock,sampleKineticWhipStroke,sampleServiceLoad} from './badminton-kinetics.js?v=84';
-import {addCourtPonytail,fitCourtSkort,shapeCourtHair} from './court-athlete-style.js?v=85';
+import {sampleFatiguePosture} from './fatigue-posture.js?v=86';
+import {sampleGaitDynamics,sampleCourtTravel,easeSupportDynamics} from './gait-dynamics.js?v=86';
+import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance,sampleJumpLandingBlend,sampleJumpSmashBody,sampleBackhandSmashDrive,isBackhandVisualStroke,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock,sampleKineticWhipStroke,sampleServiceLoad} from './badminton-kinetics.js?v=86';
+import {addCourtPonytail,fitCourtSkort,shapeCourtHair} from './court-athlete-style.js?v=86';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Query-only impact instrumentation. No normal-play allocations or solver changes.
 const CONTACT_QA=typeof location!=='undefined'&&new URLSearchParams(location.search).has('contactqa');
@@ -31,7 +31,7 @@ const service={hand:[.25,.76,.055],tip:[.16,1.08,-.42],off:[-.10,1.25,-.29],twis
 const supportedStrokes=new Set(badmintonStrokeNames);
 export async function loadProAthlete(){
  const read=async path=>{const r=await fetch(new URL(path,import.meta.url));if(!r.ok)throw Error('Sports motion unavailable');return r.json();};
- const [template,footwork,overhead,racketAsset]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb?v=84',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null),new GLTFLoader().loadAsync(new URL('./grab3d-racket/racket.glb?v=84',import.meta.url).href).catch(()=>null)]);template.racketAsset=racketAsset?.scene??null;template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
+ const [template,footwork,overhead,racketAsset]=await Promise.all([new GLTFLoader().loadAsync(new URL('./court-athlete.glb?v=86',import.meta.url).href),read('./motion/accad-footwork.json'),read('./motion/nthu-badminton-motion.json').catch(()=>null),new GLTFLoader().loadAsync(new URL('./grab3d-racket/racket.glb?v=86',import.meta.url).href).catch(()=>null)]);template.racketAsset=racketAsset?.scene??null;template.sportsMotion={footwork:footwork.clips,overhead:overhead?.clips||null};return template;
 }
 function rootless(clip,hips){const q=clip.clone();for(const track of q.tracks){if(track.name==='Hips.position'){for(let i=0;i<track.values.length;i+=3){track.values[i]=hips.x;track.values[i+2]=hips.z;}}}return q;}
 // v2 athlete uses actual independently skinned kit, skin and hair materials.
@@ -90,7 +90,7 @@ export function makeProceduralArenaAthlete(actor,color,scale=.98,number='07',spo
  scale=Number.isFinite(scale)&&scale>0?scale:1;
  const group=new THREE.Group();group.name='ArenaProceduralAthlete';group.rotation.y=Math.PI;group.scale.setScalar(scale);
  const model=createBadmintonPlayer({arenaRig:true,shirtColor:color,number});
- const {root:rig,bones,materials,racketSocket:racket}=model;group.add(rig);
+ const {root:rig,bones,materials,racketSocket:racket}=model;group.add(rig);bones.Head.userData.proceduralMouth=[0,.016,.079];bones.Head.userData.proceduralBrow=[0,.105,.075];
  if(tags.some(n=>!bones[n]))throw Error('Complete procedural athlete joints required');
  const rest=Object.fromEntries(tags.map(n=>[n,{position:bones[n].position.clone(),rotation:bones[n].quaternion.clone(),scale:bones[n].scale.clone()}]));
  const visual=createBadmintonRacket({frameColor:'#9caab1'});visual.name='ProceduralRacketVisual';racket.name='ProRacket';racket.add(visual);racket.scale.setScalar(.86/scale);

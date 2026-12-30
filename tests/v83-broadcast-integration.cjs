@@ -14,9 +14,10 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
  try {
   const mobile=process.env.ARENA_MOBILE==='1',lite=process.env.ARENA_LITE==='1',context=await browser.newContext({viewport:mobile?{width:844,height:390}:{width:960,height:640},deviceScaleFactor:1,hasTouch:mobile,isMobile:mobile}),p=await context.newPage(),errors=[];
   p.on('pageerror',e=>errors.push(e.message));
+  const variant=process.env.ARENA_VARIANT;if(variant&&!lite)await p.addInitScript(model=>localStorage.setItem('arena.athleteModel',model),variant);
   await p.goto('http://127.0.0.1:'+srv.address().port+'/?'+(lite?'lite=1':'quality=low')+'&profile=1');
   await p.waitForFunction(()=>window.ArenaReplay&&window.ArenaCareer&&window.v83Step&&(!Arena.getGraphics().webgl||Arena.getGraphics().modelStatus==='ready'),null,{timeout:90000});
-  assert.equal(await p.evaluate(()=>Arena.getGraphics().webgl),!lite);
+  assert.equal(await p.evaluate(()=>Arena.getGraphics().webgl),!lite);if(variant&&!lite)assert.equal(await p.evaluate(()=>Arena.getAthleteModel()),variant);
   const snap=()=>p.evaluate(()=>Arena.getSnapshot());
   const stepUntil=async(test,max=1600)=>p.evaluate(({test,max})=>{const fn=new Function('return '+test);for(let i=0;i<max;i++){if(fn())return i;v83Step();}return -1;},{test,max});
   const verifyCoachBench=async(label)=>{if(!await p.evaluate(()=>!!Arena.getWalkoutCoaches))return;const coaches=await p.evaluate(()=>Arena.getWalkoutCoaches());assert.equal(coaches.length,2,label+' both team coaches');assert.ok(coaches.every(c=>c.seated&&c.dropped&&Math.abs(c.bag[0])>3.05),label+' seated coaches and off-court kit bags');return coaches.map(c=>({side:c.side,bag:c.bag,seated:c.seated}));};
