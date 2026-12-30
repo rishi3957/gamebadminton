@@ -118,7 +118,7 @@ export function installSwipeShotMode(actions){
   const oldInset=Number.parseFloat(powerDock.style.getPropertyValue('--power-dock-inset'))||0;
   const maxX=d.left-r.left+oldInset,minX=Math.min(maxX,r.width*.5+2);
   const blocked=[...doc.querySelectorAll(dockObstacles)].flatMap(el=>{
-   if(el.hidden)return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];
+   if(el.hidden||powerDock.contains(el))return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];
    const b=el.getBoundingClientRect();return b.width>0&&b.height>0&&b.right>r.left+minX?[b]:[];
   });
   const ys=[preferred,minY,maxY,...blocked.flatMap(b=>[b.top-r.top-d.height-3,b.bottom-r.top+3])];

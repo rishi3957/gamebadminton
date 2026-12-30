@@ -57,11 +57,16 @@
 
 /* Deliberate, between-points-only replay affordance. Position beneath the
    central score rather than covering the right/left thumb shot controls. */
-.last-point-replay{position:absolute;z-index:7;top:104px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;min-height:40px;padding:8px 17px;border:1px solid #c3ec85;border-radius:18px;background:#1c3228ed;color:#d5f7a1;font:850 12px/1.15 system-ui,sans-serif;letter-spacing:.07em;white-space:nowrap;box-shadow:0 8px 20px #0007;cursor:pointer;touch-action:manipulation}
-.last-point-replay[hidden]{display:none!important}
-.last-point-replay:focus-visible{outline:2px solid white;outline-offset:3px}
-body.mobile-ui:not(.mobile-landscape) .last-point-replay{top:86px;left:45%;min-height:44px;padding:8px 13px;font-size:11px}
-body.mobile-landscape .last-point-replay{top:71px;min-height:40px;padding:8px 13px;font-size:10px}
+/* The replay button travels with the single right-side power dock. The
+   dock's measured rectangle includes both rows, so active controls and
+   custom positions are avoided together. */
+#powerDock:has(>.last-point-replay:not([hidden])){row-gap:5px}
+#powerDock>.last-point-replay{grid-area:2/1;position:relative;z-index:1;inset:auto;transform:none;display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:40px;padding:6px 4px;border:1px solid #c3ec85;border-radius:9px;background:#1c3228ed;color:#d5f7a1;font:850 10px/1.15 system-ui,sans-serif;letter-spacing:.015em;text-align:center;white-space:normal;box-shadow:0 3px 13px #071c2366;cursor:pointer;touch-action:manipulation;pointer-events:auto}
+#powerDock>.last-point-replay[hidden]{display:none!important}
+#powerDock>.last-point-replay:focus-visible{outline:2px solid white;outline-offset:3px}
+body.mobile-ui #powerDock>.last-point-replay{min-height:40px}
+@media(max-height:360px) and (orientation:landscape){body.mobile-ui #powerDock>.last-point-replay{min-height:34px;padding:4px 3px;font-size:9px}}
+
 .arena-replay [data-rp-close]{white-space:nowrap}
 .arena-replay .rp-actions select{min-width:82px}
 @media(max-height:520px) and (orientation:landscape){
