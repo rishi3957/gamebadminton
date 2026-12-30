@@ -152,18 +152,20 @@ export function installSwipeShotMode(actions){
   if(typeof MutationObserver==='function'){const mo=new MutationObserver(queueDock);for(const el of doc.querySelectorAll(dockObstacles))mo.observe(el,{attributes:true,attributeFilter:el.matches('.mobile-controls button,#joystick,#assist,#energyDrinkPanel,.scoreboard,.telemetry')?['hidden','style','data-layout-hidden']:['hidden']});}
   window.addEventListener('resize',queueDock);window.addEventListener('arena-viewport-resize',queueDock);doc.addEventListener('arena:shot-input',queueDock);queueDock();
  }
- // Stable top-left shot title. Start below the score and skip any
- // overlapping lesson/coach panels rather than following the finger.
- const titleObstacles='.scoreboard,#serviceClock,.guided-lesson,#trainingCoach,.telemetry,.formation-hud,.court-chip,.callout';
+ // Stable top-left title. A relocated or hidden HUD does not drag it
+ // down the screen. Find an actual unobstructed, bounded slot nearest
+ // the upper-left, preferring the left edge before horizontal fallback.
+ const titleObstacles='.scoreboard,#serviceClock,.guided-lesson,#trainingCoach,.telemetry,.formation-hud,.court-chip,.callout,#powerDock>*:not(#assist),#assist,.mobile-controls button,#joystick,#energyDrinkPanel';
  function positionFeedback(){
-  if(feedback.hidden)return;const court=stage.getBoundingClientRect(),card=feedback.getBoundingClientRect();
-  const left=8,w=card.width,h=card.height,score=doc.querySelector('.scoreboard');let top=score&&!score.hidden&&getComputedStyle(score).visibility!=='hidden'?Math.max(8,score.getBoundingClientRect().bottom-court.top+6):8;
-  const blockers=[...doc.querySelectorAll(titleObstacles)].flatMap(el=>{if(el.hidden)return[];const css=getComputedStyle(el),b=el.getBoundingClientRect();return css.display!=='none'&&css.visibility!=='hidden'&&b.width&&b.height&&(el.matches('.scoreboard')||b.left<court.left+left+w+5&&b.right>court.left+left-5)?[b]:[]}).sort((a,b)=>a.top-b.top);
-  for(const b of blockers){if(b.top<court.top+top+h+5&&b.bottom>court.top+top-5)top=Math.max(top,b.bottom-court.top+6);}
-  feedback.style.left=left+'px';feedback.style.top=clamp(top,8,Math.max(8,court.height-h-6))+'px';
+  if(feedback.hidden)return;const court=stage.getBoundingClientRect(),card=feedback.getBoundingClientRect(),w=card.width,h=card.height;
+  const blockers=[...doc.querySelectorAll(titleObstacles)].flatMap(el=>{if(el.hidden)return[];const css=getComputedStyle(el),b=el.getBoundingClientRect();return css.display!=='none'&&css.visibility!=='hidden'&&b.width&&b.height?[b]:[]});
+  const maxX=Math.max(8,court.width-w-6),maxY=Math.max(8,court.height-h-6),ys=[8,maxY,...blockers.flatMap(b=>[b.bottom-court.top+6,b.top-court.top-h-6])],xs=[8,maxX,...blockers.flatMap(b=>[b.right-court.left+6,b.left-court.left-w-6])];
+  let best={left:8,top:8,cost:Infinity};
+  for(const x of xs)for(const y of ys){const left=clamp(x,8,maxX),top=clamp(y,8,maxY),r={left:court.left+left,top:court.top+top,right:court.left+left+w,bottom:court.top+top+h};const overlap=blockers.reduce((n,b)=>n+Math.max(0,Math.min(r.right+3,b.right)-Math.max(r.left-3,b.left))*Math.max(0,Math.min(r.bottom+3,b.bottom)-Math.max(r.top-3,b.top)),0);const cost=overlap*10000+top+left*2.5;if(cost<best.cost)best={left,top,cost};}
+  if(feedback.style.left!==best.left+'px')feedback.style.left=best.left+'px';if(feedback.style.top!==best.top+'px')feedback.style.top=best.top+'px';
  }
  if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(positionFeedback);for(const el of [stage,feedback,...doc.querySelectorAll(titleObstacles)])ro.observe(el);}
- if(typeof MutationObserver==='function'){const mo=new MutationObserver(positionFeedback);for(const el of doc.querySelectorAll(titleObstacles))mo.observe(el,{attributes:true,attributeFilter:['hidden','class']});}
+ if(typeof MutationObserver==='function'){const mo=new MutationObserver(positionFeedback);for(const el of doc.querySelectorAll(titleObstacles))mo.observe(el,{attributes:true,attributeFilter:['hidden','class','style','data-layout-hidden']});}
  function resetSelection(){retained=null;pendingCommit=false;display(null);}
  function commitStroke(label){if(mode!=='swipe'||!pendingCommit||!retained||!label)return;retained.label=label;pendingCommit=false;if(!gesture)display(null);}
  function display(type){
