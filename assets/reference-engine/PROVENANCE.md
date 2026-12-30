@@ -6,9 +6,9 @@ from https://badmintongo.live/assets/ . The rules bundle is kept byte-for-byte
 (including its physics, scoring, service, AI, and movement simulation).
 The character bundle appends named exports for original motion/rig interfaces
 and the existing in-memory model cache; the original code is retained.
-Three.js core and addons retain their upstream MIT notices. The arena module
-is used only as a visual scene builder; model URLs are rebound to locally
-provided assets by the adapter. No reference application's authentication,
+Three.js core and addons retain their upstream MIT notices. The arena module is used only as a visual scene builder; only signage text
+and missing external image resource paths are adjusted to our local original
+brand banner. Model URLs are rebound to locally provided assets by the adapter. No reference application's authentication,
 payment, ranking, analytics, external endpoints, audio or music are used.
 6819013b0c6775caeacafea5371ad5d5bfc039a4e4657c2a7f4f16bce5aa5e16  rules-B5RZs2I4.js
 68fc9cb0cd1f75787bdaeb3e335173e52719eaa8856116874b4a7bc1aa8dfbd7  characters-BhVrNo1b.js
