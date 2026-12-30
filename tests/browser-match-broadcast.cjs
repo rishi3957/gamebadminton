@@ -31,7 +31,7 @@ try{
  if(!lite){
   await page.waitForFunction(n=>introFrames.length>=n,mobile?2:3,{timeout:12000}).catch(async e=>{console.log('INTRO DIAGNOSTIC',await page.evaluate(()=>({draws:introFrames.map(a=>a.draws),phase:Arena.getStats().phase,info:ArenaReplay.getInfo()})));throw e;});
   const frames=await page.evaluate(()=>introFrames.slice(0,3)),first=frames[0],middle=frames[1],intro=frames.at(-1);
-  assert.match(intro.meta,/Centre Court/i);assert.match(intro.caption,/TO 7 POINTS/);assert.match(intro.play,/PLAY MATCH/);assert.notEqual(middle.stage,first.stage,'actual native intro motion');if(!mobile)assert.notEqual(intro.stage,middle.stage,'third actual intro image');assert.equal(first.snapshot.tick,middle.snapshot.tick);assert.equal(first.snapshot.tick,intro.snapshot.tick);assert.equal(first.visual,intro.visual);
+  assert.match(intro.meta,/Centre Court/i);assert.match(intro.caption,/TO 7 POINTS/);assert.match(intro.play,/SKIP INTRO/);assert.notEqual(middle.stage,first.stage,'actual native intro motion');if(!mobile)assert.notEqual(intro.stage,middle.stage,'third actual intro image');assert.equal(first.snapshot.tick,middle.snapshot.tick);assert.equal(first.snapshot.tick,intro.snapshot.tick);assert.equal(first.visual,intro.visual);
   fs.writeFileSync(out+'/'+prefix+'-intro-before.png',Buffer.from(first.stage.split(',')[1],'base64'));fs.writeFileSync(out+'/'+prefix+'-intro-middle.png',Buffer.from(middle.stage.split(',')[1],'base64'));fs.writeFileSync(out+'/'+prefix+'-intro-home.png',Buffer.from(intro.stage.split(',')[1],'base64'));
   if(await page.evaluate(()=>Arena.getBroadcastLock()?.kind==='intro'))await page.keyboard.press('Space'); // Play Match shortcut must not serve.
  }

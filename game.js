@@ -61,6 +61,7 @@ const concrete=mat(0x374756,.95), railMat=mat(0x687f90,.64), trimMat=mat(0x23364
 // walk zone retain physical material response. Crowd/architecture keep the
 // lower-cost diffuse path; this is not a global shader-cost increase.
 const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor]);
+let walkoutModule=null;if(renderer)try{walkoutModule=await import('./assets/match-walkout.mjs?v=82');}catch(e){console.warn('Walk-out animation unavailable',e);}
 if(renderer){
  const {createPremiumCourt}=await import('./assets/premium-court.js?v=82');const maps=createPremiumCourt(crispAnisotropy);
  M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.38,.38);M.court.roughness=.64;M.court.metalness=.012;
@@ -2313,6 +2314,33 @@ function guestTick(dt){
  }
  if(performance.now()-lastNetSent>(mode==='doubles'?125:85)){lastNetSent=performance.now();const x=joyX+(moveKeys.has('right')?1:0)-(moveKeys.has('left')?1:0),z=joyZ+(moveKeys.has('down')?1:0)-(moveKeys.has('up')?1:0);network.sendInput?.({assist,moveX:clamp(x*Math.cos(actualYaw)+z*Math.sin(actualYaw),-1,1),moveZ:clamp(z*Math.cos(actualYaw)-x*Math.sin(actualYaw),-1,1)});}
 }
+// The Game 1 entrance runs against the original match court and native
+// models. Render-only takeover is restored before any live API is exposed;
+// Skip never waits on the animation and the service positions are untouched.
+let walkoutCamera=null;
+function renderMatchIntro(target,seconds){
+ if(!renderer||!walkoutModule||broadcastLock?.kind!=='intro'||!paused||webglContextLost||!target||proModelStatus!=='ready')return false;
+ const ctx=target.getContext('2d');if(!ctx)return false;
+ const actors=players.map((p,i)=>({p,i})).filter(({p})=>p.root.visible&&p.pro),saved=actors.map(({p})=>walkoutModule.rememberWalkout(p));
+ if(!actors.length)return false;
+ const allHidden=[marker,markerFill,serviceZone,serviceOrigin,serverRing,landingRing,trailLine,shuttle,birdShadow,...players.flatMap(p=>[p.nameTag,p.trickCue,p.whipRibbon?.mesh,p.groundShadow?.plane])].filter(Boolean),hidden=allHidden.map(o=>o.visible),oldShadowOpacity=shadowMat.opacity,oldViewport=renderer.getViewport(new THREE.Vector4());
+ const shellState=[...sideShells,endShell,roofShell].map(o=>[o,o.visible]);
+ try{
+  const t=THREE.MathUtils.clamp(seconds,0,walkoutModule.WALKOUT_SECONDS),states=actors.map(({p,i},j)=>walkoutModule.poseWalkout(p,walkoutModule.sampleWalkout(t,i,{x:p.x,z:p.z,yaw:p.root.rotation.y},mode==='doubles'),saved[j]));
+  for(const o of allHidden)o.visible=false;shadowMat.opacity=.85;
+  const desired=target.width/target.height,sz=renderer.getSize(new THREE.Vector2()),vw=Math.min(sz.x,sz.y*desired),vh=vw/desired,vx=(sz.x-vw)/2,vy=(sz.y-vh)/2,ratio=renderer.getPixelRatio();
+  if(!walkoutCamera)walkoutCamera=new THREE.PerspectiveCamera(54,desired,.10,80);
+  const cam=walkoutModule.walkoutCamera(t,camera.position.toArray(),cameraLook.toArray(),camera.fov,desired);walkoutCamera.aspect=desired;walkoutCamera.fov=cam.fov;walkoutCamera.position.fromArray(cam.position);walkoutCamera.lookAt(v(...cam.look));walkoutCamera.updateProjectionMatrix();walkoutCamera.updateMatrixWorld(true);
+  // Crop only distant spectator shell when changing to an elevated gameplay view.
+  roofShell.visible=walkoutCamera.position.y<7.8;sideShells[0].visible=walkoutCamera.position.x>-9.6;sideShells[1].visible=walkoutCamera.position.x<9.6;endShell.visible=walkoutCamera.position.z>-12.2;
+  renderer.setViewport(vx,vy,vw,vh);if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;renderer.render(scene,walkoutCamera);
+  ctx.fillStyle='#07131c';ctx.fillRect(0,0,target.width,target.height);ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);
+  return {time:t,stage:walkoutModule.sampleWalkout(t,0,{x:human.x,z:human.z,yaw:human.root.rotation.y},mode==='doubles').stage,actors:states,camera:cam};
+ }catch(e){console.warn('Match walk-out render failed',e);return false;}finally{
+  renderer.setViewport(oldViewport);for(let j=0;j<actors.length;j++)walkoutModule.restoreWalkout(actors[j].p,saved[j]);
+  shadowMat.opacity=oldShadowOpacity;allHidden.forEach((o,i)=>o.visible=hidden[i]);shellState.forEach(([o,visible])=>o.visible=visible);if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;
+ }
+}
 let avatarScene=null;
 function drawAvatarPreview(target,options={}){
  if(!renderer||proModelStatus!=='ready'||phase!=='menu'||!target||typeof target.getContext!=='function')return false;
@@ -2495,7 +2523,8 @@ const ArenaAPI={version:1,getCinematicState:()=>({impactFrames:0,slowRemaining,r
 ArenaAPI.getLightingProfile=()=>profileEnabled?{physical:activePhysicalShadows,map:key.shadow.map?[key.shadow.map.width,key.shadow.map.height]:null,casters:players.filter(p=>p.root.visible).reduce((n,p)=>{p.pro?.group?.traverse(o=>{if(o.isSkinnedMesh&&o.castShadow)n++;});return n;},0),courtPBR:M.court.isMeshStandardMaterial,normal:!!M.court.normalMap,projected:activeProjectedShadows,crowdAtlas:crowdAtlasReady,exposure:renderer?.toneMappingExposure??null}:null;
 ArenaAPI.getCourtPresentationQA=()=>profileEnabled?{phase,paused,service:serviceZone.visible?{slot:players.indexOf(serviceActor),zone:[serviceZone.position.x,serviceZone.position.z,serviceZone.scale.x,serviceZone.scale.y],origin:[serviceOrigin.position.x,serviceOrigin.position.z,serviceOrigin.scale.x,serviceOrigin.scale.y],ring:serverRing.position.toArray(),actor:[serviceActor.root.position.x,serviceActor.root.position.z]}:null,landing:landingRing.visible?{...landingOutcome,ring:landingRing.position.toArray(),color:landingRing.material.color.getHexString()}:null,contactMarker:marker.visible,athleteState:$('athleteCue').dataset.state,athleteVisible:!$('athleteCue').hidden,release:lastReleaseCue&&clock<lastReleaseCue.until?{...lastReleaseCue}:null}:null;
 for(const event of ['matchStart','menu','modelReady','pause'])ArenaAPI.on(event,()=>swipeMode?.refreshCapabilities());
-if(typeof window!=='undefined'){window.Arena=ArenaAPI;try{window.dispatchEvent(new CustomEvent('arena-ready',{detail:ArenaAPI}));}catch{}}
+if(typeof window!=='undefined'){ArenaAPI.renderMatchIntro=renderMatchIntro;
+window.Arena=ArenaAPI;try{window.dispatchEvent(new CustomEvent('arena-ready',{detail:ArenaAPI}));}catch{}}
 
 function pauseForWebglLoss(){for(const p of players)clearRacketRibbon(p.whipRibbon);
  webglContextLost=true;
