@@ -31,3 +31,15 @@ export async function loadPlayerNew(sharedMotion,racketAsset){
  if(bones.size!==17||!bones.has('RightHand')||!bones.has('LeftFoot')||template.animations.length!==16||mesh?.geometry.attributes.position.count!==47310)throw Error('PlayerNew canonical rig unavailable');
  template.sportsMotion=sharedMotion;template.racketAsset=racketAsset??null;return template;
 }
+
+// Original static scan, fitted and skinned locally at load; no animation
+// clips are imported for this independent Locker variant.
+let proTemplate;
+export async function loadPlayerNewPro(racketAsset){
+ if(!proTemplate)proTemplate=(async()=>{
+  const source=await loadCachedModel(new GLTFLoader(),new URL('./playernew-source.glb',import.meta.url));
+  const {buildPlayerNewPro}=await import('./playernew-pro-rig.js?v=100');
+  const template=buildPlayerNewPro(source.scene);template.racketAsset=racketAsset??null;return template;
+ })().catch(e=>{proTemplate=null;throw e;});
+ return proTemplate;
+}
