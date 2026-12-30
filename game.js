@@ -1525,6 +1525,9 @@ function poseFor(p,dt){let mph=Math.hypot(p.vx,p.vz);p.walk+=dt*(3.8+mph*2.7);le
  // with forearm flexed rather than dragging it behind the moving player.
  const serving=phase==='ready'&&serverActor()===p;
  let stand=serving?[-.32-step*stride*.57,.42,0,-.65,0,2.65,0,-localX*.20,-.075+Math.min(mph,3)*.045,localX*.06,-.36+step*stride*.55,.22,.22]:[.40-step*stride*.20,.30,-.10,1.10,-.08,2.95,.10,-localX*.20,-.105+Math.min(mph,3)*.045,localX*.06,-.20+step*stride*.45,.29,.29];
+ // The compatibility silhouette and software renderer share a restrained
+ // idle sway. Do not affect native IK or any armed/contact pose.
+ if(!p.pro&&p.swing<=0&&!serving&&!strokePreview(p)&&!jump&&!split&&!dive&&!lunge&&!p.recovery){const idle=(1-clamp(mph/.9,0,1)),t=clock+players.indexOf(p)*.74;stand=stand.slice();stand[8]+=.016*Math.sin(t*2.5)*idle;stand[9]+=.018*Math.sin(t*1.15+.5)*idle;stand[0]+=.025*Math.sin(t*1.38)*idle;stand[6]+=.02*Math.sin(t*1.6+.5)*idle;}
  let pose=stand;
  if(p.swing>0){const clip=STROKES[p.contactPos?.y<1.75&&['drop','backhandDrop'].includes(p.stroke)?'net':p.stroke]||STROKES.clear;
   if(p.swingMode==='dry'&&p.swingAge<.15){const q=p.swingAge/.15;pose=q<.55?lerpPose(p.windFrom||stand,clip[1],smooth(q/.55)):lerpPose(clip[1],clip[2],smooth((q-.55)/.45));}
@@ -1596,7 +1599,8 @@ function animatePlayer(p,dt){
  const previewContact=special?special.ball.clone():incoming?v(plannedContact.x,plannedContact.y,plannedContact.z).lerp(shuttle.position,liveT*liveT*(3-2*liveT)):null;
  const serving=phase==='ready'&&serverActor()===p,charge=serving&&p===human?(activeCharge||keyboardCharge||(mouseGesture&&!mouseGesture.dragged?mouseGesture:null)):null;
  const serveCharge=charge?Math.max(0,(performance.now()-charge.started)/1000):0;
- proUpdate(p.pro,p,dt,{phase,serving,serveCharge,preview,remaining,shuttle:shuttle.position,plannedContact,previewContact,actionTarget:phase==='flight'&&flight?.plan?.zone&&(flight.receiver===p||p===human&&flight.from===1)?flight.plan.zone:null});
+ const opponent=players.filter(q=>q.root.visible&&q.side!==p.side).reduce((best,q)=>!best||Math.hypot(q.x-p.x,q.z-p.z)<Math.hypot(best.x-p.x,best.z-p.z)?q:best,null);
+ proUpdate(p.pro,p,dt,{phase,serving,serveCharge,preview,remaining,shuttle:shuttle.position,opponent:opponent?v(opponent.x,1.55,opponent.z):null,plannedContact,previewContact,actionTarget:phase==='flight'&&flight?.plan?.zone&&(flight.receiver===p||p===human&&flight.from===1)?flight.plan.zone:null});
  const progress=p.pro.whip?.progress,active=renderer&&!webglContextLost&&!broadcastLock&&p.root.visible&&phase!=='menu'&&Number.isFinite(progress)&&progress>=.35&&progress<=.60;
  if(active&&!p.whipRibbon&&createRacketRibbon)p.whipRibbon=createRacketRibbon(scene);
  if(p.whipRibbon)updateRacketRibbon(p.whipRibbon,p.pro.racket,progress,dt,active,camera,p.pro.visualStroke);
