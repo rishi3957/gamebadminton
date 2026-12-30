@@ -55,3 +55,6 @@ Four armed swipe directions: up Tweener, left Behind Back, right cross-court Rev
 
 ## V79
 Contextual high-left smash priority, active swipe-speed gate, reachable mirrored AI attack stance and real reduced-impulse tactical flight selection, compact native elbow/grounded power drive, steeper legal deep flight, and distinct impact presentation. See [V79 QA](V79-BACKHAND-SMASH-QA.md). No new ranked or hosted protocol claim.
+
+## V80
+Signed actor-local non-racket side torso/hip rotation for all nine native backhand variants; mirrored right-foot direction and across-body elbow guidance. Actual player and rival shoulder-turn/contact measurements in [V80 QA](V80-BACKHAND-TURN-QA.md). V79 triggers and flight rules unchanged.

@@ -46,11 +46,14 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
   const angle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,a.reduce((n,x,i)=>n+x*b[i],0)/(Math.hypot(...a)*Math.hypot(...b)))))*180/Math.PI;
   const sub=(a,b)=>a.map((v,i)=>v-b[i]),load=relevant.filter(r=>r.swingAge===0&&r.swingMode!=='contact');
   const elbow=load.map(r=>angle(sub(r.bones.RightUpperArm,r.bones.RightLowerArm),sub(r.bones.RightHand,r.bones.RightLowerArm)));
-  const shoulder=load.map(r=>angle([r.bones.RightUpperArm[0]-r.bones.LeftUpperArm[0],r.bones.RightUpperArm[2]-r.bones.LeftUpperArm[2]],[Math.cos(r.yaw),-Math.sin(r.yaw)]));
+  const shoulder=load.map(r=>{const dx=r.bones.RightUpperArm[0]-r.bones.LeftUpperArm[0],dz=r.bones.RightUpperArm[2]-r.bones.LeftUpperArm[2];return Math.atan2(-dx*Math.sin(r.yaw)-dz*Math.cos(r.yaw),dx*Math.cos(r.yaw)-dz*Math.sin(r.yaw))*180/Math.PI;});
   const closestElbow=elbow.reduce((best,a)=>Math.abs(a-45)<Math.abs(best-45)?a:best,Infinity),turn=Math.max(...shoulder);
   const contact=prep.find(r=>r.tick===hit.tick&&r.swingMode==='contact'&&r.stroke==='backhandSmash');
   assert.ok(rightSwing>0&&contact?.footTargets?.[1]?.swing===false,'dominant foot swung and planted before actual hit');
-  assert.ok(closestElbow>=35&&closestElbow<=55&&turn>=110&&turn<=135,'real compact elbow and shoulder coil');
+  assert.ok(closestElbow>=35&&closestElbow<=55&&turn>=110&&turn<=130,'real compact elbow, positive leftward shoulder coil');
+  const leftX=(j,r)=>(j[0]-r.root[0])*Math.cos(r.yaw)-(j[2]-r.root[1])*Math.sin(r.yaw);
+  assert.ok(leftX(contact.bones.RightLowerArm,contact)<-.04&&leftX(contact.bones.RightHand,contact)<-.04,'right arm actually reaches non-racket side');
+  assert.ok(Math.min(...shoulder)>-5,'no rightward load during backhand');
   assert.ok(impact.diagnostics?.face?.impulseProjection>.9,'actual racket face aligned to impact');
   const report={scenario:used,hit,biomechanics:{closestElbow,turn,rightSwing},impact:{stroke:impact.stroke,visualStroke:impact.visualStroke,error:impact.error,face:impact.diagnostics?.face,nativeGrip:impact.diagnostics?.nativeGrip},prepSamples:relevant.length,rightSwingSamples:rightSwing,message:await page.evaluate(()=>Arena.getSnapshot().message)};
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(report,null,2));fs.writeFileSync(path.join(out,'pose-samples.json'),JSON.stringify(rows));
