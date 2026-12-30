@@ -12,7 +12,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'text/java
   const mobile=process.env.REPLAY_MOBILE!=='0',lite=process.env.REPLAY_LITE==='1';
   const ctx=await browser.newContext({viewport:mobile?{width:844,height:390}:{width:960,height:640},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
   const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+srv.address().port+'/?'+(lite?'lite=1':'quality=low'));
-  await page.waitForFunction(()=>window.v83Step&&window.ArenaReplay&&(Arena.getGraphics().webgl===false||Arena.getGraphics().modelStatus==='ready'),null,{timeout:90000});
+  await page.waitForFunction(()=>window.v83Step&&window.ArenaReplay&&window.ArenaCareer&&(Arena.getGraphics().webgl===false||Arena.getGraphics().modelStatus==='ready'),null,{timeout:90000});
   await page.evaluate(()=>{window.pointEvents=0;Arena.on('point',()=>pointEvents++);Arena.startMatch({mode:'singles',target:7,difficulty:0,seed:42,broadcastIntro:'off',broadcastReplay:'on',footwork:'auto',graphics:'low'});});
   assert.equal(await page.evaluate(()=>Arena.getStats().phase),'ready');
   await page.keyboard.press('Space');

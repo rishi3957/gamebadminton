@@ -2697,7 +2697,7 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
   }else if(angle==='reverse'){
    // Opposite elevated broadcast camera retains the full rally and offers
    // the reverse view of racket-face and backhand contact.
-   replayCamera.fov=56;replayCamera.position.set(8.5,6.8,-2.0);replayCamera.lookAt(ball.x*.12,.75,ball.z*.10);replayCamera.updateProjectionMatrix();
+   replayCamera.fov=56;replayCamera.position.set(8.5,6.8,2.4);replayCamera.lookAt(ball.x*.12,.75,ball.z*.10);replayCamera.updateProjectionMatrix();
   }else if(angle==='impact'){
    // Tight side-follow camera focuses on the shuttle and nearest striker
    // together at contact. It pulls out with shuttle height, and includes
@@ -2705,7 +2705,7 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
    const closest=players.filter(a=>a.root.visible).sort((a,b)=>Math.hypot(a.root.position.x-ball.x,a.root.position.z-ball.z)-Math.hypot(b.root.position.x-ball.x,b.root.position.z-ball.z))[0];
    const root=closest?.root.position??p,distance=Math.hypot(root.x-ball.x,root.z-ball.z),contact=1-THREE.MathUtils.smoothstep(distance,.9,3.7);
    const focus=v(THREE.MathUtils.lerp(ball.x,root.x,contact*.42),THREE.MathUtils.lerp(clamp(ball.y,.65,7),1.45,contact*.45),THREE.MathUtils.lerp(ball.z,root.z,contact*.42));
-   replayCamera.fov=48;replayCamera.updateProjectionMatrix();replayCamera.position.set(-4.95,clamp(focus.y+1.05,2.2,7.6),clamp(focus.z+1.8,-7.6,7.6));replayCamera.lookAt(focus);replayCamera.updateMatrixWorld(true);
+   replayCamera.fov=48;replayCamera.updateProjectionMatrix();replayCamera.position.set(clamp(focus.x-3.8,-5.2,1.0),clamp(focus.y+1.05,2.2,7.6),clamp(focus.z+1.8,-7.6,7.6));replayCamera.lookAt(focus);replayCamera.updateMatrixWorld(true);
    const bounds=[{p:ball,r:.18}];
    if(closest&&contact>.10){bounds.push({p:closest.root.position.clone().add(v(0,.95,0)),r:1.05});if(closest.pro?.racket)bounds.push({p:closest.pro.racket.localToWorld(v(0,.63,0)),r:.27});}
    const d=cameraRetreat(bounds.map(({p,r})=>({...replayCamera.worldToLocal(p.clone()),radius:r})),{fov:replayCamera.fov,aspect:desired,safeX:.82,safeY:.83});
