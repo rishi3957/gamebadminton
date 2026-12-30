@@ -1,4 +1,5 @@
 import * as THREE from '../three.module.min.js';
+import {makeProceduralSurface} from './athlete-premium.mjs?v=88';
 
 // Rest-space panels travel with the skinned garment, including during replay.
 export function courtAppearance(kind, style) {
@@ -92,13 +93,13 @@ export function fitCourtSkort(shorts) {
  liner.computeBoundingSphere();
  shorts.geometry=liner;
 
- const columns=36,positions=[],skinIndices=[],skinWeights=[],indices=[];
- const rings=[[.983,.153,.124],[.900,.180,.140],[.805,.211,.159],[.729,.231,.169]];
+ const columns=48,positions=[],skinIndices=[],skinWeights=[],indices=[];
+ const rings=[[.983,.153,.124],[.952,.161,.130],[.918,.176,.137],[.877,.187,.145],[.834,.202,.152],[.792,.215,.160],[.754,.226,.166],[.729,.231,.169]];
  for(let row=0;row<rings.length;row++){
-  const [y,width,depth]=rings[row],hem=row/(rings.length-1),leg=hem*.93;
+  const [y,width,depth]=rings[row],hem=(.983-y)/(.983-.729),leg=hem*.93;
   for(let i=0;i<columns;i++){
    const theta=i*2*Math.PI/columns,x=Math.sin(theta),z=Math.cos(theta);
-   const pleat=hem*(.004*Math.cos(theta*12)+.003*Math.cos(theta*20));
+   const pleat=hem*(.006*Math.cos(theta*12)+.002*Math.cos(theta*24));
    const slit=hem*.041*Math.pow(Math.max(0,x),24);
    const left=THREE.MathUtils.smoothstep(x,-.48,.48);
    positions.push(x*(width+pleat),y+slit,z*(depth+pleat)-.009);
@@ -116,6 +117,8 @@ export function fitCourtSkort(shorts) {
  geometry.setIndex(indices);
  geometry.computeVertexNormals();
  const fabric=new THREE.MeshStandardMaterial({name:'ArenaCourtSkort',color:'#142640',roughness:.85,side:THREE.DoubleSide});
+ geometry.setAttribute('arenaHumanRest',geometry.getAttribute('position').clone());
+ makeProceduralSurface(fabric,'shorts');
  const skirt=new THREE.SkinnedMesh(geometry,fabric);
  skirt.name='ArenaCourtSkort';
  skirt.frustumCulled=false;
@@ -131,20 +134,25 @@ export function fitCourtSkort(shorts) {
 export function addCourtPonytail(head) {
  const points=[[.008,.104,-.067],[.016,.119,-.101],[.031,.083,-.147],[.045,.022,-.163],[.057,-.029,-.167]];
  const curve=new THREE.CatmullRomCurve3(points.map(point=>new THREE.Vector3(...point)));
- const segments=20,sides=12;
+ const segments=28,sides=16;
  const geometry=new THREE.TubeGeometry(curve,segments,.030,sides);
  const vertices=geometry.getAttribute('position'),vertex=new THREE.Vector3();
  for(let row=0;row<=segments;row++){
   const t=row/segments,center=curve.getPointAt(t);
   const thickness=(.70+.48*Math.sin(t*Math.PI))*(1-.97*Math.pow(t,4));
   for(let side=0;side<=sides;side++){
-   const i=row*(sides+1)+side,ridged=thickness*(1+.09*Math.cos(side*Math.PI/2));
+   const i=row*(sides+1)+side,ridged=thickness*(1+.10*Math.cos(side*Math.PI/2+t*3.));
    vertex.fromBufferAttribute(vertices,i).sub(center).multiplyScalar(ridged).add(center);
    vertices.setXYZ(i,vertex.x,vertex.y,vertex.z);
   }
  }
  geometry.computeVertexNormals();
- const material=new THREE.MeshStandardMaterial({color:'#231c1b',roughness:.58});
+ const material=new THREE.MeshStandardMaterial({color:'#231c1b',roughness:.52});
+ // Head-relative rest coordinates translated to the canonical scalp so
+ // the ponytail receives the same moving strand detail as other hair.
+ const rest=new Float32Array(vertices.count*3);
+ for(let i=0;i<vertices.count;i++){rest[i*3]=vertices.getX(i);rest[i*3+1]=vertices.getY(i)+1.577;rest[i*3+2]=vertices.getZ(i)-.004;}
+ geometry.setAttribute('arenaHumanRest',new THREE.BufferAttribute(rest,3));makeProceduralSurface(material,'hair');
  const tail=new THREE.Mesh(geometry,material);
  tail.name='ArenaCourtPonytail';
  head.add(tail);
