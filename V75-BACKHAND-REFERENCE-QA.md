@@ -17,3 +17,10 @@ Real seed 42 WebGL feeds with original input and actual shuttle contact, not syn
 | Drop | 122.11° | 80.73° | 1.099 mm | 202 | 9.26e-11 m | 40.7 mm |
 
 All three recovered to neutral, remained within continuity limits and preserved locked feet. Numerical regression guards validate high load/lag, clear-vs-smash release, mid-court punch compactness, and recovery. Reference fidelity is a subjective visual comparison, not exact animation parity. Physical phone hardware not tested.
+
+## Integrated test results
+The final V75 runtime with the training-input fix and cache keys passed `npm test`, real Lite touch ordinary return, and actual native 3D behind-the-back trick with 0.20 mm tip error and matching legal landing. In the exact candidate integrated native rear backhand census (all three passed strict threshold of 110° preparation, 70° at contact):
+- Clear 122.15° preparation, 79.58° impact, 0.183 mm error, 199 planted samples.
+- Smash 122.20° preparation, 74.48° impact, 0.641 mm error, 222 planted samples.
+- Drop 122.13° preparation, 80.73° impact, 1.089 mm error, 196 planted samples.
+All recovered; preparation-to-contact tip steps 38.8–42.5 mm. Baseline native peak shoulder turn 95.51° (different actual contact height; no claim of identical geometry). Candidate clear load maintained >90° body turn for 13 ticks versus six in baseline; >110° for eight candidate ticks and zero baseline ticks. No claim of pixel-perfect reference or natural-rally frequency.
