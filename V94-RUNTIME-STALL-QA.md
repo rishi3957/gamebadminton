@@ -18,3 +18,9 @@ Run:
 - `node tests/v94-memory-browser.cjs` (native sustained doubles recording and replay)
 - `node tests/v93-match-replay.mjs` (existing archive invariants)
 - `node tests/browser-webgl-recovery.cjs` (existing native context recovery)
+
+## Measured sustained native run
+
+One actual low-quality native doubles best-of-three match (21 points, mobile 844×390 viewport, 60Hz fixed-step acceleration) completed 73 scored points, 8,571 replay samples and 2,902 archived frames. Archive estimated retention was 19,027,552 of 25,165,824 bytes. Mean observed estimate was 6,561 bytes per native frame, including 1,938 bytes of exact packed typed-array payload; maximum 7,088 estimated / 2,352 typed bytes. At the V93 count-only caps, this real frame shape projects approximately 39.4 MB mobile / 78.7 MB desktop estimated archive retention. Chrome post-GC JS heap measured 8.26 MB before → 35.14 MB after the match (not GPU/process memory). Full match replay, opponent POV, terminal seek, exit and immutable score passed; no uncaught page errors or spontaneous native failure. These results establish a memory-pressure risk, not a confirmed device OOM.
+
+The existing actual `WEBGL_lose_context` regression also passed: offline lost/restored tick 101 unchanged, stale held charge cancelled, explicit resume continued at tick 113; online host tick 14→28 during loss remained unpaused. Zero page errors.
