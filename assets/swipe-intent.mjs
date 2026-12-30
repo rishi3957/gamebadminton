@@ -1,3 +1,4 @@
+import {highBackhandContact} from '../server/match-rules.js?v=78';
 // Interpret the gesture as intent, then resolve technique at the actual
 // shuttle contact. Court coordinates are independent of the swipe aim.
 // No implicit reach, movement, timing or advantage is granted here.
@@ -7,14 +8,16 @@ export function swipeSoftTouch({distance,travelMs,moves,width,height}){
  // across several events, and normalize speed for the viewport.
  return Number.isFinite(edge)&&edge>0&&moves>=3&&travelMs>=120&&distance<=edge*.26&&distance/(travelMs/1000)/edge<=.82;
 }
-export function resolveSwipeStroke(gesture,{height,depth,lateral=0,backhand=false,jump=false,soft=false}={}){
+export function resolveSwipeStroke(gesture,{height,depth,lateral=0,backhand=false,jump=false,soft=false,downward=false,trickRequested=false}={}){
  if(!Number.isFinite(height)||!Number.isFinite(depth))return null;
+ const highBH=highBackhandContact(lateral,height),attackBH=highBH&&!soft&&!trickRequested&&(gesture==='smash'||downward);
  const high=height>=1.85,low=height<1.52,near=Math.abs(depth)<2.30;
  const bh=backhand||gesture==='backhand'||lateral<-.45;
  let shot=gesture==='forehand'||gesture==='backhand'?'clear':gesture;
  // A slow downward touch is a checked drop, not a full-power smash.
  // The same downward motion on an unreachable overhead height becomes
  // a feasible defensive return, never a phantom downward smash.
+ if(attackBH)return {shot:'smash',technique:'backhandSmash',label:'BH SMASH'};
  if(gesture==='smash'){
   if(soft)shot='drop';
   else if(!high)shot=low?'clear':'drive';

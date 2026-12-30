@@ -5,12 +5,12 @@ const profiles=[['shortServe','drop',true,1.15,2.2],['flickServe','clear',true,1
 let maximumError=0,total=0,netFaults=0,out=0;const base={};
 for(const [stroke,shot,serve,y,z] of profiles)for(const mode of ['singles','doubles'])for(const side of [-1,1])for(const power of [.45,.58,.72,.92])for(const quality of [.6,1])for(const r of [.15,.5,.85]){
  const a={x:.8*side,y,z:z*side},p=planShot({start:a,side,shot,stroke,serve,quality,power,aim:1,controlled:true,jumping:stroke==='jumpSmash',energy:100,difficulty:1,mode,from:side===1?0:1,random:()=>r}),f={a,b:p.velocity.landing,...p.velocity,duration:p.duration,serve,serviceLegal:true};
- const error=Math.hypot(f.b.x-p.intended.x,f.b.y-p.intended.y,f.b.z-p.intended.z);assert(error<.012,`${stroke}: target convergence ${error}`);maximumError=Math.max(maximumError,error);total++;
- const cross=netCrossingPosition(f),landing=samplePosition(f,1),launch=samplePosition(f,0);assert(cross&&Math.abs(cross.p.z)<.0002);assert(Math.hypot(launch.x-a.x,launch.y-a.y,launch.z-a.z)<.00001);assert(Math.hypot(landing.x-f.b.x,landing.y-f.b.y,landing.z-f.b.z)<.00001);
+ const error=Math.hypot(f.b.x-p.intended.x,f.b.y-p.intended.y,f.b.z-p.intended.z);if(stroke!=='backhandSmash'){assert(error<.012,`${stroke}: target convergence ${error}`);maximumError=Math.max(maximumError,error);}else{assert(f.vy<=0,'backhand smash never rises at launch');const baseline=planShot({start:a,side,shot,stroke:'smash',serve,quality,power,aim:1,controlled:true,jumping:false,energy:100,difficulty:1,mode,from:side===1?0:1,random:()=>r});assert.ok(Math.abs(Math.hypot(f.vx,f.vy,f.vz)/Math.hypot(baseline.velocity.vx,baseline.velocity.vy,baseline.velocity.vz)-.875)<1e-8);}total++;
+ const cross=netCrossingPosition(f),landing=samplePosition(f,1),launch=samplePosition(f,0);assert(stroke==='backhandSmash'&&!cross||cross&&Math.abs(cross.p.z)<.0002);assert(Math.hypot(launch.x-a.x,launch.y-a.y,launch.z-a.z)<.00001);assert(Math.hypot(landing.x-f.b.x,landing.y-f.b.y,landing.z-f.b.z)<.00001);
  let peak=0;for(let i=0;i<=60;i++){const q=samplePosition(f,i/60);assert(Number.isFinite(q.x)&&Number.isFinite(q.y)&&Number.isFinite(q.z));assert(q.y>=-.015);peak=Math.max(peak,q.y);}
- const speed=3.6*Math.hypot(f.vx,f.vy,f.vz);if(cross.p.y<1.52)netFaults++;if(!legalLandingPure(f,mode))out++;
+ const speed=3.6*Math.hypot(f.vx,f.vy,f.vz);if(!cross||cross.p.y<1.52)netFaults++;if(!legalLandingPure(f,mode))out++;
  if(serve){assert(legalLandingPure(f,mode));assert(cross.p.y>1.55);if(stroke==='shortServe')assert(cross.p.y<1.70,'low serve hugs the tape');}
- if(mode==='singles'&&side===1&&power===.58&&quality===1&&r===.5)base[stroke]={peak,speed,duration:p.duration,depth:Math.abs(f.b.z),cross:cross.p.y};
+ if(mode==='singles'&&side===1&&power===.58&&quality===1&&r===.5)base[stroke]={peak,speed,duration:p.duration,depth:Math.abs(f.b.z),cross:cross?.p.y};
 }
 assert(base.shortServe.depth<base.flickServe.depth&&base.shortServe.peak<base.flickServe.peak);
 assert(base.clear.peak>base.drive.peak&&base.clear.depth>base.drop.depth);
@@ -57,3 +57,18 @@ for(const mode of ['singles','doubles'])for(const side of [-1,1]){
  assert(landingFaultReason({...f,serve:true,b:{...f.b,z:-side*1}})==='SERVICE FAULT','short serve remains service fault');
 }
 console.log('OWN HALF LANDING RULE PASS: both sides, both formats, net-plane, net/clear/serve controls');
+
+// V78 identical power/height/aim comparator, including AI and both sides.
+// High frontcourt contacts can be steep; low rear-court contacts cannot
+// cross the tape at that angle without inventing lift.
+for(const controlled of [false,true])for(const side of [-1,1]){
+ const opts={side,shot:'smash',serve:false,quality:.98,power:.66,aim:side,controlled,jumping:false,energy:100,difficulty:3,mode:'singles',from:side===1?0:1,localFatigue:true,random:()=>.5};
+ const start={x:-side*.33,y:2.42,z:side*1.2},fh=planShot({...opts,start,stroke:'smash'}),bh=planShot({...opts,start,stroke:'backhandSmash'}),f={a:start,b:bh.velocity.landing,...bh.velocity,duration:bh.duration};
+ const speed=v=>Math.hypot(v.vx,v.vy,v.vz),angle=-Math.atan2(f.vy,Math.hypot(f.vx,f.vz))*180/Math.PI;
+ assert.ok(Math.abs(speed(bh.velocity)/speed(fh.velocity)-.875)<1e-8);
+ assert.ok(angle>=15-1e-8&&angle<=25+1e-8&&netCrossingPosition(f).p.y>1.55&&legalLandingPure(f,'singles'));
+ const low={x:-side*.33,y:1.65,z:side*3.85},q=planShot({...opts,start:low,stroke:'backhandSmash'}),bad={a:low,b:q.velocity.landing,...q.velocity,duration:q.duration};
+ assert.ok(bad.vy<=0&&(!netCrossingPosition(bad)||netCrossingPosition(bad).p.y<=1.55),'low deep impossible backhand has real fault rather than magic lift');
+ if(controlled){const out=planShot({...opts,start:{x:-side*.33,y:2.25,z:side*2},stroke:'backhandSmash',power:1,swipeAim:side,poweredSwipe:true});assert.ok(!legalLandingPure({a:{x:-side*.33,y:2.25,z:side*2},b:out.velocity.landing,...out.velocity,duration:out.duration},'singles'));}
+}
+console.log('V78 BACKHAND SMASH PHYSICS PASS: both sides and roles, exact reduced impulse, feasible steep angle, low net, overpower out');

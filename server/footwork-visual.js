@@ -291,6 +291,26 @@ export function visualStrokeFootTarget(previous, input){
  const position={x:p.x,z:p.z,y:lerp(p.y,ground,k)};
  return {phase:previous.phase??phase,position,from:{...position},target:{...position},lastRoot:{x,z},swing:false,footYaw:previous.footYaw??yaw+Math.PI-input.side*.12,footPitch:0,swingStyle:null};
 }
+// Right-foot crossover for a high backhand power stroke. Begin only
+// after the ordinary chase has settled on two genuine support targets.
+// The left foot stays locked; the right foot lifts, pivots and plants.
+// Physical player root, contact window and movement are not touched.
+export function sampleBackhandPivotFoot(previous,state,{active=false,remaining=Infinity,speed=0,x,z,yaw,dt=1/60,ground=.130}={}){
+ if(!active||speed>.65||!previous?.[0]||!previous?.[1]||state&&Math.hypot(x-state.root.x,z-state.root.z)>.20)return {state:null,targets:null};
+ if(!state){
+  if(remaining>.35||remaining<.15||previous.some(f=>f.swing))return {state:null,targets:null};
+  const right=previous[1],rx=Math.cos(yaw),rz=-Math.sin(yaw),bx=Math.sin(yaw),bz=Math.cos(yaw);
+  const target={x:x-rx*.085+bx*.25,z:z-rz*.085+bz*.25,y:ground};
+  if(Math.hypot(target.x-previous[0].position.x,target.z-previous[0].position.z)<.19)return {state:null,targets:null};
+  state={root:{x,z},from:{...right.position},target,age:0,yawFrom:right.footYaw??yaw+Math.PI,yawTo:yaw+Math.PI-1.05};
+ }
+ const age=Math.min(.16,state.age+Math.max(0,dt)),u=clamp(age/.16,0,1),k=u*u*(3-2*u),from=state.from,target=state.target;
+ const pos={x:lerp(from.x,target.x,k),z:lerp(from.z,target.z,k),y:lerp(from.y,ground,k)+.075*Math.sin(Math.PI*u)};
+ const left={...previous[0],lastRoot:{x,z}};
+ const right={...previous[1],position:pos,from:{...from},target:{...target},lastRoot:{x,z},swing:u<1,footYaw:lerp(state.yawFrom,state.yawTo,k),footPitch:.17*Math.sin(Math.PI*u),swingStyle:'backhandPivot'};
+ return {state:{...state,age},targets:[left,right]};
+}
+
 // Relative attention target in the athlete's own body frame. Bounded head
 // motion avoids 180-degree flips when the shuttle passes behind the player.
 export function visualGazeAngles(target, previous={yaw:0,pitch:0},dt=1/60){
