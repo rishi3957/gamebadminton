@@ -1172,14 +1172,14 @@ function powerPresentation(power,serveKind=serveMeterKind()){
  if(serveKind==='flick')return power>(mode==='doubles'?.72:.84)?{label:'LONG SERVE RISK',key:'over'}:{label:power<.35?'LOW POWER':'FLICK SERVE',key:'optimal'};
  return {label:powerZone(power),key:power<.35?'low':power>.80?'over':'optimal'};
 }
-function paintPower(power,serveKind=serveMeterKind()){const fill=$('powerFill'),width=Math.round(power*100)+'%',zone=powerPresentation(power,serveKind),value=$('powerValue');if(fill.style.width!==width)fill.style.width=width;setText('powerValue',width+' · '+zone.label);if(value.dataset.zone!==zone.key)value.dataset.zone=zone.key;const readout=value.parentElement;if(readout?.getAttribute&&readout.getAttribute('aria-valuenow')!==String(Math.round(power*100)))readout.setAttribute('aria-valuenow',String(Math.round(power*100)));}
+function paintPower(power,serveKind=serveMeterKind()){const fill=$('powerFill'),width=Math.round(power*100)+'%',zone=powerPresentation(power,serveKind),value=$('powerValue');if(fill.style.width!==width)fill.style.width=width;if(fill.style.height!==width)fill.style.height=width;setText('powerValue',width+' · '+zone.label);if(value.dataset.zone!==zone.key)value.dataset.zone=zone.key;const readout=value.parentElement;if(readout?.getAttribute&&readout.getAttribute('aria-valuenow')!==String(Math.round(power*100)))readout.setAttribute('aria-valuenow',String(Math.round(power*100)));}
 function paintChargeGauge(power){
  const gauge=$('chargeGauge');if(power==null){if(!gauge.hidden)gauge.hidden=true;return;}
  // Display charge in the fixed right HUD dock, never next to the athlete.
  // The swipe meter owns the same slot during a swipe, not a second cue.
  gauge.hidden=false;gauge.dataset.swipe=String(activeCharge?.owner===swipeOwner);
  const width=Math.round(power*100)+'%',zone=powerPresentation(power);
- $('chargeGaugeFill').style.width=width;$('chargeGaugeNeedle').style.left=width;
+ $('chargeGaugeFill').style.width=width;$('chargeGaugeFill').style.height=width;$('chargeGaugeNeedle').style.bottom=width;
  setText('chargeGaugeLabel',phase==='ready'&&humanServing()?'SERVE POWER':'SHOT POWER');
  setText('chargeGaugeText',width);setText('chargeGaugeZone',zone.label);gauge.dataset.zone=zone.key;gauge.setAttribute('aria-valuenow',String(Math.round(power*100)));
 }
