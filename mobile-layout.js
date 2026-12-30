@@ -16,21 +16,25 @@
  let saved=getSaved(),editor,draft,model,drag,opener,resizeId,selectedKey,drafts,draftSprint,sprintDrafts,draftAppearance,appearanceDrafts,draftMarkerVisible,markerDrafts;
  const slot=m=>m.mode+':'+m.orientation,measurements=new Map(),hiddenState=new WeakMap();
  const MIN_SPRINT=24,MAX_SPRINT=240;
- const baseSprint=m=>Math.round(Math.min(m?.base?.joystick?.w||116,m?.base?.joystick?.h||116)*.5*.60);
- const defaultSprint=m=>({radiusPx:baseSprint(m),direction:'any'});
+ const DEFAULT_SPRINT_FACTOR=1.6; // 60% beyond the unscaled MOVE edge.
+ const defaultSprint=()=>({direction:'any'});
  // V89 stores physical CSS pixels, not a fraction of the MOVE element.
  // Old percentages are frozen at their previous physical radius using the
  // saved MOVE scale and current unscaled orientation measurement.
  function safeSprint(v,m,legacyScale=1){
   const base=Math.min(m?.base?.joystick?.w||116,m?.base?.joystick?.h||116)*.5;
-  const px=finite(v?.radiusPx)?v.radiusPx:finite(v?.radius)?base*legacyScale*Math.max(40,Math.min(180,v.radius))/100:base*.60;
+  const px=finite(v?.radiusPx)?v.radiusPx:finite(v?.radius)?base*legacyScale*Math.max(40,Math.min(180,v.radius))/100:base*DEFAULT_SPRINT_FACTOR;
   return {radiusPx:Math.round(Math.max(MIN_SPRINT,Math.min(MAX_SPRINT,px))),direction:['any','up','down','left','right'].includes(v?.direction)?v.direction:'any'};
  }
  function storedSprint(m){
   const v=saved.sprintSettings?.[m.mode]?.[m.orientation],oldScale=m.base?.joystick?getScale(m,'joystick',stored(m)):1;
   return safeSprint(v,m,oldScale);
  }
- function storeSprint(m,v){saved={...saved,sprintSettings:{...saved.sprintSettings,[m.mode]:{...saved.sprintSettings?.[m.mode],[m.orientation]:safeSprint(v,m)}}};}
+ function sprintPreference(m){const v=saved.sprintSettings?.[m.mode]?.[m.orientation];const resolved=storedSprint(m);return finite(v?.radiusPx)||finite(v?.radius)?resolved:{direction:resolved.direction};}
+ // Only a deliberately adjusted radius becomes a fixed pixel preference.
+ // Older saved pixels cannot distinguish explicit customization from the old
+ // automatically saved default, so retain every existing numeric value.
+ function storeSprint(m,v){const value=finite(v?.radiusPx)?safeSprint(v,m):{direction:safeSprint(v,m).direction};saved={...saved,sprintSettings:{...saved.sprintSettings,[m.mode]:{...saved.sprintSettings?.[m.mode],[m.orientation]:value}}};}
  function persist(){try{localStorage.setItem(STORE,JSON.stringify(saved))}catch{}}
  function migrateSprint(m){
   const old=saved.sprintSettings?.[m.mode]?.[m.orientation];
@@ -271,11 +275,11 @@
   if(!document.body.classList.contains('mobile-ui'))return;
   const arena=window.Arena;if(arena&&arena.getStats().phase!=='menu'&&!arena.isPaused())return;
   opener=e;model=measure();if(!model)return;measurements.set(slot(model),model);migrateSprint(model);
-  drafts={};sprintDrafts={};appearanceDrafts={};markerDrafts={};draftMarkerVisible=storedMarker(model);draftAppearance=safeAppearance(model,storedAppearance(model));draft=safeLayout(model,stored(model),draftAppearance);draftSprint=storedSprint(model);selectedKey=null;
+  drafts={};sprintDrafts={};appearanceDrafts={};markerDrafts={};draftMarkerVisible=storedMarker(model);draftAppearance=safeAppearance(model,storedAppearance(model));draft=safeLayout(model,stored(model),draftAppearance);draftSprint=sprintPreference(model);selectedKey=null;
   editor.hidden=false;paint(model,draft,draftSprint,draftAppearance);placeEditor();intro();editor.querySelector('[data-layout-action=save]').focus({preventScroll:true});
  }
  function close(action){
-  if(action==='save'){drafts[slot(model)]=draft;sprintDrafts[slot(model)]=safeSprint(draftSprint,model);appearanceDrafts[slot(model)]=draftAppearance;markerDrafts[slot(model)]=draftMarkerVisible;for(const [id,value] of Object.entries(drafts)){const [mode,orientation]=id.split(':');storeSlot({mode,orientation},value)}for(const [id,value] of Object.entries(sprintDrafts)){const [mode,orientation]=id.split(':');storeSprint({mode,orientation},value)}for(const [id,value] of Object.entries(appearanceDrafts)){const [mode,orientation]=id.split(':');storeAppearance({mode,orientation},value)}for(const [id,value] of Object.entries(markerDrafts)){const [mode,orientation]=id.split(':');storeMarker({mode,orientation},value)}persist()}
+  if(action==='save'){drafts[slot(model)]=draft;sprintDrafts[slot(model)]={...draftSprint};appearanceDrafts[slot(model)]=draftAppearance;markerDrafts[slot(model)]=draftMarkerVisible;for(const [id,value] of Object.entries(drafts)){const [mode,orientation]=id.split(':');storeSlot({mode,orientation},value)}for(const [id,value] of Object.entries(sprintDrafts)){const [mode,orientation]=id.split(':');storeSprint({mode,orientation},value)}for(const [id,value] of Object.entries(appearanceDrafts)){const [mode,orientation]=id.split(':');storeAppearance({mode,orientation},value)}for(const [id,value] of Object.entries(markerDrafts)){const [mode,orientation]=id.split(':');storeMarker({mode,orientation},value)}persist()}
   editor.hidden=true;drag=null;apply();opener?.focus({preventScroll:true});opener=null;
  }
  function tryMove(k,x,y,e){
@@ -305,7 +309,7 @@
  }
  function init(){
   if(editor)return;editor=document.createElement('div');editor.id='arena-layout-editor';editor.hidden=true;editor.setAttribute('role','dialog');editor.setAttribute('aria-modal','true');editor.setAttribute('aria-label','Customize touch controls');
-  editor.innerHTML='<div class="arena-layout-court"></div><div class="arena-layout-items"></div><div class="arena-layout-tools"><div class="arena-layout-toolbar"><strong>Full screen layout</strong><button type="button" data-layout-action="flip" aria-label="Move editor toolbar">⇅</button><button type="button" data-layout-action="reset">Reset</button><button type="button" data-layout-action="cancel">Cancel</button><button type="button" data-layout-action="save">Save</button></div><div class="arena-layout-sizing"><select data-layout-select aria-label="Select touch control"></select><label>Size <output data-layout-size-value>100%</output><input type="range" data-layout-size aria-label="Selected control size" min="50" max="225" step="1" value="100"></label></div><div class="arena-layout-appearance"><label>Opacity <output data-layout-opacity-value>100%</output><input type="range" data-layout-opacity aria-label="Selected control opacity" min="25" max="100" step="1" value="100"></label><button type="button" data-layout-visibility aria-label="Hide or show selected control">Hide control</button></div><div class="arena-layout-sprint" data-layout-sprint-controls hidden><label>Sprint radius <output data-layout-sprint-value>67 px</output><input type="range" data-layout-sprint-radius aria-label="Sprint activation distance in screen pixels" min="24" max="240" step="1" value="67"></label><label>Direction<select data-layout-sprint-direction aria-label="Sprint activation direction"><option value="any">Any</option><option value="up">Up</option><option value="down">Down</option><option value="left">Left</option><option value="right">Right</option></select></label></div><p class="arena-layout-reach-notice" data-layout-reach-notice data-mode="auto" role="status"></p><div class="arena-layout-footer"><p class="arena-layout-help" role="status"></p><button type="button" data-layout-contact-marker aria-label="Show contact marker" aria-pressed="true">Contact marker: ON</button></div></div>';
+  editor.innerHTML='<div class="arena-layout-court"></div><div class="arena-layout-items"></div><div class="arena-layout-tools"><div class="arena-layout-toolbar"><strong>Full screen layout</strong><button type="button" data-layout-action="flip" aria-label="Move editor toolbar">⇅</button><button type="button" data-layout-action="reset">Reset</button><button type="button" data-layout-action="cancel">Cancel</button><button type="button" data-layout-action="save">Save</button></div><div class="arena-layout-sizing"><select data-layout-select aria-label="Select touch control"></select><label>Size <output data-layout-size-value>100%</output><input type="range" data-layout-size aria-label="Selected control size" min="50" max="225" step="1" value="100"></label></div><div class="arena-layout-appearance"><label>Opacity <output data-layout-opacity-value>100%</output><input type="range" data-layout-opacity aria-label="Selected control opacity" min="25" max="100" step="1" value="100"></label><button type="button" data-layout-visibility aria-label="Hide or show selected control">Hide control</button></div><div class="arena-layout-sprint" data-layout-sprint-controls hidden><label>Sprint radius <output data-layout-sprint-value>93 px</output><input type="range" data-layout-sprint-radius aria-label="Sprint activation distance in screen pixels" min="24" max="240" step="1" value="93"></label><label>Direction<select data-layout-sprint-direction aria-label="Sprint activation direction"><option value="any">Any</option><option value="up">Up</option><option value="down">Down</option><option value="left">Left</option><option value="right">Right</option></select></label></div><p class="arena-layout-reach-notice" data-layout-reach-notice data-mode="auto" role="status"></p><div class="arena-layout-footer"><p class="arena-layout-help" role="status"></p><button type="button" data-layout-contact-marker aria-label="Show contact marker" aria-pressed="true">Contact marker: ON</button></div></div>';
   document.body.append(editor);
   editor.querySelector('[data-layout-select]').addEventListener('change',e=>{selectControl(e.target.value);intro()});
   editor.querySelector('[data-layout-size]').addEventListener('input',e=>resizeControl(e.target.value));
@@ -313,7 +317,7 @@
   editor.querySelector('[data-layout-opacity]').addEventListener('input',e=>changeLook({opacity:Number(e.target.value)}));
   bindEditorToggle(editor.querySelector('[data-layout-visibility]'),()=>changeLook({hidden:!safeLook(draftAppearance[selectedKey],selectedKey).hidden}));
   editor.querySelector('[data-layout-sprint-radius]').addEventListener('input',e=>{draftSprint=safeSprint({...draftSprint,radiusPx:Number(e.target.value)},model);paintSprintEditor();hint('Pull beyond the dashed ring to sprint. MOVE size does not change this distance.');});
-  editor.querySelector('[data-layout-sprint-direction]').addEventListener('change',e=>{draftSprint=safeSprint({...draftSprint,direction:e.target.value},model);paintSprintEditor();hint('Sprint activates in the chosen direction beyond the ring.');});
+  editor.querySelector('[data-layout-sprint-direction]').addEventListener('change',e=>{draftSprint={...draftSprint,direction:e.target.value};paintSprintEditor();hint('Sprint activates in the chosen direction beyond the ring.');});
   // A preview tap can expose the sprint row and move the flipped toolbar
   // underneath that same finger. Only a gesture which BEGAN on a toolbar
   // button may activate it; a compatibility click must not Reset the draft.
@@ -344,7 +348,7 @@
   function settings(){const career=document.querySelector('#arena-career');if(career){const c=[...career.querySelectorAll('.ac-card')].find(e=>e.querySelector('h2')?.textContent==='Controls');if(c)addEntry(c)}addEntry(document.querySelector('#pauseOverlay .panel'))}
   let careerObserver;function observeCareer(){const career=document.querySelector('#arena-career');if(career&&!careerObserver){careerObserver=new MutationObserver(settings);careerObserver.observe(career,{childList:true,subtree:true});settings();return true}return false}
   settings();if(!observeCareer()){const observer=new MutationObserver(()=>{if(observeCareer())observer.disconnect()});observer.observe(document.body,{childList:true})}
-  const remeasure=()=>{clearTimeout(resizeId);resizeId=setTimeout(()=>{if(!editor.hidden){drafts[slot(model)]=draft;sprintDrafts[slot(model)]=safeSprint(draftSprint,model);appearanceDrafts[slot(model)]=draftAppearance;markerDrafts[slot(model)]=draftMarkerVisible;model=measure();if(!model)return;measurements.set(slot(model),model);migrateSprint(model);draftAppearance=safeAppearance(model,appearanceDrafts[slot(model)]||storedAppearance(model));draft=safeLayout(model,drafts[slot(model)]||stored(model),draftAppearance);draftSprint=sprintDrafts[slot(model)]||storedSprint(model);draftMarkerVisible=markerDrafts[slot(model)]??storedMarker(model);publishMarker();publishReach();drag=null;placeEditor();intro()}else apply()},80)};
+  const remeasure=()=>{clearTimeout(resizeId);resizeId=setTimeout(()=>{if(!editor.hidden){drafts[slot(model)]=draft;sprintDrafts[slot(model)]={...draftSprint};appearanceDrafts[slot(model)]=draftAppearance;markerDrafts[slot(model)]=draftMarkerVisible;model=measure();if(!model)return;measurements.set(slot(model),model);migrateSprint(model);draftAppearance=safeAppearance(model,appearanceDrafts[slot(model)]||storedAppearance(model));draft=safeLayout(model,drafts[slot(model)]||stored(model),draftAppearance);draftSprint=sprintDrafts[slot(model)]||sprintPreference(model);draftMarkerVisible=markerDrafts[slot(model)]??storedMarker(model);publishMarker();publishReach();drag=null;placeEditor();intro()}else apply()},80)};
   window.addEventListener('resize',remeasure);window.addEventListener('arena-viewport-resize',remeasure);
   // Reposition only at an actual serve/rally class transition, not each
   // score/timing-frame update. The measurement's temporary class changes
