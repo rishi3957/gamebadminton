@@ -13,7 +13,7 @@ import {visualPlantCompression,reachablePlantCompression} from '../server/footwo
 import {isTrickShot,solveTrickShotChain,trickChainClearance,trickRacketClearance,trickShaftTorsoClearance} from './trick-shot-chain.js?v=86';
 import {solveVisualContactChain,anatomicalGripChain} from './contact-chain.js?v=86';
 import {racketFaceOrientation,refineContactFaceChain,continuousGripChain} from './racket-face.js?v=86';
-import {extendRacketGrip,installNativeHandMorphs,setNativeHandShape,sampleGripProfile,chooseNativeGripRoll,freeHandOrientation} from './hand-biomechanics.js?v=86';
+import {extendRacketGrip,installNativeHandMorphs,setNativeHandShape,sampleGripProfile,chooseNativeGripRoll,freeHandOrientation} from './hand-biomechanics.js?v=99';
 import {freeArmSupport} from './off-arm-kinetics.js?v=86';
 import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=86';
 import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=86';
