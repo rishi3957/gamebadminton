@@ -465,7 +465,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
     if(route?.safe){aimBone(bones.RightUpperArm,bones.RightLowerArm,route.j[1]);aimBone(bones.RightLowerArm,bones.RightHand,route.j[2]);wrist=world(bones.RightHand);tip=route.j[3];}
    }
   }else if(actor.swing<=0&&!info.serving&&info.preview&&info.previewContact&&!reach){
-   const overhead=isForehandOverhead(viz.visualStroke),rear=viz.visualStroke?.startsWith('rearBackhand'),start=overhead?.150:rear?.175:.22,end=overhead?.035:rear?.055:.060;const anticipation=clamp((start-(info.remaining??1))/(start-end),0,1),smooth=anticipation*anticipation*(3-2*anticipation),weight=.94*smooth;
+   const overhead=isForehandOverhead(viz.visualStroke),rear=viz.visualStroke?.startsWith('rearBackhand'),start=overhead?.150:rear?.220:.22,end=overhead?.035:rear?.055:.060;const anticipation=clamp((start-(info.remaining??1))/(start-end),0,1),smooth=anticipation*anticipation*(3-2*anticipation),weight=.94*smooth;
    if(weight>.001){
     // Overhead release rotates around the actual wrist; a straight-line
     // interpolation between opposite shaft vectors collapses the guide

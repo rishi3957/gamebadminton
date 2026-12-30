@@ -174,3 +174,16 @@ assert.ok(slice.tip[0]>.85&&slice.hand[0]>.45,'reverse slice has genuine outward
 assert.ok(fake.hand[1]-full.hand[1]>.28&&fake.tip[1]-full.tip[1]>.55,'fake smash checks the overhead whip');
 for(const t of [0,.4,.57,.79,1])assert.deepEqual(sample('fakeSmashDrop','prep',t),sample('smash','prep',t),'fake smash genuinely disguises full preparation');
 console.log('V74 DECEPTION KINETICS PASS', {slice:slice.tip,fake:fake.tip,smash:full.tip});
+
+// Rear overhead is distinct from an ordinary mid-court backhand punch:
+// cocked high near the opposite shoulder, trunk turned beyond side-on,
+// lifted release for clear versus downward smash, and neutral recovery.
+for(const type of ['rearBackhand','rearBackhandSmash','rearBackhandDrop']){
+ const load=sample(type,'prep',.51),lag=sample(type,'prep',.79),hit=sample(type,'prep',1);
+ assert.ok(load.twist>2.1&&lag.twist>1.8&&hit.twist>1.25,'rear backhand sustains real shoulder turn through strike');
+ assert.ok(load.hand[0]<-.20&&lag.elbow[1]>.75&&lag.tip[1]<lag.hand[1]-.20,'across-body elbow-led rear racket cock');
+ assert.ok(sample(type,'post',.8).twist<.2,'recovers toward net');
+}
+assert.ok(sample('rearBackhand','post',.20).tip[1]-sample('rearBackhandSmash','post',.20).tip[1]>.65,'clear lifted exit distinct from smash cut');
+assert.ok(Math.abs(sample('backhandDrive','prep',.51).twist)<.5,'mid-court punch is compact, no rear body turn');
+console.log('V75 BACKHAND PREPARATION/RELEASE/RECOVERY PASS');
