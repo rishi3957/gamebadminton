@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {swipeDirection,SWIPE_DIRECTIONS,swipeDeadZone,swipePower,swipeEventTime,swipeLateralAim,trickDirection,TRICK_DIRECTIONS} from '../assets/swipe-shot.mjs';
+import {DEFAULT_SHOT_INPUT,SHOT_INPUT_STORE,preferredShotInput,swipeDirection,SWIPE_DIRECTIONS,swipeDeadZone,swipePower,swipeEventTime,swipeLateralAim,trickDirection,TRICK_DIRECTIONS} from '../assets/swipe-shot.mjs';
 for(const [type,x,y] of SWIPE_DIRECTIONS)assert.equal(swipeDirection(x*60,y*60),type);
 for(const [x,y] of [[0,0],[5,4],[-12,4],[17,0]])assert.equal(swipeDirection(x,y),null);
 assert.equal(swipeDirection(NaN,20),null);
@@ -88,3 +88,8 @@ for(const distance of [35,80,100,160]){
  if(distance<=100)assert.equal(faults,0,'ordinary directed swipes retain V61 calibration');else assert.ok(faults>200,'overcharged aimed shots can still go OUT');
  console.log('Directed swipe fault grid',distance,power.toFixed(3),faults+'/'+total);
 }
+
+assert.equal(DEFAULT_SHOT_INPUT,"swipe");
+for(const [stored,expected] of [[null,"swipe"],["swipe","swipe"],["buttons","buttons"],["invalid","swipe"]])assert.equal(preferredShotInput({getItem:key=>{assert.equal(key,SHOT_INPUT_STORE);return stored;}}),expected);
+assert.equal(preferredShotInput({getItem:()=>{throw Error("Storage disabled")}}),"swipe");
+console.log("SWIPE DEFAULT PASS: fresh device and blocked storage, explicit button preference preserved");

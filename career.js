@@ -383,7 +383,7 @@ function click(e){const b=e.target.closest('button');if(!b||b.disabled)return;to
  switch(b.dataset.action){
  case 'use-lite':{if(view==='settings')try{sessionStorage.setItem(PREF_KEY+'.returnView','settings');}catch{}const u=new URL(location.href);u.searchParams.set('lite','1');location.href=u.toString();break;}
  case 'preview-cue':playCue('point',true).then(ok=>{if(root&&!root.hidden&&view==='settings')notify(ok?'Test cue played.':'Sound unavailable or blocked by the browser.');});break;
- case 'reset-prefs':stopCourtAudio();window.ArenaSwipeMode?.set('buttons');prefs=defaultPrefs();savedGraphics=prefs.graphics;graphicsOverride=null;persistDevicePrefs();syncAudioToggle();arena.setGraphicsQuality?.(prefs.graphics);notify('Device preferences reset. Career progress kept.');break;
+ case 'reset-prefs':stopCourtAudio();window.ArenaSwipeMode?.set('swipe');prefs=defaultPrefs();savedGraphics=prefs.graphics;graphicsOverride=null;persistDevicePrefs();syncAudioToggle();arena.setGraphicsQuality?.(prefs.graphics);notify('Device preferences reset. Career progress kept.');break;
  case 'preview-reset':prefs.previewYaw=0;prefs.previewZoom=1;persistDevicePrefs();render();break;
  case 'retry-3d':{if(view==='settings')try{sessionStorage.setItem(PREF_KEY+'.returnView','settings');}catch{}const u=new URL(location.href);u.searchParams.delete('lite');location.href=u.toString();break;}
  case 'cloud':window.ArenaCloud?.open();break;

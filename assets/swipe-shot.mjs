@@ -1,4 +1,13 @@
 import {swipeSoftTouch,swipeFastAttack} from './swipe-intent.mjs?v=86';
+// A new device (including sites that block storage) starts in Swipe.
+// A valid explicit legacy choice is never overwritten on an upgrade.
+export const DEFAULT_SHOT_INPUT='swipe';
+export const SHOT_INPUT_STORE='arena.shot-input-mode.v1';
+export function preferredShotInput(storage){
+ try{const saved=(storage??globalThis.localStorage)?.getItem(SHOT_INPUT_STORE);if(saved==='buttons'||saved==='swipe')return saved;}catch{}
+ return DEFAULT_SHOT_INPUT;
+}
+
 /* Six distinct directional selections. Coordinates are CSS pixels, independent
    of render scale and device pixel ratio. Lower diagonals choose the nearer
    side/Smash; an actual swipe must cross the dead zone. */
@@ -63,7 +72,7 @@ export function swipeDirection(dx,dy,deadZone=18,previous=null){
  return selected;
 }
 export function installSwipeShotMode(actions){
- const STORE='arena.shot-input-mode.v1',doc=document,body=doc.body,shots=doc.querySelector('.touch-shots'),stage=doc.querySelector('#stage'),surface=doc.querySelector('#court');
+ const STORE=SHOT_INPUT_STORE,doc=document,body=doc.body,shots=doc.querySelector('.touch-shots'),stage=doc.querySelector('#stage'),surface=doc.querySelector('#court');
  if(!shots||!stage||!surface||typeof stage.append!=='function')return null;
  // No shot pad. The existing court canvas is the gesture surface; live
  // buttons, relocated controls and HUD remain separate, untouched targets.
@@ -75,7 +84,7 @@ export function installSwipeShotMode(actions){
  function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing(),caption=serving?'SERVE POWER':'SWIPE POWER';meter.querySelector('.swipe-power-caption').textContent=caption;meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));meter.dataset.zone=serving?'serve':power<.27?'net-risk':power>.86?'out-risk':'normal';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';meter.querySelector('i').style.width=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
  const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const tricksAvailable=()=>actions.tricksAvailable?.()!==false,guideDefault=()=>('SWIPE · ↑ CLEAR / ↓ SMASH'+(tricksAvailable()?' · HOLD OR DOUBLE-TAP FOR TRICKS':'')),guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault();stage.append(guide);
- let mode='buttons';try{if(localStorage.getItem(STORE)==='swipe')mode='swipe'}catch{}
+ let mode=preferredShotInput();
  let preferredMode=mode;
  let gesture=null,menuObserver=null,lastTap=null,holdTimer=null,tapTimer=null;const courtTouches=new Set();
  function refreshCapabilities(){
@@ -204,7 +213,7 @@ export function installSwipeShotMode(actions){
  function addEntry(root){
   if(!root||root.querySelector('[data-arena-shot-input]'))return;
   const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref';
-  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="buttons">Buttons</option><option value="swipe">Free swipe gestures</option></select><small>Swipe anywhere on the free court: ↑ Clear · ↗ Drop · → Drive · ↓ fast Smash / slow short Drop · ← Backhand · ↖ Net. Aim left or right by angling the swipe; a vertical swipe stays in the same court lane. Length controls shot and serve power. Short stays low, flick stays high. Contact height chooses overhead or low-arm technique. Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
+  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Free swipe gestures (default)</option><option value="buttons">Buttons</option></select><small>Swipe anywhere on the free court: ↑ Clear · ↗ Drop · → Drive · ↓ fast Smash / slow short Drop · ← Backhand · ↖ Net. Aim left or right by angling the swipe; a vertical swipe stays in the same court lane. Length controls shot and serve power. Short stays low, flick stays high. Contact height chooses overhead or low-arm technique. Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
   const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
  }
  function menus(){
