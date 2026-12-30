@@ -718,6 +718,42 @@ const trainingTrick=()=>activeShotDrill()?.trick?drillKind:null;
 const serveTraining=()=>!!activeShotDrill()?.serve;
 function drillMatchingStroke(f){const drill=activeShotDrill();if(!drill)return true;if(f?.from!==0||!drill.strokes.includes(f.trainingStroke))return false;return !drill.height||f.a.y>=drill.height[0]&&f.a.y<=drill.height[1];}
 function drillCue(){const d=activeShotDrill();return d?(d.title.toUpperCase()+' • '+d.cue):null;}
+// Practice alone retains an above-court coach cue; the match HUD stays
+// minimal. Instructions match the currently active input scheme.
+const drillInstructions={
+ clear:['Swipe ↑ at high contact · reach the ring','DEFEND at high contact · reach the ring'],
+ forehand:['Swipe ↑ · meet shuttle on racket side','DEFEND · meet shuttle on racket side'],
+ backhand:['Swipe ← · meet shuttle on your left','DEFEND · meet shuttle on your left'],
+ smash:['Fast swipe ↓ at high contact · moderate power','SMASH at high contact · moderate power'],
+ drop:['Soft swipe ↗ · cushion over the net','ATTACK at high contact · use a soft release'],
+ drive:['Swipe → · hit at chest height','ATTACK · hit at chest height'],
+ backhandDrive:['Swipe → on the left side · chest height','ATTACK · left-side chest-height contact'],
+ backhandDrop:['BH ON + soft swipe ↗ · high left contact','ATTACK at high left contact · soft release'],
+ backhandSmash:['Fast swipe ↓ · high left contact','SMASH · high left contact'],
+ lowDrop:['Soft swipe ↗ · low front-court contact','For exact low drop, choose Swipe mode and softly swipe ↗'],
+ backhandLift:['Swipe ← · meet the low shuttle on your left','DEFEND · meet the low shuttle on your left'],
+ lift:['Swipe ↑ · low contact, lift high','DEFEND · low contact, lift high'],
+ net:['Soft swipe ↖ · gentle touch near net','DEFEND or ATTACK at net height · soft release'],
+ jumpSmash:['JUMP before green ring, then fast swipe ↓','JUMP before green ring, then SMASH'],
+ lungeNet:['Tap LUNGE near the green ring · then soft ↖ if needed','Tap LUNGE near the green ring'],
+ diveNet:['Tap DIVE when the shuttle is low and out of reach','Tap DIVE when the shuttle is low and out of reach'],
+ shortServe:['Swipe ← for short serve · diagonal front box','SHORT SERVE · diagonal front service box'],
+ flickServe:['Swipe ↑ for flick serve · aim deep, not out','FLICK SERVE · aim deep, not out'],
+ behindBack:['Hold early or double-tap, then swipe ← at TRICK NOW','Use Swipe · hold early or double-tap, then ← at TRICK NOW'],
+ tweener:['Hold early or double-tap, then swipe ↑ at TRICK NOW','Use Swipe · hold early or double-tap, then ↑ at TRICK NOW'],
+ reverseSlice:['Hold early or double-tap, then swipe → at TRICK NOW','Use Swipe · hold early or double-tap, then → at TRICK NOW'],
+ fakeSmashDrop:['Hold early or double-tap, then swipe ↓ at TRICK NOW','Use Swipe · hold early or double-tap, then ↓ at TRICK NOW'],
+ defense:['Reach green ring; swipe ↑ to lift or ↖ to block','Reach green ring; DEFEND to lift or block'],
+ tutorial:['Reach green ring; swipe ↑ to return','Reach green ring; DEFEND to return']
+};
+function paintTrainingCoach(){
+ const el=$('trainingCoach'),visible=mode==='practice'&&phase!=='menu'&&!guidedLesson;
+ el.hidden=!visible;if(!visible)return;
+ const d=activeShotDrill(),buttons=window.ArenaSwipeMode?.get()!=='swipe',text=drillInstructions[drillKind]||drillInstructions.tutorial;
+ setText('trainingCoachTitle',d?.title|| (drillKind==='defense'?'Defense drill':'Return practice'));
+ setText('trainingCoachHint',text[buttons?1:0]);
+}
+
 let markerFeedbackState='hidden';
 let onlineMenuOpen=false,onlineRestarted=false;
 let network=null,remoteControls=new Map(),lastNetSent=0,guestServerSlot=0,guestReadyReceiverSlot=null,guestMarkerColor=null,guestLastSeq=-1,guestShuttleTarget=null,guestRotationTarget=null,guestFlightSide=null;
@@ -1056,7 +1092,7 @@ function syncTouchLabels(){
  if(!smart)for(const b of document.querySelectorAll('.touch-shot[data-smart-button]'))b.removeAttribute('title');
 }
 function setStamina(x){stamina=clamp(x,0,100);let n=!network&&stamina>0?Math.max(1,Math.round(stamina)):Math.round(stamina);if(n!==lastStamina){const label=$('stamina');label.textContent=n+'%';label.dataset.energyZone=network?(n<12?'critical':n<30?'low':'normal'):energyZone(human);label.setAttribute('aria-label','Your stamina '+n+' percent, '+label.dataset.energyZone);$('energyFill').style.width=n+'%';lastStamina=n;}}
-function score(){paintServiceClock();paintRivalEnergy();refreshServiceZone();paintArenaBoard(); $('receiverLabel').textContent='YOU '+totalHits+' · AI '+partnerHits;$('youName').textContent=mode==='practice'?(serveTraining()?'SERVES':'RETURNS'):mode==='doubles'?'YOUR TEAM':'YOU';$('rivalName').textContent=mode==='practice'?(serveTraining()?'ATTEMPTS':'FEEDS'):mode==='doubles'?'RIVAL TEAM':'RIVAL';$('you').textContent=mode==='practice'?practiceReturns:points[0];$('rival').textContent=mode==='practice'?practiceFeeds:points[1];$('modeLabel').textContent=mode==='doubles'?'DOUBLES':mode==='practice'?'PRACTICE':'SINGLES';$('targetLabel').textContent=mode==='practice'?'DRILL':'TO '+target;$('gameLabel').textContent=mode==='practice'?'RETURNS / FEEDS':'G'+gameNumber+' • '+gamesWon[0]+'–'+gamesWon[1];$('skillLabel').textContent=network?'ONLINE':(SKILLS[difficulty]||SKILLS[0]).name;$('serverYou').textContent=server===0?(mode==='doubles'&&serverActor()===partner?'● PARTNER':'● SERVE'):'';$('serverAI').textContent=server===1?'● SERVE':'';$('rally').textContent=rally;$('speed').textContent=best?best+' km/h':'—';$('serve').disabled=!(phase==='ready'&&humanServing()&&!paused);syncTouchLabels();syncSplitFeedback();}
+function score(){paintTrainingCoach();paintServiceClock();paintRivalEnergy();refreshServiceZone();paintArenaBoard(); $('receiverLabel').textContent='YOU '+totalHits+' · AI '+partnerHits;$('youName').textContent=mode==='practice'?(serveTraining()?'SERVES':'RETURNS'):mode==='doubles'?'YOUR TEAM':'YOU';$('rivalName').textContent=mode==='practice'?(serveTraining()?'ATTEMPTS':'FEEDS'):mode==='doubles'?'RIVAL TEAM':'RIVAL';$('you').textContent=mode==='practice'?practiceReturns:points[0];$('rival').textContent=mode==='practice'?practiceFeeds:points[1];$('modeLabel').textContent=mode==='doubles'?'DOUBLES':mode==='practice'?'PRACTICE':'SINGLES';$('targetLabel').textContent=mode==='practice'?'DRILL':'TO '+target;$('gameLabel').textContent=mode==='practice'?'RETURNS / FEEDS':'G'+gameNumber+' • '+gamesWon[0]+'–'+gamesWon[1];$('skillLabel').textContent=network?'ONLINE':(SKILLS[difficulty]||SKILLS[0]).name;$('serverYou').textContent=server===0?(mode==='doubles'&&serverActor()===partner?'● PARTNER':'● SERVE'):'';$('serverAI').textContent=server===1?'● SERVE':'';$('rally').textContent=rally;$('speed').textContent=best?best+' km/h':'—';$('serve').disabled=!(phase==='ready'&&humanServing()&&!paused);syncTouchLabels();syncSplitFeedback();}
 function setMode(m){mode=m;let d=m==='doubles';partner.root.visible=partner.shadow.visible=cpu2.root.visible=cpu2.shadow.visible=d;setFormation('READY');}
 function resetPositions(){for(const p of players){clearRacketRibbon(p.whipRibbon);p.autoSplitUntil=p.autoLungeUntil=p.impactHoldUntil=p.trickCueUntil=0;if(p.trickCue)p.trickCue.visible=false;p.visualAutomaticFootwork=null;p.previousVX=p.previousVZ=0;}jumpLeft=lungeLeft=diveLeft=sprintLeft=splitLeft=0;autoReachFlight=autoReachKind=null;strokeAim=0;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;queuedSmartIntent=null;human.x=server===0?(points[0]%2===0?.85:-.85):-.4;human.z=server===0?3.5:3.85;cpu.x=server===1?(points[1]%2===0?-.85:.85):.4;cpu.z=server===1?-3.5:-3.85;
  if(mode!=='doubles'&&(mode!=='practice'||serveTraining())){
@@ -1080,10 +1116,10 @@ function paintLesson(force=false){
  const key=step+':'+Math.floor(progress*20);if(!force&&key===l.key)return;l.key=key;
  $('lessonStep').textContent=step===3?'LESSON COMPLETE':'LESSON '+(step+1)+' / 3';
  $('lessonTitle').textContent=['Move on court','Time your swing','Land three returns','You are ready'][step];
- $('lessonHint').textContent=step===0?(mobileUI?'Move the joystick to take a few steps.':'Hold W A S D to take a few steps.'):step===1?(mobileUI?'Move into the ring. Wait for HIT NOW, then tap FOREHAND.':'Move into the ring. Wait for HIT NOW, then press K or right click.'):step===2?'Send three shuttles inside the court. '+Math.min(3,practiceReturns)+' / 3':'You moved, made contact and landed three real returns. Try a match or keep practicing.';
+ $('lessonHint').textContent=step===0?(mobileUI?'Move the joystick to take a few steps.':'Hold W A S D to take a few steps.'):step===1?(window.ArenaSwipeMode?.get()==='swipe'?'Move into the ring. When it turns green, swipe ↑.':'Move into the ring. When it turns green, press DEFEND.'):step===2?'Send three shuttles inside the court. '+Math.min(3,practiceReturns)+' / 3':'You moved, made contact and landed three real returns. Try a match or keep practicing.';
  $('lessonProgress').style.width=Math.round(progress*100)+'%';$('lessonFinish').hidden=step!==3;$('lessonSkip').hidden=step===3;
 }
-function stopLesson(){guidedLesson=null;guidedRequested=false;paintLesson(true);}
+function stopLesson(){guidedLesson=null;guidedRequested=false;paintLesson(true);paintTrainingCoach();}
 function lessonManualMove(meters){if(!guidedLesson||guidedLesson.step!==0)return;guidedLesson.distance+=meters;if(guidedLesson.distance>=.8){guidedLesson.step=1;pointTimer=.6;}paintLesson();}
 function lessonContact(){if(guidedLesson?.step===1){guidedLesson.step=2;paintLesson(true);}}
 function lessonReturn(){if(guidedLesson?.step===2&&practiceReturns>=3){guidedLesson.step=3;paintLesson(true);}else if(guidedLesson?.step===2)paintLesson();}
@@ -1092,7 +1128,7 @@ $('lessonFinish').onclick=()=>{stopLesson();menu();};
 function ready(){phase='ready';serviceWait=0;flight=null;paintShuttleTelemetry();activeCharge=null;meter('READY',.58,null,'Reach the ring • time your hit');queued=null;rally=0;if(mode==='practice')server=serveTraining()?0:1;pointTimer=humanServing()?0:activeShotDrill()?1.35:.95;for(const p of players)p.idleSeconds=0;resetPositions();positionBird();score();message(humanServing()?(window.ArenaSwipeMode?.get()==='swipe'?'Your serve • swipe ↑ Flick or ← Short · length = power':mobileUI?'Your serve • hold Short or Flick':'Your serve • hold left Short / right Flick'):server===0&&mode==='doubles'?'Partner is serving…':mode==='practice'?'New feed • get ready':'Rival is serving…');hud(humanServing()?'YOUR SERVE':server===0?'PARTNER SERVE':'RECEIVE','Get ready');if(activeShotDrill()){message(drillCue());meter('TRAINING',.58,null,activeShotDrill().cue);}setFormation('SERVICE POSITION');}
 let lastRecordedPoint=null,guestReplayPoint=0;
 function begin(){if(!network&&webglContextLost){message('Graphics unavailable • waiting for recovery');return;}resetWebglRecovery();broadcastLock=null;if(renderer&&proModelStatus!=='ready'){message(proModelStatus==='error'?'Athlete model unavailable • retry':'Loading athlete model…');return;}guidedLesson=guidedRequested&&selectedMode==='practice'?{step:0,distance:0,key:''}:null;guidedRequested=false;paintLesson(true);$('onlineResultStatus').hidden=true;elapsedGame=0;lastMotionPaint=-1;simulationAccumulator=0;simulationTick=0;clock=0;manualUntil=0;sprintCooldown=splitCooldown=lungeCooldown=diveCooldown=0;gameRngState=requestedSeed==null?0:(requestedSeed>>>0)||0x9e3779b9;tapeRngState=((requestedSeed>>>0)^0x85ebca6b)>>>0||1;trickRngState=((requestedSeed>>>0)^0xc2b2ae35)>>>0||1;resetCinematics();matchStartedAt=Date.now();matchId=String(matchStartedAt)+'-'+Math.random().toString(36).slice(2,8);drillStreak=drillBest=drillFaults=0;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;completedPoints=0;lastRecordedPoint=null;guestReplayPoint=0;recoveryBreak=null;rightServer=[human,cpu];lastTeamReceiver=null;server=0;best=longest=rally=totalHits=partnerHits=practiceReturns=practiceFeeds=0;paused=false;clearMovement();target=+$('target').value;difficulty=+$('difficulty').value;gamesMax=+$('games').value;cameraMode=$('cameraMode').value;viewYaw=0;viewTilt=0;cameraZoom=1;setMode(selectedMode);applyMatchNames();if(bhMode)setBackhandMode(false);for(const p of players){resetFatigue(p);p.localEnergy=100;}setStamina(100);for(const c of remoteControls.values()){c.energy=100;c.hits=0;c.topSmash=0;c.shot=null;c.x=c.z=0;c.at=-Infinity;c.boostUntil=c.boostCooldown=c.jumpUntil=c.lungeUntil=c.lungeCooldown=c.diveUntil=c.diveCooldown=c.manualUntil=0;c.autoReachFlight=c.autoReachKind=null;}resize();$('setup').classList.add('hidden');$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');ready();updateCamera(0,true);arenaEmit('matchStart',arenaStats());}
-function menu(){setOnlineOptions(false);for(const p of players)clearRacketRibbon(p.whipRibbon);resetCinematics();broadcastLock=null;resetWebglRecovery();setVenue('centre');stopLesson();if(network){window.ArenaMultiplayer?.leave();disconnectNetwork();}clearMovement();paused=false;phase='menu';flight=null;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;completedPoints=0;recoveryBreak=null;rightServer=[human,cpu];lastTeamReceiver=null;server=0;best=rally=0;if(bhMode)setBackhandMode(false);for(const p of players){resetFatigue(p);p.localEnergy=100;}setStamina(100);setMode(selectedMode);resetPositions();positionBird();score();$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');$('setup').classList.remove('hidden');hud('WAITING TO START','Choose a mode to begin');message('Ready to play?');arenaEmit('menu',arenaStats());shotTraining=false;drillKind='tutorial';}
+function menu(){setOnlineOptions(false);for(const p of players)clearRacketRibbon(p.whipRibbon);resetCinematics();broadcastLock=null;resetWebglRecovery();setVenue('centre');stopLesson();if(network){window.ArenaMultiplayer?.leave();disconnectNetwork();}clearMovement();paused=false;phase='menu';paintTrainingCoach();flight=null;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;completedPoints=0;recoveryBreak=null;rightServer=[human,cpu];lastTeamReceiver=null;server=0;best=rally=0;if(bhMode)setBackhandMode(false);for(const p of players){resetFatigue(p);p.localEnergy=100;}setStamina(100);setMode(selectedMode);resetPositions();positionBird();score();$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');$('setup').classList.remove('hidden');hud('WAITING TO START','Choose a mode to begin');message('Ready to play?');arenaEmit('menu',arenaStats());shotTraining=false;drillKind='tutorial';}
 function touchDrillFeedback(f){
  if(!['net','drop','backhandDrop','lowDrop'].includes(drillKind)||f.sender!==human||f.serve||!['drop','net'].includes(f.shot))return '';
  const crossing=netCrossingPosition(f);
@@ -1183,7 +1219,7 @@ function paintChargeGauge(power){
  setText('chargeGaugeLabel',phase==='ready'&&humanServing()?'SERVE POWER':'SHOT POWER');
  setText('chargeGaugeText',width);setText('chargeGaugeZone',zone.label);gauge.dataset.zone=zone.key;gauge.setAttribute('aria-valuenow',String(Math.round(power*100)));
 }
-function meter(grade,power,height,hint,serveKind=serveMeterKind()){const release=releasePresentation(grade,power);if(release)lastReleaseCue={...release,until:clock+.9};setText('shotGrade',grade);setText('heightLabel',height==null?'Contact —':'Contact '+height.toFixed(2)+'m');paintPower(power,serveKind);setText('meterHint',hint);}
+function meter(grade,power,height,hint,serveKind=serveMeterKind()){const release=releasePresentation(grade,power);if(release)lastReleaseCue={...release,until:clock+.9};setText('shotGrade',grade);if(mode==='practice')setText('trainingCoachStatus',grade);setText('heightLabel',height==null?'Contact —':'Contact '+height.toFixed(2)+'m');paintPower(power,serveKind);setText('meterHint',hint);}
 const qualityFor=timingQuality,atMarker=atContactMarker,timingQAEnabled=new URLSearchParams(location.search).has('timingqa');
 let timingQALast=null,timingQASequence=0;
 function inContactWindow(actor,f,ball,t){const remote=remoteControls.get(players.indexOf(actor)),manual=controlledActor(actor);const maxY=manual?contactHeight(actor===human?jumpLeft:Math.max(0,(remote?.jumpUntil||0)-clock)):skillFor(actor).contact;return contactEligible(actor,f,ball,t,{manual,maxY,reachScale:fatigueReach(actor)});}
@@ -2142,7 +2178,7 @@ function paintAthleteCue(){
  // state and all shot/status HUD feedback without a duplicate overhead chip.
  cue.dataset.state=active||'';setText('athleteState',active||'');const release=lastReleaseCue&&clock<lastReleaseCue.until?lastReleaseCue:null;const releaseEl=$('athleteRelease');releaseEl.hidden=!release;setText('athleteRelease',release?.label||'');releaseEl.dataset.grade=release?.grade||'';cue.hidden=true;landing.hidden=true;
  if(!landingRing.visible)return;
- const obstacles=[];for(const e of document.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,#energyDrinkPanel,#powerDock,.mobile-controls button,#joystick,#assist')){if(e.hidden)continue;const r=e.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(e).visibility==='hidden')continue;obstacles.push({left:r.left-stageRect.left,right:r.right-stageRect.left,top:r.top-stageRect.top,bottom:r.bottom-stageRect.top});}
+ const obstacles=[];for(const e of document.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,#trainingCoach,#energyDrinkPanel,#powerDock,.mobile-controls button,#joystick,#assist')){if(e.hidden)continue;const r=e.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(e).visibility==='hidden')continue;obstacles.push({left:r.left-stageRect.left,right:r.right-stageRect.left,top:r.top-stageRect.top,bottom:r.bottom-stageRect.top});}
  setText('landingTag',landingOutcome.label);landing.dataset.kind=landingOutcome.kind;placeCourtChip(landing,v(landingOutcome.x,.11,landingOutcome.z),obstacles);
 }
 function paintMotionHud(now){
@@ -2444,6 +2480,7 @@ const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=93')).in
  release:(type,started,g,power)=>{if(activeCharge?.owner===swipeOwner)activeCharge=null;paintPower(power);mobileShot(type,power,g.state.serving?null:g.aim,g.state.serving||network?null:{type,soft:g.soft,fastAttack:g.fastAttack,downward:!!g.downward,backhand:bhMode,trickRequested:!!g.trickRequested,requestedTrickType:g.requestedTrickType||null})}
 }):null;
 if(swipeMode)inputResetters.add(swipeMode.cancel);
+document.addEventListener('arena:shot-input',()=>{paintTrainingCoach();if(guidedLesson)paintLesson(true);});
 
 $('lite').textContent=renderer?'LITE MODE':'3D MODE';
 $('lite').onclick=()=>{if(!['menu','result'].includes(phase)&&!confirm('Switch graphics mode and restart the match?'))return;let u=new URL(location.href);if(renderer)u.searchParams.set('lite','1');else u.searchParams.delete('lite');location.href=u.toString();};

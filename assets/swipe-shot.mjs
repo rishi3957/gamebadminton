@@ -96,7 +96,7 @@ export function installSwipeShotMode(actions){
  function clearHold(){clearTimeout(holdTimer);holdTimer=null}
  function rememberTap(g,now){clearTap();lastTap={x:g.x,y:g.y,time:now,state:g.state};guide.textContent='TAP AGAIN + SWIPE FOR TRICK';tapTimer=setTimeout(()=>{tapTimer=null;lastTap=null;guide.textContent=guideDefault()},TRICK_GESTURE.tapGapMs)}
  function hudRects(){
-  return [...doc.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,.court-chip,#powerDock,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label')].flatMap(el=>{
+  return [...doc.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,#trainingCoach,.court-chip,#powerDock,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label')].flatMap(el=>{
    if(el.hidden)return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];const r=el.getBoundingClientRect();return r.width>0&&r.height>0?[r]:[];
   });
  }
@@ -109,7 +109,7 @@ export function installSwipeShotMode(actions){
  // Keep the only visible power indicator in the right-hand dock. Choose
  // a vertical slot that doesn't overlap current HUD or thumb controls;
  // the dock never follows the player or the gesture's x coordinate.
- const dockObstacles='.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,.court-chip,#energyDrinkPanel,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.mobile-controls button,#joystick,#assist,#arena-swipe-guide';
+ const dockObstacles='.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,#trainingCoach,.court-chip,#energyDrinkPanel,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.mobile-controls button,#joystick,#assist,#arena-swipe-guide';
  let dockFrame=null;
  function placeDock(){
   dockFrame=null;if(!powerDock)return;const r=stage.getBoundingClientRect(),d=powerDock.getBoundingClientRect();

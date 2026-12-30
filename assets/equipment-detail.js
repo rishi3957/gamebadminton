@@ -1,7 +1,7 @@
 /* Original tournament equipment details. The game keeps the established
  * shuttle scale, contact origin, racket radius and court/net dimensions.
  * Geometry/texture data only: no rules, trajectory or simulation state. */
-export const equipmentDimensions=Object.freeze({shuttleScale:.66,corkRadius:.041,corkCenter:.024,corkYScale:.97,featherRadius:.113,featherTipY:-.187,racketHeadRadius:.14,racketHeadTube:.015,racketHeadY:.63,racketHeadStretch:1.27,netWidth:6.22,netHeight:.76,netCenterY:1.095,tapeWidth:6.28,tapeHeight:.052,tapeDepth:.034,tapeY:1.53,postX:3.19,postHeight:1.6,postTopRadius:.046,postBottomRadius:.066});
+export const equipmentDimensions=Object.freeze({shuttleScale:.528,corkRadius:.041,corkCenter:.024,corkYScale:.97,featherRadius:.113,featherTipY:-.187,racketHeadRadius:.14,racketHeadTube:.015,racketHeadY:.63,racketHeadStretch:1.27,netWidth:6.22,netHeight:.76,netCenterY:1.095,tapeWidth:6.28,tapeHeight:.052,tapeDepth:.034,tapeY:1.53,postX:3.19,postHeight:1.6,postTopRadius:.046,postBottomRadius:.066});
 const lerp=(a,b,t)=>a+(b-a)*t;
 const linear=c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4;
 export function featherBladeData(){
