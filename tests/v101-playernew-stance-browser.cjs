@@ -24,6 +24,13 @@ const srv=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhos
   await p.evaluate(()=>stanceRender());await p.screenshot({path:path.join(out,model+'.png')});
  }
  fs.writeFileSync(path.join(out,'poses.json'),JSON.stringify(results,null,2));assert.deepEqual(errors,[]);
- if(!process.env.ARENA_BASELINE){const baseline=JSON.parse(fs.readFileSync('/tmp/v101-playernew-stance-before/poses.json','utf8'));for(const model of ['male','playernew'])assert.deepEqual(results[model],baseline[model],model+' old pose unchanged');const r=results['playernew-pro'],old=baseline['playernew-pro'];assert.ok(r.points.Hips[1]<old.points.Hips[1]-.035,'deepened receiving knee flex');assert.ok(r.knees.every(k=>k<152&&k>118),'natural athletic flex');assert.ok(r.points.RightLowerArm[1]>r.points.RightUpperArm[1]-.10,'elbow high');assert.ok(r.points.RightLowerArm[0]>r.points.RightUpperArm[0]+.17,'elbow leads laterally');assert.ok(r.points.RightHand[1]<r.points.RightLowerArm[1]-.10,'forearm drops');assert.ok(r.tip[1]<r.points.Head[1]-.24,'racket not raised in front of face');assert.deepEqual(r.feet,old.feet);assert.deepEqual(r.root,old.root);}
+ if(!process.env.ARENA_BASELINE){
+  // Optional independently recorded pre-change native capture. The checked
+  // test is runnable on a fresh checkout without a /tmp fixture.
+  const baselinePath=process.env.ARENA_COMPARE_BASELINE,baseline=baselinePath?JSON.parse(fs.readFileSync(baselinePath,'utf8')):null;
+  for(const model of ['male','playernew']){const old=results[model];assert.ok(old.knees.every(k=>k>150&&k<165)&&old.tip[1]>1.7,'original upright ready pose preserved');if(baseline)assert.deepEqual(old,baseline[model],model+' old pose unchanged');}
+  const r=results['playernew-pro'];assert.ok(r.points.Hips[1]>.78&&r.points.Hips[1]<.86,'deepened receiving stance');assert.ok(r.knees.every(k=>k<152&&k>118),'natural athletic flex');assert.ok(r.points.RightLowerArm[1]>r.points.RightUpperArm[1]-.10,'elbow high');assert.ok(r.points.RightLowerArm[0]>r.points.RightUpperArm[0]+.17,'elbow leads laterally');assert.ok(r.points.RightHand[1]<r.points.RightLowerArm[1]-.10,'forearm drops');assert.ok(r.tip[1]<r.points.Head[1]-.24,'racket not raised in front of face');assert.ok(r.points.LeftFoot[2]-r.points.RightFoot[2]>.10,'right shoe ahead');assert.ok(Object.values(r.soles).every(n=>Math.abs(n)<.018),'soles remain on court');
+  if(baseline){const old=baseline['playernew-pro'];assert.ok(r.points.Hips[1]<old.points.Hips[1]-.035);assert.deepEqual(r.feet,old.feet);assert.deepEqual(r.root,old.root);}
+ }
  console.log('V101 READY STANCE PASS');
  }finally{await browser.close();srv.close();}})().catch(e=>{console.error(e);process.exitCode=1});
