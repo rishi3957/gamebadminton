@@ -2416,11 +2416,29 @@ function drawAvatarPreview(target,options={}){
  if(!renderer||proModelStatus!=='ready'||phase!=='menu'||!target||typeof target.getContext!=='function')return false;
  const ctx=target.getContext('2d');if(!ctx||!canvas.width||!canvas.height)return false;
  if(!avatarScene){
-  avatarScene=new THREE.Scene();avatarScene.background=new THREE.Color(0x132b39);
-  avatarScene.add(new THREE.HemisphereLight(0xe3f0ff,0x263845,2.1));
-  const key=new THREE.DirectionalLight(0xfff1db,3.1);key.position.set(-2,4,-3);avatarScene.add(key);
-  const rim=new THREE.DirectionalLight(0x89d4ef,2);rim.position.set(2,3,2);avatarScene.add(rim);
-  const disc=mesh(new THREE.CylinderGeometry(.83,.87,.06,48),mat(0x193e49,.72),0,-.04,0,avatarScene);
+  avatarScene=new THREE.Scene();
+  // A studio cyclorama: soft navy-to-teal light falloff with a fine,
+  // neutral backdrop, so white shoes, skin and colored kits read clearly.
+  const backdrop=document.createElement('canvas');backdrop.width=backdrop.height=512;
+  const b=backdrop.getContext('2d'),bg=b.createLinearGradient(0,0,512,512);bg.addColorStop(0,'#071522');bg.addColorStop(.52,'#183744');bg.addColorStop(1,'#0a1c26');b.fillStyle=bg;b.fillRect(0,0,512,512);
+  const halo=b.createRadialGradient(270,175,12,270,175,310);halo.addColorStop(0,'rgba(75,139,146,.52)');halo.addColorStop(.5,'rgba(38,88,101,.24)');halo.addColorStop(1,'rgba(13,30,40,0)');b.fillStyle=halo;b.fillRect(0,0,512,512);
+  b.strokeStyle='rgba(146,203,204,.055)';b.lineWidth=1;for(let i=-512;i<768;i+=46){b.beginPath();b.moveTo(i,0);b.lineTo(i+512,512);b.stroke();}
+  const panel=new THREE.CanvasTexture(backdrop);panel.colorSpace=THREE.SRGBColorSpace;avatarScene.background=panel;
+  avatarScene.add(new THREE.HemisphereLight(0xe3f0ff,0x485054,1.35));
+  const key=new THREE.DirectionalLight(0xfff4e6,3.15);key.position.set(-2.4,4.5,-3.4);avatarScene.add(key);
+  const fill=new THREE.DirectionalLight(0xbfddff,.95);fill.position.set(2.6,2.4,-2.6);avatarScene.add(fill);
+  const rim=new THREE.DirectionalLight(0x8fdcf5,2.25);rim.position.set(2.2,3.4,2.2);avatarScene.add(rim);
+  // Grounded, brushed-metal presentation platform, separate from gameplay
+  // lighting and geometry. Soft contact shading costs one transparent plane.
+  const baseMat=new THREE.MeshStandardMaterial({color:0x101d24,roughness:.54,metalness:.34});
+  const topMat=new THREE.MeshStandardMaterial({color:0x28444b,roughness:.65,metalness:.12});
+  const edgeMat=new THREE.MeshStandardMaterial({color:0x527a84,roughness:.38,metalness:.68});
+  mesh(new THREE.CylinderGeometry(.93,.98,.055,64),baseMat,0,-.069,0,avatarScene);
+  mesh(new THREE.CylinderGeometry(.915,.94,.035,64),topMat,0,-.0275,0,avatarScene);
+  const edge=mesh(new THREE.TorusGeometry(.916,.008,8,72),edgeMat,0,-.035,0,avatarScene);edge.rotation.x=Math.PI/2;
+  const inlay=mesh(new THREE.TorusGeometry(.825,.0035,6,64),new THREE.MeshBasicMaterial({color:0x6d9ea2,transparent:true,opacity:.68}),0,-.008,0,avatarScene);inlay.rotation.x=Math.PI/2;
+  const shade=document.createElement('canvas');shade.width=shade.height=128;const c=shade.getContext('2d');const fade=c.createRadialGradient(64,64,4,64,64,60);fade.addColorStop(0,'rgba(1,9,13,.72)');fade.addColorStop(.37,'rgba(1,9,13,.43)');fade.addColorStop(1,'rgba(1,9,13,0)');c.fillStyle=fade;c.fillRect(0,0,128,128);
+  const shadowTex=new THREE.CanvasTexture(shade);const contact=mesh(new THREE.PlaneGeometry(1.48,1.12),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,toneMapped:false}),0,-.006,0,avatarScene);contact.rotation.x=-Math.PI/2;
  }
  const desired=target.width/target.height,sz=renderer.getSize(new THREE.Vector2()),vw=Math.min(sz.x,sz.y*desired),vh=vw/desired,vx=(sz.x-vw)/2,vy=(sz.y-vh)/2,ratio=renderer.getPixelRatio();
  const p=human,cam=new THREE.PerspectiveCamera(35,desired,.1,65);
