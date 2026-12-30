@@ -38,6 +38,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
   assert.ok(await stepUntil("Arena.getStats().completedPoints>=1&&!Arena.getBroadcastLock()&&Arena.canReviewLastPoint()")>=0,'completed a real point');
   await p.waitForFunction(()=>ArenaReplay.getInfo().frames>=2&&!document.querySelector('[data-last-point-replay]').hidden,null,{timeout:20000});
   const before=await snap(),button=p.locator('[data-last-point-replay]'),dialog=p.locator('.arena-replay');
+  await p.evaluate(()=>{const modal=document.querySelector('.arena-replay');new MutationObserver((_,observer)=>{if(!modal.open)return;observer.disconnect();if(ArenaReplay.getInfo().playback?.playing)modal.querySelector('[data-rp-play]').click();}).observe(modal,{attributes:true,attributeFilter:['open']});});
   await button.click();await dialog.waitFor({state:'visible',timeout:20000});
   assert.equal(await p.evaluate(()=>Arena.getBroadcastLock()?.kind),'replay');
   const replayInfo=await p.evaluate(()=>ArenaReplay.getInfo());console.log('V83 REPLAY CAPTURE',JSON.stringify(replayInfo));assert.ok(replayInfo.frames>=2);assert.equal(replayInfo.visualFrames>0,!lite);
