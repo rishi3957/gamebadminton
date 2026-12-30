@@ -22,14 +22,17 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
   const same=(a,b,label)=>{assert.deepEqual(a.points,b.points,label+' score');assert.equal(a.gameNumber,b.gameNumber,label+' game');assert.equal(a.serverSlot,b.serverSlot,label+' server');assert.equal(a.tick,b.tick,label+' simulation tick');assert.equal(a.elapsedGame,b.elapsedGame,label+' clock');};
   await p.evaluate(()=>{window.broadcastEvents=[];for(const name of ['presentation','shot','point','booster','boosterComplete'])Arena.on(name,e=>broadcastEvents.push({name,...e}));});
   await p.locator('#arena-career [data-pref=mode]').selectOption('singles');await p.locator('#arena-career [data-pref=target]').selectOption('7');
+  // Observe the real modal opening and activate its actual Skip button in
+  // the same browser task. This avoids a headless software renderer's
+  // wall-clock delays racing the deliberately short compatibility intro.
+  await p.evaluate(()=>{const modal=document.querySelector('.arena-broadcast');new MutationObserver((_,observer)=>{if(!modal.open)return;observer.disconnect();const button=modal.querySelector('[data-bc-skip]'),rect=button.getBoundingClientRect();window.v83IntroObserved={snapshot:Arena.getSnapshot(),lock:Arena.getBroadcastLock(),label:button.textContent,bounds:{width:rect.width,height:rect.height}};button.click();}).observe(modal,{attributes:true,attributeFilter:['open']});});
   await p.locator('#arena-career [data-action=start]').click();
-  const intro=p.locator('.arena-broadcast'),skip=intro.locator('[data-bc-skip]');
-  await intro.waitFor({state:'visible',timeout:30000});assert.match(await skip.textContent(),/SKIP INTRO/i);
-  const introStart=await snap();assert.equal(await p.evaluate(()=>Arena.getBroadcastLock()?.kind),'intro');
-  const skipBounds=await skip.boundingBox();assert.ok(skipBounds&&skipBounds.width>=90&&skipBounds.height>=38,'visible skip target');
-  await skip.click();await intro.waitFor({state:'hidden'});
+  await p.waitForFunction(()=>window.v83IntroObserved&&!document.querySelector('.arena-broadcast').open,null,{timeout:30000});
+  const observed=await p.evaluate(()=>window.v83IntroObserved),introStart=observed.snapshot;
+  assert.match(observed.label,/SKIP INTRO/i);assert.equal(observed.lock?.kind,'intro');assert.ok(observed.bounds.width>=90&&observed.bounds.height>=38,'visible skip target');
   let live=await snap();assert.equal(live.phase,'ready');same(introStart,live,'skip');assert.equal(await p.evaluate(()=>Arena.isPaused()),false);
   assert.equal(await p.evaluate(()=>broadcastEvents.filter(e=>e.name==='shot').length),0,'skip does not serve');
+  console.log('V83 INTRO SKIP',JSON.stringify({mobile,lite,phase:live.phase,tick:live.tick}));
   await p.evaluate(()=>v83Energy());
   if(mobile)await p.locator('[data-mobile-shot=forehand]').tap();else await p.keyboard.press('Space');
   assert.ok(await stepUntil("Arena.getStats().completedPoints>=1&&!Arena.getBroadcastLock()&&Arena.canReviewLastPoint()")>=0,'completed a real point');
@@ -37,7 +40,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
   const before=await snap(),button=p.locator('[data-last-point-replay]'),dialog=p.locator('.arena-replay');
   await button.click();await dialog.waitFor({state:'visible',timeout:20000});
   assert.equal(await p.evaluate(()=>Arena.getBroadcastLock()?.kind),'replay');
-  const replayInfo=await p.evaluate(()=>ArenaReplay.getInfo());assert.ok(replayInfo.frames>=2);assert.equal(replayInfo.visualFrames>0,!lite);
+  const replayInfo=await p.evaluate(()=>ArenaReplay.getInfo());console.log('V83 REPLAY CAPTURE',JSON.stringify(replayInfo));assert.ok(replayInfo.frames>=2);assert.equal(replayInfo.visualFrames>0,!lite);
   if(await p.evaluate(()=>ArenaReplay.getInfo().playback?.playing))await dialog.locator('[data-rp-play]').click();
   const speed=dialog.locator('select').first(),opts=await speed.locator('option').evaluateAll(o=>o.map(e=>[e.value,e.textContent]));
   for(const n of [.25,.5,1])assert.ok(opts.some(x=>Number(x[0])===n),'speed selector '+n);
@@ -55,7 +58,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
   assert.ok(Math.abs(peak.actors[0].energy-energyBefore)<1e-6,'energy still unchanged before 3.5s');
   await p.evaluate(()=>v83Render());await p.screenshot({path:path.join(out,'hydration.png')});
   assert.ok(await stepUntil("Arena.getStats().phase!=='recovery'",60)>=0,'recovery exits');
-  const after=await snap();assert.deepEqual(after.points,before.points);assert.equal(after.serverSlot,before.serverSlot);assert.ok(Math.abs(after.actors[0].energy-Math.min(100,energyBefore+37.5))<.01,'exact existing energy award');
+  const after=await snap();console.log('V83 HYDRATION',JSON.stringify({energyBefore,energyAfter:after.actors[0].energy,phase:after.phase}));assert.deepEqual(after.points,before.points);assert.equal(after.serverSlot,before.serverSlot);assert.ok(Math.abs(after.actors[0].energy-Math.min(100,energyBefore+37.5))<.01,'exact existing energy award');
   const ev=await p.evaluate(()=>broadcastEvents),started=ev.filter(x=>x.name==='booster'&&x.slot===0),ended=ev.filter(x=>x.name==='boosterComplete'&&x.slot===0);assert.equal(started.length,1);assert.equal(ended.length,1);
   assert.ok(await p.evaluate(()=>ArenaReplay.getInfo().frames)>=2,'hydration preserves last rally');
   assert.equal(await p.evaluate(()=>ArenaReplay.open()),true);await dialog.waitFor({state:'visible'});await dialog.locator('[data-rp-close]').click();
