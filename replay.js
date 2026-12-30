@@ -4,7 +4,7 @@
  const {ReplayRing,REPLAY_MAX_FRAMES,replayTimeSample}=await import('./assets/replay-buffer.mjs?v=83');
  let arena,current=new ReplayRing(),saved=[],matchId='',playing=false,index=0,raf=0,last=0,playTime=0,view='cinematic',speed=1,replayLock=null,endTimer=0,recording=false,lastDraw=0;
  const modal=document.createElement('dialog');modal.className='arena-replay';modal.setAttribute('aria-label','Last point instant replay');modal.dataset.mode='REPLAY';
- modal.innerHTML='<section><header><div><small class="rp-badge"><i aria-hidden="true"></i> REPLAY</small><h2>Last point replay</h2></div><button type="button" data-rp-close aria-label="Exit replay">EXIT REPLAY ✕</button></header><p data-rp-score>Replay your last completed point.</p><div class="rp-view" aria-label="Replay camera angle"><button type="button" data-rp-view="behind">BROADCAST COURT</button><button type="button" data-rp-view="cinematic">SIDELINE NET CAM</button><button type="button" data-rp-view="follow">FOLLOW SHUTTLE</button><button type="button" data-rp-view="tactical">TACTICAL</button></div><canvas data-rp-cinema width="960" height="540" aria-label="Recorded cinematic three-dimensional rally"></canvas><canvas data-rp-tactical width="500" height="650" aria-label="Recorded court and shuttle movement" hidden></canvas><div class="rp-infos"><span data-rp-time></span><span data-rp-height></span></div><label class="rp-timebar">Timeline<input type="range" min="0" step="1" value="0" aria-label="Replay timeline"></label><div class="rp-actions"><button type="button" data-rp-play aria-label="Play replay">▶ PLAY</button><button type="button" data-rp-restart aria-label="Restart replay">↺ RESTART</button><label>Speed<select aria-label="Playback speed"><option value=".25">0.25×</option><option value=".4">0.4×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div><p class="rp-note">Recorded at 60 Hz · up to 30 seconds · simulation paused</p></section>';
+ modal.innerHTML='<section><header><div><small class="rp-badge"><i aria-hidden="true"></i> REPLAY</small><h2>Last point replay</h2></div><button type="button" data-rp-close aria-label="Exit replay">EXIT REPLAY ✕</button></header><p data-rp-score>Replay your last completed point.</p><div class="rp-view" aria-label="Replay camera angle"><button type="button" data-rp-view="behind">BROADCAST COURT</button><button type="button" data-rp-view="cinematic">SIDELINE NET CAM</button><button type="button" data-rp-view="follow">FOLLOW SHUTTLE</button><button type="button" data-rp-view="tactical">TACTICAL</button></div><canvas data-rp-cinema width="960" height="540" aria-label="Recorded cinematic three-dimensional rally"></canvas><canvas data-rp-tactical width="500" height="650" aria-label="Recorded court and shuttle movement" hidden></canvas><div class="rp-infos"><span data-rp-time></span><span data-rp-height></span></div><label class="rp-timebar">Timeline<input type="range" min="0" step="1" value="0" aria-label="Replay timeline"></label><div class="rp-actions"><button type="button" data-rp-play aria-label="Play replay">▶︎ PLAY</button><button type="button" data-rp-restart aria-label="Restart replay">↺ RESTART</button><label>Speed<select aria-label="Playback speed"><option value=".25">0.25×</option><option value=".4">0.4×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div><p class="rp-note">Recorded at 60 Hz · up to 30 seconds · simulation paused</p></section>';
  document.body.append(modal);
  const q=s=>modal.querySelector(s),canvas=q('[data-rp-tactical]'),cinema=q('[data-rp-cinema]'),range=q('input'),play=q('[data-rp-play]'),selector=q('select');
  const duration=()=>saved.length?saved.at(-1).t-saved[0].t:0;
@@ -68,10 +68,14 @@
   return true;
  }
  function stop(){
-  playing=false;cancelAnimationFrame(raf);clearTimeout(endTimer);endTimer=0;play.textContent='▶ PLAY';play.setAttribute('aria-label','Play replay');
+  playing=false;cancelAnimationFrame(raf);clearTimeout(endTimer);endTimer=0;play.textContent='▶︎ PLAY';play.setAttribute('aria-label','Play replay');
  }
  function advanceTime(now){
-  playTime=Math.min(saved.at(-1).t,playTime+Math.max(0,now-last)*speed);last=now;
+  // A blocked GPU/framebuffer copy is not viewed play time. On weak
+  // devices avoid jumping through an entire short rally between two
+  // rendered frames; normal 60/30Hz and tactical playback remain real-time.
+  const elapsed=Math.max(0,now-last),visibleElapsed=view==='tactical'?elapsed:Math.min(100,elapsed);
+  playTime=Math.min(saved.at(-1).t,playTime+visibleElapsed*speed);last=now;
  }
  function loop(now){
   if(!playing||!modal.open)return;
@@ -91,7 +95,7 @@
   if(!saved.length||!modal.open||playing)return;
   clearTimeout(endTimer);endTimer=0;
   if(playTime>=saved.at(-1).t){playTime=saved[0].t;draw();}
-  playing=true;last=performance.now();lastDraw=last;play.textContent='Ⅱ PAUSE';play.setAttribute('aria-label','Pause replay');raf=requestAnimationFrame(loop);
+  playing=true;last=performance.now();lastDraw=0;play.textContent='Ⅱ PAUSE';play.setAttribute('aria-label','Pause replay');raf=requestAnimationFrame(loop);
  }
  function releaseReplay(){
   stop();const old=replayLock;replayLock=null;document.body.classList.remove('arena-replaying');
@@ -107,7 +111,7 @@
   try{
    stop();index=0;playTime=saved[0].t;speed=1;selector.value='1';range.max=Math.ceil(duration());
    view=saved.some(f=>f.visual)?(st.mode==='practice'?'cinematic':'behind'):'tactical';syncView();
-   modal.showModal();draw();syncButtons();startPlaying();return true;
+   modal.showModal();syncButtons();startPlaying();return true;
   }catch{closeReplay();return false;}
  }
  play.onclick=()=>{if(playing){advanceTime(performance.now());stop();draw();}else startPlaying();};
