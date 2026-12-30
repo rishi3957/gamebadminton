@@ -76,7 +76,7 @@ function faceSculpt(){
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),f=smooth((z-.010)/.044);if(f<.001)continue;
   const xx=Math.abs(x);
-  const nose=.013*gauss(x,y,0,.070,.013,.032)+.025*gauss(x,y,0,.048,.012,.012)+.009*gauss(xx,y,.013,.043,.008,.009);
+  const nose=.0105*gauss(x,y,0,.070,.014,.032)+.016*gauss(x,y,0,.048,.014,.015)+.0045*gauss(xx,y,.013,.044,.009,.011);
   const cheek=.008*gauss(xx,y,.045,.064,.027,.023),orbit=-.0042*gauss(xx,y,.035,.086,.020,.012),brow=.0045*gauss(xx,y,.035,.106,.024,.009);
   const jaw=.003*gauss(xx,y,.035,.007,.025,.022),mouth=.004*gauss(x,y,0,.019,.033,.010)-.0025*gauss(x,y,0,.035,.008,.014);
   p.setZ(i,z+f*(nose+cheek+orbit+brow+jaw+mouth));
@@ -99,9 +99,9 @@ function addHead(head,materials,{visor=false}){
   line(head,'Upper lid',[ [sign*.018,.087,.075], [sign*.025,.092,.078], [sign*.034,.093,.078], [sign*.045,.091,.074], [sign*.050,.087,.069]],.0018,skinShade);
   line(head,'Lower lid',[[sign*.019,.086,.074],[sign*.033,.081,.077],[sign*.049,.085,.070]],.0013,skin);
   line(head,'Swept eyebrow',[[sign*.018,.104,.078],[sign*.032,.108,.077],[sign*.044,.106,.072],[sign*.053,.102,.066]],.0023,hair);
-  oval(head,'Nostril shadow',[.0037,.0018,.0026],skinShade,[sign*.010,.040,.094]);
+  // Nostrils are now integrated surface pigment, never detached dark spheres.
  }
- line(head,'Natural lip line',[[-.020,.020,.073],[-.010,.0185,.079],[0,.018,.081],[.010,.0185,.079],[.020,.020,.073]],.0014,lip);
+ line(head,'Natural lip line',[[-.020,.020,.071],[-.010,.0185,.076],[0,.018,.077],[.010,.0185,.076],[.020,.020,.071]],.00095,lip);
  // Hair cap is a custom surface cropped above the brows with a lower
  // nape, not a helmet sphere. Curved strand ridges are baked geometry.
  const segments=48,ringCount=14,verts=[],idx=[];
@@ -245,7 +245,7 @@ export function createBadmintonPlayer({shirtColor=0x28a4c8,skinColor=0xbc865f,ha
   limb(thigh,side+' shorts leg',shin.position,[[-.15,.064,.061],[-.05,.094,.088],[.2,.104,.099],[.38,.093,.086],[.48,.086,.083],[.53,.083,.077]],shorts);
   limb(thigh,side+' vent trim',shin.position,[[.49,.087,.083],[.515,.085,.081],[.53,.083,.078]],trim);
   limb(thigh,side+' quadriceps',shin.position,[[.24,.088,.084],[.45,.084,.081],[.60,.073,.076],[.82,.055,.057],[.94,.049,.050],[1.015,.047,.049],[1.10,.033,.035]],skin);
-  oval(shin,side+' knee contour',[.047,.052,.050],skin,[0,0,0]);
+  oval(shin,side+' knee contour',[.051,.059,.054],skin,[0,0,0]);
   limb(shin,side+' calf and tapered shin',foot.position,[[-.14,.032,.033],[-.03,.047,.049],[.10,.054,.055],[.26,.063,.064],[.40,.061,.064],[.58,.044,.047],[.82,.031,.037],[1.06,.029,.034]],skin);
   limb(shin,side+' court sock',foot.position,[[.70,.031,.039],[.74,.035,.042],[.89,.035,.037],[1.09,.031,.034]],white);
   limb(shin,side+' sock stripe',foot.position,[[.76,.036,.043],[.79,.036,.042]],trim);

@@ -78,7 +78,9 @@ export function makeProceduralSurface(material,kind){
   else if(kind==='skin'){c=`diffuseColor.rgb=arenaV88Skin(diffuseColor.rgb,arenaRest);
    float lipMask=exp(-pow(abs(arenaRest.x)/.025,4.)-pow(abs(arenaRest.y-1.594)/.006,2.))*smoothstep(.062,.078,arenaRest.z);
    float beard=smoothstep(.008,.058,abs(arenaRest.x))*(1.-smoothstep(1.606,1.632,arenaRest.y))*smoothstep(1.541,1.568,arenaRest.y)*smoothstep(.028,.070,arenaRest.z);
-   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.83,.63,.61),lipMask*.58);
+   float nostrilMask=exp(-pow(abs(abs(arenaRest.x)-.010)/.005,2.)-pow(abs(arenaRest.y-1.617)/.0038,2.))*smoothstep(.072,.087,arenaRest.z);
+   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.88,.72,.69),lipMask*.42);
+   diffuseColor.rgb*=1.-nostrilMask*.14;
    diffuseColor.rgb*=1.-beard*.09;`;rough='roughnessFactor=.60+.09*abs(arenaV88Knit(arenaRest));';}
   else if(kind==='hair'){c='diffuseColor.rgb=arenaV88Hair(diffuseColor.rgb,arenaRest);';rough='roughnessFactor=.52+arenaV88HairStrands(arenaRest)*.08;';normal='normal=arenaFabricNormal(normal,arenaV88HairStrands(arenaRest),.000045,-vViewPosition);';}
   else if(kind==='shoes'){c='diffuseColor.rgb=arenaV88Shoe(diffuseColor.rgb,arenaRest,1.);';rough='roughnessFactor=.65+arenaV88Knit(arenaRest)*.065;';normal='normal=arenaFabricNormal(normal,arenaV88Knit(arenaRest),.00008,-vViewPosition);';}
