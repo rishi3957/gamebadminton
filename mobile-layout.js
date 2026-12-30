@@ -447,7 +447,13 @@
   }
   if(typeof ResizeObserver!=='undefined'){
    const elements=[...document.querySelectorAll('.scoreboard,.telemetry,#powerDock')],sizes=new WeakMap();let pending=false;
-   const ro=new ResizeObserver(entries=>{let changed=false;for(const {target:e} of entries){const size=e.offsetWidth+':'+e.offsetHeight;if(sizes.get(e)!==size){sizes.set(e,size);changed=true;}}if(changed&&!pending){pending=true;requestAnimationFrame(()=>{pending=false;if(editor.hidden)apply();})}});for(const e of elements)ro.observe(e);
+   const ro=new ResizeObserver(entries=>{
+    const customized=Object.keys(stored({mode:mode(),orientation:orientation()})).length>0;
+    let changed=false;for(const {target:e} of entries){const size=[e.offsetWidth,e.offsetHeight],old=sizes.get(e);if(!old||Math.abs(old[0]-size[0])>=2||Math.abs(old[1]-size[1])>=2){sizes.set(e,size);changed=true;}}
+    // Live telemetry may change width as speed/clock digits update. Only
+    // customized layouts need repainting, and coalesce such reflows.
+    if(customized&&changed&&!pending&&editor.hidden){pending=true;setTimeout(()=>requestAnimationFrame(()=>{pending=false;if(editor.hidden)apply();}),100);}
+   });for(const e of elements)ro.observe(e);
   }
   window.ArenaTouchLayout={get:()=>JSON.parse(JSON.stringify(saved)),getSprint:()=>{const m={mode:mode(),orientation:orientation()};return storedSprint(measurements.get(slot(m))||m)},getAppearance:()=>JSON.parse(JSON.stringify(storedAppearance({mode:mode(),orientation:orientation()}))),getContactMarkerVisible:contactMarkerVisible,getEnergyDockRect:()=>customEnergyDockRect,getReachAssist,setReachAssist,setTrainingReach,apply};
   migrateReach();apply();window.addEventListener('load',apply,{once:true});
