@@ -110,7 +110,7 @@ export function makeProceduralArenaAthlete(actor,color,scale=.98,number='07',spo
 }
 export function makeProAthlete(template,actor,color,scale=.98,number='07',style=null){
  if(style==='procedural')return makeProceduralArenaAthlete(actor,color,scale,number,template?.sportsMotion??null);
- scale=Number.isFinite(scale)&&scale>0?scale:1;
+ scale=style==='playernew-exact'?1:Number.isFinite(scale)&&scale>0?scale:1;
  const group=new THREE.Group();group.name='ArenaProAthlete';actor.root.add(group);group.rotation.y=Math.PI;group.scale.setScalar(scale);
  const rig=clone(template.scene);group.add(rig);const bones={},tints=[],appearanceTints=[],proPatterns=[];let recoveryFemale=false;
  rig.traverse(o=>{if(o.isBone)bones[o.name]=o;});
@@ -119,15 +119,14 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07',style=
   if(!o.isSkinnedMesh)return;
   if(o.material?.name==='ArenaGrabBody')recoveryFemale=true;
   o.frustumCulled=false;
-  if(style==='playernew'){o.material=o.material.clone();}else{const kit=style==='playernew-pro'?makePlayerNewProMaterial(o.material,color):recolor(o.material,color,number,style);o.material=kit.mat;tints.push(kit.tint);appearanceTints.push(kit.appearance);if(kit.pattern)proPatterns.push(kit.pattern);}
+  if(style==='playernew'||style==='playernew-exact'){o.material=o.material.clone();}else{const kit=style==='playernew-pro'?makePlayerNewProMaterial(o.material,color):recolor(o.material,color,number,style);o.material=kit.mat;tints.push(kit.tint);appearanceTints.push(kit.appearance);if(kit.pattern)proPatterns.push(kit.pattern);}
   o.castShadow=false;o.receiveShadow=false;
  });
- let handMorph;if(style==='playernew-pro'){rig.traverse(o=>{if(o.isSkinnedMesh&&o.morphTargetInfluences?.length===2)handMorph=o;});}else handMorph=installNativeHandMorphs(rig);
+ let handMorph;if(style==='playernew-exact'){/* Original Bf closed-grip geometry is already authored. */}else if(style==='playernew-pro'){rig.traverse(o=>{if(o.isSkinnedMesh&&o.morphTargetInfluences?.length===2)handMorph=o;});}else handMorph=installNativeHandMorphs(rig);
  let shorts;
  rig.traverse(o=>{
   if(!o.isSkinnedMesh)return;
-  refineOrganicGeometry(o);
-  shapeCourtHair(o,style);
+  if(style!=='playernew-exact'){refineOrganicGeometry(o);shapeCourtHair(o,style);}
   if(o.material.name==='ArenaShorts')shorts=o;
  });
  const skort=style==='female'&&shorts?fitCourtSkort(shorts):null;
@@ -136,7 +135,7 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07',style=
  // A genuine skinned outsole differs from the procedural proxy ankle datum.
  // Cache its low vertex indices once. During rare pitched reach actions,
  // test actual posed sole against court floor, never move an x/z lock.
- let soleProbe=null;rig.traverse(o=>{if(!o.isSkinnedMesh||!['ArenaShoes','PlayerNewOriginal','PlayerNewProOriginal'].includes(o.material.name))return;const pos=o.geometry.attributes.position,indices={Left:[],Right:[]};for(let i=0;i<pos.count;i++)if(pos.getY(i)<.030)indices[pos.getX(i)>0?'Left':'Right'].push(i);soleProbe={mesh:o,indices};});
+ let soleProbe=null;rig.traverse(o=>{if(!o.isSkinnedMesh||!['ArenaShoes','PlayerNewOriginal','PlayerNewProOriginal','PlayerNewExactOriginal'].includes(o.material.name))return;const pos=o.geometry.attributes.position,indices={Left:[],Right:[]};for(let i=0;i<pos.count;i++)if(pos.getY(i)<(template.exact? .030/template.exact.meta.scale:.030))indices[pos.getX(i)>0?'Left':'Right'].push(i);soleProbe={mesh:o,indices};});
  // Local root translation is removed from authored locomotion; physics moves the athlete.
  const motions={};
  for(const name of ['idle-subtle','walk','jog','sprint']){const c=template.animations.find(a=>a.name===name);if(c){const tracks={};for(const track of c.tracks){const m=/^(.*)\.quaternion$/.exec(track.name);if(m&&bones[m[1]]&&track.ValueTypeName==='quaternion')tracks[m[1]]=track.createInterpolant();}motions[name]={duration:c.duration,tracks};}}
@@ -147,7 +146,7 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07',style=
  group.updateMatrixWorld(true);
  for(const skeleton of skeletons)skeleton.update();
  actor.body.visible=false; // hide the old procedural body, keep its physics/canonical transforms.
- return {group,rig,bones,rest,skeletons,soleProbe,skort,ponytail,handMorph,recoveryFemale,motions,playerNewPro:style==='playernew-pro',proAccessories,sportsMotion:template.sportsMotion,locomotionPhase:0,gaitPhase:0,gaitName:'ready',gaitSample:null,baseRotations:{},racket,scale,tints,appearanceTints,pose:null,lastStroke:'ready'};
+ return {group,rig,bones,rest,skeletons,soleProbe,skort,ponytail,handMorph,recoveryFemale,motions,playerNewPro:style==='playernew-pro',proAccessories,sportsMotion:template.sportsMotion,locomotionPhase:0,gaitPhase:0,gaitName:'ready',gaitSample:null,baseRotations:{},racket,scale:template.exact?scale*template.exact.meta.scale:scale,tints,appearanceTints,pose:null,lastStroke:'ready',exact:template.exact?.create()??null};
 }
 const world=(o)=>o.getWorldPosition(V());
 export function attachSolvedRacket(racket,hand,root,origin,worldQ){
@@ -279,7 +278,40 @@ function reachContext(viz,actor,info){
  viz.reachVisual={name:sample.name,progress:sample.t,direction:[dir.x,dir.z],weight:w,leadAnchor:null,synthetic};
  return {sample,w,high,forward,right,point,synthetic};
 }
+// Original reference controller owns every ordinary frame of the optional
+// model. Arena contact is authoritative, so correct only the actual impact
+// frame, keeping the original hand-to-racket mount unchanged.
+function updateExactReference(viz,actor,dt,info){
+ const hit=actor.swing>0&&actor.swingMode==='contact'&&actor.contactPos&&actor.swingAge<.10&&(!viz.lastContact||viz.lastContact.distanceToSquared(actor.contactPos)>1e-10||actor.swingAge<.001&&viz.lastContact!==actor.contactPos);
+ viz.exact.apply(viz,actor,info,dt);
+ const correction=viz.exactCorrection;
+ if(!hit&&correction&&actor.swing>0&&actor.swingMode==='contact'&&actor.swingAge<.085){
+  const k=1-clamp(actor.swingAge/.085,0,1),weight=k*k;
+  viz.bones.Hips.position.addScaledVector(correction.hip,weight);
+  for(const [name,q] of Object.entries(correction.rot))viz.bones[name].quaternion.multiply(Q().slerp(q,weight));
+  actor.root.updateMatrixWorld(true);
+ }else if(!hit)viz.exactCorrection=null;
+ viz.visualStroke=actor.swing>0?actor.stroke:info.preview||'ready';viz.whip=null;viz.reachVisual=null;
+ if(hit){
+  const b=viz.bones,a=b.RightUpperArm,e=b.RightLowerArm,w=b.RightHand,oldHip=b.Hips.position.clone(),oldRot=Object.fromEntries(['RightUpperArm','RightLowerArm','RightHand'].map(n=>[n,b[n].quaternion.clone()])),tip=viz.racket.localToWorld(V(0,.63,0)),wrist=world(w),lens=[viz.rest.RightLowerArm.position.length()*viz.scale,viz.rest.RightHand.position.length()*viz.scale,tip.distanceTo(wrist)];
+  const reach=lens.reduce((x,y)=>x+y,0)-.012,delta=actor.contactPos.clone().sub(world(a)),distance=delta.length();
+  if(distance>reach+.006){const shift=delta.multiplyScalar(Math.min(.17,distance-reach+.01)/distance);shift.y=clamp(shift.y,-.08,.15);const hip=world(b.Hips);b.Hips.position.copy(b.Hips.parent.worldToLocal(hip.add(shift)));actor.root.updateMatrixWorld(true);}
+  const solved=solveVisualContactChain(world(a),world(e),world(w),tip,actor.contactPos,lens,{strategy:'adaptive'});
+  aimBone(a,e,solved.j[1]);aimBone(e,w,solved.j[2]);
+  const actualWrist=world(w),current=viz.racket.localToWorld(V(0,.63,0)).sub(actualWrist).normalize(),goal=solved.j[3].clone().sub(actualWrist).normalize();
+  const orientation=Q().setFromUnitVectors(current,goal).multiply(w.getWorldQuaternion(Q()));w.quaternion.copy(w.parent.getWorldQuaternion(Q()).invert().multiply(orientation));w.updateMatrixWorld(true);
+  viz.exactCorrection={hip:b.Hips.position.clone().sub(oldHip),rot:Object.fromEntries(Object.entries(oldRot).map(([n,q])=>[n,q.invert().multiply(b[n].quaternion)]))};viz.lastContact=actor.contactPos;const actual=viz.racket.localToWorld(V(0,.63,0));viz.impact={seq:(viz.impactSequence=(viz.impactSequence||0)+1),age:actor.swingAge,error:actual.distanceTo(actor.contactPos),target:actor.contactPos.toArray(),racket:actual.toArray(),shoulder:world(a).toArray(),feet:[world(b.LeftFoot).toArray(),world(b.RightFoot).toArray()],stroke:actor.stroke,visualStroke:actor.stroke,referenceMotion:true};
+  if(CONTACT_QA){(viz.contactQARows??=[]).push(viz.impact);if(viz.contactQARows.length>512)viz.contactQARows.shift();}
+ }
+ viz.group.updateMatrixWorld(true);for(const s of viz.skeletons)s.update();
+}
 export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
+ if(viz.exact){
+  const arenaOnly=!!info.recovery||!!actor.motion?.recovery||isTrickShot(info.preview)||actor.swing>0&&isTrickShot(actor.stroke);
+  if(!arenaOnly){if(viz.exactFallback){viz.exact.reset();viz.exactFallback=false;}updateExactReference(viz,actor,dt,info);return;}
+  if(!viz.exactFallback){viz.pose=null;viz.exactCorrection=null;viz.exactFallback=true;}
+ }
+
  const newImpact=actor.swing>0&&actor.swingMode==='contact'&&actor.contactPos&&actor.swingAge<.10&&(!viz.lastContact||viz.lastContact.distanceToSquared(actor.contactPos)>1e-10||actor.swingAge<.001&&viz.lastContact!==actor.contactPos);
  const speed=Math.hypot(actor.vx,actor.vz),desired=speed<.3?'idle-subtle':speed<2.2?'walk':speed<5.2?'jog':'sprint';
  const {bones,rest}=viz,motion=viz.motions[desired]||viz.motions['idle-subtle'],reach=reachContext(viz,actor,info),rw=reach?.w||0;const turn=(a,b)=>a+(b-a)*rw;
