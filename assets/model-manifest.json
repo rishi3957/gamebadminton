@@ -21,6 +21,10 @@
       "sha256": "d2c6499bb16d55cf04705caf0756242392d7a40c1ec718a5f3df0caf2cdc26cd",
       "bytes": 702916
     },
+    "playernew-source.glb": {
+      "sha256": "76920344e22ae406f9a4ed572d05b2c7c0ded2baca69fadf8230943f9f6adfb9",
+      "bytes": 2080520
+    },
     "playernew.glb": {
       "sha256": "eafd05d6f525dde88adf3bf2c7c38acc54928f12eaff271a290a5f88d8e05b6e",
       "bytes": 3511848
