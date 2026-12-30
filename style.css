@@ -786,3 +786,6 @@ body:not(.arena-swipe-mode) #desktopBhToggle{display:none!important}
 #powerDock .power-readout i{flex:none}
 #powerDock .charge-track::after{display:none}
 #powerDock #chargeGaugeNeedle{right:auto;height:100%}
+
+/* V90: keep callout text for state/replay/network, not as a floating HUD banner. */
+#callout{display:none!important}
