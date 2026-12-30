@@ -19,7 +19,7 @@
   const x=w*.32,y=h*.44,r=h*.14;const gold=c.createLinearGradient(x-r,y,x+r,y);gold.addColorStop(0,'#b47b2b');gold.addColorStop(.42,'#ffe4a1');gold.addColorStop(1,'#dca94b');
   c.strokeStyle='#e8bb6a';c.lineWidth=Math.max(3,h*.019);c.beginPath();c.ellipse(x,y-r*.35,r*1.18,r*.58,0,0,Math.PI*2);c.stroke();
   c.fillStyle=gold;c.beginPath();c.moveTo(x-r*.69,y-r*.72);c.lineTo(x+r*.69,y-r*.72);c.bezierCurveTo(x+r*.62,y+r*.33,x+r*.19,y+r*.51,x,y+r*.55);c.bezierCurveTo(x-r*.19,y+r*.51,x-r*.62,y+r*.33,x-r*.69,y-r*.72);c.fill();c.fillRect(x-r*.085,y+r*.48,r*.17,r*.44);c.fillRect(x-r*.45,y+r*.89,r*.9,r*.15);
-  c.fillStyle='#f9e1a5';c.font='800 '+Math.max(10,h*.055)+'px system-ui';c.fillText(info.winners.map(a=>a.name).join(' + '),w*.32,h*.60,w*.36);
+  c.fillStyle='#f9e1a5';c.font='800 '+Math.max(10,h*.055)+'px system-ui';c.fillText(info.winners.map(a=>a.name).join(' + '),w*.32,h*.645,w*.36);
   c.fillStyle='#c8dce9';c.fillText(info.finalists.map(a=>a.name).join(' + '),w*.68,h*.68,w*.36);
  }
  function draw(t,still=false){sizeCanvas();const result=active?.native?arena.renderVictoryCeremony?.(canvas,t/1000,still):false;if(result){visual=result;draws++;return true;}active.native=false;dialog.dataset.vcStatic='true';staticPicture(active.info);draws++;return false;}
@@ -38,7 +38,7 @@
   if(!arena.setBroadcastLock?.('ceremony',true,info.matchId)){sync();return false;}
   try{
    active={id:info.matchId,info,native,complete:false};draws=0;visual=null;cost=0;dialog.dataset.vcStatic=String(!native);
-   q('[data-vc-title]').textContent=info.winner===0?'Victory ceremony':'Match award ceremony';q('[data-vc-winners]').textContent=info.winners.map(a=>a.name).join(' + ');q('[data-vc-finalists]').textContent=info.finalists.map(a=>a.name).join(' + ');q('[data-vc-score]').textContent=info.score.join(' – ');
+   q('[data-vc-title]').textContent=info.winner===0?'Victory ceremony':'Match award ceremony';q('[data-vc-winners]').textContent=info.winners.map(a=>a.name).join(' + ');q('[data-vc-finalists]').textContent=info.finalists.map(a=>a.name).join(' + ');const podiumScore=info.winner===0?info.score:info.score.slice().reverse();q('[data-vc-score]').textContent=podiumScore.join(' – ');q('[data-vc-score]').setAttribute('aria-label','Champions '+podiumScore[0]+', finalists '+podiumScore[1]);
    q('[data-vc-caption]').textContent='AWARDS PRESENTATION';closeButton.textContent='SKIP CEREMONY';q('.vc-progress i').style.transform='scaleX(0)';
    dialog.showModal();closeButton.focus({preventScroll:true});
    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
