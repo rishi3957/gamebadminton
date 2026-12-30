@@ -197,3 +197,10 @@ body.mobile-ui #stage.layout-measure-energy #energyDrinkPanel[hidden]{
 .arena-layout-reach-notice{margin:5px 0 0;padding:3px 6px;border-radius:6px;border:1px solid #6c977f78;background:#29483a85;color:#cce8bd;font-size:10px;line-height:1.18;font-weight:750}
 .arena-layout-reach-notice[data-mode=manual]{border-color:#d7a470a0;background:#5639239e;color:#ffe1b4}
 @media(orientation:landscape){.arena-layout-reach-notice{margin-top:3px;padding:2px 5px}}
+
+/* Informational HUD groups use their real rectangular footprint, with
+   the serve timer included even while the game's timer is hidden. */
+body.mobile-ui #stage.layout-measure-energy .scoreboard{overflow:visible}
+body.mobile-ui #stage.layout-measure-energy #serviceClock[hidden]{display:block!important;visibility:hidden!important;min-height:28px}
+.arena-layout-control:is([data-key=scoreboard],[data-key=telemetry],[data-key=powerDock]){border-radius:9px;border-color:#9acfdf;background:linear-gradient(145deg,#193e52,#102936);color:#e3f5f5;text-shadow:0 1px 3px #001622;line-height:1.1;padding:3px;overflow-wrap:anywhere}
+.arena-layout-control:is([data-key=scoreboard],[data-key=telemetry],[data-key=powerDock])[data-ghosted=true]{border-style:dashed;background:#244857b8;color:#dcece8}

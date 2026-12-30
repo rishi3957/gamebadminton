@@ -96,7 +96,7 @@ export function installSwipeShotMode(actions){
  function clearHold(){clearTimeout(holdTimer);holdTimer=null}
  function rememberTap(g,now){clearTap();lastTap={x:g.x,y:g.y,time:now,state:g.state};guide.textContent='TAP AGAIN + SWIPE FOR TRICK';tapTimer=setTimeout(()=>{tapTimer=null;lastTap=null;guide.textContent=guideDefault()},TRICK_GESTURE.tapGapMs)}
  function hudRects(){
-  return [...doc.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,#trainingCoach,.court-chip,#powerDock,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label')].flatMap(el=>{
+  return [...doc.querySelectorAll('.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,#trainingCoach,.court-chip,#powerDock>*:not(#assist),[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label')].flatMap(el=>{
    if(el.hidden)return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];const r=el.getBoundingClientRect();return r.width>0&&r.height>0?[r]:[];
   });
  }
@@ -109,10 +109,10 @@ export function installSwipeShotMode(actions){
  // Keep the only visible power indicator in the right-hand dock. Choose
  // a vertical slot that doesn't overlap current HUD or thumb controls;
  // the dock never follows the player or the gesture's x coordinate.
- const dockObstacles='.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,#trainingCoach,.court-chip,#energyDrinkPanel,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.mobile-controls button,#joystick,#assist,#arena-swipe-guide';
+ const dockObstacles='.scoreboard,#serviceClock,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,#trainingCoach,.court-chip,#energyDrinkPanel,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.mobile-controls button,#joystick,#assist,#arena-swipe-guide';
  let dockFrame=null;
  function placeDock(){
-  dockFrame=null;if(!powerDock)return;const r=stage.getBoundingClientRect(),d=powerDock.getBoundingClientRect();
+  dockFrame=null;if(!powerDock||powerDock.dataset.layoutPlaced==='true')return;const r=stage.getBoundingClientRect(),d=powerDock.getBoundingClientRect();
   if(!r.width||!r.height||!d.width||!d.height)return;
   const preferred=(r.height-d.height)*.28,minY=5,maxY=Math.max(minY,r.height-d.height-5);
   const oldInset=Number.parseFloat(powerDock.style.getPropertyValue('--power-dock-inset'))||0;
@@ -131,7 +131,7 @@ export function installSwipeShotMode(actions){
   // A slim meter above wider rows does not occupy the empty left
   // corners of its bounding grid. Include reserved replay/feedback rows
   // in the collision footprint, even while their visibility is hidden.
-  const shapes=[...powerDock.children].filter(el=>!el.matches('#chargeGauge,#arena-swipe-power-meter')).map(el=>el.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0).map(b=>({left:b.left-d.left,right:b.right-d.left,top:b.top-d.top,bottom:b.bottom-d.top}));
+  const shapes=[...powerDock.children].filter(el=>!el.matches('#chargeGauge,#arena-swipe-power-meter')&&!(powerDock.dataset.layoutHudHidden==='true'&&el.id!=='assist')).map(el=>el.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0).map(b=>({left:b.left-d.left,right:b.right-d.left,top:b.top-d.top,bottom:b.bottom-d.top}));
   const ys=[preferred,minY,maxY,...blocked.flatMap(b=>shapes.flatMap(q=>[b.top-r.top-q.bottom-3,b.bottom-r.top-q.top+3]))];
   const xs=[maxX,minX,...blocked.flatMap(b=>shapes.flatMap(q=>[b.left-r.left-q.right-3,b.right-r.left-q.left+3]))];
   let best={top:clamp(preferred,minY,maxY),left:maxX,score:Infinity};
@@ -149,7 +149,7 @@ export function installSwipeShotMode(actions){
  if(powerDock){
   window.ArenaPowerDockLayout=placeDock;
   if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(queueDock);ro.observe(stage);ro.observe(powerDock);for(const el of doc.querySelectorAll(dockObstacles))ro.observe(el);}
-  if(typeof MutationObserver==='function'){const mo=new MutationObserver(queueDock);for(const el of doc.querySelectorAll(dockObstacles))mo.observe(el,{attributes:true,attributeFilter:el.matches('.mobile-controls button,#joystick,#assist,#energyDrinkPanel')?['hidden','style','data-layout-hidden']:['hidden']});}
+  if(typeof MutationObserver==='function'){const mo=new MutationObserver(queueDock);for(const el of doc.querySelectorAll(dockObstacles))mo.observe(el,{attributes:true,attributeFilter:el.matches('.mobile-controls button,#joystick,#assist,#energyDrinkPanel,.scoreboard,.telemetry')?['hidden','style','data-layout-hidden']:['hidden']});}
   window.addEventListener('resize',queueDock);window.addEventListener('arena-viewport-resize',queueDock);doc.addEventListener('arena:shot-input',queueDock);queueDock();
  }
  // Stable top-left shot title. Start below the score and skip any
