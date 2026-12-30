@@ -63,10 +63,11 @@
   let explicitRoomOptions=false;
   const setStatus=(state,message)=>{status.textContent=message;status.dataset.state=state;if(state==='playing'&&overlay.open&&!explicitRoomOptions){window.ArenaCareer?.hide();overlay.close();}if(state==='closed'&&window.Arena?.getStats?.()?.phase!=='result'){window.Arena?.openMenu();if(!overlay.open)overlay.showModal();}};
   const renderResult=record=>{
-    const el=document.getElementById('onlineResultStatus');if(!el)return;el.hidden=false;
+    const el=document.getElementById('onlineResultStatus');if(!el)return;
     const state=record?.status;
     if(state==='agreed')window.ArenaCup?.confirmedReceipt?.(record);
-    if(record?.matchId&&window.Arena?.getStats?.()?.matchId!==record.matchId){el.hidden=true;return;}
+    if(record?.matchId&&window.Arena?.getStats?.()?.matchId!==record.matchId)return;
+    el.hidden=false;
     el.textContent=state==='rematch_casual'?'Casual rematch · first match receipt retained':state==='agreed'?'Result agreed by all '+record.expected+' players · casual match receipt':state==='disputed'?'Players reported different scores · result not confirmed':state==='closed_unconfirmed'?'Room closed before every player confirmed · no result receipt':state==='pending'?'Waiting for score agreement · '+record.count+'/'+record.expected+' players':state==='submitting'?'Recording casual result…':state==='retry'?'Result agreement pending · reconnect to retry':'Result receipt unavailable · casual match only';
   };
   const renderRoom=(room,member,role)=>{
