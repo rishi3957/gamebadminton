@@ -81,7 +81,7 @@ export function installSwipeShotMode(actions){
  const meter=doc.createElement('div');meter.id='arena-swipe-power-meter';meter.hidden=true;meter.setAttribute('role','meter');meter.setAttribute('aria-label','Swipe power');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax','100');meter.innerHTML='<span class="swipe-meter-label"><span class="swipe-power-caption">SWIPE POWER</span> <strong>0%</strong></span><span class="swipe-meter-track"><i></i></span>';const powerDock=doc.querySelector('#powerDock');(powerDock||stage).append(meter);
  let meterTimer=null;
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
- function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing(),caption=serving?'SERVE POWER':'SWIPE POWER';meter.querySelector('.swipe-power-caption').textContent=caption;meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));meter.dataset.zone=serving?'serve':power<.27?'net-risk':power>.86?'out-risk':'normal';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';meter.querySelector('i').style.width=n+'%'}
+ function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing(),caption=serving?'SERVE POWER':'SWIPE POWER';meter.querySelector('.swipe-power-caption').textContent=caption;meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));meter.dataset.zone=serving?'serve':power<.27?'net-risk':power>.86?'out-risk':'normal';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';const fill=meter.querySelector('i');fill.style.width=n+'%';fill.style.height=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
  const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const tricksAvailable=()=>actions.tricksAvailable?.()!==false,guideDefault=()=>('SWIPE · ↑ CLEAR / ↓ SMASH'+(tricksAvailable()?' · HOLD OR DOUBLE-TAP FOR TRICKS':'')),guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault();stage.append(guide);
  let mode=preferredShotInput();
@@ -109,12 +109,12 @@ export function installSwipeShotMode(actions){
  // Keep the only visible power indicator in the right-hand dock. Choose
  // a vertical slot that doesn't overlap current HUD or thumb controls;
  // the dock never follows the player or the gesture's x coordinate.
- const dockObstacles='.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,.court-chip,#energyDrinkPanel,[data-last-point-replay],.control-head,.shot-heading,.mobile-controls button,#joystick,#assist,#arena-swipe-guide';
+ const dockObstacles='.scoreboard,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,.court-chip,#energyDrinkPanel,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.mobile-controls button,#joystick,#assist,#arena-swipe-guide';
  let dockFrame=null;
  function placeDock(){
   dockFrame=null;if(!powerDock)return;const r=stage.getBoundingClientRect(),d=powerDock.getBoundingClientRect();
   if(!r.width||!r.height||!d.width||!d.height)return;
-  const preferred=(r.height-d.height)*.48,minY=5,maxY=Math.max(minY,r.height-d.height-5);
+  const preferred=(r.height-d.height)*.28,minY=5,maxY=Math.max(minY,r.height-d.height-5);
   const oldInset=Number.parseFloat(powerDock.style.getPropertyValue('--power-dock-inset'))||0;
   const maxX=d.left-r.left+oldInset,minX=Math.min(maxX,r.width*.5+2);
   const blocked=[...doc.querySelectorAll(dockObstacles)].flatMap(el=>{

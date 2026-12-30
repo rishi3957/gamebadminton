@@ -138,3 +138,40 @@ body.mobile-ui #powerDock>.last-point-replay{min-height:40px}
 }
 .arena-replay .rp-camera-hint{display:none;grid-column:1/-1;font-size:9px;letter-spacing:.09em;color:#96b9cc;font-weight:800;white-space:nowrap}
 @media(max-width:540px) and (orientation:portrait),(max-height:520px) and (orientation:landscape){.arena-replay[data-replay-native=true] .rp-camera-hint{display:block}}
+
+/* V93: full-match chapters and score-labelled point clips. The same isolated
+   transport and perspective cameras work for every selected recording. */
+.result-replays:has(button:not([hidden])){display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.result-replays button.secondary{margin:0;min-height:44px;font-size:11px;line-height:1.25;padding:8px 6px}
+.result-replays [data-replay-kind=full]{grid-column:1/-1;color:#d8f69e;background:#244735;border-color:#8ecf82;font-size:14px}
+.result-replays button[hidden],.arena-replay .rp-chapters[hidden]{display:none!important}
+.arena-replay .rp-chapters{padding:7px 0 3px;border-top:1px solid #3e5a6c}
+.arena-replay .rp-chapter-top,.arena-replay .rp-point-nav{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.arena-replay .rp-chapter-top b{font-size:10px;color:#b6d4e5;letter-spacing:.08em}
+.arena-replay .rp-chapter-top button,.arena-replay .rp-point-nav button{min-height:33px;padding:4px 9px;font-size:10px}
+.arena-replay .rp-point-strip{display:flex;position:relative;gap:5px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#79a5b9 #152535;padding:5px 1px 7px}
+.arena-replay .rp-point-chip{flex:0 0 auto;min-width:74px;display:grid;gap:2px;min-height:42px;padding:5px 8px;text-align:left;border-top:3px solid #759eb3}
+.arena-replay .rp-point-chip[data-winner=you]{border-top-color:#b9f378}
+.arena-replay .rp-point-chip[data-winner=rival]{border-top-color:#f69d80}
+.arena-replay .rp-point-chip b{font-size:9px;letter-spacing:.03em}
+.arena-replay .rp-point-chip small{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.arena-replay .rp-point-chip[aria-pressed=true]{background:#a2e1f4;color:#0e2736;border-color:#a2e1f4}
+.arena-replay .rp-point-nav button:disabled,.arena-replay [data-rp-all]:disabled{opacity:.35;cursor:default}
+@media(max-height:520px) and (orientation:landscape){
+ .arena-replay:has(.rp-chapters:not([hidden])) section{grid-template-rows:auto auto auto auto auto auto auto}
+ .arena-replay:has(.rp-chapters:not([hidden])) [data-rp-cinema],.arena-replay:has(.rp-chapters:not([hidden])) [data-rp-tactical]{grid-row:2/8}
+ .arena-replay .rp-chapters{grid-column:2;grid-row:6}
+ .arena-replay:has(.rp-chapters:not([hidden])) .rp-actions{grid-row:7}
+ .arena-replay:has(.rp-chapters:not([hidden])) .rp-view{max-height:80px}
+}
+@media(max-width:540px) and (orientation:portrait){.arena-replay:has(.rp-chapters:not([hidden])) [data-rp-cinema],.arena-replay:has(.rp-chapters:not([hidden])) [data-rp-tactical]{max-height:30dvh}.arena-replay:has(.rp-chapters:not([hidden])) .rp-view{max-height:100px}}
+/* Keep Exit accessible when the compact chapter/camera banks scroll. */
+.arena-replay:has(.rp-chapters:not([hidden])) header{position:sticky;top:0;z-index:3;background:#122336;box-shadow:0 4px 10px #09121f77}
+@media(max-height:520px) and (orientation:landscape){
+ .arena-replay:has(.rp-chapters:not([hidden])) .rp-view{max-height:64px}
+ .arena-replay .rp-chapter-top button,.arena-replay .rp-point-nav button{min-height:28px;padding-block:3px}
+ .arena-replay .rp-point-chip{min-height:36px;padding-block:3px}
+ .arena-replay .rp-chapter-top,.arena-replay .rp-point-nav{gap:4px}
+ .arena-replay .rp-point-strip{padding-block:4px;gap:4px}
+ .arena-replay .rp-chapters{padding-block:4px 2px}
+}
