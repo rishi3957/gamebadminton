@@ -1,6 +1,6 @@
 /* Shared browser/referee numeric match rules. No DOM, renderer, or wall-clock.
    Control state and random decisions are passed by the caller. */
-import {solveTrajectory,samplePosition,tuneTouchDurationPure,netCrossingPosition} from './shuttle-physics.js';
+import {solveTrajectory,solveBackhandSmash,samplePosition,tuneTouchDurationPure,netCrossingPosition} from './shuttle-physics.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const HIT_ZONE_RADIUS=.60;
 export const GROUND_CONTACT_HEIGHT=2.42;
@@ -22,7 +22,7 @@ export const localMovementCost=(distance,effort='normal',motion=null)=>{
  return d*rate+turn;
 };
 export const localStrokeCost=(shot,power=.58,stroke=shot)=>{
- const cost=(stroke==='jumpSmash'||stroke==='behindBack'||stroke==='tweener')?1.9:stroke==='reverseSlice'?.58:stroke==='fakeSmashDrop'?.86:stroke==='diveNet'?1.7:stroke==='lungeNet'?1.4:shot==='smash'?1.15:['clear','drive'].includes(shot)?.45:.18;
+ const cost=(stroke==='jumpSmash'||stroke==='behindBack'||stroke==='tweener')?1.9:stroke==='backhandSmash'?1.65:stroke==='reverseSlice'?.58:stroke==='fakeSmashDrop'?.86:stroke==='diveNet'?1.7:stroke==='lungeNet'?1.4:shot==='smash'?1.15:['clear','drive'].includes(shot)?.45:.18;
  return cost*(.82+.34*clamp(power,0,1));
 };
 export const localActionCost=action=>({jump:1.05,lunge:1.10,dive:1.7,sprint:.42,split:.21}[action]||0);
@@ -182,7 +182,7 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  }
  if(stroke==='forehand'&&power<.70&&start.y>1.2){tz*=.82;duration*=.92;}
  if(!serve&&!tactical&&stroke==='forehand'&&controlled&&power<.38){tz=-side*choose(3.4,4.0);duration=tuneTouchDurationPure(start,{x:tx,y:.035,z:tz},1.79,.65,1.42);}if(stroke==='backhand'){tz*=power<.70?.82:.94;duration*=1.04;}
- if(stroke==='backhandSmash'){duration*=1.14;tz*=.94;}
+
  if(stroke==='backhandDrop'){duration*=1.07;if(!directed)tx*=.91;}
  if(stroke==='net'||stroke==='lungeNet'||stroke==='diveNet'){tz=-side*Math.min(Math.abs(tz),1.55);}
  // Aim for a tight touch shot when the position allows it. Mistimed or
@@ -205,7 +205,7 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
     tx+=Math.sign(lateral)*Math.max(-.4*Math.abs(tx-anchor),offset*Math.abs(lateral));
    }else tx+=aim*(hard*.78+error*.92);tz-=side*(hard*(['drop','net'].includes(shot)?1.5:3.45)+error*.84);
    duration*=1-hard*.24;
-   if(!serve){duration*=1-error*.14;if(shot==='smash'&&sweet)duration*=.94;const cost=(shot==='smash'?7:shot==='drive'?4:2)*(1+Math.max(0,hard)*.5+(over>0?.30:0));nextEnergy=clamp(energy-cost,0,100);if(!localFatigue&&nextEnergy<22){duration*=1.07;tz+=side*.55;}}
+   if(!serve){duration*=1-error*.14;if(shot==='smash'&&sweet)duration*=.94;const cost=(stroke==='backhandSmash'?9:shot==='smash'?7:shot==='drive'?4:2)*(1+Math.max(0,hard)*.5+(over>0?.30:0));nextEnergy=clamp(energy-cost,0,100);if(!localFatigue&&nextEnergy<22){duration*=1.07;tz+=side*.55;}}
 
  }
  // Local free swipes control the actual launch path. A tiny valid gesture
@@ -255,7 +255,10 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  // Let the real floor/side rules determine the fault (no scored shortcut).
  if(localFatigue&&!serve&&controlled&&shot==='net'&&power<=.08)tz=side*Math.max(.05,Math.abs(start.z)*.16);
  if(mode==='practice'&&from===1)duration*=1.14;
- const intended={x:tx,y:.035,z:tz},velocity=solveTrajectory(start,intended,duration);return {velocity,duration,nextEnergy,intended};
+ const intended={x:tx,y:.035,z:tz},backhand=!serve&&shot==='smash'&&stroke==='backhandSmash';
+ const reference=solveTrajectory(start,intended,duration),velocity=backhand?solveBackhandSmash(start,intended,duration,{mode,clean:quality>=.80&&power>=.34&&power<=.80,reference}):reference;
+ if(backhand&&Number.isFinite(velocity.duration))duration=velocity.duration;
+ return {velocity,duration,nextEnergy,intended};
 
 }
 

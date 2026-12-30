@@ -27,6 +27,48 @@ export function solveTrajectory(a,b,duration){
  const result=integrate2D(u,w,a.y,T,steps,true);
  return {vx:u*ux,vz:u*uz,vy:w,path:result.path,steps,ux,uz,landing:{x:a.x+ux*result.x,y:result.y,z:a.z+uz*result.x}};
 }
+// Integrate an actual forward-directed initial velocity through the same
+// midpoint gravity + quadratic air drag, until the cork meets the floor.
+// A uniform resample matches the ordinary flight sampler; ground time is
+// interpolated from the physical final segment, not an invented target.
+export function launchTrajectory(a,ux,uz,speed,downDegrees){
+ const angle=downDegrees*Math.PI/180,initialU=speed*Math.cos(angle),initialW=-speed*Math.sin(angle),dt=1/PATH_RATE;
+ let x=0,y=a.y,u=initialU,w=initialW;const raw=[0,y];let duration=0;
+ for(let i=1;i<=PATH_RATE*5;i++){
+  const mag=Math.hypot(u,w),um=u-DRAG*mag*u*dt*.5,wm=w+(-GRAVITY-DRAG*mag*w)*dt*.5,sm=Math.hypot(um,wm),nx=x+um*dt,ny=y+wm*dt;
+  if(ny<=.035){const ratio=clamp((y-.035)/Math.max(1e-9,y-ny),0,1);duration=(i-1+ratio)*dt;x+=ratio*(nx-x);y=.035;raw.push(x,y);break;}
+  x=nx;y=ny;raw.push(x,y);u-=DRAG*sm*um*dt;w+=(-GRAVITY-DRAG*sm*wm)*dt;
+ }
+ if(!duration)return null;
+ const steps=Math.max(32,Math.ceil(duration*PATH_RATE)),path=new Float32Array((steps+1)*2),last=raw.length/2-1;
+ for(let i=0;i<=steps;i++){
+  const time=duration*i/steps,q=time/dt,j=Math.min(last-1,Math.floor(q)),end=j+1===last?duration:(j+1)*dt,r=clamp((time-j*dt)/Math.max(1e-9,end-j*dt),0,1);
+  path[i*2]=raw[j*2]+(raw[(j+1)*2]-raw[j*2])*r;path[i*2+1]=raw[j*2+1]+(raw[(j+1)*2+1]-raw[j*2+1])*r;
+ }
+ return {vx:initialU*ux,vy:initialW,vz:initialU*uz,path,steps,ux,uz,landing:{x:a.x+ux*x,y,z:a.z+uz*x},duration};
+}
+export const BACKHAND_SMASH_SPEED_RATIO=.875;
+// Same intended forehand shot supplies the power/stamina/timing baseline.
+// Clean steep alternatives are accepted only by the real net and court
+// geometry. Weak, mistimed, or out-target shots never get that correction.
+export function solveBackhandSmash(a,intended,duration,{mode='singles',clean=false,reference=null}={}){
+ const fore=reference||solveTrajectory(a,intended,duration),speed=Math.hypot(fore.vx,fore.vy,fore.vz)*BACKHAND_SMASH_SPEED_RATIO,refAngle=-Math.atan2(fore.vy,Math.hypot(fore.vx,fore.vz))*180/Math.PI;
+ const make=angle=>launchTrajectory(a,fore.ux,fore.uz,speed,angle),span=Math.hypot(intended.x-a.x,intended.z-a.z);
+ const refFlight={a,b:fore.landing,...fore,duration},cross=netCrossingPosition(refFlight),refFault=!cross||cross.p.y<=1.55&&Math.abs(cross.p.x)<=3.19,refLegal=legalLandingPure(refFlight,mode)&&!refFault;
+ // If the forehand baseline hits net, the slower backhand cannot be
+ // magically lifted. Same downward launch angle (or steeper) is honest.
+ if(refFault)return make(Math.max(refAngle,0))||{...fore,duration};
+ if(clean&&refLegal){
+  let best=null;
+  for(let angle=25;angle>=15;angle-=1){const v=make(angle);if(!v)continue;const f={a,b:v.landing,...v},c=netCrossingPosition(f);if(!c||c.p.y<=1.57||!legalLandingPure(f,mode))continue;const err=Math.abs(Math.hypot(v.landing.x-a.x,v.landing.z-a.z)-span);if(!best||err<best.err)best={v,err};}
+  if(best)return best.v;
+ }
+ // Retain intended depth (including overshoot) when the requested steep
+ // path cannot clear the net. Find the real angle at the reduced impulse.
+ let lo=0,hi=40,best=null;
+ for(let i=0;i<13;i++){const angle=(lo+hi)/2,v=make(angle);if(!v)break;const dist=Math.hypot(v.landing.x-a.x,v.landing.z-a.z),error=Math.abs(dist-span);if(!best||error<best.error)best={v,error};if(dist>span)lo=angle;else hi=angle;}
+ return best?.v||make(Math.max(0,refAngle))||{...fore,duration};
+}
 function sampleOriginalPosition(f,t){
  const q=clamp(t,0,1)*f.steps,i=Math.min(f.steps-1,Math.floor(q)),r=q-i;
  const d=f.path[i*2]+(f.path[(i+1)*2]-f.path[i*2])*r,y=f.path[i*2+1]+(f.path[(i+1)*2+1]-f.path[i*2+1])*r;
