@@ -192,14 +192,14 @@ export function createBadmintonPlayer({shirtColor=0x28a4c8,skinColor=0xbc865f,ha
  // Tapered hips, lower jersey and chest overlap at their actual pivots.
  surface(b.Hips,'Athletic pelvis/waist',[[-.126,.095,.076,-.012],[-.095,.174,.100,-.007],[-.044,.184,.106,-.001],[.045,.173,.100,.005],[.086,.158,.088,.006],[.094,.001,.001,.004]],shorts);
  surface(b.Hips,'Jersey lower hem',[[.033,.150,.079,.004],[.045,.165,.089,.004],[.078,.160,.088,.004],[.153,.139,.083,.004],[.197,.137,.085,.003]],shirt);
- surface(b.Spine,'Tapered waist',[[ -.040,.124,.071,.006],[.020,.143,.091,.008],[.095,.155,.098,.012],[.188,.181,.111,.010],[.220,.183,.108,.009]],shirt);
- surface(b.Chest,'Athletic ribcage and shoulder yoke',[[-.070,.137,.079,.008],[-.034,.169,.103,.010],[.042,.198,.118,.010],[.089,.207,.113,.007],[.136,.190,.099,.002],[.173,.145,.081,.000],[.214,.084,.057,.013],[.228,.063,.053,.018],[.230,.001,.001,.018]],shirt);
+ surface(b.Spine,'Flexible inner jersey overlap',[[ -.040,.116,.064,.006],[.020,.128,.076,.008],[.095,.136,.082,.012],[.188,.161,.094,.010],[.220,.166,.094,.009]],shirt);
+ surface(b.Chest,'Continuous tapered jersey and shoulder yoke',[[-.245,.134,.076,.004],[-.213,.154,.086,.004],[-.160,.148,.091,.005],[-.100,.152,.095,.007],[-.070,.159,.099,.008],[-.034,.169,.103,.010],[.042,.198,.118,.010],[.089,.207,.113,.007],[.136,.190,.099,.002],[.173,.145,.081,.000],[.214,.084,.057,.013],[.228,.063,.053,.018],[.230,.001,.001,.018]],shirt);
  // Rib-knit neckline and subtle piping contrast, garment geometry follows
  // chest/spine pivot and retains natural folds in front and shoulder seams.
  const collar=[];for(let i=0;i<=40;i++){const a=2*PI*i/40;collar.push([Math.cos(a)*.059,.220-.013*Math.max(0,Math.sin(a)),.018+Math.sin(a)*.053]);}line(b.Chest,'Rib-knit collar',collar,.006,trim);
  for(const s of [-1,1]){
   line(b.Chest,'Angular shoulder piping',[[s*.061,.180,.071],[s*.13,.150,.084],[s*.176,.119,.081],[s*.199,.080,.067]],.0033,trim);
-  line(b.Spine,'Ventilated side seam',[[s*.134,-.025,.047],[s*.141,.060,.048],[s*.151,.126,.050],[s*.165,.178,.051]],.0035,trim);
+  line(b.Chest,'Ventilated side seam',[[s*.142,-.205,.040],[s*.137,-.155,.045],[s*.143,-.100,.047],[s*.156,-.050,.049]],.0035,trim);
   line(b.Hips,'Shorts piping',[[s*.165,.043,.039],[s*.175,-.017,.034],[s*.165,-.065,.023]],.004,trim);
  }
  numberDecal(b.Chest,number,white);
@@ -263,7 +263,7 @@ function animationDt(dt){return Math.max(0,Math.min(.10,Number.isFinite(dt)?dt:1
 function readyAngles(t=0,weight=0){
  const breath=Math.sin(t*2.3),shift=Math.sin(t*1.45)*.035;
  return {Hips:[.07,0,shift],Spine:[.085+breath*.008,0,-shift*.35],Chest:[-.035+breath*.012,0,-shift*.65],Neck:[-.055,0,0],Head:[.01,Math.sin(t*.82)*.075,Math.sin(t*1.03)*.014],
-  RightUpperArm:[-.51,.18,-.12],RightLowerArm:[-1.07,.04,.02],RightHand:[-.05,.13,.09],LeftUpperArm:[-.24,-.10,.08],LeftLowerArm:[-.57,-.06,0],LeftHand:[0,.06,0],
+  RightUpperArm:[-.51,.18,-.34],RightLowerArm:[-.90,.04,.02],RightHand:[-.18,-.72,-.04],LeftUpperArm:[-.24,-.10,.08],LeftLowerArm:[-.57,-.06,0],LeftHand:[0,.06,0],
   RightUpperLeg:[-.20,0,-.06],LeftUpperLeg:[-.20,0,.06],RightLowerLeg:[.37,0,0],LeftLowerLeg:[.37,0,0],RightFoot:[-.17,0,0],LeftFoot:[-.17,0,0]};
 }
 export function updateIdle(player,dt=1/60,{lookYaw=0}={}){
