@@ -4,7 +4,7 @@
 import * as THREE from '../three.module.min.js';
 import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=88';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
-import {proStrokeGuide,proMotionFlow} from './playernew-pro-motion.js?v=100';
+import {proStrokeGuide,proMotionFlow,PLAYERNEW_PRO_READY,proReadyCarriage,proReadyPelvisCorrection} from './playernew-pro-motion.js?v=100';
 import {buildProAccessories} from './playernew-pro-look.js?v=100';
 import {makePlayerNewProMaterial} from './playernew-pro-material.js?v=100';
 import {makeArenaMaterial} from './athlete-materials.js?v=88';
@@ -211,7 +211,7 @@ function strokeCurve(viz,type,phase,t,base,impact=null,duration){
  const gain=section==='prep'?.75:['reverseSlice','fakeSmashDrop'].includes(type)?.10:type==='drop'?.24:type==='clear'?.46:.40;
  return blendRecordedOverhead(p,viz.overheadClip,section,u,gain);
 }
-function shotPose(viz,actor,info,newImpact){viz.whip=null;const base=info.serving?service:idle,physical=supportedStrokes.has(actor.stroke)?actor.stroke:'clear';
+function shotPose(viz,actor,info,newImpact){viz.whip=null;const base=info.serving?service:viz.playerNewPro?PLAYERNEW_PRO_READY:idle,physical=supportedStrokes.has(actor.stroke)?actor.stroke:'clear';
  const chosen=actor.contactPos?visualStrokeType(physical,actor.contactPos.y,actor.contactPos.z,(actor.contactPos.x-actor.x)*actor.side):physical;
  const type=actor.swingMode==='contact'?(newImpact?chosen:viz.contactStrokeType??chosen):physical;
  if(newImpact)viz.contactStrokeType=type;
@@ -342,6 +342,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  // Fade the ready carriage into velocity-driven locomotion, rather than
  // snapping the pelvis and wrists down on the first movement tick.
  const readyGain=readyActive?(viz.readyGain??readyWanted)+(readyWanted-(viz.readyGain??readyWanted))*(1-Math.exp(-Math.max(dt,.016)*20)):0;viz.readyGain=readyGain;
+ const proReady=viz.playerNewPro?readyGain:0;
  const highPreview=['clear','smash','jumpSmash','reverseSlice','fakeSmashDrop','backhandSmash','drop','backhandDrop','rearBackhandDrop','rearBackhandSmash','rearBackhand'].includes(info.plannedContact?visualStrokeType(info.preview,info.plannedContact.y,info.plannedContact.z,(info.plannedContact.x-actor.x)*actor.side):info.preview)||info.preview==='forehand'&&viz.visualStroke==='clear',overheadContact=actor.swing>0&&(actor.contactPos?.y>1.75||highPreview);
  const jumpRemaining=actor.motion?.jump||0,jumpAttack=actor.stroke==='jumpSmash'||info.preview==='jumpSmash'||info.preview==='smash'||!info.preview&&actor.swing<=0;
  if(jumpRemaining>0){viz.jumpLandingSeen=true;viz.jumpLandingAge=null;viz.jumpAttackSeen=jumpAttack||viz.jumpAttackSeen;}
@@ -361,9 +362,9 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const bhActive=backhandTurn&&(newImpact||actor.swing>0||!!info.preview),bhWeight=bhActive?clamp((yawDrive.hip+yawDrive.spine+yawDrive.chest)/.18,0,1):0;
  const gaitYaw=(actor.swing<=0&&gait&&!actor.footTargets?clamp(gait[13]*.22,-.11,.11):0)+dynamics.hipYaw+travel.hipYaw;
  const hipYaw=yawDrive.hip+gaitYaw*(1-bhWeight)+living.hipYaw,chestYaw=yawDrive.chest+(dynamics.chestYaw+travel.chestYaw)*(1-bhWeight)+living.chestYaw;
- bones.Hips.position.set(rest.Hips.position.x-(balance.pelvisSide+dynamics.side+travel.side+service.side+living.hipSide)*(1-rw),Math.max(.54,actor.body.position.y+extension+gaitLift+heightLift+dynamics.height+travel.height+fatigue.hipHeight+living.hipHeight+jumpBody.height+bhDrive.height-.095*trickGain)/viz.scale,rest.Hips.position.z+(balance.pelvisForward+travel.forward+service.forward)*(1-rw));
- bones.Hips.quaternion.copy(rest.Hips.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.hipPitch*(1-.38*upright)+travel.hipPitch*(1-.54*upright)+fatigue.hipPitch+jumpBody.hipPitch+bhDrive.hipPitch+.34*trickGain+(recovery?.hipPitch??0)+(actor.swing<=0&&gait&&!actor.footTargets?clamp(gait[14]*.10,-.035,.035):0),reachPitch*.76),turn(bhActive?Math.max(0,hipYaw):hipYaw,0),turn(balance.hipRoll+dynamics.hipRoll+travel.hipRoll+jumpBody.roll*.55,0))));
- bones.Spine.quaternion.copy(rest.Spine.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.spinePitch*(1-.85*upright)-.025*upright+fatigue.spinePitch+living.spinePitch+.20*trickGain+(recovery?.spinePitch??0),reachPitch*.16),turn(yawDrive.spine+living.spineYaw,0),turn(balance.spineRoll,0))));
+ bones.Hips.position.set(rest.Hips.position.x-(balance.pelvisSide+dynamics.side+travel.side+service.side+living.hipSide)*(1-rw),Math.max(.54,actor.body.position.y+extension+gaitLift+heightLift+dynamics.height+travel.height+fatigue.hipHeight+living.hipHeight+jumpBody.height+bhDrive.height-.095*trickGain)/viz.scale,rest.Hips.position.z+(balance.pelvisForward+travel.forward+service.forward+.012*proReady)*(1-rw));
+ bones.Hips.quaternion.copy(rest.Hips.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.hipPitch*(1-.38*upright)+travel.hipPitch*(1-.54*upright)+fatigue.hipPitch+.045*proReady+jumpBody.hipPitch+bhDrive.hipPitch+.34*trickGain+(recovery?.hipPitch??0)+(actor.swing<=0&&gait&&!actor.footTargets?clamp(gait[14]*.10,-.035,.035):0),reachPitch*.76),turn(bhActive?Math.max(0,hipYaw):hipYaw,0),turn(balance.hipRoll+dynamics.hipRoll+travel.hipRoll+jumpBody.roll*.55,0))));
+ bones.Spine.quaternion.copy(rest.Spine.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.spinePitch*(1-.85*upright)-.025*upright+fatigue.spinePitch+.014*proReady+living.spinePitch+.20*trickGain+(recovery?.spinePitch??0),reachPitch*.16),turn(yawDrive.spine+living.spineYaw,0),turn(balance.spineRoll,0))));
  bones.Chest.quaternion.copy(rest.Chest.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.chestPitch*(1-.80*upright)+travel.chestPitch*(1-.70*upright)-.028*upright+fatigue.chestPitch+living.chestPitch+jumpBody.chestPitch+bhDrive.chestPitch+.10*trickGain+(recovery?.chestPitch??0),reachPitch*.08),turn(bhActive?Math.max(0,chestYaw):chestYaw,0),turn(balance.chestRoll+dynamics.chestRoll+travel.chestRoll+jumpBody.roll*.45+living.chestRoll,0))));
  bones.Neck.quaternion.copy(rest.Neck.rotation);bones.Head.quaternion.copy(rest.Head.rotation);
  if(newImpact){viz.contactTorso=null;viz.trickSafe=null;viz.trickClearance=null;}
@@ -434,7 +435,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  // This is render-only; contact, lunge and the split-step stay authoritative.
  if(readyActive&&readyWanted>0&&actor.footTargets?.every(f=>f&&!f.swing)){
   const legs=['Left','Right'].map((side,i)=>({hip:world(bones[side+'UpperLeg']),ankle:actor.footTargets[i].position,upper:rest[side+'LowerLeg'].position.length()*viz.scale,lower:rest[side+'Foot'].position.length()*viz.scale}));
-  viz.readyHip=(readyPelvisCorrection(legs)+Math.sin((viz.balanceState?.readyPhase||0)*Math.PI*4)*.002)*readyGain;
+  viz.readyHip=((viz.playerNewPro?proReadyPelvisCorrection(legs):readyPelvisCorrection(legs))+Math.sin((viz.balanceState?.readyPhase||0)*Math.PI*4)*.002)*readyGain;
  }else viz.readyHip=readyActive?(viz.readyHip||0)*Math.exp(-Math.max(dt,.016)*20):0;
  if(Math.abs(viz.readyHip||0)>.0001){
   const hip=world(bones.Hips);hip.y+=viz.readyHip;bones.Hips.position.copy(bones.Hips.parent.worldToLocal(hip));actor.root.updateMatrixWorld(true);
@@ -515,7 +516,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  }
  const local=a=>actor.root.localToWorld(V(...a));const freeMove=actor.swing<=0&&!info.preview&&!info.serving&&!reach,gaitArms=freeMove?sampleLocomotionArms(actor.footTargets,{speed,localForward,localSide:localX}):{off:[0,0,0],hand:[0,0,0],tip:[0,0,0]};const neutralCarriage=sampleNeutralCarriage({active:actor.swing<=0&&!info.serving&&!reach&&!(actor.motion?.jump>0),preparing:info.preview?preparing:0,speed});const splitCarriage=freeMove&&!!actor.splitVisual&&info.phase==='flight'&&!(actor.motion?.jump>0)? .82:0;
  const gripGain=Math.max(readyGain,splitCarriage);
- const readyGuides=readyArmGuides({gain:gripGain,hand:pose.hand,tip:pose.tip,off:pose.off});const offGuide=readyGuides.off.map((v,i)=>v+gaitArms.off[i]+(1-readyGain)*neutralCarriage.off[i]);if(actor.swing<=0&&!info.preview&&!info.serving&&!reach&&speed>.3){offGuide[0]-=clamp(localX*.010,-.045,.045);offGuide[2]+=clamp(localForward*.012,-.055,.055);}let off=local(offGuide);if(reach)off.lerp(reach.point(reach.sample.off),rw);
+ const readyGuides=readyArmGuides({gain:viz.playerNewPro?splitCarriage:gripGain,hand:pose.hand,tip:pose.tip,off:pose.off});const offGuide=readyGuides.off.map((v,i)=>v+gaitArms.off[i]+(1-readyGain)*neutralCarriage.off[i]);if(actor.swing<=0&&!info.preview&&!info.serving&&!reach&&speed>.3){offGuide[0]-=clamp(localX*.010,-.045,.045);offGuide[2]+=clamp(localForward*.012,-.055,.055);}let off=local(offGuide);if(reach)off.lerp(reach.point(reach.sample.off),rw);
  const shoulderLeft=world(bones.LeftUpperArm),holding=info.serving&&info.shuttle,gripPinch=viz.playerNewPro?V(-.028,-.100,.055):V(-.083279,-.081122,.045800);
  // Align the actual native left thumb/index pinch, not the wrist itself,
  // to the cork's upper side. The shuttle's real position never changes.
@@ -525,7 +526,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  if(offSupport)off=offSupport.target;
  if(freeMove)off.y-=upright*.046;
  if(readyGain>0){
-  const readyOff=shoulderLeft.clone().addScaledVector(right,-.145).addScaledVector(forward,.29).add(V(0,-.105,0));
+  const readyOff=shoulderLeft.clone().addScaledVector(right,viz.playerNewPro?-.105:-.145).addScaledVector(forward,viz.playerNewPro?.24:.29).add(V(0,viz.playerNewPro?-.245:-.105,0));
   off.lerp(readyOff,readyGain);
  }
  off.addScaledVector(right,living.off[0]).add(V(0,living.off[1],0)).addScaledVector(forward,-living.off[2]);
@@ -547,6 +548,14 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
 
  let tip=local(readyGuides.tip.map((v,i)=>v+living.tip[i]+gaitArms.tip[i]+(1-gripGain)*neutralCarriage.tip[i]+(i===1?fatigue.racketDrop+(fatigue.racketTipDrop||0)+(recovery?.racketDrop??0):i===2?fatigue.racketBack+(recovery?.racketBack??0):0))),wrist;if(reach&&!reach.synthetic&&!/Lift|LowDrop|^net$/i.test(viz.visualStroke))tip.lerp(reach.point(reach.sample.tip),rw);
  const desiredHand=local(readyGuides.hand.map((v,i)=>v+living.hand[i]+gaitArms.hand[i]+(1-gripGain)*neutralCarriage.hand[i]+(i===1?fatigue.racketDrop+(recovery?.racketDrop??0):i===2?fatigue.racketBack+(recovery?.racketBack??0):0)));if(reach&&!reach.synthetic&&!/Lift|LowDrop|^net$/i.test(viz.visualStroke))desiredHand.lerp(reach.point(reach.sample.hand),rw);const shoulder=world(bones.RightUpperArm);
+ if(proReady>0){
+  const guide=proReadyCarriage(actor.root.worldToLocal(shoulder.clone()).toArray());
+  // The shoulder has already followed the crouching trunk. Rebuild the
+  // wrist/stringbed around it at the true anatomical height; the living
+  // micro-motion stays active and the shot wind-up fades this layer away.
+  desiredHand.lerp(local(guide.hand.map((n,i)=>n+living.hand[i])),proReady);
+  tip.lerp(local(guide.tip.map((n,i)=>n+living.tip[i])),proReady);
+ }
  // During the actual rear power backswing, keep the arm compact as the
  // dominant foot plants. The two anatomical arm links determine the wrist
  // distance for ~110-degree flexion (70-degree interior elbow). Pull the hand and racket guide together
@@ -567,7 +576,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  // bias. Actor-local forward is toward the net for either court end.
  const across=backhandTurn&&(actor.swing>0||!!info.preview)&&pose.elbow[0]<-.04;
  if(across)strokeHint.addScaledVector(forward,.12);
- const hint=anatomicalHint.lerp(strokeHint,across?.88:(actor.swing>0||!!info.preview)?.64:.22);if(reach&&!reach.synthetic)hint.lerp(reach.right.clone().multiplyScalar(.52).addScaledVector(reach.forward,.14).add(V(0,-.52,0)),rw);
+ const hint=anatomicalHint.lerp(strokeHint,across?.88:(actor.swing>0||!!info.preview)?.64:.22);if(proReady>0)hint.lerp(right.clone().add(V(0,.12,0)).addScaledVector(forward,.10),proReady);if(reach&&!reach.synthetic)hint.lerp(reach.right.clone().multiplyScalar(.52).addScaledVector(reach.forward,.14).add(V(0,-.52,0)),rw);
  const closedSmash=/smash/i.test(viz.visualStroke)&&viz.visualStroke!=='fakeSmashDrop'&&actor.visualOutgoing?.lengthSq()>1e-8;
  // Aim at measured outgoing flight, retaining exact contact.
  let faceAim=actor.visualOutgoing?.lengthSq()>1e-8?actor.visualOutgoing.clone().normalize():actor.visualStrikeVector;
