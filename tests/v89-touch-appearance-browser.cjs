@@ -6,7 +6,7 @@ const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL
 const near=(a,b,e=1.8)=>Math.abs(a-b)<e;
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',headless:true,args:['--no-sandbox','--disable-webgl']});try{
  const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1}),page=await ctx.newPage(),errors=[],cdp=await ctx.newCDPSession(page);page.on('pageerror',e=>errors.push(e.message));
- await page.addInitScript(()=>{if(!localStorage.getItem('arena.touch-layout.v1'))localStorage.setItem('arena.touch-layout.v1',JSON.stringify({sprintSettings:{buttons:{portrait:{radius:140,direction:'up'}}}}))});
+ await page.addInitScript(()=>{if(!localStorage.getItem('arena.shot-input-mode.v1'))localStorage.setItem('arena.shot-input-mode.v1','buttons');if(!localStorage.getItem('arena.touch-layout.v1'))localStorage.setItem('arena.touch-layout.v1',JSON.stringify({sprintSettings:{buttons:{portrait:{radius:140,direction:'up'}}}}))});
  const url='http://127.0.0.1:'+server.address().port+'/?lite=1&quality=low',editor=page.locator('#arena-layout-editor');
  const boot=async()=>{await page.goto(url);await page.waitForFunction(()=>window.ArenaTouchLayout&&window.ArenaCareer&&window.ArenaSwipeMode)};
  const open=async()=>{await page.locator('[data-view=settings]').first().tap();await page.locator('#arena-career .arena-layout-menu-entry').tap();await editor.waitFor({state:'visible'})};
