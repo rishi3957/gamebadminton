@@ -26,4 +26,4 @@
 /* Mobile viewport stylesheet deliberately insets ordinary dialogs. A
    cinematic must instead cover the entire measured visual viewport. */
 body.arena-vv-mobile dialog.arena-walkout[open]{inset:auto;left:var(--arena-vv-left,0px);top:var(--arena-vv-top,0px);width:var(--arena-vv-width,100vw);height:var(--arena-vv-height,100dvh);max-width:none;max-height:none;transform:none;overflow:hidden;touch-action:none}
-body.arena-vv-mobile .arena-walkout .bc-stage canvas{max-height:none;height:100%}
+body.arena-vv-mobile .arena-broadcast.arena-walkout .bc-stage canvas{max-height:none;height:100%}
