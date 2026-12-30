@@ -14,6 +14,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
  try {
   const mobile=process.env.ARENA_MOBILE==='1',lite=process.env.ARENA_LITE==='1',context=await browser.newContext({viewport:mobile?{width:844,height:390}:{width:960,height:640},deviceScaleFactor:1,hasTouch:mobile,isMobile:mobile}),p=await context.newPage(),errors=[];
   p.on('pageerror',e=>errors.push(e.message));
+  await p.addInitScript(()=>localStorage.setItem('arena.shot-input-mode.v1','buttons')); // legacy-button regression, not the default
   const variant=process.env.ARENA_VARIANT;if(variant&&!lite)await p.addInitScript(model=>localStorage.setItem('arena.athleteModel',model),variant);
   await p.goto('http://127.0.0.1:'+srv.address().port+'/?'+(lite?'lite=1':'quality=low')+'&profile=1');
   await p.waitForFunction(()=>window.ArenaReplay&&window.ArenaCareer&&window.v83Step&&(!Arena.getGraphics().webgl||Arena.getGraphics().modelStatus==='ready'),null,{timeout:90000});

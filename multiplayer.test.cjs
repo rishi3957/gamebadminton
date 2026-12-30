@@ -146,3 +146,29 @@ test('failed native start never announces a live engine and disconnects partial 
  net.room={mode:'singles',options:{},members:[{id:'h',slot:0}]};net.member=net.room.members[0];net.role='host';net.readyTransport=true;
  assert.throws(()=>net.activate(),/could not start/);assert.equal(net.active,false);assert.equal(arena.disconnects,1);assert.equal(net.state,'error');
 });
+
+test('same-room restart keeps channels, input high water and immutable first receipt',async()=>{
+ const server=makeServer(), hgame=game(),ggame=game(),records=[];
+ const h=new ArenaNetwork({client:server.client('h'),arena:hgame,pollMs:10,resultReceipts:true,onResult:r=>records.push(r)}),g=new ArenaNetwork({client:server.client('g'),arena:ggame,pollMs:10});
+ let id='round-one',phase='ready',seq=1;
+ hgame.getStats=()=>({phase,matchId:id});
+ hgame.restartOnlineMatch=()=>{id='round-two';phase='ready';hgame.connects[0].sendSnapshot({seq:++seq,matchId:id,points:[0,0]});return true;};
+ try{
+  await h.enter('create');await g.enter('join',{code:h.room.code});await h.ready();await g.ready();await h.start();await waitFor(()=>g.active);
+  const channels=server.channels().slice(),code=h.room.code;
+  await hgame.connects[0].sendSnapshot({seq,matchId:id,points:[2,1]});assert.equal(g.activeMatchId,id);
+  await ggame.connects[0].sendInput({matchId:id,action:'shot',shot:'clear',power:.6});
+  const old=hgame.inputs.at(-1)[1];assert.equal(g.restart(),false,'guest cannot restart');
+  // Simulate a previously completed, immutable receipt. The transport must
+  // not rewrite DB claims for an in-room casual rematch.
+  h.resultPayload={p_code:code,p_match_id:id,p_game_scores:[[21,15]]};h.resultState={status:'agreed'};phase='result';
+  assert.equal(h.restart(),true);await waitFor(()=>ggame.snapshots.at(-1)?.matchId==='round-two');
+  assert.equal(g.room.code,code);assert.equal(h.room.code,code);assert.deepEqual(server.channels(),channels);assert.equal(hgame.disconnects,0);assert.equal(ggame.disconnects,0);
+  assert.equal(ggame.snapshots.at(-1).receiptEligible,false);assert.equal(g.receiptRoundClosed,true);
+  assert.equal(h.acceptInput(1,{...old,seq:old.seq+1}),false,'old round input rejected even with new packet seq');
+  await ggame.connects[0].sendInput({matchId:'round-two',action:'shot',shot:'clear',power:.6});
+  assert.equal(hgame.inputs.at(-1)[1].matchId,'round-two');
+  await h.submitResult({phase:'result',matchId:'round-two',gameScores:[[21,4]]});
+  assert.equal(records.at(-1).status,'rematch_casual');assert.equal(h.resultPayload.p_match_id,'round-one');
+ }finally{if(g.room)await g.leave(false);if(h.room)await h.leave(false);}
+});

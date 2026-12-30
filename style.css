@@ -726,3 +726,32 @@ body.mobile-landscape #energyDrinkStatus{flex:1;min-width:0;font-size:8px}
 
 /* Actual clean backhand contact: no new overlay or camera obstruction. */
 .callout[data-stroke-cue=backhandSmash]{color:#e5fbff;border-color:#83dcea;background:linear-gradient(110deg,rgba(13,36,48,.96),rgba(24,83,100,.94));text-shadow:0 0 10px #6bd5ed77;box-shadow:0 2px 12px #00151c88,inset 0 0 0 1px #a7f2ff22}
+
+/* Match-only house serve clock. Anchor to the scoreboard on every layout. */
+.service-clock{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#3a220ef5;color:#ffe9a5;border:1px solid #ffbc4f;border-radius:7px;padding:5px 12px;font-size:13px;font-weight:900;letter-spacing:.055em;font-variant-numeric:tabular-nums;box-shadow:0 4px 16px #0008;pointer-events:none;z-index:5}
+.service-clock[data-urgent="true"]{background:#681d24f5;color:#fff0ed;border-color:#ff8888}.service-clock[hidden]{display:none!important}
+/* The standard scorecard clips its internal panels; allow the timer to
+   extend below it only while the clock is displayed. */
+.scoreboard:has(.service-clock:not([hidden])){overflow:visible}
+
+/* V89: simple visible desktop Buttons input, no Swipe surface changes. */
+body:not(.arena-swipe-mode) .shot-grid{grid-template-columns:repeat(3,minmax(0,1fr));height:auto;min-height:50px}
+body:not(.arena-swipe-mode) .shot-grid .shot:not([data-smart-button]),body:not(.arena-swipe-mode) #serve{display:none!important}
+body:not(.arena-swipe-mode) .shot-grid.serve-state{grid-template-columns:repeat(2,minmax(0,1fr))}
+body:not(.arena-swipe-mode) .shot-grid.serve-state [data-smart-button=smash]{display:none!important}
+body:not(.arena-swipe-mode) .shot-grid [data-smart-button=attack]{order:1;background:#214c4c;color:#d8fbef;border-color:#74a9a4}
+body:not(.arena-swipe-mode) .shot-grid [data-smart-button=defend]{order:2;background:#24394e;color:#d5e8ff;border-color:#7798ae}
+body:not(.arena-swipe-mode) .shot-grid [data-smart-button=smash]{order:3}
+body:not(.arena-swipe-mode) .shot-grid .shot{min-height:47px;padding:5px 10px}
+body:not(.arena-swipe-mode) .shot-grid .shot small{font-size:10px}
+body:not(.arena-swipe-mode) .shot-grid .shot:disabled{opacity:.55}
+body.arena-swipe-mode .buttons-auto-key{display:none}
+@media(min-width:701px) and (pointer:fine){
+ body.desktop-immersive:not(.mobile-ui):not(.arena-swipe-mode) .controls{display:flex;max-width:520px;margin:6px auto 2px}
+ body.desktop-immersive:not(.mobile-ui):not(.arena-swipe-mode) .controls .move,body.desktop-immersive:not(.mobile-ui):not(.arena-swipe-mode) .controls .shots>.label{display:none}
+}
+body:not(.arena-swipe-mode) #desktopBhToggle{display:none!important}
+
+#roomOptions[hidden],#onlineOptionsHint[hidden]{display:none!important}
+#onlineOptionsHint{display:block;color:#9db6bf;font-size:12px;line-height:1.35;padding:3px 0 5px;text-align:center}
+#restart:disabled,#retry:disabled{opacity:.65;cursor:not-allowed}

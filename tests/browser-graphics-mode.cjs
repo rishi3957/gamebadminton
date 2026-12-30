@@ -24,7 +24,7 @@ const root=path.resolve(__dirname,'..');
   await mobile.goto(url);await mobile.waitForFunction(()=>!!window.ArenaCareer);
   assert.equal(await mobile.evaluate(()=>Arena.getGraphics().fallbackReason),'unavailable');
   assert.ok(await mobile.getByText('Full 3D graphics are unavailable',{exact:false}).isVisible());
-  await mobile.locator('.ac-primary[data-action="start"]').tap();await mobile.waitForFunction(()=>Arena.getStats().phase==='ready');
+  await mobile.evaluate(()=>ArenaSwipeMode.set('buttons'));await mobile.locator('.ac-primary[data-action="start"]').tap();await mobile.waitForFunction(()=>Arena.getStats().phase==='ready');
   assert.ok(await mobile.locator('#compatBadge').isVisible());assert.equal((await mobile.locator('#compatBadge').innerText()).trim(),'· LITE');
   await mobile.locator('[data-mobile-shot="backhand"]').tap();await mobile.waitForFunction(()=>Arena.getStats().phase==='flight',null,{timeout:5000});assert.deepEqual(errors,[]);
   console.log('GRAPHICS MODE PASS: selected lite, retry to actual WebGL, unavailable mobile 3D clearly labeled and playable');

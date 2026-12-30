@@ -124,12 +124,12 @@ body.mobile-ui .app{overflow:clip}
 /* V77: sprint is part of the movement stick. The threshold ring is purely
    visual, never another touch surface and never a collision obstacle. */
 body.mobile-ui #sprint{display:none!important}
-body.mobile-ui #joystick,.arena-layout-control[data-key=joystick]{--joy-sprint-radius:115%;--joy-sprint-edge:-7.5%;overflow:visible}
-body.mobile-ui #joystick::after,.arena-layout-control[data-key=joystick]::after{content:"";position:absolute;left:50%;top:50%;width:var(--joy-sprint-radius);height:var(--joy-sprint-radius);transform:translate(-50%,-50%);border:1px dashed #b9ed9d77;border-radius:50%;pointer-events:none;box-sizing:border-box}
-body.mobile-ui #joystick::before,.arena-layout-control[data-key=joystick]::before{content:"SPRINT";position:absolute;left:50%;top:var(--joy-sprint-edge);transform:translate(-50%,-60%);font-size:8px;line-height:1;font-weight:900;color:#ddf6d5;padding:3px 4px;background:#173a34de;border:1px solid #b9ed9d99;border-radius:5px;pointer-events:none;white-space:nowrap;z-index:1}
-:is(#joystick,.arena-layout-control[data-key=joystick])[data-sprint-direction=down]::before{top:auto;bottom:var(--joy-sprint-edge);transform:translate(-50%,60%)}
-:is(#joystick,.arena-layout-control[data-key=joystick])[data-sprint-direction=left]::before{left:var(--joy-sprint-edge);top:50%;transform:translate(-60%,-50%)}
-:is(#joystick,.arena-layout-control[data-key=joystick])[data-sprint-direction=right]::before{left:auto;right:var(--joy-sprint-edge);top:50%;transform:translate(60%,-50%)}
+body.mobile-ui #joystick,.arena-layout-control[data-key=joystick]{--joy-sprint-diameter-x:115%;--joy-sprint-diameter-y:115%;--joy-sprint-edge-x:-7.5%;--joy-sprint-edge-y:-7.5%;overflow:visible}
+body.mobile-ui #joystick::after,.arena-layout-control[data-key=joystick]::after{content:"";position:absolute;left:50%;top:50%;width:var(--joy-sprint-diameter-x);height:var(--joy-sprint-diameter-y);transform:translate(-50%,-50%);border:1px dashed #b9ed9d77;border-radius:50%;pointer-events:none;box-sizing:border-box}
+body.mobile-ui #joystick::before,.arena-layout-control[data-key=joystick]::before{content:"SPRINT";position:absolute;left:50%;top:var(--joy-sprint-edge-y);transform:translate(-50%,-60%);font-size:8px;line-height:1;font-weight:900;color:#ddf6d5;padding:3px 4px;background:#173a34de;border:1px solid #b9ed9d99;border-radius:5px;pointer-events:none;white-space:nowrap;z-index:1}
+:is(#joystick,.arena-layout-control[data-key=joystick])[data-sprint-direction=down]::before{top:auto;bottom:var(--joy-sprint-edge-y);transform:translate(-50%,60%)}
+:is(#joystick,.arena-layout-control[data-key=joystick])[data-sprint-direction=left]::before{left:var(--joy-sprint-edge-x);top:50%;transform:translate(-60%,-50%)}
+:is(#joystick,.arena-layout-control[data-key=joystick])[data-sprint-direction=right]::before{left:auto;right:var(--joy-sprint-edge-x);top:50%;transform:translate(60%,-50%)}
 body.mobile-ui #joystick[data-sprint-state=active]::after{border:2px solid #befa68;box-shadow:0 0 10px #befa6877}
 body.mobile-ui #joystick[data-sprint-state=active]::before{content:"SPRINT ON";background:#befa68;color:#142a19;border-color:#d9ffb2}
 body.mobile-ui #joystick[data-sprint-state=blocked]::before{content:"WAIT";background:#422c25;color:#ffd7bf;border-color:#dfaa8a}
@@ -142,3 +142,33 @@ body.mobile-ui #joystick[data-sprint-state=requested]::before{content:"SPRINT";b
 .arena-layout-sprint output{font-variant-numeric:tabular-nums;min-width:31px;color:#befa68}
 .arena-layout-sprint input{min-width:24px;flex:1;accent-color:#befa68;touch-action:none}
 .arena-layout-sprint select{font-size:12px;background:#173944;color:#effdf9;border:1px solid #85b6ad;border-radius:7px;padding:3px;min-height:28px}
+
+/* Smart Buttons mode only. Preserve the existing three control identities
+   so custom layouts survive, while removing the obsolete shot targets. */
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots>.touch-shot:not([data-smart-button]),
+body.mobile-ui:not(.arena-swipe-mode) #bhToggle{display:none!important}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots{height:calc(var(--shot-h) + var(--smash-size) + var(--shot-gap))}
+body.mobile-ui:not(.arena-swipe-mode) .shot-heading{justify-content:flex-end;gap:9px}
+body.mobile-ui:not(.arena-swipe-mode) .shot-heading .touch-label{font-size:9px;visibility:visible}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots .touch-shot[data-smart-button=defend]{right:calc(var(--smash-size) + var(--shot-gap));bottom:0;top:auto}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots .touch-shot[data-smart-button=attack]{right:0;bottom:calc(var(--smash-size) + var(--shot-gap))!important;top:auto!important}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots .touch-shot[data-smart-button=attack]:not(.serve-state *){background:radial-gradient(circle at 40% 25%,#407e76ef,#194549e6);border-color:#9fd9cd}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots .touch-shot[data-smart-button] small{font-size:7.5px;letter-spacing:0}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots.serve-state .touch-shot[data-smart-button=smash]{display:none!important}
+body.mobile-ui:not(.arena-swipe-mode) .mobile-controls.layout-measure .touch-shots.serve-state .touch-shot[data-smart-button=smash]{display:none!important}
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots[data-contact-cue=soft] .touch-shot[data-smart-button=attack],
+body.mobile-ui:not(.arena-swipe-mode) .touch-shots[data-contact-cue=net] .touch-shot[data-smart-button=defend]{border-color:#d7ffeb;box-shadow:inset 0 0 0 2px #a8edaa,0 0 10px #a7ebaa70}
+/* V89: visibility preserves the control's measurable rectangle for the
+   editor, but the live target is never clickable, focusable or announced. */
+body.mobile-ui [data-layout-hidden=true]{visibility:hidden!important;opacity:0!important;pointer-events:none!important}
+.arena-layout-control[data-ghosted=true]{border-style:dashed;background:#244857b8;color:#dcece8;box-shadow:none}
+.arena-layout-control[data-key=joystick][data-ghosted=true]{background:radial-gradient(circle,#87a978 0 29%,#274f59 30% 51%,#183741 52%)}
+.arena-layout-control[data-ghosted=true][data-selected=true]{border-color:#befa68;box-shadow:0 0 0 2px #befa685f}
+.arena-layout-appearance{display:flex;align-items:center;gap:8px;margin-top:5px}
+.arena-layout-appearance label{display:flex;align-items:center;gap:5px;flex:1;min-width:0;font-size:11px;color:#d9f6ed}
+.arena-layout-appearance output{min-width:34px;color:#befa68;font-variant-numeric:tabular-nums}
+.arena-layout-appearance input{flex:1;min-width:25px;accent-color:#befa68;touch-action:none}
+.arena-layout-appearance button{min-height:29px;padding:3px 8px;font-size:11px;white-space:nowrap}
+.arena-layout-appearance button[aria-pressed=true]{background:#355d45;border-color:#b8ed9a;color:#f1fae8}
+.arena-layout-sprint output{min-width:44px}
+@media(orientation:landscape){.arena-layout-appearance{margin-top:3px}.arena-layout-appearance button{min-height:26px}.arena-layout-tools .arena-layout-help{margin-top:3px}}

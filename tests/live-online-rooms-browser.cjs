@@ -77,6 +77,15 @@ if(process.env.ARENA_LIVE_TEST!=='1')throw Error('Set ARENA_LIVE_TEST=1 to run l
   console.log('LIVE host serve mirrored, guest return accepted by host physics');
   await pumpUntil(async()=>{const scores=await Promise.all([host,guest].map(p=>p.evaluate(()=>Arena.getStats().points)));return scores.every(s=>s.some(n=>n>0));},35000);
   const [home,away]=await Promise.all([host,guest].map(p=>p.evaluate(()=>Arena.getStats().points)));assert.deepEqual(home,away.slice().reverse());console.log('LIVE scores mirrored',JSON.stringify([home,away]));
+  await host.locator('#pause').click();await host.locator('#pauseOverlay').waitFor({state:'visible'});assert.equal(await host.evaluate(()=>Arena.isPaused()),false);assert.equal(await host.locator('.arena-online').isVisible(),false);
+  await host.locator('#roomOptions').click();await host.locator('.arena-online').waitFor({state:'visible'});assert.equal(await locator(host,'.arena-online-invite-link').inputValue(),invite);
+  // Close the room panel and restart through the normal options, not another room.
+  await host.keyboard.press('Escape');await host.locator('.arena-online').waitFor({state:'hidden'});assert.ok(await host.locator('#pauseOverlay').isVisible());
+  await host.locator('#restart').click();
+  await pumpUntil(async()=>{const a=await host.evaluate(()=>Arena.getSnapshot()),b=await guest.evaluate(()=>Arena.getSnapshot());return a.matchId!==matchId&&a.matchId===b.matchId&&a.phase==='ready'&&b.phase==='ready'&&a.points.every(n=>n===0)&&b.points.every(n=>n===0);},20000);
+  assert.deepEqual(await Promise.all([host,guest].map(p=>p.evaluate(()=>({id:ArenaMultiplayer.network.user.id,code:ArenaMultiplayer.network.room.code,active:ArenaMultiplayer.network.active})))),ids.map(id=>({id,code,active:true})));
+  await host.keyboard.press('Space');await pumpUntil(()=>guest.evaluate(()=>Arena.getStats().phase==='flight'),20000);
+  console.log('LIVE SAME ROOM RESTART PASS: existing two identities, room, new match, zero score and new flight');
   assert.deepEqual(errors,[]);console.log('LIVE TWO ISOLATED BROWSER ONLINE PASS');
  }catch(e){
   for(const [i,p] of pages.entries())try{const d=await p.evaluate(()=>{const n=ArenaMultiplayer?.network,s=Arena?.getSnapshot();return {role:n?.role,active:n?.active,ready:n?.readyTransport,state:n?.state,failures:n?.sendFailures,lastSnapshotAge:n?.lastSnapshotAt?Date.now()-n.lastSnapshotAt:null,queue:n?.snapshotQueue?{inFlight:n.snapshotQueue.inFlight,pending:!!n.snapshotQueue.latest}:null,phase:s?.phase,tick:s?.tick,points:s?.points,probe:window.qaOnline?{sent:qaOnline.sent?.slice(-20),received:qaOnline.received?.slice(-20)}:null};});console.log('LIVE DIAGNOSTIC '+i,JSON.stringify(d));}catch{}
