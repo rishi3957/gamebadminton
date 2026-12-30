@@ -273,15 +273,29 @@
   if(!valid(model,k,proposal,next,draftAppearance)){hint('Move this control to make room before enlarging.');selectControl(k);return}
   draft=next;setRect(preview(k),proposal);selectControl(k);intro();
  }
+ // A touch browser may suppress the compatibility click after a drag or
+ // slider interaction. Activate these discrete switches on the actual
+ // touch release; a subsequent synthetic click must not toggle twice.
+ function bindEditorToggle(el,action){
+  let start=null,last=null;
+  el.addEventListener('touchstart',e=>{const t=e.changedTouches?.[0];if(t)start={id:t.identifier,x:t.clientX,y:t.clientY}},{passive:true});
+  el.addEventListener('touchcancel',()=>{start=null},{passive:true});
+  el.addEventListener('touchend',e=>{
+   const t=Array.from(e.changedTouches||[]).find(t=>t.identifier===start?.id),origin=start;start=null;
+   if(!t||Math.hypot(t.clientX-origin.x,t.clientY-origin.y)>18)return;
+   if(e.cancelable)e.preventDefault();last={x:t.clientX,y:t.clientY,time:performance.now()};action();
+  },{passive:false});
+  el.addEventListener('click',e=>{if(last&&performance.now()-last.time<850&&(e.sourceCapabilities?.firesTouchEvents||Math.hypot(e.clientX-last.x,e.clientY-last.y)<18)){e.preventDefault();return}action()});
+ }
  function init(){
   if(editor)return;editor=document.createElement('div');editor.id='arena-layout-editor';editor.hidden=true;editor.setAttribute('role','dialog');editor.setAttribute('aria-modal','true');editor.setAttribute('aria-label','Customize touch controls');
   editor.innerHTML='<div class="arena-layout-court"></div><div class="arena-layout-items"></div><div class="arena-layout-tools"><div class="arena-layout-toolbar"><strong>Full screen layout</strong><button type="button" data-layout-action="flip" aria-label="Move editor toolbar">⇅</button><button type="button" data-layout-action="reset">Reset</button><button type="button" data-layout-action="cancel">Cancel</button><button type="button" data-layout-action="save">Save</button></div><div class="arena-layout-sizing"><select data-layout-select aria-label="Select touch control"></select><label>Size <output data-layout-size-value>100%</output><input type="range" data-layout-size aria-label="Selected control size" min="50" max="225" step="1" value="100"></label></div><div class="arena-layout-appearance"><label>Opacity <output data-layout-opacity-value>100%</output><input type="range" data-layout-opacity aria-label="Selected control opacity" min="25" max="100" step="1" value="100"></label><button type="button" data-layout-visibility aria-label="Hide or show selected control">Hide control</button></div><div class="arena-layout-sprint" data-layout-sprint-controls hidden><label>Sprint radius <output data-layout-sprint-value>67 px</output><input type="range" data-layout-sprint-radius aria-label="Sprint activation distance in screen pixels" min="24" max="240" step="1" value="67"></label><label>Direction<select data-layout-sprint-direction aria-label="Sprint activation direction"><option value="any">Any</option><option value="up">Up</option><option value="down">Down</option><option value="left">Left</option><option value="right">Right</option></select></label></div><p class="arena-layout-reach-notice" data-layout-reach-notice data-mode="auto" role="status"></p><div class="arena-layout-footer"><p class="arena-layout-help" role="status"></p><button type="button" data-layout-contact-marker aria-label="Show contact marker" aria-pressed="true">Contact marker: ON</button></div></div>';
   document.body.append(editor);
   editor.querySelector('[data-layout-select]').addEventListener('change',e=>{selectControl(e.target.value);intro()});
   editor.querySelector('[data-layout-size]').addEventListener('input',e=>resizeControl(e.target.value));
-  editor.querySelector('[data-layout-contact-marker]').addEventListener('click',()=>{draftMarkerVisible=!draftMarkerVisible;paintMarkerToggle();hint(draftMarkerVisible?'Contact ring visible when a shot is in play.':'Contact ring hidden. Shot timing and hit rules stay the same.');});
+  bindEditorToggle(editor.querySelector('[data-layout-contact-marker]'),()=>{draftMarkerVisible=!draftMarkerVisible;paintMarkerToggle();hint(draftMarkerVisible?'Contact ring visible when a shot is in play.':'Contact ring hidden. Shot timing and hit rules stay the same.');});
   editor.querySelector('[data-layout-opacity]').addEventListener('input',e=>changeLook({opacity:Number(e.target.value)}));
-  editor.querySelector('[data-layout-visibility]').addEventListener('click',()=>changeLook({hidden:!safeLook(draftAppearance[selectedKey],selectedKey).hidden}));
+  bindEditorToggle(editor.querySelector('[data-layout-visibility]'),()=>changeLook({hidden:!safeLook(draftAppearance[selectedKey],selectedKey).hidden}));
   editor.querySelector('[data-layout-sprint-radius]').addEventListener('input',e=>{draftSprint=safeSprint({...draftSprint,radiusPx:Number(e.target.value)},model);paintSprintEditor();hint('Pull beyond the dashed ring to sprint. MOVE size does not change this distance.');});
   editor.querySelector('[data-layout-sprint-direction]').addEventListener('change',e=>{draftSprint=safeSprint({...draftSprint,direction:e.target.value},model);paintSprintEditor();hint('Sprint activates in the chosen direction beyond the ring.');});
   // A preview tap can expose the sprint row and move the flipped toolbar
