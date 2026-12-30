@@ -394,6 +394,9 @@ if(renderer){
 }
 for(const shell of [...sideShells,endShell,roofShell])batchStatic(shell);
 batchStatic(scene);
+if(renderer){
+ import('./assets/stadium-reference.mjs').then(({addReferenceStadium,preloadStadiumProps})=>{preloadStadiumProps();return addReferenceStadium(scene);}).catch(()=>{});
+}
 // Venue geometry is diffuse and stationary. Use the lighter diffuse lighting
 // path for the venue only; the skinned athletes, racket, shuttle and all contact
 // markers retain their exact original materials and physical behavior.
@@ -2837,7 +2840,7 @@ function seatWalkoutCoaches(visible=true){
 // Only the presentation geometry changes. No authority actors are created.
 function syncWalkoutTechnicalVisibility(){if(!walkoutDressing?.root.visible)return;for(const t of walkoutDressing.teams){
   const conflict=phase==='recovery'&&players.some(p=>p.recovery?.station&&Math.hypot(p.recovery.station[0]+t.side*3.91,p.recovery.station[2]-t.side*4.72)<1.17);
-  t.chair.visible=t.bag.visible=!conflict;if(t.coach?.root)t.coach.root.visible=!conflict;if(t.coach?.shadow)t.coach.shadow.visible=!conflict;
+  t.chair.visible=t.bag.visible=!conflict;if(t.gear)t.gear.visible=!conflict;if(t.coach?.root)t.coach.root.visible=!conflict;if(t.coach?.shadow)t.coach.shadow.visible=!conflict;
  }walkoutModule.animateSeatedCoaches(walkoutDressing,clock);}
 
 function renderMatchIntro(target,seconds){

@@ -2,6 +2,7 @@
  * by the nondominant hand; the dominant racket, fixed timestep and scoring
  * remain authoritative. All distances below are in world metres. */
 import * as THREE from '../three.module.min.js';
+import {mountStadiumProp} from './stadium-reference.mjs';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=t=>t*t*(3-2*t),V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion();
 const ease=(t,a,b)=>smooth(clamp((t-a)/(b-a),0,1));
 export const RECOVERY_SECONDS=3.5;
@@ -126,10 +127,15 @@ function createStation(){
  // Narrow equipment stand, plus an unmistakable padded technical-chair.
  mesh(new THREE.BoxGeometry(.43,.055,.55),surface,group,[-.44,.943,-.25]);
  for(const x of [-.62,-.26])for(const z of [-.04,-.46])mesh(new THREE.BoxGeometry(.032,.91,.032),frame,group,[x,.46,z]);
- mesh(new THREE.BoxGeometry(.49,.085,.46),seat,group,[-.88,.49,.44]);
- mesh(new THREE.BoxGeometry(.49,.36,.055),seat,group,[-.88,.78,.67]);
- for(const x of [-1.075,-.685])for(const z of [.64,.25])mesh(new THREE.BoxGeometry(.035,.45,.035),frame,group,[x,.235,z]);
- for(const x of [-1.09,-.67])mesh(new THREE.BoxGeometry(.036,.34,.036),frame,group,[x,.66,.66]);
+ const chair=new THREE.Group();chair.position.set(-.88,0,.44);group.add(chair);
+ mesh(new THREE.BoxGeometry(.49,.085,.46),seat,chair,[0,.49,0]);
+ mesh(new THREE.BoxGeometry(.49,.36,.055),seat,chair,[0,.78,.23]);
+ for(const x of [-.195,.195])for(const z of [.20,-.19])mesh(new THREE.BoxGeometry(.035,.45,.035),frame,chair,[x,.235,z]);
+ for(const x of [-.21,.21])mesh(new THREE.BoxGeometry(.036,.34,.036),frame,chair,[x,.66,.22]);
+ void mountStadiumProp(chair,'chair',{scale:1.05,yaw:Math.PI,replace:true});
+ const cooler=new THREE.Group(),crate=new THREE.Group();cooler.position.set(-.79,0,1.07);crate.position.set(-.55,0,-.71);group.add(cooler,crate);
+ void mountStadiumProp(cooler,'cooler',{scale:.82,yaw:Math.PI/2});
+ void mountStadiumProp(crate,'crate',{scale:.90});
  const towel=createTowel(),bottle=createBottle();group.add(towel,bottle);
  towel.position.set(-.44,1.015,-.13);bottle.position.set(-.44,1.11,-.37);bottle.visible=true;
  return {group,towel,bottle};
