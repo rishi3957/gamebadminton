@@ -150,6 +150,9 @@ export function planInterception(actor,f,{mode,cfg,manual,reaction,stanceAligned
 // Distinct grounded reach actions. The planner compares the same marker
 // and anatomical contact gate at the same predicted contact, not arbitrary
 // distance thresholds or guaranteed hits. It never queues a racket stroke.
+// Game pacing aid only: ease incoming AI flight playback without changing
+// the solved trajectory, landing rule, stroke aim, or online authority.
+export const incomingFlightRate=({online=false,mode='singles',difficulty=0,from=0}={})=>!online&&mode!=='practice'&&from===1?(difficulty===0?.87:difficulty===1?.89:1):1;
 export const REACH_SPEED={lunge:10,dive:13.2};
 export function chooseAutomaticReach(actor,plan,{remaining,normalSpeed,lungeSpeed=REACH_SPEED.lunge,diveSpeed=REACH_SPEED.dive,acceleration=Infinity,currentVX=0,currentVZ=0,maxY=GROUND_CONTACT_HEIGHT,reachScale=1,lungeAvailable=true,diveAvailable=true}={}){
  const ball=plan?.c,zone=plan?.zone;if(!ball||!zone||![actor?.x,actor?.z,actor?.side,ball.x,ball.y,ball.z,zone.x,zone.z,remaining,normalSpeed,lungeSpeed,diveSpeed,reachScale].every(Number.isFinite))return null;
