@@ -14,6 +14,8 @@ assert.equal(readyStanceGain({speed:0}),1);
 for(const change of [{active:false},{speed:.72},{preparing:.42},{fatigue:.42}])assert.equal(readyStanceGain(change),0);
 const guides=readyArmGuides({gain:1,hand:[0,0,0],tip:[0,0,0],off:[0,0,0]});
 assert.ok(guides.hand[1]>1.2&&guides.hand[2]<-.3&&guides.tip[1]>1.7&&guides.off[1]>1.1);
+const readyShaft=V(...guides.tip).sub(V(...guides.hand));
+assert.ok(guides.hand[0]>.35&&readyShaft.x<-.27&&readyShaft.y>.4&&readyShaft.z<-.08,'receiving wrist stays outside with the racket pointing up and in');
 const root=new THREE.Group(),model=new THREE.Group(),hand=new THREE.Bone(),racket=new THREE.Group();root.add(model);model.add(hand);hand.add(racket);model.scale.setScalar(.98);
 let maxOrigin=0,maxTip=0,maxQ=0;
 for(let i=0;i<240;i++){

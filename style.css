@@ -216,7 +216,9 @@ html,body{width:100%;height:100%;max-width:100%;overflow:hidden;overscroll-behav
  .desktop-immersive .formation-hud{top:125px}
  .desktop-immersive .landingHint{display:none}
  .desktop-immersive .controls,.desktop-immersive .bottom{display:none}
- .desktop-immersive footer{padding:6px 16px}
+ .desktop-immersive header{height:48px}
+ .desktop-immersive header .icon{height:34px}
+ .desktop-immersive footer{padding:4px 16px}
  .desktop-immersive .control-head{margin:0 0 5px}
  .desktop-immersive .desktop-key-legend{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:10px;color:#a7b9c5;flex-wrap:wrap}
  .desktop-key-legend b{font-size:10px;color:#eff5f8;border:1px solid #3d5160;border-radius:4px;padding:3px 5px;margin-right:3px}
@@ -240,7 +242,7 @@ html,body{width:100%;height:100%;max-width:100%;overflow:hidden;overscroll-behav
 #compatBadge{color:#f5d599;font-weight:800}#compatBadge[hidden]{display:none!important}
 
 /* Charge level is separate from the contact/timing cue. */
-.shot-meter .power-readout{gap:6px;align-items:center}.power-readout i{flex:1;min-width:30px}.shot-meter #powerValue{white-space:nowrap;font-size:9px;font-weight:800;color:#befa68}.shot-meter #powerValue[data-zone="low"]{color:#f6c66d}.shot-meter #powerValue[data-zone="over"]{color:#ff907a}
+.shot-meter .power-readout{gap:6px;align-items:center}.shot-meter .power-label{margin:0;font-size:8px;letter-spacing:.04em}.power-readout i{flex:1;min-width:30px}.shot-meter #powerValue{white-space:nowrap;font-size:9px;font-weight:800;color:#befa68}.shot-meter #powerValue[data-zone="low"]{color:#f6c66d}.shot-meter #powerValue[data-zone="over"]{color:#ff907a}
 
 .charge-gauge{position:absolute;z-index:4;pointer-events:none;display:flex;align-items:center;gap:5px;flex-direction:column;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 4px #07131c80)}
 .charge-gauge[hidden]{display:none}.charge-track{position:relative;width:10px;height:80px;background:#10202bd9;border:1px solid #c1d5d7;border-radius:6px;overflow:hidden}

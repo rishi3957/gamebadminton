@@ -54,6 +54,7 @@ const classFor=id=>classes.find(v=>v.id===id);
 
 const tiers=[{name:'Rookie',color:'#b4c4b9'},{name:'Contender',color:'#c4fa72'},{name:'Elite',color:'#68dde8'},{name:'Champion',color:'#ffc068'}];
 const items=[
+ {id:'shirt-court-blue',type:'shirtColor',name:'Court Blue',color:'#235cb8',price:0},
  {id:'shirt-lime',type:'shirtColor',name:'Baseline Lime',color:'#befa68',price:0},
  {id:'shirt-blue',type:'shirtColor',name:'Glacier',color:'#4599ff',price:100},
  {id:'shirt-coral',type:'shirtColor',name:'Coral Flash',color:'#f16f55',price:180},
@@ -180,7 +181,7 @@ function previewControls(cap){
 function athleteModelSection(cap){
  if(!cap.has('athleteModel'))return '';
  const selected=arena.getAthleteModel?.()||'male';
- return '<h2 class="ac-subtitle">Athlete model</h2><div class="ac-item-grid" role="group" aria-label="Athlete model">'+[['male','Male athlete'],['female','Female athlete']].map(([id,label])=>'<button class="ac-item '+(selected===id?'ac-equipped':'')+'" data-athlete-model="'+id+'" aria-pressed="'+(selected===id)+'"><strong>'+label+'</strong><small>'+(selected===id?'✓ SELECTED':'FREE')+'</small></button>').join('')+'</div>';
+ return '<h2 class="ac-subtitle">Athlete model</h2><div class="ac-item-grid" role="group" aria-label="Athlete model">'+[['male','Male athlete'],['female','Female athlete'],['court-male','Court Blue · Male'],['court-female','Court Navy · Female'],['import-boxer','Boxer'],['import-female','Female Athlete · Import'],['import-man-base','Man Base'],['import-teen','Teen Athlete'],['import-woman-base','Woman Base'],['import-man','Man · Import'],['import-woman','Woman · Import']].map(([id,label])=>'<button class="ac-item '+(selected===id?'ac-equipped':'')+'" data-athlete-model="'+id+'" aria-pressed="'+(selected===id)+'"><strong>'+label+'</strong><small>'+(selected===id?'✓ SELECTED':'FREE')+'</small></button>').join('')+'</div>';
 }
 function locker(){
  const cap=cosmeticCapabilities(),c=data.cosmetics;

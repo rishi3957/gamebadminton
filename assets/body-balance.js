@@ -99,5 +99,7 @@ export function readyPelvisCorrection(legs,{flexDegrees=22.5,maxRaise=.14,maxLow
 }
 export function readyArmGuides({gain=0,hand,tip,off}){
  const g=clamp(gain,0,1),blend=(a,b)=>a.map((n,i)=>n+(b[i]-n)*g);
- return {hand:blend(hand,[.29,1.23,-.38]),tip:blend(tip,[.40,1.74,-.61]),off:blend(off,[-.32,1.20,-.33])};
+ // Keep the dominant wrist out by the shoulder and incline the shaft
+ // inward. The stringbed remains in front of and above the head.
+ return {hand:blend(hand,[.40,1.30,-.33]),tip:blend(tip,[.07,1.75,-.46]),off:blend(off,[-.32,1.20,-.33])};
 }

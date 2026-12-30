@@ -27,3 +27,7 @@ V34 exposed arm and leg geometry is a customized, clipped derivative of the same
 ## V41 actual-badminton motion guide candidate
 
 - `assets/motion/nthu-badminton-motion.json`: MIT licensed modified NTHU badminton team motion landmark sequences from the original Hsu/Lee/Chang/Lee 2025 IEEE Access research repository (commit 2241ed2a8f6c9dfa3cf3a66864c4fd7fad96a125), five overhead motion guides, exact source annotations/checksums and original license in [motion/README.md](motion/README.md). SHA256 `d79ac282916bc593cad36dd086aa89cd4af26b0abb31483e217dc0d78701846b`. Not a protected BGL asset, not metric mocap or labeled individual clear/smash/drop. Use authored badminton shot mechanics and IK; no original footage/identity.
+
+## Uploaded Locker characters
+
+`imported-boxer.glb`, `imported-female.glb`, `imported-man-base.glb`, `imported-teen.glb`, `imported-woman-base.glb`, `imported-man.glb`, and `imported-woman.glb` are fitted derivatives of the user's seven supplied Grab3D files. The input GLB metadata labels each asset CC0-1.0. The derivatives retain the source UV layout and material maps, resampled to 1024 pixels, with approximately 42,000 triangles per character and new weights on the shared Arena skeleton. The game fits the existing Arena wrists and hands into the trimmed imported forearms to support the animated racket grip and service pinch. The import tool is `tools/rig-imported-athlete.mjs`. The supplied racket is byte-identical to the source recorded in the [racket provenance](grab3d-racket/PROVENANCE.md).
