@@ -730,3 +730,6 @@ body.mobile-landscape #energyDrinkStatus{flex:1;min-width:0;font-size:8px}
 /* Match-only house serve clock. Anchor to the scoreboard on every layout. */
 .service-clock{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#3a220ef5;color:#ffe9a5;border:1px solid #ffbc4f;border-radius:7px;padding:5px 12px;font-size:13px;font-weight:900;letter-spacing:.055em;font-variant-numeric:tabular-nums;box-shadow:0 4px 16px #0008;pointer-events:none;z-index:5}
 .service-clock[data-urgent="true"]{background:#681d24f5;color:#fff0ed;border-color:#ff8888}.service-clock[hidden]{display:none!important}
+/* The standard scorecard clips its internal panels; allow the timer to
+   extend below it only while the clock is displayed. */
+.scoreboard:has(.service-clock:not([hidden])){overflow:visible}

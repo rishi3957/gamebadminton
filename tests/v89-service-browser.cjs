@@ -15,7 +15,7 @@ const root=path.resolve(__dirname,'..');
   await p.keyboard.down('ArrowLeft');await step(90);await p.keyboard.up('ArrowLeft');s=await snapshot();assert(s.actors[0].x>=.499);
   await p.keyboard.down('ArrowUp');await step(90);await p.keyboard.up('ArrowUp');s=await snapshot();assert(s.actors[0].z>=2.479);
   await step(120);assert.equal((await snapshot()).serviceCountdown,10);await clock.waitFor({state:'visible'});assert.match(await clock.textContent(),/10s/);
-  const rect=await clock.boundingBox();assert(rect.y>=0&&rect.y+rect.height<220&&rect.width>70);
+  const rect=await clock.boundingBox();assert(rect.y>=0&&rect.y+rect.height<220&&rect.width>70);assert.equal(await clock.evaluate(el=>getComputedStyle(el.parentElement).overflow),'visible','scoreboard must not clip clock');
   await p.keyboard.press('Escape');const before=await snapshot();await step(900);assert.equal((await snapshot()).tick,before.tick);assert.equal((await snapshot()).serviceCountdown,10);await clock.waitFor({state:'hidden'});await p.keyboard.press('Escape');
   await step(600);s=await snapshot();assert.deepEqual(s.points,[0,1]);assert.equal(s.phase,'point');assert.match(s.message,/SERVICE TIMEOUT/);await clock.waitFor({state:'hidden'});
   await step(76);s=await snapshot();assert.equal(s.phase,'ready');assert.equal(s.serviceCountdown,null);assert.equal(s.server,1);assert(s.actors[s.serverSlot].x>0);
