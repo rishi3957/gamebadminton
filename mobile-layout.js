@@ -16,14 +16,14 @@
  let saved=getSaved(),editor,draft,model,drag,opener,resizeId,selectedKey,drafts,draftSprint,sprintDrafts,draftAppearance,appearanceDrafts,draftMarkerVisible,markerDrafts;
  const slot=m=>m.mode+':'+m.orientation,measurements=new Map(),hiddenState=new WeakMap();
  const MIN_SPRINT=24,MAX_SPRINT=240;
- const baseSprint=m=>Math.round(Math.min(m?.base?.joystick?.w||116,m?.base?.joystick?.h||116)*.5*1.15);
+ const baseSprint=m=>Math.round(Math.min(m?.base?.joystick?.w||116,m?.base?.joystick?.h||116)*.5*.60);
  const defaultSprint=m=>({radiusPx:baseSprint(m),direction:'any'});
  // V89 stores physical CSS pixels, not a fraction of the MOVE element.
  // Old percentages are frozen at their previous physical radius using the
  // saved MOVE scale and current unscaled orientation measurement.
  function safeSprint(v,m,legacyScale=1){
   const base=Math.min(m?.base?.joystick?.w||116,m?.base?.joystick?.h||116)*.5;
-  const px=finite(v?.radiusPx)?v.radiusPx:base*legacyScale*(finite(v?.radius)?Math.max(85,Math.min(180,v.radius)):115)/100;
+  const px=finite(v?.radiusPx)?v.radiusPx:finite(v?.radius)?base*legacyScale*Math.max(40,Math.min(180,v.radius))/100:base*.60;
   return {radiusPx:Math.round(Math.max(MIN_SPRINT,Math.min(MAX_SPRINT,px))),direction:['any','up','down','left','right'].includes(v?.direction)?v.direction:'any'};
  }
  function storedSprint(m){
@@ -34,9 +34,9 @@
  function persist(){try{localStorage.setItem(STORE,JSON.stringify(saved))}catch{}}
  function migrateSprint(m){
   const old=saved.sprintSettings?.[m.mode]?.[m.orientation];
-  // Only migrate actual old preferences/layouts. True defaults stay
+  // Only migrate actual old sprint preferences. True defaults stay
   // responsive to the base orientation until explicitly saved.
-  if(!finite(old?.radiusPx)&&(finite(old?.radius)||finite(stored(m)?.joystick?.[2]))){storeSprint(m,storedSprint(m));persist();}
+  if(!finite(old?.radiusPx)&&finite(old?.radius)){storeSprint(m,storedSprint(m));persist();}
  }
  function paintSprint(el,config,m){
   if(!el)return;const v=safeSprint(config,m),r=box(el);
