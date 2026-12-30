@@ -115,4 +115,4 @@ console.log('V78 DOMINANT FOOT PIVOT PASS',maxLift,pivotTargets[1].position);
 const mirrorStart=pivotStart.map(f=>({...f,position:{x:-f.position.x,y:f.position.y,z:-f.position.z},footYaw:0}));
 let mirrorState=null,mirrorTargets=mirrorStart;
 for(let i=0;i<12;i++){const r=sampleBackhandPivotFoot(mirrorTargets,mirrorState,{active:true,remaining:.32-i/60,speed:0,x:0,z:0,yaw:Math.PI,dt:1/60});mirrorState=r.state;mirrorTargets=r.targets;assert.ok(mirrorTargets);assert.deepEqual(mirrorTargets[0].position,mirrorStart[0].position);}
-assert.ok(Math.abs(mirrorTargets[1].position.x-.085)<1e-9&&Math.abs(mirrorTargets[1].position.z+.25)<1e-9);
+assert.ok(Math.abs(mirrorTargets[1].position.x-.105)<1e-9&&Math.abs(mirrorTargets[1].position.z+.25)<1e-9);

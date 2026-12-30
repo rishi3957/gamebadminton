@@ -62,6 +62,26 @@ export function solveBackhandSmash(a,intended,duration,{mode='singles',clean=fal
   let best=null;
   for(let angle=25;angle>=15;angle-=1){const v=make(angle);if(!v)continue;const f={a,b:v.landing,...v},c=netCrossingPosition(f);if(!c||c.p.y<=1.57||!legalLandingPure(f,mode))continue;const err=Math.abs(Math.hypot(v.landing.x-a.x,v.landing.z-a.z)-span);if(!best||err<best.err)best={v,err};}
   if(best)return best.v;
+  // A deep contact cannot always clear a 1.55 m net at 15 degrees.
+  // Prefer the steepest *real legal* shallow attack to flattening the
+  // hit merely to reproduce the original forehand's landing depth.
+  // Keep the identical 87.5% impulse and intended lateral direction;
+  // weak, overcharged and already-out shots never enter this branch.
+  let shallow=null;
+  for(let step=0;step<=30;step++){
+   const angle=Math.max(0,14.75-step*.5),v=make(angle);if(!v)continue;
+   const f={a,b:v.landing,...v},c=netCrossingPosition(f);
+   if(c&&c.p.y>1.57&&legalLandingPure(f,mode)){shallow={v,angle};break;}
+  }
+  if(shallow){
+   // Refine the safe boundary without tuning to a fabricated landing.
+   let lo=shallow.angle,hi=Math.min(15,lo+.5),v=shallow.v;
+   for(let i=0;i<5;i++){const angle=(lo+hi)/2,trial=make(angle);if(!trial)break;
+    const f={a,b:trial.landing,...trial},c=netCrossingPosition(f);
+    if(c&&c.p.y>1.57&&legalLandingPure(f,mode)){lo=angle;v=trial;}else hi=angle;
+   }
+   return v;
+  }
  }
  // Retain intended depth (including overshoot) when the requested steep
  // path cannot clear the net. Find the real angle at the reduced impulse.

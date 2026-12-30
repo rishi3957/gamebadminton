@@ -112,7 +112,7 @@ export function markerFeedback({legal=true,incoming=true,selected=true,inside=fa
  if(remaining>early)return {state:'wait',color:0x4acfff};
  return {state:'reach',color:0xffb347};
 }
-export function planInterception(actor,f,{mode,cfg,manual,reaction,stanceAligned=false}){
+export function planInterception(actor,f,{mode,cfg,manual,reaction,stanceAligned=false,backhandStance=false}){
  let best=null;const reachScale=cfg.reachScale??1;
  for(let t=Math.max(manual?.55:.40,(f.t||0)/f.duration+.015);t<=.94;t+=.02){const c=samplePosition(f,t),seconds=t*f.duration;
   if(c.z*actor.side<.82||c.y<.48||c.y>cfg.contact||Math.abs(c.x)>3.15)continue;
@@ -129,7 +129,23 @@ export function planInterception(actor,f,{mode,cfg,manual,reaction,stanceAligned
   const cost=t*1.65+Math.max(0,-slack)*4.5-Math.min(2.9,c.y)*.105+d*.06;
   if(!best||cost<best.cost)best={t,c,zone,slack,cost};
  }
- if(best)return best;const c=samplePosition(f,.86);return {t:.86,c,zone:stanceAligned?contactStanceZone(c,actor,mode):zoneForPosition(c,actor,mode),slack:-10,cost:10+Math.hypot(actor.x-c.x,actor.z-c.z)};
+ if(best){
+  // Local tactical AI can stop on the racket-side shoulder of a high-left
+  // incoming ball rather than chasing directly underneath it. This is a real
+  // move target inside the existing court, not an enlarged contact window.
+  // Retain the original plan when the offset is outside anatomical reach,
+  // fatigue limits, or the available movement time.
+  if(backhandStance&&!manual&&highBackhandContact((best.c.x-actor.x)*actor.side,best.c.y)){
+   const width=mode==='doubles'?3:2.75,zone={...best.zone,x:clamp(best.c.x+actor.side*.28,-width,width)};
+   const d=Math.hypot(actor.x-zone.x,actor.z-zone.z),oldD=Math.hypot(actor.x-best.zone.x,actor.z-best.zone.z);
+   const slack=best.slack+oldD-d;
+   if(highBackhandContact((best.c.x-zone.x)*actor.side,best.c.y)&&slack>=.12&&
+      withinPhysicalReach({...actor,x:zone.x,z:zone.z},best.c,cfg.contact,reachScale)){
+    return {...best,zone,slack,cost:best.cost+Math.max(0,-slack)*4.5-Math.max(0,-best.slack)*4.5+(d-oldD)*.06};
+   }
+  }
+  return best;
+ }const c=samplePosition(f,.86);return {t:.86,c,zone:stanceAligned?contactStanceZone(c,actor,mode):zoneForPosition(c,actor,mode),slack:-10,cost:10+Math.hypot(actor.x-c.x,actor.z-c.z)};
 }
 export function serviceSign(side,score){return side*(score%2===0?1:-1);}
 // In doubles the receiver is the player in the diagonally opposite service

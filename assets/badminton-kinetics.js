@@ -139,8 +139,8 @@ const rearLag=make([-.35,1.67,-.035],[-.64,1.42,.385],[-.53,1.13,.36],1.91,.02,.
 // Power backhand: elbow is raised and the wrist is cocked before the
 // fast opening of the forearm. The racket head trails below the hand,
 // unlike the clear/drop's gentler lag. Authored original visual motion.
-const rearSmashLoad=make([-.24,1.58,.12],[-.64,1.94,.36],[-.50,1.28,.34],2.23,-.065,.75,[-.072,-.039,.055],.29,.14,[-.55,.49,-.12]);
-const rearSmashLag=make([-.31,1.67,-.035],[-.58,1.22,.21],[-.53,1.13,.36],1.91,.02,1.02,[-.040,.004,.022],.07,.10,[-.53,.84,-.10]);
+const rearSmashLoad=make([-.24,1.58,.12],[-.64,1.94,.36],[-.50,1.28,.34],2.23,-.065,.82,[-.072,-.039,.055],.29,.14,[-.55,.49,-.12]);
+const rearSmashLag=make([-.31,1.67,-.035],[-.58,1.22,.21],[-.53,1.13,.36],1.91,.02,1.10,[-.040,.004,.022],.07,.10,[-.53,.84,-.10]);
 const rearImpact=make([-.33,1.71,-.25],[-.58,2.20,-.49],[-.5,1.02,.33],1.39,.08,-.53,[-.023,.031,-.030],.12,.02,[-.40,.38,-.18]);
 const rearCarry=make([-.04,1.59,-.44],[.25,1.94,-.81],[-.47,.97,.25],.72,.13,-.89,[.012,.003,-.036],.03,-.08,[.24,.20,-.30]);
 const rearFinish=make([.30,1.37,-.35],[.68,1.36,-.81],[-.44,1.04,.18],.08,.18,-.99,[.025,-.016,-.026],-.08,-.07,[.52,-.12,-.13]);
@@ -196,6 +196,22 @@ export function visualStrokeType(type,height,depth,localX=null){
 }
 // Do not stand tall throughout a long chase merely because an overhead
 // input is held. Raise the visual pelvis only in final preparation.
+// Grounded backhand power comes from a brief load followed by rapid upward
+// extension. This is a bounded visual pelvis/torso contribution, not a
+// higher legal contact window or a fake airborne jump. The same profile is
+// sampled by every right-handed athlete from the actual stroke clock.
+export function sampleBackhandSmashDrive({remaining=null,swingAge=0,swinging=false,impact=false}={}){
+ const ease=t=>{const x=clamp(t,0,1);return x*x*(3-2*x);};
+ if(impact)return {height:.035,hipPitch:-.035,chestPitch:-.025};
+ if(swinging){
+  if(swingAge>=.36)return {height:0,hipPitch:0,chestPitch:0};
+  const release=ease(swingAge/.14),recover=ease((swingAge-.14)/.22);
+  return {height:(.035-.060*release)*(1-recover),hipPitch:(-.035+.105*release)*(1-recover),chestPitch:(-.025+.100*release)*(1-recover)};
+ }
+ if(!Number.isFinite(remaining)||remaining>=.42)return {height:0,hipPitch:0,chestPitch:0};
+ const load=ease((.42-remaining)/.20),drive=ease((.22-remaining)/.22);
+ return {height:-.035*load+.070*drive,hipPitch:.085*load-.120*drive,chestPitch:.045*load-.070*drive};
+}
 export function overheadPreparationRise(remaining){
  if(!Number.isFinite(remaining))return 0;
  const t=clamp((.35-remaining)/.26,0,1);return t*t*(3-2*t);

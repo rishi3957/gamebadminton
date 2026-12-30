@@ -2,13 +2,13 @@ import * as THREE from './three.module.min.js';
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
-import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=78';
-import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,contactBeaconHeight,landscapeSinglesFraming} from './assets/action-camera.js?v=78';
-import {cameraRetreat,winningOpportunity,provablyUnreachable,eligibleImpactSlowMotion,slowClockStep} from './assets/cinematic-camera.mjs?v=78';
-import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=78';
-import {solveTrajectory,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason,tryTapeGraze,velocityAtPosition} from './server/shuttle-physics.js?v=78';
-import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm,visualSplitTargets,sampleBackhandPivotFoot,automaticVisualFootwork} from './server/footwork-visual.js?v=78';
-import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,doublesServiceCourtActor,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer,localFatigueSpeed,localFatigueReach,localMovementCost,localStrokeCost,localFatigueSeverity,localFormatMultiplier,localFatigueAcceleration,localFatigueRecovery,localActionCost,localExhaustedShot,localBoosterAllocation,localBoosterCooldown,localBoosterAvailable,localBoosterEnergy,localShouldUseBooster,isTrickStroke,isRescueTrick,isDeceptiveTrick,deceptiveTrickEligible,trickChance,emergencyTrick,highBackhandContact} from './server/match-rules.js?v=78';
+import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=79';
+import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,contactBeaconHeight,landscapeSinglesFraming} from './assets/action-camera.js?v=79';
+import {cameraRetreat,winningOpportunity,provablyUnreachable,eligibleImpactSlowMotion,slowClockStep} from './assets/cinematic-camera.mjs?v=79';
+import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=79';
+import {solveTrajectory,solveBackhandSmash,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason,tryTapeGraze,velocityAtPosition} from './server/shuttle-physics.js?v=79';
+import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm,visualSplitTargets,sampleBackhandPivotFoot,automaticVisualFootwork} from './server/footwork-visual.js?v=79';
+import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,doublesServiceCourtActor,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer,localFatigueSpeed,localFatigueReach,localMovementCost,localStrokeCost,localFatigueSeverity,localFormatMultiplier,localFatigueAcceleration,localFatigueRecovery,localActionCost,localExhaustedShot,localBoosterAllocation,localBoosterCooldown,localBoosterAvailable,localBoosterEnergy,localShouldUseBooster,isTrickStroke,isRescueTrick,isDeceptiveTrick,deceptiveTrickEligible,trickChance,emergencyTrick,highBackhandContact} from './server/match-rules.js?v=79';
 let resolveSwipeStroke=null;
 const $=id=>document.getElementById(id);
 let canvas=$('court'); const stage=$('stage');
@@ -58,7 +58,7 @@ const concrete=mat(0x374756,.95), railMat=mat(0x687f90,.64), trimMat=mat(0x23364
 // lower-cost diffuse path; this is not a global shader-cost increase.
 const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor]);
 if(renderer){
- const {createPremiumCourt}=await import('./assets/premium-court.js?v=78');const maps=createPremiumCourt(crispAnisotropy);
+ const {createPremiumCourt}=await import('./assets/premium-court.js?v=79');const maps=createPremiumCourt(crispAnisotropy);
  M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.38,.38);M.court.roughness=.64;M.court.metalness=.012;
  M.outer.color.setHex(0x315780);M.outer.map=maps.outer;M.outer.roughness=.62;M.outer.metalness=.01;
  M.floor.color.setHex(0x59636c);M.floor.map=maps.walk;M.floor.roughness=.72;
@@ -88,7 +88,7 @@ const crowdHairs=[0x2c2727,0x4b352b,0x352c23,0x66605a,0x191b22];
 // geometric chairs. One batched draw per section, with offline 3D fallback.
 let crowdAtlasReady=false,crowdAtlasMaterial=null;
 if(renderer){
- const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.png?v=78',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
+ const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.png?v=79',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
  atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=crispAnisotropy;
  crowdAtlasMaterial=new THREE.MeshBasicMaterial({map:atlas,color:0xbfcbd4,side:THREE.DoubleSide,alphaTest:.40,toneMapped:false});
  crowdAtlasMaterial.name='ArenaSpectatorAtlas';
@@ -349,7 +349,7 @@ if(renderer){
  box(chairX-.39,1.675,0,.42,.028,.54,chairMat);
  for(const z of [-.24,.24])segment(scene,v(chairX-.19,1.46,z),v(chairX-.49,1.675,z),.018,.018,railMat);
  if(!new URLSearchParams(location.search).has('legacyUmpire')){
-  import('./assets/court-umpire.js?v=78').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
+  import('./assets/court-umpire.js?v=79').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
  }
 }
 for(const shell of [...sideShells,endShell,roofShell])batchStatic(shell);
@@ -901,7 +901,16 @@ function setFormation(v){if(v!==formation){formation=v;$('formationLabel').textC
 
 let last=performance.now(),smoothed=60;
 function setText(id,value){const el=$(id);if(el.textContent!==value)el.textContent=value;}
-function message(t){setText('callout',t);}
+let backhandCueUntil=0;
+function message(t){
+ const cue=$('callout');
+ if(t==='BACKHAND SMASH!'){backhandCueUntil=clock+.48;cue.dataset.strokeCue='backhandSmash';}
+ else if(cue.dataset.strokeCue){
+  if(phase==='flight'&&flight?.backhandSmash&&clock<backhandCueUntil&&/^(MOVE •|WAIT •|ADJUST REACH •|HIT NOW •|PARTNER •)/.test(t))return;
+  delete cue.dataset.strokeCue;
+ }
+ setText('callout',t);
+}
 function hud(t,h){setText('timing',t);setText('help',h||'');}
 // Persistent player-selected racket-side mode, not a hidden one-shot
 // modifier. Explicit Backhand remains explicit; service never changes.
@@ -932,7 +941,7 @@ function resetPositions(){for(const p of players){p.autoSplitUntil=p.autoLungeUn
   const serving=serverActor(),servingMate=other(serving,server);serving.z=serving.side*2.7;servingMate.z=serving.side*4.55;
   const receive=designatedServiceReceiver(server);if(receive){receive.z=receive.side*3.05;other(receive,1-server).z=receive.side*4.45;}
  }
- for(const p of players){p.swing=p.swingAge=p.vx=p.vz=0;p.contactPos=null;p.visualStrikeVector=null;p.swingMode=null;if(p.pro){p.pro.lastContact=null;p.pro.contactPose=null;p.pro.impact=null;}p.relativeYaw=0;p.motion=null;p.netMotion=null;p.netPreview=null;p.footTargets=null;p.splitVisual=null;p.stroke='ready';p.lastTactic=null;p.tacticalRun=0;}}
+ for(const p of players){p.swing=p.swingAge=p.vx=p.vz=0;p.contactPos=null;p.visualStrikeVector=null;p.swingMode=null;if(p.pro){p.pro.lastContact=null;p.pro.contactPose=null;p.pro.impact=null;}p.relativeYaw=0;p.motion=null;p.netMotion=null;p.netPreview=null;p.footTargets=null;p.backhandPivot=null;p.splitVisual=null;p.stroke='ready';p.lastTactic=null;p.tacticalRun=0;}}
 function positionBird(){resetTrail();let p=serverActor();shuttle.position.set(p.x+.15,1.25,p.z-p.side*.33);shuttle.quaternion.identity();birdShadow.position.set(shuttle.position.x,.055,shuttle.position.z);marker.visible=markerFill.visible=false;}
 let guidedLesson=null,guidedRequested=false;
 function paintLesson(force=false){
@@ -1032,7 +1041,7 @@ function meter(grade,power,height,hint,serveKind=serveMeterKind()){const release
 const qualityFor=timingQuality,atMarker=atContactMarker,timingQAEnabled=new URLSearchParams(location.search).has('timingqa');
 let timingQALast=null,timingQASequence=0;
 function inContactWindow(actor,f,ball,t){const remote=remoteControls.get(players.indexOf(actor)),manual=controlledActor(actor);const maxY=manual?contactHeight(actor===human?jumpLeft:Math.max(0,(remote?.jumpUntil||0)-clock)):skillFor(actor).contact;return contactEligible(actor,f,ball,t,{manual,maxY,reachScale:fatigueReach(actor)});}
-function interceptPlan(actor,f){const cfg=skillFor(actor);return planInterception(actor,f,{mode,cfg,manual:controlledActor(actor),reaction:actor===human?(assist?assistReaction():([0,.07,.19,.24][difficulty]||0)):cfg.reaction,stanceAligned:!network&&actor===human&&mode!=='practice'&&assist});}
+function interceptPlan(actor,f){const cfg=skillFor(actor);return planInterception(actor,f,{mode,cfg,manual:controlledActor(actor),reaction:actor===human?(assist?assistReaction():([0,.07,.19,.24][difficulty]||0)):cfg.reaction,stanceAligned:!network&&actor===human&&mode!=='practice'&&assist,backhandStance:!network&&!controlledActor(actor)&&mode!=='practice'&&cfg.aggression>=.39&&!exhausted(actor)});}
 function assignReceiver(f){
  const receiving=1-f.from,available=f.serviceReceiverSlot!=null?[players[f.serviceReceiverSlot]]:mode==='doubles'?team(receiving):[receiving===0?human:cpu];
  const ranked=available.map(p=>({p,plan:interceptPlan(p,f)})).sort((a,b)=>a.plan.cost-b.plan.cost);
@@ -1083,18 +1092,27 @@ function recoverPair(side,f,dt){
  for(const p of team(side)){if(p===human||isRemoteActor(p))continue;const b=base.get(p);drive(p,b.x,b.z,dt,aiCoverSpeed(p));}
  if(side===0)setFormation(attack?'FRONT / BACK':'SIDE BY SIDE');
 }
+// Evaluate an AI attack using the same reduced-impulse backhand flight
+// that launch() will actually commit, rather than a forehand proxy.
+function tacticalAttackFlight(actor,ball,target,duration,reference=trajectory(ball,target,duration)){
+ const backhand=!network&&highBackhandContact((ball.x-actor.x)*actor.side,ball.y);
+ const velocity=backhand?solveBackhandSmash(ball,target,duration,{mode,clean:true,reference}):reference;
+ return {a:ball,b:velocity.landing,...velocity,duration:velocity.duration??duration,backhand};
+}
 function tacticalShot(actor,from,ball){
  const cfg=skillFor(actor),foes=mode==='doubles'?team(1-from):[from===0?cpu:human],side=actor.side,w=mode==='doubles'?2.78:2.30;
  let candidates=[];
- const add=(shot,x,z,T,attack)=>{const a=ball,b=v(x,.035,-side*z),velocity=trajectory(a,b,T);const f={a,b:velocity.landing,...velocity,duration:T};const crossing=netCrossing(f);
+ const add=(shot,x,z,T,attack)=>{const a=ball,b=v(x,.035,-side*z),velocity=trajectory(a,b,T),f=shot==='smash'?tacticalAttackFlight(actor,a,b,T,velocity):{a,b:velocity.landing,...velocity,duration:T};const crossing=netCrossing(f);
   const height=crossing?crossing.p.y:0;
-  // A CPU smash is a downward attack. If this height/depth would require
-  // an initial lift or drive the shuttle into the tape, choose another tactic.
-  if(shot==='smash'&&(velocity.vy>=0||height<1.59))return;
-  const nearest=Math.min(...foes.map(p=>Math.hypot(p.x-x,p.z-b.z)));
+  // A CPU smash must clear the tape with its actual downward trajectory.
+  // Judge a contextual backhand by its real landing and flight duration;
+  // the forehand reference alone may predict a shot that is a net fault.
+  if(shot==='smash'&&(f.vy>=0||height<(f.backhand?1.57:1.59)||f.backhand&&!legalLanding(f)))return;
+  const landing=f.backhand?f.b:b;
+  const nearest=Math.min(...foes.map(p=>Math.hypot(p.x-landing.x,p.z-landing.z)));
   // Net clearance and empty court matter more at higher levels.
   const risk=height<1.59?5:height<1.73?.6:0;
-  const recovery=nearest-Math.min(foes.length>1?1.2:.8,cfg.aggression*.80);const value=recovery/(T+.30)*(.54+cfg.aggression*.90)+attack*cfg.aggression-risk;
+  const recovery=nearest-Math.min(foes.length>1?1.2:.8,cfg.aggression*.80);const value=recovery/((f.backhand?f.duration:T)+.30)*(.54+cfg.aggression*.90)+attack*cfg.aggression-risk;
   const pacing=!network&&gamesMax===3&&energyOf(actor)<40?(40-energyOf(actor))/40:0;const fatigueChoice=pacing*(['clear','drop','net'].includes(shot)?.75:shot==='smash'?-1.75:-.65);
   const repeat=actor.lastTactic&&actor.lastTactic.shot===shot&&Math.abs(actor.lastTactic.x-x)<.4;const variety=repeat?Math.min(1.6,(actor.tacticalRun||1)*.52):0;candidates.push({shot,x,z:b.z,duration:T,value:value-variety+fatigueChoice});
  };
@@ -1102,7 +1120,11 @@ function tacticalShot(actor,from,ball){
   add('clear',x,5.85,1.70,0);
   add('drop',x*.90,1.58,1.19-cfg.aggression*.09,.94);if(Math.abs(ball.z)<2.2&&ball.y<2.1)add('net',x*.48,1.02,1.06,1.1);
   if(ball.y>1.55)add('drive',x*.90,4.65,1.03-cfg.aggression*.10,.90);
-  if(ball.y>2.12||!network&&highBackhandContact((ball.x-actor.x)*actor.side,ball.y))add('smash',x*.98,4.7,.90-cfg.aggression*.31,2.1);
+  const highBH=!network&&highBackhandContact((ball.x-actor.x)*actor.side,ball.y),attackTime=.90-cfg.aggression*.31;
+  if(ball.y>2.12||highBH)add('smash',x*.98,4.7,attackTime,2.1);
+  // Backhand attacks from the forecourt/midcourt can use a shorter
+  // angle rather than blindly targeting the deep forehand lane.
+  if(highBH){add('smash',x*.90,3.2,attackTime*.86,2.05);add('smash',x*.95,3.85,attackTime*.94,2.08);}
  }
  candidates.sort((a,b)=>b.value-a.value);const limit=cfg.aggression>.85?2:cfg.aggression>.7?3:cfg.aggression>.3?4:6;
  let c={...candidates[Math.floor(gameRandom()*Math.min(limit,candidates.length))]};
@@ -1111,9 +1133,9 @@ function tacticalShot(actor,from,ball){
  // precision changes both flight distance and vertical trajectory. Keep the
  // same error on the alternate shot instead of retrying until it lands in.
  if(c.shot==='smash'){
-  const b=v(c.x+error,.035,c.z+error*.72),velocity=trajectory(ball,b,c.duration);
-  const cross=netCrossing({a:ball,b:velocity.landing,...velocity,duration:c.duration});
-  if(velocity.vy>=0||!cross||cross.p.y<=1.55)c={...candidates.find(candidate=>candidate.shot!=='smash')};
+  const b=v(c.x+error,.035,c.z+error*.72),f=tacticalAttackFlight(actor,ball,b,c.duration);
+  const cross=netCrossing(f);
+  if(f.vy>=0||!cross||cross.p.y<=1.55||f.backhand&&!legalLanding(f))c={...candidates.find(candidate=>candidate.shot!=='smash')};
  }
  actor.tacticalRun=actor.lastTactic&&actor.lastTactic.shot===c.shot&&Math.abs(actor.lastTactic.x-c.x)<.4?(actor.tacticalRun||1)+1:1;actor.lastTactic={shot:c.shot,x:c.x};c.x+=error;c.z+=error*.72;
  return c;
@@ -1270,7 +1292,7 @@ function contextSwipe(intent,actual=false){
  if(!intent||!resolveSwipeStroke||network||!flight||flight.from!==1)return null;
  const ball=actual||inContactWindow(human,flight,shuttle.position,flight.t/flight.duration)?shuttle.position:flight.plan.c;
  const x=ball===shuttle.position?human.x:flight.plan.zone.x;
- const resolved=resolveSwipeStroke(intent.type,{height:ball.y,depth:ball.z,lateral:(ball.x-x)*human.side,backhand:intent.backhand,jump:jumpLeft>0,soft:intent.soft,downward:intent.downward,trickRequested:intent.trickRequested});
+ const resolved=resolveSwipeStroke(intent.type,{height:ball.y,depth:ball.z,lateral:(ball.x-x)*human.side,backhand:intent.backhand,jump:jumpLeft>0,soft:intent.soft,downward:intent.downward,trickRequested:intent.trickRequested,fastAttack:intent.fastAttack});
  const defensive=resolved&&localExhaustedShot(resolved.shot,resolved.technique,ball.y,ball.z,exhausted(human));
  return defensive?{shot:defensive.shot,technique:defensive.stroke,label:'TIRED '+defensive.shot.toUpperCase(),fatigued:true,power:defensive.power}:resolved;
 }
@@ -1308,9 +1330,10 @@ function tryHumanHit(){if(!flight||flight.from!==1||!queued||!strokeReady(human)
  const t=flight.t/flight.duration,ball=shuttle.position;
  // Hit only once the bird has crossed the net, then within a reachable contact window.
  if(!legalLanding(flight)||!inContactWindow(human,flight,ball,t))return false;
+ const highBackhandAttack=!network&&highBackhandContact((ball.x-human.x)*human.side,ball.y)&&contextSwipe(queuedSwipeIntent,true)?.technique==='backhandSmash';
  const request=queuedSwipeIntent?.trickRequested?queuedSwipeIntent.requestedTrickType||null:null;
- if(awaitingTrick(human,flight,!!queuedSwipeIntent?.trickRequested,request))return false;
- if(trainingTrick()&&queuedSwipeIntent?.trickRequested&&(!request||request===trainingTrick())){
+ if(!highBackhandAttack&&awaitingTrick(human,flight,!!queuedSwipeIntent?.trickRequested,request))return false;
+ if(!highBackhandAttack&&trainingTrick()&&queuedSwipeIntent?.trickRequested&&(!request||request===trainingTrick())){
   // In a guided special drill, prepare for the calibrated safe contact,
   // not the early edge of the generic racket window. Shuttle still flies
   // in real time and must satisfy the same physical return constraints.
@@ -1325,7 +1348,7 @@ function tryHumanHit(){if(!flight||flight.from!==1||!queued||!strokeReady(human)
  meter(grade,shotPower,height,type==='smash'&&height<2?'Low contact • smash risks the net':({PERFECT:'Release timed to the contact window',GOOD:'In reach • aim for the centre of the window',EARLY:'Released before the best contact time',LATE:'Released after the best contact time',STRETCH:'Near the edge of the reachable zone'}[grade]));
  let action=intended?.technique||queuedTechnique||type;
  if(type==='smash'&&!network&&highBackhandContact((ball.x-human.x)*human.side,ball.y))action='backhandSmash';else if(action==='smash'&&jumpLeft>0)action='jumpSmash';if(!intended&&action==='drop'&&Math.abs(ball.z)<2.3)action='net';
- const rescue=trickReturn(human,flight,ball,!!queuedSwipeIntent?.trickRequested,type,request);if(rescue){type=rescue.shot;action=rescue.type;if(timingQAEnabled){timingQALast.shot=type;timingQALast.swipeTechnique=action;timingQALast.swipeLabel=strokeNames[action];timingQALast.trick=true;}}
+ const rescue=highBackhandAttack?null:trickReturn(human,flight,ball,!!queuedSwipeIntent?.trickRequested,type,request);if(rescue){type=rescue.shot;action=rescue.type;if(timingQAEnabled){timingQALast.shot=type;timingQALast.swipeTechnique=action;timingQALast.swipeLabel=strokeNames[action];timingQALast.trick=true;}}
  launch(0,type,false,null,q,shotPower,null,action,queuedSwipeAim);if(rescue&&timingQAEnabled){timingQALast.swipeTechnique=human.stroke;timingQALast.swipeLabel=strokeNames[human.stroke];timingQALast.trick=isTrickStroke(human.stroke);}if(intended&&!rescue&&human.stroke!=='backhandSmash')message(intended.label+'!');return true;}
 function drive(p,x,z,dt,speed,freeDirection=false){const beforeX=p.x,beforeZ=p.z;
  if(!network&&mode!=='practice'){
@@ -1404,7 +1427,7 @@ function strokePreview(p){if(network?.role==='guest')return p.netPreview?.stroke
  return 'shortServe';}
  if(phase!=='flight'||!flight||flight.receiver!==p)return null;
  if(isRemoteActor(p)){const q=remoteControls.get(players.indexOf(p))?.shot;return q?(q.technique||q.shot):null;}
- if(p===human){const intent=queuedSwipeIntent||activeCharge?.swipeIntent?.();const special=trickPreparation(p,flight);if(special)return special.type;const preview=contextSwipe(intent);if(preview)return preview.technique; if(queuedTechnique)return localContactTechnique(p,queued,queuedTechnique==='smash'&&jumpLeft>0?'jumpSmash':queuedTechnique,flight.plan.c);
+ if(p===human){const intent=queuedSwipeIntent||activeCharge?.swipeIntent?.();const special=trickPreparation(p,flight),preview=contextSwipe(intent);if(preview?.technique==='backhandSmash'&&preview.backhandPriority)return preview.technique;if(special)return special.type;if(preview)return preview.technique; if(queuedTechnique)return localContactTechnique(p,queued,queuedTechnique==='smash'&&jumpLeft>0?'jumpSmash':queuedTechnique,flight.plan.c);
   const type=activeCharge?.owner?.dataset?.mobileShot||activeCharge?.owner?.dataset?.shot||keyboardCharge?.type||(mouseGesture&&!mouseGesture.dragged?(mouseGesture.combo|| (mouseGesture.chord?'smash':mouseGesture.button===0?'backhand':'forehand')):null);
   if(type==='backhand')return 'backhand';
   if(type==='forehand'||type==='clear')return localContactTechnique(p,'clear',backhandPreference('clear',type),flight.plan.c);
@@ -1417,7 +1440,7 @@ function strokePreview(p){if(network?.role==='guest')return p.netPreview?.stroke
   const remaining=flight.plan.t*flight.duration-flight.t;
   if(!network&&bhMode&&!jumpLeft&&!lungeLeft&&!diveLeft&&remaining<=.38&&remaining>=-.16&&Math.hypot(human.x-flight.plan.zone.x,human.z-flight.plan.zone.z)<=.85&&(flight.plan.c.x-human.x)*human.side<=.52)return 'backhand';
   return null;
- }const special=trickPreparation(p,flight);if(special)return special.type;const predicted=(flight.plan.c.y>2.3||highBackhandContact((flight.plan.c.x-p.x)*p.side,flight.plan.c.y))&&difficulty>=2?'smash':flight.plan.c.y<1.1?'net':'clear';return localContactTechnique(p,predicted,predicted,flight.plan.c);
+ }const special=trickPreparation(p,flight);if(special)return special.type;const predicted=(!network&&highBackhandContact((flight.plan.c.x-p.x)*p.side,flight.plan.c.y)||flight.plan.c.y>2.3&&difficulty>=2)?'smash':flight.plan.c.y<1.1?'net':'clear';return localContactTechnique(p,predicted,predicted,flight.plan.c);
 }
 // Keep weight-bearing feet on the court. Only the renderer consumes these
 // targets; authoritative positions, collision and timing remain unchanged.
@@ -1761,7 +1784,7 @@ function drawSoftware(){
  for(let y=.73;y<1.53;y+=.10)line([-3.12,y,0],[3.12,y,0],'#c3d5d555',.65);
  line([-3.18,1.53,0],[3.18,1.53,0],'#f2f7f8',3);for(let x of [-3.18,3.18])line([x,0,0],[x,1.60,0],'#9fb5bd',3);
  if(mode==='doubles')drawPlayer(partner,'#6ed6b3','#bd805b');drawPlayer(human,human.cosmeticColor||'#b3ec62','#d29a6d');
- if(phase==='flight'&&shuttleTrail.length>1){for(let i=1;i<shuttleTrail.length;i++){const a=shuttleTrail[i-1],b=shuttleTrail[i];line([a.x,a.y,a.z],[b.x,b.y,b.z],'rgba(205,249,235,'+(.12+.48*i/shuttleTrail.length)+')',1.5);}}
+ if(phase==='flight'&&shuttleTrail.length>1){for(let i=1;i<shuttleTrail.length;i++){const a=shuttleTrail[i-1],b=shuttleTrail[i];line([a.x,a.y,a.z],[b.x,b.y,b.z],(flight?.backhandSmash?'rgba(170,237,255,':'rgba(205,249,235,')+(.12+.48*i/shuttleTrail.length)+')',flight?.backhandSmash?2.2:1.5);}}
  const ball=shuttle.position,ballP=project(ball.x,ball.y,ball.z),sc=scaleAt(ball.x,ball.y,ball.z);let tip=ball.clone().add(v(0,-.21,0).applyQuaternion(shuttle.quaternion)),tailP=project(tip.x,tip.y,tip.z);let dx=tailP[0]-ballP[0],dy=tailP[1]-ballP[1],len=Math.hypot(dx,dy)||1;let r=Math.max(3,sc*.12);poly([ballP,[tailP[0]-dy/len*r,tailP[1]+dx/len*r],[tailP[0]+dy/len*r,tailP[1]-dx/len*r]],'#fafde9','#a8b5b5',1);circle(ballP,Math.max(2,sc*.055),'#f8f1dc');
 }
 
@@ -2110,8 +2133,8 @@ tapControl($('sprint'),sprint);tapControl($('split'),splitStep);tapControl($('ju
 const swipeOwner={dataset:{mobileShot:''}};
 const trickInputAvailable=()=>!network&&!!renderer&&!webglContextLost&&proModelStatus==='ready'&&!!human.pro&&!!trickPoseEligible&&(phase==='menu'||phase==='result'||mode!=='practice'||!!trainingTrick());
 const swipeAvailable=typeof document.querySelector('.touch-shots')?.append==='function';
-if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=78')).resolveSwipeStroke;
-const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=78')).installSwipeShotMode({
+if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=79')).resolveSwipeStroke;
+const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=79')).installSwipeShotMode({
  canSwitch:()=>phase==='menu'||phase==='result'||paused&&!broadcastLock,
  tricksAvailable:trickInputAvailable,
  begin:()=>canControl()&&!broadcastLock&&!activeCharge&&(phase==='flight'||humanServing())?{matchId,phase,flight,serving:phase==='ready'&&humanServing(),fixedServe:!!network,localFatigue:!network,trickEligible:trickInputAvailable()&&phase==='flight'&&flight?.from===1}:null,
@@ -2119,11 +2142,12 @@ const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=78')).in
  armTrick:(armed,state,type=null)=>{if(armed&&state?.flight===flight&&trickInputAvailable()&&state.trickEligible){armedTrickFlight=flight;armedTrickType=isTrickStroke(type)?type:null;}else if(!armed&&armedTrickFlight===state?.flight){armedTrickFlight=null;armedTrickType=null;}},
  isServing:()=>phase==='ready'&&humanServing()&&!paused,
  stamina:()=>stamina,backhand:()=>bhMode,
+ backhandPriority:(type,g)=>!!contextSwipe(g?{type,soft:g.soft,fastAttack:g.fastAttack,downward:!!g.downward,backhand:bhMode,trickRequested:!!g.trickRequested}:null)?.backhandPriority,
  guideLabel:(type,normal)=>bhMode&&['forehand','drop','smash'].includes(type)?'BH '+normal:normal,
- label:(type,g)=>contextSwipe(g?{type,soft:g.soft,downward:!!g.downward,backhand:bhMode,trickRequested:!!g.trickRequested,requestedTrickType:g.requestedTrickType||null}:null)?.label||(type==='forehand'&&bhMode?'BH CLEAR':type==='forehand'?'CLEAR':type==='backhand'?'BACKHAND':type==='smash'&&bhMode?'BH SMASH':type==='drop'&&bhMode?'BH DROP':type==='smash'&&jumpLeft>0?'JUMP SMASH':type.toUpperCase()),
- select:(type,started,g)=>{swipeOwner.dataset.mobileShot=type;activeCharge={started,owner:swipeOwner,powerAt:g.powerAt,onPower:g.paintPower,swipeIntent:()=>({type:g.type,soft:g.soft,downward:!!g.downward,backhand:bhMode,trickRequested:!!g.trickRequested,requestedTrickType:g.requestedTrickType||null})};const power=g.powerAt(started);paintPower(power);paintChargeGauge(power)},
+ label:(type,g)=>contextSwipe(g?{type,soft:g.soft,fastAttack:g.fastAttack,downward:!!g.downward,backhand:bhMode,trickRequested:!!g.trickRequested,requestedTrickType:g.requestedTrickType||null}:null)?.label||(type==='forehand'&&bhMode?'BH CLEAR':type==='forehand'?'CLEAR':type==='backhand'?'BACKHAND':type==='smash'&&bhMode?'BH SMASH':type==='drop'&&bhMode?'BH DROP':type==='smash'&&jumpLeft>0?'JUMP SMASH':type.toUpperCase()),
+ select:(type,started,g)=>{swipeOwner.dataset.mobileShot=type;activeCharge={started,owner:swipeOwner,powerAt:g.powerAt,onPower:g.paintPower,swipeIntent:()=>({type:g.type,soft:g.soft,fastAttack:g.fastAttack,downward:!!g.downward,backhand:bhMode,trickRequested:!!g.trickRequested,requestedTrickType:g.requestedTrickType||null})};const power=g.powerAt(started);paintPower(power);paintChargeGauge(power)},
  cancel:()=>{if(activeCharge?.owner===swipeOwner){activeCharge=null;resetServeChargeMeter();}},
- release:(type,started,g,power)=>{if(activeCharge?.owner===swipeOwner)activeCharge=null;paintPower(power);mobileShot(type,power,g.state.serving?null:g.aim,g.state.serving||network?null:{type,soft:g.soft,downward:!!g.downward,backhand:bhMode,trickRequested:!!g.trickRequested,requestedTrickType:g.requestedTrickType||null})}
+ release:(type,started,g,power)=>{if(activeCharge?.owner===swipeOwner)activeCharge=null;paintPower(power);mobileShot(type,power,g.state.serving?null:g.aim,g.state.serving||network?null:{type,soft:g.soft,fastAttack:g.fastAttack,downward:!!g.downward,backhand:bhMode,trickRequested:!!g.trickRequested,requestedTrickType:g.requestedTrickType||null})}
 }):null;
 if(swipeMode)inputResetters.add(swipeMode.cancel);
 
@@ -2384,7 +2408,7 @@ async function switchAthleteModel(model,{initial=false}={}){
  proModelStatus='loading';if(!initial)arenaEmit('modelReady',{status:'loading'});
  try{
   if(!humanVariants[model]){
-   const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=78');
+   const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=79');
    const template=await loadFemaleAthlete(maleAthleteTemplate.sportsMotion);configureAthleteTemplate(template);
    // Construct once. Other players and all physical proxy transforms remain untouched.
    humanVariants[model]=makeVariantAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');configureArenaCast(humanVariants[model]);
@@ -2446,7 +2470,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 // Full skinned athlete and its motion library must load before WebGL play.
 async function prepareProAthletes(){
  if(!renderer)return;
- try{const {loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick}=await import('./assets/pro-athlete.js?v=78');const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
+ try{const {loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick}=await import('./assets/pro-athlete.js?v=79');const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;let requestedAthlete='male';try{requestedAthlete=localStorage.getItem(ATHLETE_MODEL_KEY)||'male';}catch{}if(requestedAthlete==='female'){const ok=await switchAthleteModel('female',{initial:true});if(!ok){try{localStorage.removeItem(ATHLETE_MODEL_KEY);}catch{}}}
   if(!new URLSearchParams(location.search).has('legacyShadow')){try{groundShadowModule=await import('./assets/player-ground-shadow.js');for(const p of players)p.groundShadow=groundShadowModule.createGroundShadow(THREE,scene);}catch{groundShadowModule=null;}}proModelStatus='ready';applyProAppearance();for(const p of players)if(p.root.visible)animatePlayer(p,0);arenaEmit('modelReady',{status:'ready'});
