@@ -12,7 +12,7 @@ import {cameraRetreat,winningOpportunity,provablyUnreachable,eligibleImpactSlowM
 import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=86';
 import {solveTrajectory,solveBackhandSmash,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason,tryTapeGraze,velocityAtPosition,TAPE_GRAZE_HEIGHT} from './server/shuttle-physics.js?v=86';
 import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm,visualSplitTargets,sampleBackhandPivotFoot,automaticVisualFootwork} from './server/footwork-visual.js?v=86';
-import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,serviceStancePosition,constrainServiceStance,serviceCountdown,SERVICE_LIMIT_SECONDS,doublesServiceCourtActor,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer,localFatigueSpeed,localFatigueReach,localMovementCost,localStrokeCost,localFatigueSeverity,localFormatMultiplier,localFatigueAcceleration,localFatigueRecovery,localActionCost,localExhaustedShot,localBoosterAllocation,localBoosterCooldown,localBoosterAvailable,localBoosterEnergy,localShouldUseBooster,isTrickStroke,isRescueTrick,isDeceptiveTrick,deceptiveTrickEligible,trickChance,emergencyTrick,highBackhandContact,chooseSmartButton,isSmartButton} from './server/match-rules.js?v=86';
+import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,serviceStancePosition,constrainServiceStance,serviceCountdown,SERVICE_LIMIT_SECONDS,doublesServiceCourtActor,isGameWon,planShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer,localFatigueSpeed,localFatigueReach,localMovementCost,localStrokeCost,localFatigueSeverity,localFormatMultiplier,localFatigueAcceleration,localFatigueRecovery,localActionCost,localExhaustedShot,localBoosterAllocation,localBoosterCooldown,localBoosterAvailable,localBoosterEnergy,localShouldUseBooster,isTrickStroke,isRescueTrick,isDeceptiveTrick,deceptiveTrickEligible,trickChance,emergencyTrick,highBackhandContact,chooseSmartButton,isSmartButton} from './server/match-rules.js?v=89';
 let resolveSwipeStroke=null;
 const $=id=>document.getElementById(id);
 let canvas=$('court'); const stage=$('stage');
@@ -2332,7 +2332,7 @@ tapControl($('sprint'),sprint);tapControl($('split'),splitStep);tapControl($('ju
 const swipeOwner={dataset:{mobileShot:''}};
 const trickInputAvailable=()=>!network&&!!renderer&&!webglContextLost&&proModelStatus==='ready'&&!!human.pro&&!!trickPoseEligible&&(phase==='menu'||phase==='result'||mode!=='practice'||!!trainingTrick());
 const swipeAvailable=typeof document.querySelector('.touch-shots')?.append==='function';
-if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=86')).resolveSwipeStroke;
+if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=89')).resolveSwipeStroke;
 document.addEventListener('arena:shot-input',e=>{if(e.detail?.mode==='swipe'&&queuedSmartIntent){queued=null;queuedTechnique=null;queuedSmartIntent=null;}syncTouchLabels();});
 const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=89')).installSwipeShotMode({
  canSwitch:()=>phase==='menu'||phase==='result'||paused&&!broadcastLock,
