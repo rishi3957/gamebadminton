@@ -158,11 +158,11 @@ function strokeCurve(viz,type,phase,t,base,impact=null){
  return blendRecordedOverhead(p,viz.overheadClip,section,u,gain);
 }
 function shotPose(viz,actor,info,newImpact){const base=info.serving?service:idle,physical=supportedStrokes.has(actor.stroke)?actor.stroke:'clear';
- const chosen=actor.contactPos?visualStrokeType(physical,actor.contactPos.y,actor.contactPos.z):physical;
+ const chosen=actor.contactPos?visualStrokeType(physical,actor.contactPos.y,actor.contactPos.z,(actor.contactPos.x-actor.x)*actor.side):physical;
  const type=actor.swingMode==='contact'?(newImpact?chosen:viz.contactStrokeType??chosen):physical;
  if(newImpact)viz.contactStrokeType=type;
  viz.visualStroke=type;
- const previewType=info.plannedContact?visualStrokeType(info.preview,info.plannedContact.y,info.plannedContact.z):info.preview;
+ const previewType=info.plannedContact?visualStrokeType(info.preview,info.plannedContact.y,info.plannedContact.z,(info.plannedContact.x-actor.x)*actor.side):info.preview;
  // Cycle real overhead variants only between stroke events; never choose a
  // different clip in the middle of a swing or assign a source shot label.
  const overheadActive=(actor.swing>0&&isForehandOverhead(type))||(!info.serving&&isForehandOverhead(previewType));
@@ -255,7 +255,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  // Fade the ready carriage into velocity-driven locomotion, rather than
  // snapping the pelvis and wrists down on the first movement tick.
  const readyGain=readyActive?(viz.readyGain??readyWanted)+(readyWanted-(viz.readyGain??readyWanted))*(1-Math.exp(-Math.max(dt,.016)*20)):0;viz.readyGain=readyGain;
- const highPreview=['clear','smash','jumpSmash','reverseSlice','fakeSmashDrop','backhandSmash','drop','backhandDrop','rearBackhandDrop','rearBackhandSmash','rearBackhand'].includes(info.plannedContact?visualStrokeType(info.preview,info.plannedContact.y,info.plannedContact.z):info.preview)||info.preview==='forehand'&&viz.visualStroke==='clear',overheadContact=actor.swing>0&&(actor.contactPos?.y>1.75||highPreview);
+ const highPreview=['clear','smash','jumpSmash','reverseSlice','fakeSmashDrop','backhandSmash','drop','backhandDrop','rearBackhandDrop','rearBackhandSmash','rearBackhand'].includes(info.plannedContact?visualStrokeType(info.preview,info.plannedContact.y,info.plannedContact.z,(info.plannedContact.x-actor.x)*actor.side):info.preview)||info.preview==='forehand'&&viz.visualStroke==='clear',overheadContact=actor.swing>0&&(actor.contactPos?.y>1.75||highPreview);
  const jumpRemaining=actor.motion?.jump||0,jumpAttack=actor.stroke==='jumpSmash'||info.preview==='jumpSmash'||info.preview==='smash'||!info.preview&&actor.swing<=0;
  if(jumpRemaining>0){viz.jumpLandingSeen=true;viz.jumpLandingAge=null;viz.jumpAttackSeen=jumpAttack||viz.jumpAttackSeen;}
  else if(viz.jumpLandingSeen&&viz.jumpAttackSeen){viz.jumpLandingAge=Math.min(.24,(viz.jumpLandingAge??0)+Math.max(0,dt));if(viz.jumpLandingAge>=.24&&actor.swing<=0){viz.jumpLandingSeen=false;viz.jumpAttackSeen=false;viz.jumpLandingAge=null;}}

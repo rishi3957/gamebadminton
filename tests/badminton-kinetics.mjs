@@ -211,3 +211,11 @@ assert.ok(sampleJumpSmashBody(0,{landingAge:.12}).height<-.08,'landing knee shoc
 assert.equal(sampleJumpSmashBody(0,{landingAge:.24}).height,0,'landing recovers smoothly');
 for(let i=0;i<240;i++){const a=jb(i/240),b=jb((i+1)/240);assert.ok(Math.abs(a.height-b.height)<.007&&Math.abs(a.chestPitch-b.chestPitch)<.02);}
 console.log('V77 FULL BODY JUMP AND LANDING KINETICS PASS');
+
+// High left-side BH is an overhead power stroke at either court depth.
+assert.equal(visualStrokeType('backhandSmash',1.65,2.4,-.201),'rearBackhandSmash');
+assert.equal(visualStrokeType('backhandSmash',2.2,-2.5,-.50),'rearBackhandSmash');
+assert.equal(visualStrokeType('backhandSmash',1.64,5.5,-.50),'backhandSmash');
+assert.equal(visualStrokeType('backhandSmash',2.2,2.5,-.20),'backhandSmash');
+assert.ok(sample('rearBackhandSmash','prep',1).twist>1.70,'still side-on at true overhead release');
+assert.ok(sample('rearBackhandSmash','post',.38).hand[0]>.28,'wide outward recovery after compact snap');

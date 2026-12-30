@@ -162,9 +162,9 @@ const variants={
 
  rearBackhand:P(.42,rearLoad,rearLag,rearImpact,rearCarry,rearFinish),
  rearBackhandSmash:P(.42,rearSmashLoad,rearSmashLag,
-  make([-.31,1.73,-.29],[-.61,2.18,-.53],[-.51,1.02,.29],1.30,.12,-.59,[-.020,.032,-.042],.14,.05,[-.39,.37,-.18]),
+  make([-.31,1.73,-.29],[-.61,2.18,-.53],[-.51,1.02,.29],1.77,.12,-.59,[-.020,.032,-.042],.14,.05,[-.43,.46,-.12]),
   make([-.18,1.53,-.43],[-.01,1.08,-.76],[-.44,1.03,.18],.62,.26,-1.20,[.030,-.025,-.065],-.02,-.13,[-.08,.15,-.32]),
-  make([.19,1.15,-.33],[.45,.74,-.64],[-.44,.99,.16],.04,.32,-1.23,[.043,-.035,-.030],-.08,-.10,[.40,-.25,-.19])),
+  make([.31,1.21,-.29],[.65,.85,-.59],[-.44,.99,.16],.04,.32,-1.23,[.043,-.035,-.030],-.08,-.10,[.47,-.20,-.19])),
  rearBackhandDrop:P(.42,rearLoad,rearLag,
   make([-.30,1.69,-.24],[-.54,2.17,-.49],[-.48,1.13,.31],1.41,.08,-.31,[-.018,.026,-.034],.12,.02,[-.39,.37,-.18]),
   make([-.19,1.50,-.42],[-.20,1.65,-.98],[-.41,1.05,.04],.62,.17,-.50,[-.008,.004,-.031],.05,-.05,[-.16,.02,-.31]),
@@ -182,7 +182,7 @@ const variants={
 };
 export const visualStrokeVariants=Object.freeze(Object.keys(variants));
 export const badmintonStrokeNames=Object.freeze(Object.keys(profiles));
-export function visualStrokeType(type,height,depth){
+export function visualStrokeType(type,height,depth,localX=null){
  if(!Number.isFinite(height)||!Number.isFinite(depth))return type;
  if(height<1.75&&['drop','backhandDrop'].includes(type))return type==='backhandDrop'?'backhandLowDrop':'forehandLowDrop';
  if(height<1.52&&['clear','forehand','backhand'].includes(type))return type==='backhand'?'backhandLift':'forehandLift';
@@ -190,6 +190,7 @@ export function visualStrokeType(type,height,depth){
  // mid/rear-court contact that same input needs an overhead clear action,
  // not a waist/chest-height side release. Keep all physical shot labels.
  if(type==='forehand'&&height>=1.85&&Math.abs(depth)>2.75)return 'clear';
+ if(type==='backhandSmash'&&Number.isFinite(localX)&&height>=1.65&&localX<-.20)return 'rearBackhandSmash';
  if(height>=1.70&&Math.abs(depth)>3.55&&['backhand','backhandSmash','backhandDrop'].includes(type))return 'rear'+type[0].toUpperCase()+type.slice(1);
  return type;
 }
