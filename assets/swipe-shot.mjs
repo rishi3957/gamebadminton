@@ -118,7 +118,14 @@ export function installSwipeShotMode(actions){
   const oldInset=Number.parseFloat(powerDock.style.getPropertyValue('--power-dock-inset'))||0;
   const maxX=d.left-r.left+oldInset,minX=Math.min(maxX,r.width*.5+2);
   const blocked=[...doc.querySelectorAll(dockObstacles)].flatMap(el=>{
-   if(el.hidden||powerDock.contains(el))return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];
+   if(powerDock.contains(el))return [];
+   // An explicit Energy Drink layout owns its rectangle even while
+   // game eligibility hides the element; default dock reflows around it.
+   if(el.id==='energyDrinkPanel'){
+    const reserved=window.ArenaTouchLayout?.getEnergyDockRect?.();
+    if(reserved)return reserved.right>r.left+minX?[reserved]:[];
+   }
+   if(el.hidden)return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];
    const b=el.getBoundingClientRect();return b.width>0&&b.height>0&&b.right>r.left+minX?[b]:[];
   });
   // A slim meter above wider rows does not occupy the empty left
