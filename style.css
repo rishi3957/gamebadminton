@@ -721,3 +721,6 @@ body.mobile-landscape #energyDrinkStatus{flex:1;min-width:0;font-size:8px}
 @media(max-width:360px) and (orientation:portrait){body.mobile-ui:not(.mobile-landscape) #energyDrink strong{font-size:8px;letter-spacing:-.2px}}
 .cinematic-cue{position:absolute;z-index:7;pointer-events:none;left:50%;top:24%;transform:translateX(-50%);padding:5px 12px;border-radius:20px;background:#111d29d9;border:1px solid #c8ef95a0;color:#e5ffbf;font-size:11px;font-weight:850;letter-spacing:.08em;white-space:nowrap;box-shadow:0 4px 16px #0006}
 .cinematic-cue[hidden]{display:none!important}
+
+/* Actual clean backhand contact: no new overlay or camera obstruction. */
+.callout[data-stroke-cue=backhandSmash]{color:#e5fbff;border-color:#83dcea;background:linear-gradient(110deg,rgba(13,36,48,.96),rgba(24,83,100,.94));text-shadow:0 0 10px #6bd5ed77;box-shadow:0 2px 12px #00151c88,inset 0 0 0 1px #a7f2ff22}

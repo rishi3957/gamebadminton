@@ -52,3 +52,6 @@ Trick-shot wind-up now precedes physical launch; 22 real training cards with mat
 
 ## V74
 Four armed swipe directions: up Tweener, left Behind Back, right cross-court Reverse Slice, down Fake Smash Drop. Two new dedicated real training cards; see V74-DIRECTIONAL-TRICKS-QA.md.
+
+## V79
+Contextual high-left smash priority, active swipe-speed gate, reachable mirrored AI attack stance and real reduced-impulse tactical flight selection, compact native elbow/grounded power drive, steeper legal deep flight, and distinct impact presentation. See [V79 QA](V79-BACKHAND-SMASH-QA.md). No new ranked or hosted protocol claim.

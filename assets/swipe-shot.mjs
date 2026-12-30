@@ -1,4 +1,4 @@
-import {swipeSoftTouch} from './swipe-intent.mjs?v=78';
+import {swipeSoftTouch,swipeFastAttack} from './swipe-intent.mjs?v=79';
 /* Six distinct directional selections. Coordinates are CSS pixels, independent
    of render scale and device pixel ratio. Lower diagonals choose the nearer
    side/Smash; an actual swipe must cross the dead zone. */
@@ -111,7 +111,9 @@ export function installSwipeShotMode(actions){
   const label=feedback.querySelector('.swipe-name'),aimLabel=feedback.querySelector('.swipe-aim'),serving=actions.isServing();
   feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.dataset.trickRequested=String(!!type&&!!gesture?.requestedTrickType);feedback.dataset.requestedTrickType=type?gesture?.requestedTrickType||'':'';feedback.hidden=!type;guide.hidden=mode!=='swipe'||!!type;
   const normal=type?(serving?(type==='backhand'||type==='drop'||type==='net'?'SHORT SERVE':'FLICK SERVE'):actions.label(type,gesture)):'';
-  label.textContent=type&&gesture?.requestedTrickType?trickName(gesture.requestedTrickType):normal;
+  const suppressed=type&&gesture?.requestedTrickType&&actions.backhandPriority?.(type,gesture);
+  if(suppressed){feedback.dataset.trickRequested='false';feedback.dataset.requestedTrickType='';}
+  label.textContent=type&&gesture?.requestedTrickType&&!suppressed?trickName(gesture.requestedTrickType):normal;
   if(!type){refreshCapabilities();feedback.dataset.power='';feedback.dataset.aim='';aimLabel.textContent='';}
  }
  function cancel(resetTouches=true,preserveTap=false){
@@ -130,7 +132,7 @@ export function installSwipeShotMode(actions){
   // Refresh predicted technique as the shuttle descends or slow motion becomes evident.
   if(!changed)display(type);
   g.paintPower(g.powerAt(now));
-  const aim=g.state.serving?null:g.aim;feedback.dataset.aim=aim===null?'':String(aim);feedback.querySelector('.swipe-aim').textContent=g.requestedTrickType==='reverseSlice'?'CROSS-COURT DROP':g.requestedTrickType==='fakeSmashDrop'?'SOFT DROP':g.requestedTrickType?'TRICK INTENT':aim===null?'':aim<-.01?'← LEFT':aim>.01?'RIGHT →':'↑ STRAIGHT';
+  const aim=g.state.serving?null:g.aim,trick=actions.backhandPriority?.(type,g)?null:g.requestedTrickType;feedback.dataset.aim=aim===null?'':String(aim);feedback.querySelector('.swipe-aim').textContent=trick==='reverseSlice'?'CROSS-COURT DROP':trick==='fakeSmashDrop'?'SOFT DROP':trick?'TRICK INTENT':aim===null?'':aim<-.01?'← LEFT':aim>.01?'RIGHT →':'↑ STRAIGHT';
  }
  function begin(e){
   if(mode!=='swipe'||e.button!==0&&e.pointerType!=='touch')return;
@@ -155,7 +157,7 @@ export function installSwipeShotMode(actions){
   if(Math.hypot(e.clientX-g.lastX,e.clientY-g.lastY)>=2){
    g.firstMove??=now;g.lastMove=now;g.moves++;g.lastX=e.clientX;g.lastY=e.clientY;
   }
-  g.soft=swipeSoftTouch({distance:g.distance,travelMs:(g.lastMove??now)-(g.firstMove??now),moves:g.moves,width:g.width,height:g.height});
+  const motion={distance:g.distance,travelMs:(g.lastMove??now)-(g.firstMove??now),moves:g.moves,width:g.width,height:g.height};g.soft=swipeSoftTouch(motion);g.fastAttack=swipeFastAttack(motion);
  }
  function move(e){
   if(!gesture||gesture.id!==e.pointerId)return;

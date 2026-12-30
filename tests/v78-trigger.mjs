@@ -15,7 +15,7 @@ for(const [dx,dy] of [[0,60],[80,60],[-80,60],[60,60],[-60,60]]){
  assert.notEqual(resolveSwipeStroke(type,{height:1.649,depth:4,lateral:-.201,downward}).technique,'backhandSmash');
  assert.notEqual(resolveSwipeStroke(type,{height:1.65,depth:4,lateral:-.20,downward}).technique,'backhandSmash');
  assert.notEqual(resolveSwipeStroke(type,{height:2.3,depth:4,lateral:-.201,downward,soft:true}).technique,'backhandSmash');
- assert.notEqual(resolveSwipeStroke(type,{height:2.3,depth:4,lateral:-.201,downward,trickRequested:true}).technique,'backhandSmash');
+ assert.deepEqual(resolveSwipeStroke(type,{height:2.3,depth:4,lateral:-.201,downward,trickRequested:true}),{shot:'smash',technique:'backhandSmash',label:'BH SMASH',backhandPriority:true});
 }
 for(const [dx,dy] of [[60,0],[-60,0],[60,-60],[0,-60],[60,10]])assert.ok(!swipeDownward(dx,dy));
 const trick={localX:-.6,localZ:.2,height:1.349,energy:100,remaining:0,manual:true};

@@ -17,10 +17,12 @@ function assert(c,msg){if(!c)throw Error(msg)}
 
 
 
+// V79 AI can now choose a legal backhand/shorter tactic for the old right-side seed.
+// Seed 1 preserves the original genuine wide-smash/Auto return gate.
 // Actual local normal Auto movement, not mocked coordinates or injected
 // trajectories. Fixed seeded opponents produce genuine wide smashes.
 const A=window.Arena,dt=1/60;
-const cases=[{difficulty:2,seed:5,target:1,side:'left'},{difficulty:2,seed:2,target:3,side:'right'},{difficulty:3,seed:3,target:1,side:'left'},{difficulty:3,seed:4,target:1,side:'right'}];
+const cases=[{difficulty:2,seed:5,target:1,side:'left'},{difficulty:2,seed:1,target:1,side:'right'},{difficulty:3,seed:3,target:1,side:'left'},{difficulty:3,seed:4,target:1,side:'right'}];
 function scenario({difficulty,seed,target,side,mode='singles',low=false,button='clear'}){
  A.startMatch({mode,target:21,difficulty,footwork:'auto',seed});if(low)m.setStamina(25);m.hit('clear');
  let active=null,queued=false,record=null,previous=null,maxMove=0,shotCount=0;

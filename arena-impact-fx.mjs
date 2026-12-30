@@ -9,6 +9,7 @@ export function impactSpec(kind,payload={},volume=50){
   if(typeof payload.stroke!=='string'||!payload.stroke.trim()||!Number.isFinite(payload.speed)||payload.speed<0)return null;
   const speed=clamp(payload.speed,0,450)/450,soft=payload.serve===true||strokeSoft.test(payload.stroke),heavy=!soft&&strokeHeavy.test(payload.stroke);
   // Velocity scales the transient, body, and amplitude rather than just gain.
+  if(heavy&&payload.stroke==='backhandSmash')return {duration:.074,attack:.0004,decay:.016+speed*.010,filter:'highpass',frequency:145,q:.72,gain:vol*far*(.163+speed*.095),resonance:2100+speed*980,ring:.40,boom:.31+speed*.38};
   if(heavy)return {duration:.086,attack:.00055,decay:.020+speed*.012,filter:'highpass',frequency:85,q:.65,gain:vol*far*(.165+speed*.095),resonance:1750+speed*850,ring:.36,boom:.42+speed*.45};
   if(soft)return {duration:.028+speed*.008,attack:.0011,decay:.006+speed*.003,filter:'bandpass',frequency:1750+speed*650,q:.84,gain:vol*far*(.100+speed*.045),resonance:1120+speed*200,ring:.22};
   return {duration:.042+speed*.014,attack:.0008,decay:.010+speed*.005,filter:'bandpass',frequency:2100+speed*1350,q:.85,gain:vol*far*(.136+speed*.090),resonance:1250+speed*390,ring:.46};
