@@ -2,7 +2,7 @@
    playback and isolated renderer lock. The game remains authoritative. */
 (async () => {
  const {ReplayRing,REPLAY_MAX_FRAMES,replayTimeSample}=await import('./assets/replay-buffer.mjs?v=86');
- const {MatchReplayArchive,replayTimeline,timelineSample,continuousReplayTimeline,continuousGapAt,MATCH_REPLAY_FRAME_BUDGET,MATCH_REPLAY_BYTE_BUDGET}=await import('./assets/match-replay.mjs?v=94');
+ const {MatchReplayArchive,replayTimeline,timelineSample,continuousReplayTimeline,continuousGapAt,continuousGapBetween,MATCH_REPLAY_FRAME_BUDGET,MATCH_REPLAY_BYTE_BUDGET}=await import('./assets/match-replay.mjs?v=94');
  const replayMobile=matchMedia('(pointer:coarse)').matches,archive=new MatchReplayArchive(replayMobile?MATCH_REPLAY_FRAME_BUDGET/2:MATCH_REPLAY_FRAME_BUDGET,replayMobile?MATCH_REPLAY_BYTE_BUDGET/2:MATCH_REPLAY_BYTE_BUDGET);
  let arena,current=new ReplayRing(),saved=[],matchId='',playing=false,index=0,raf=0,last=0,playTime=0,view='cinematic',preferredView='cinematic',speed=1,replayLock=null,recording=false,lastDraw=0,kind='last',active=null,chapterIndex=-1,resultPointCount=0;
  const modal=document.createElement('dialog');modal.className='arena-replay';modal.setAttribute('aria-label','Last point instant replay');modal.dataset.replayMode='REPLAY';
@@ -78,7 +78,7 @@
   const {clip}=pick.segment,continuous=!!active.continuous,source=continuous?active.frames:clip.frames;
   const absolute=continuous?active.origin+pick.at:source[0].t+pick.local;
   const at=replayTimeSample(source,absolute);if(!at)return false;
-  const {index:i,a,b}=at,gap=continuousGapAt(active,absolute),alpha=gap?0:at.alpha;index=i;
+  const {index:i,a,b}=at,gap=continuousGapAt(active,absolute),hold=gap||continuousGapBetween(active,a.t,b.t),alpha=hold?0:at.alpha;index=i;
   const native=!!a.visual&&!arena.getRuntimeStatus?.()?.webglContextLost;
   const chapter=archive.clips.findIndex(c=>c.number===clip.number);
   if(chapter!==chapterIndex){chapterIndex=chapter;paintChapterSelection();}
@@ -87,7 +87,7 @@
   const f=a.frame,next=b.frame,lerp=(x,y)=>x+(y-x)*alpha;
   if(view!=='tactical'){
    const angle=angleNames[view]||'broadcast';
-   if(!a.visual||!arena.renderReplayVisual?.(cinema,a.visual,gap?a.visual:b.visual,alpha,angle)){syncView(false);}
+   if(!a.visual||!arena.renderReplayVisual?.(cinema,a.visual,hold?a.visual:b.visual,alpha,angle)){syncView(false);}
   }
   if(view==='tactical'){
    const shuttle={position:f.shuttle.position.map((n,j)=>lerp(n,next.shuttle.position[j]))},actors=f.actors.map((p,j)=>({...p,x:lerp(p.x,next.actors[j]?.x??p.x),z:lerp(p.z,next.actors[j]?.z??p.z)}));

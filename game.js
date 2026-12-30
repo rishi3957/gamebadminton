@@ -2779,12 +2779,13 @@ function applySnapshot(s){if(network?.role!=='guest'||!s||!Number.isFinite(s.seq
  // A missing packet span is not a recorded movement. Retain the genuine
  // samples on both sides, flag the gap and hold rather than interpolate
  // through unknown motion in continuous playback.
+ const replayPacketGap=Number.isFinite(s.tick)&&guestReplayLastTick!==null&&s.tick-guestReplayLastTick>60;
  if(Number.isFinite(s.tick)){
-  if(guestReplayLastTick!==null&&s.tick-guestReplayLastTick>60)arenaEmit('replayGap',{matchId,continuityOnly:true,from:guestReplayLastTick*1000/60,to:s.tick*1000/60});
+  if(replayPacketGap)arenaEmit('replayGap',{matchId,continuityOnly:true,from:guestReplayLastTick*1000/60,to:s.tick*1000/60});
   else if(newMatch&&s.tick>60)arenaEmit('replayGap',{matchId,continuityOnly:true,from:0,to:s.tick*1000/60});
   guestReplayLastTick=s.tick;
  }
- const meta=s.lastRecordedPoint;if(meta&&Number.isInteger(meta.number)&&meta.number>guestReplayPoint&&Number.isFinite(meta.tick)&&Array.isArray(meta.points)&&meta.points.length===2){const postPoint=['point','ending','nextgame','interval','result','recovery'].includes(phase);if(meta.number>guestReplayPoint+1||!postPoint)arenaEmit('replayGap',{matchId});guestReplayPoint=meta.number;arenaEmit('replayCoverage',{number:meta.number});const localPoint={...meta,points:turn===1?[...meta.points]:[...meta.points].reverse(),winner:turn===1?meta.winner:1-meta.winner};if(!newMatch&&postPoint)recordReplayFrame(true,false,localPoint,Math.min(meta.tick,s.tick));}if(phase==='flight')recordReplayFrame(false,false,null,s.tick);else if(phase!=='result'&&!meta?.matchComplete)recordReplayFrame(false,newMatch||prevPhase!==phase,null,s.tick,true);if(phase==='result'&&(newMatch||prevPhase!=='result'))endMatch();return true;
+ const meta=s.lastRecordedPoint;if(meta&&Number.isInteger(meta.number)&&meta.number>guestReplayPoint&&Number.isFinite(meta.tick)&&Array.isArray(meta.points)&&meta.points.length===2){const postPoint=['point','ending','nextgame','interval','result','recovery'].includes(phase);if(meta.number>guestReplayPoint+1||!postPoint)arenaEmit('replayGap',{matchId});guestReplayPoint=meta.number;arenaEmit('replayCoverage',{number:meta.number});const localPoint={...meta,points:turn===1?[...meta.points]:[...meta.points].reverse(),winner:turn===1?meta.winner:1-meta.winner};if(!newMatch&&postPoint)recordReplayFrame(true,false,localPoint,replayPacketGap?s.tick:Math.min(meta.tick,s.tick));}if(phase==='flight')recordReplayFrame(false,false,null,s.tick);else if(phase!=='result'&&!meta?.matchComplete)recordReplayFrame(false,newMatch||prevPhase!==phase,null,s.tick,true);if(phase==='result'&&(newMatch||prevPhase!=='result'))endMatch();return true;
 }
 function sendGuestInput(){
  if(network?.role!=='guest'||!networkConnected||paused||broadcastLock||!['ready','flight','point','nextgame','ending','interval','recovery'].includes(phase))return;

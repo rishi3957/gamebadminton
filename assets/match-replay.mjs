@@ -137,3 +137,7 @@ export function continuousReplayTimeline(clips,gaps=[]){
 export function continuousGapAt(timeline,absoluteTime){
  return !!timeline?.continuous&&timeline.gaps.some(g=>absoluteTime>g.from&&absoluteTime<g.to);
 }
+
+export function continuousGapBetween(timeline,from,to){
+ return !!timeline?.continuous&&timeline.gaps.some(g=>from<g.to&&to>g.from);
+}
