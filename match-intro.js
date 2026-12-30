@@ -2,7 +2,7 @@
  * broadcast lock freezes the real ready-state; every staged pose is restored
  * inside game.js before returning from its renderer. */
 (() => {
- const duration=5650;
+ const duration=10050;
  const broadcast=document.createElement('dialog');broadcast.className='arena-broadcast arena-walkout';broadcast.setAttribute('aria-label','Match walk-out');
  broadcast.innerHTML='<div class="bc-top"><span class="bc-live" data-bc-label>QUICK MATCH</span><span data-bc-meta></span><span class="bc-game">GAME 1 · WALK-OUT</span></div><div class="bc-intro bc-combined" data-bc-intro><div class="bc-stage"><canvas width="960" height="450" aria-label="Player and opponents entering the court"></canvas><div class="bc-scene" data-bc-scene>PLAYERS ENTER THE COURT</div></div><div class="bc-roster"><div class="bc-team bc-home"><div class="bc-name"><small>HOME</small><b data-bc-home></b></div></div><strong class="bc-vs">VS</strong><div class="bc-team bc-away"><div class="bc-name"><small>AWAY</small><b data-bc-away></b></div></div></div></div><div class="bc-bottom"><div><b data-bc-caption></b><span data-bc-detail>WALK-OUT · GAME 1</span></div><button type="button" data-bc-skip aria-label="Skip intro, start match">SKIP INTRO &gt;&gt;</button></div><div class="bc-progress"><i></i></div>';
  document.body.append(broadcast);
@@ -16,7 +16,7 @@
  function draw(t){const result=arena.renderMatchIntro?.(canvas,t/1000);if(result){visual=result;draws++;return true;}if(arena.renderLiteIntro?.(canvas)){intro.classList.add('bc-lite');draws++;return true;}return false;}
  function loop(now){if(!presentation)return;if(arena.getBroadcastLock?.()?.id!==presentation.id){close();return;}
   const wall=performance.now(),elapsed=Math.max(0,wall-start);if(elapsed>=duration){close();return;}
-  progress.style.transform='scaleX('+Math.max(0,1-elapsed/duration)+')';const beat=elapsed<2520?'PLAYERS ENTER THE COURT':elapsed<3430?'COURTSIDE SALUTE · RACKET TAP':'TAKING SERVICE POSITIONS';q('[data-bc-scene]').textContent=beat;
+  progress.style.transform='scaleX('+Math.max(0,1-elapsed/duration)+')';const beat=elapsed<1550?'STADIUM WALK-OUT · TEAM ENTRY':elapsed<2650?'TECHNICAL AREA · KIT & COACH':elapsed<5400?'PLAYERS APPROACH THE NET':elapsed<6250?'UMPIRE SALUTE · RACKET TAP':elapsed<8650?'TAKING SERVICE POSITIONS':'WARM-UP · READY FOR GAME 1';q('[data-bc-scene]').textContent=beat;
   // Up to 30 rendered poses/s at real time. If a device renders slowly the
   // timeline advances by wall time and Skip remains immediate (no queue).
   if(wall-lastDraw>=Math.max(32,Math.min(260,drawCost*1.45))){lastDraw=wall;if(!draw(elapsed)){close();return;}drawCost=performance.now()-wall;if(performance.now()-start>=duration){close();return;}}
@@ -28,7 +28,7 @@
    const opts=arena.getBroadcastOptions?.(),venue=arena.getVenue?.(),doubles=st.mode==='doubles',portrait=innerWidth<innerHeight;
    canvas.width=portrait?760:960;canvas.height=portrait?540:450;
    q('[data-bc-label]').textContent=opts?.source==='cup'?'CIRCUIT MATCH':'QUICK MATCH';q('[data-bc-meta]').textContent=(venue?.name||'Centre Court')+' · '+st.mode.toUpperCase();q('[data-bc-home]').textContent=doubles?'YOU + PARTNER':'YOU';q('[data-bc-away]').textContent=doubles?'RIVAL 1 + RIVAL 2':opts?.opponent||'RIVAL';q('[data-bc-caption]').textContent='TO '+st.target+' POINTS · '+(st.games===3?'BEST OF THREE':'ONE GAME');
-   progress.style.transform='scaleX(1)';q('[data-bc-scene]').textContent='PLAYERS ENTER THE COURT';broadcast.showModal();skip.focus({preventScroll:true});
+   progress.style.transform='scaleX(1)';q('[data-bc-scene]').textContent='STADIUM WALK-OUT · TEAM ENTRY';broadcast.showModal();skip.focus({preventScroll:true});
    if(!draw(0)){close();return false;}
    start=performance.now();lastDraw=start;timeout=setTimeout(close,duration);
    // Reduced-motion and compatibility players receive an accessible static

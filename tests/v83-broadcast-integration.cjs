@@ -19,6 +19,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
   assert.equal(await p.evaluate(()=>Arena.getGraphics().webgl),!lite);
   const snap=()=>p.evaluate(()=>Arena.getSnapshot());
   const stepUntil=async(test,max=1600)=>p.evaluate(({test,max})=>{const fn=new Function('return '+test);for(let i=0;i<max;i++){if(fn())return i;v83Step();}return -1;},{test,max});
+  const verifyCoachBench=async(label)=>{if(!await p.evaluate(()=>!!Arena.getWalkoutCoaches))return;const coaches=await p.evaluate(()=>Arena.getWalkoutCoaches());assert.equal(coaches.length,2,label+' both team coaches');assert.ok(coaches.every(c=>c.seated&&c.dropped&&Math.abs(c.bag[0])>3.05),label+' seated coaches and off-court kit bags');return coaches.map(c=>({side:c.side,bag:c.bag,seated:c.seated}));};
   const same=(a,b,label)=>{assert.deepEqual(a.points,b.points,label+' score');assert.equal(a.gameNumber,b.gameNumber,label+' game');assert.equal(a.serverSlot,b.serverSlot,label+' server');assert.equal(a.tick,b.tick,label+' simulation tick');assert.equal(a.elapsedGame,b.elapsedGame,label+' clock');assert.equal(a.mode,b.mode,label+' match mode');assert.deepEqual(a.shuttle,b.shuttle,label+' authoritative shuttle');assert.deepEqual(a.actors.map(x=>[x.x,x.z]),b.actors.map(x=>[x.x,x.z]),label+' authoritative court positions');};
   await p.evaluate(()=>{window.broadcastEvents=[];for(const name of ['presentation','shot','point','booster','boosterComplete'])Arena.on(name,e=>broadcastEvents.push({name,...e}));});
   await p.locator('#arena-career [data-pref=mode]').selectOption('singles');await p.locator('#arena-career [data-pref=target]').selectOption('7');
@@ -32,7 +33,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
   assert.match(observed.label,/SKIP INTRO/i);assert.equal(observed.lock?.kind,'intro');assert.ok(observed.bounds.width>=90&&observed.bounds.height>=38,'visible skip target');
   let live=await snap();assert.equal(live.phase,'ready');same(introStart,live,'skip');assert.equal(await p.evaluate(()=>Arena.isPaused()),false);
   assert.equal(await p.evaluate(()=>broadcastEvents.filter(e=>e.name==='shot').length),0,'skip does not serve');
-  console.log('V83 INTRO SKIP',JSON.stringify({mobile,lite,phase:live.phase,tick:live.tick}));
+  const benches=await verifyCoachBench('intro skip');console.log('BROADCAST INTRO SKIP',JSON.stringify({mobile,lite,phase:live.phase,tick:live.tick,benches}));
   await p.evaluate(()=>v83Energy());
   if(mobile)await p.locator('[data-mobile-shot=forehand]').tap();else await p.keyboard.press('Space');
   assert.ok(await stepUntil("Arena.getStats().completedPoints>=1&&!Arena.getBroadcastLock()&&Arena.canReviewLastPoint()")>=0,'completed a real point');
@@ -64,7 +65,7 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'applicati
   assert.ok(await p.evaluate(()=>ArenaReplay.getInfo().frames)>=2,'hydration preserves last rally');
   assert.equal(await p.evaluate(()=>ArenaReplay.open()),true);await dialog.waitFor({state:'visible'});await dialog.locator('[data-rp-close]').click();
   assert.ok(await stepUntil("['ready','flight'].includes(Arena.getSnapshot().phase)",300)>=0,'next serve resumes');
-  const resumed=await snap();assert.deepEqual(resumed.points,before.points);assert.equal(resumed.serverSlot,before.serverSlot);assert.deepEqual(errors,[]);
+  const resumed=await snap();assert.deepEqual(resumed.points,before.points);assert.equal(resumed.serverSlot,before.serverSlot);await verifyCoachBench('after recovery and replay');assert.deepEqual(errors,[]);
   console.log('V83 INTEGRATED REAL BROWSER PASS',JSON.stringify({mobile,lite,frames:replayInfo.frames,visualFrames:replayInfo.visualFrames,score:before.points,energyBefore,energyAfter:after.actors[0].energy,server:before.serverSlot,resumed:resumed.phase,errors}));
   await context.close();
  }finally{await browser.close();srv.close();}
