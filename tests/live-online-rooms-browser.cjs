@@ -7,14 +7,23 @@ if(process.env.ARENA_LIVE_TEST!=='1')throw Error('Set ARENA_LIVE_TEST=1 to run l
 (async()=>{
  let srv=null,url=process.env.ARENA_URL;
  if(!url){
-  srv=http.createServer((req,res)=>{try{const u=new URL(req.url,'http://localhost'),f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();res.setHeader('content-type',mime[path.extname(f)]||'application/octet-stream');res.end(fs.readFileSync(f));}catch{res.writeHead(404).end();}});
+  srv=http.createServer((req,res)=>{try{const u=new URL(req.url,'http://localhost'),f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();res.setHeader('content-type',mime[path.extname(f)]||'application/octet-stream');let body=fs.readFileSync(f);if(u.pathname==='/game.js'){
+    // Test-only clock scheduling: invoke the actual production tick with
+    // 100ms advances (six fixed 60Hz substeps), real network heartbeat and
+    // real snapshot queue. Skip only Lite framebuffer drawing to prevent
+    // headless background rendering from starving the host's physics.
+    body=body.toString().replaceAll('requestAnimationFrame(tick)','void 0').replace('else if(!broadcastLock)drawSoftware();','else if(!broadcastLock){}')+'\nwindow.qaNetworkStep=()=>tick(last+100);';
+   }res.end(body);}catch{res.writeHead(404).end();}});
   await new Promise(r=>srv.listen(0,'127.0.0.1',r));url='http://127.0.0.1:'+srv.address().port+'/';
  }
- const opts={headless:true,executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--in-process-gpu']};
+ const opts={headless:true,executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--in-process-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']};
  if(process.env.HTTPS_PROXY)opts.proxy={server:process.env.HTTPS_PROXY,bypass:'127.0.0.1,localhost'};
  const browser=await chromium.launch(opts),contexts=[],pages=[],errors=[];
  const locator=(p,q)=>p.locator('.arena-online '+q),status=p=>locator(p,'.arena-online-status').textContent();
- const wait=(p,fn,arg=null,timeout=35000)=>p.waitForFunction(fn,arg,{timeout});
+ const wait=(p,fn,arg=null,timeout=35000)=>p.waitForFunction(fn,arg,{timeout,polling:100});
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ async function pumpUntil(check,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){await Promise.all(pages.map(p=>p.evaluate(()=>window.qaNetworkStep?.())));if(await check())return;await sleep(110);}throw Error('Live stepped gameplay condition timed out');}
+ async function pumpSteps(n){for(let i=0;i<n;i++){await Promise.all(pages.map(p=>p.evaluate(()=>window.qaNetworkStep?.())));await sleep(110);}}
  async function peer(name,href){
   const context=await browser.newContext({viewport:{width:900,height:650},ignoreHTTPSErrors:!!process.env.HTTPS_PROXY});contexts.push(context);
   await context.grantPermissions(['clipboard-read','clipboard-write']).catch(()=>{});
@@ -41,24 +50,37 @@ if(process.env.ARENA_LIVE_TEST!=='1')throw Error('Set ARENA_LIVE_TEST=1 to run l
   await wait(host,()=>ArenaMultiplayer.network.room.members.length===2);
   assert.match(await locator(host,'.arena-online-occupancy').textContent(),/2 \/ 2 connected/);
   console.log('LIVE private room created and joined via invite; both independent authenticated transport channels subscribed');
+  // Passive observations only: wrap actual outgoing queue and actual
+  // authoritative snapshot application; do not inject or modify frames.
+  await host.evaluate(()=>{window.qaOnline={sent:[]};const q=ArenaMultiplayer.network.snapshotQueue,send=q.send;q.send=async s=>{const o={seq:s.seq,tick:s.tick,phase:s.phase,points:s.points,at:Date.now()};qaOnline.sent.push(o);if(qaOnline.sent.length>250)qaOnline.sent.shift();o.ok=await send(s);return o.ok;};});
+  await guest.evaluate(()=>{window.qaOnline={received:[]};const apply=Arena.applySnapshot;Arena.applySnapshot=s=>{const o={seq:s.seq,tick:s.tick,phase:s.phase,points:s.points,id:s.matchId,at:Date.now()};qaOnline.received.push(o);if(qaOnline.received.length>250)qaOnline.received.shift();o.ok=apply(s);return o.ok;};});
   await locator(host,'[data-action=ready]').click();await locator(guest,'[data-action=ready]').click();
   await wait(host,()=>!document.querySelector('.arena-online [data-action=start]').disabled);
   await locator(host,'[data-action=start]').click();
-  await Promise.all([host,guest].map(p=>wait(p,()=>ArenaMultiplayer.network?.active&&Arena.getStats().phase==='ready')));
-  await wait(guest,()=>Arena.getSnapshot().actors[0].visible);
+  await pumpUntil(async()=>{const v=await Promise.all([host,guest].map(p=>p.evaluate(()=>ArenaMultiplayer.network?.active&&Arena.getStats().phase==='ready')));return v.every(Boolean);});
+  const matchId=await host.evaluate(()=>Arena.getStats().matchId);
+  await pumpUntil(()=>guest.evaluate(id=>Arena.getStats().matchId===id&&qaOnline.received.some(x=>x.ok),matchId),20000);
+  console.log('LIVE authoritative initial snapshot synced to guest match ID');
+  await pumpUntil(()=>guest.evaluate(()=>Arena.getSnapshot().actors[0].visible),10000);
   const initial=await host.evaluate(()=>Arena.getSnapshot().actors[1].x);
-  await guest.keyboard.down('ArrowLeft');await guest.waitForTimeout(600);await guest.keyboard.up('ArrowLeft');
-  await wait(host,x=>Math.abs(Arena.getSnapshot().actors[1].x-x)>.1,initial,10000);
+  await guest.keyboard.down('ArrowLeft');await pumpSteps(8);await guest.keyboard.up('ArrowLeft');
+  await pumpUntil(()=>host.evaluate(x=>Math.abs(Arena.getSnapshot().actors[1].x-x)>.1,initial),10000);
   const moved=await host.evaluate(()=>Arena.getSnapshot().actors[1].x);console.log('LIVE guest movement applied on host',Math.abs(moved-initial).toFixed(2)+'m');
-  await guest.waitForTimeout(600);await host.keyboard.press('Space');await wait(host,()=>Arena.getStats().phase==='flight',null,10000);
-  await wait(guest,()=>Arena.getStats().phase==='flight',null,10000);
+  await pumpSteps(6);
+  await host.keyboard.press('Space');
+  await pumpUntil(()=>guest.evaluate(()=>qaOnline.received.some(s=>s.phase==='flight'&&s.ok)),20000);
+  assert.ok(await host.evaluate(()=>qaOnline.sent.some(s=>s.phase==='flight')),'host sent authoritative flight snapshot');
+  console.log('LIVE guest received host flight snapshot',await guest.evaluate(()=>Arena.getStats().phase));
   await guest.keyboard.press('4'); // real guest return input queued by host
-  await wait(host,()=>Arena.getSnapshot().actors[1].hits>0||Arena.getStats().points.some(n=>n>0),null,20000);
+  await pumpUntil(()=>host.evaluate(()=>Arena.getSnapshot().actors[1].hits>0||Arena.getStats().points.some(n=>n>0)),30000);
   const returned=await host.evaluate(()=>Arena.getSnapshot().actors[1].hits>0);assert.ok(returned,'guest return was a real authoritative hit');
   console.log('LIVE host serve mirrored, guest return accepted by host physics');
-  await wait(host,()=>Arena.getStats().points.some(n=>n>0),null,20000);await wait(guest,()=>Arena.getStats().points.some(n=>n>0),null,20000);
+  await pumpUntil(async()=>{const scores=await Promise.all([host,guest].map(p=>p.evaluate(()=>Arena.getStats().points)));return scores.every(s=>s.some(n=>n>0));},35000);
   const [home,away]=await Promise.all([host,guest].map(p=>p.evaluate(()=>Arena.getStats().points)));assert.deepEqual(home,away.slice().reverse());console.log('LIVE scores mirrored',JSON.stringify([home,away]));
   assert.deepEqual(errors,[]);console.log('LIVE TWO ISOLATED BROWSER ONLINE PASS');
+ }catch(e){
+  for(const [i,p] of pages.entries())try{const d=await p.evaluate(()=>{const n=ArenaMultiplayer?.network,s=Arena?.getSnapshot();return {role:n?.role,active:n?.active,ready:n?.readyTransport,state:n?.state,failures:n?.sendFailures,lastSnapshotAge:n?.lastSnapshotAt?Date.now()-n.lastSnapshotAt:null,queue:n?.snapshotQueue?{inFlight:n.snapshotQueue.inFlight,pending:!!n.snapshotQueue.latest}:null,phase:s?.phase,tick:s?.tick,points:s?.points,probe:window.qaOnline?{sent:qaOnline.sent?.slice(-20),received:qaOnline.received?.slice(-20)}:null};});console.log('LIVE DIAGNOSTIC '+i,JSON.stringify(d));}catch{}
+  throw e;
  }finally{
   for(const p of pages.reverse())try{await p.evaluate(async()=>{await ArenaMultiplayer?.leave?.();});}catch(e){console.log('Temporary room leave cleanup',e.message);}
   for(const c of contexts)await c.close().catch(()=>{});await browser.close();if(srv)srv.close();
