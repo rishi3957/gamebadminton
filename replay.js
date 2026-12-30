@@ -2,7 +2,7 @@
    playback and isolated renderer lock. The game remains authoritative. */
 (async () => {
  const {ReplayRing,REPLAY_MAX_FRAMES,replayTimeSample}=await import('./assets/replay-buffer.mjs?v=86');
- const {MatchReplayArchive,replayTimeline,timelineSample,MATCH_REPLAY_FRAME_BUDGET,MATCH_REPLAY_BYTE_BUDGET}=await import('./assets/match-replay.mjs?v=93');
+ const {MatchReplayArchive,replayTimeline,timelineSample,MATCH_REPLAY_FRAME_BUDGET,MATCH_REPLAY_BYTE_BUDGET}=await import('./assets/match-replay.mjs?v=94');
  const replayMobile=matchMedia('(pointer:coarse)').matches,archive=new MatchReplayArchive(replayMobile?MATCH_REPLAY_FRAME_BUDGET/2:MATCH_REPLAY_FRAME_BUDGET,replayMobile?MATCH_REPLAY_BYTE_BUDGET/2:MATCH_REPLAY_BYTE_BUDGET);
  let arena,current=new ReplayRing(),saved=[],matchId='',playing=false,index=0,raf=0,last=0,playTime=0,view='cinematic',speed=1,replayLock=null,recording=false,lastDraw=0,kind='last',active=null,chapterIndex=-1,resultPointCount=0;
  const modal=document.createElement('dialog');modal.className='arena-replay';modal.setAttribute('aria-label','Last point instant replay');modal.dataset.replayMode='REPLAY';

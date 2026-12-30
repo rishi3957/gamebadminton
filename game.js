@@ -6,7 +6,7 @@ import('./assets/badminton-kinetics.js?v=86').then(m=>{proxyWhipClock=m.kineticW
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
-import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=90';
+import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=94';
 import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,landscapeSinglesFraming} from './assets/action-camera.js?v=86';
 import {cameraRetreat,winningOpportunity,provablyUnreachable,eligibleImpactSlowMotion,slowClockStep} from './assets/cinematic-camera.mjs?v=86';
 import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=86';
@@ -735,7 +735,7 @@ const drillInstructions={
  lift:['Swipe ↑ · low contact, lift high','DEFEND · low contact, lift high'],
  net:['Soft swipe ↖ · gentle touch near net','DEFEND or ATTACK at net height · soft release'],
  jumpSmash:['JUMP before green ring, then fast swipe ↓','JUMP before green ring, then SMASH'],
- lungeNet:['Tap LUNGE near the green ring · then soft ↖ if needed','Tap LUNGE near the green ring'],
+ lungeNet:['Tap LUNGE when the ring turns green','Tap LUNGE when the ring turns green'],
  diveNet:['Tap DIVE when the shuttle is low and out of reach','Tap DIVE when the shuttle is low and out of reach'],
  shortServe:['Swipe ← for short serve · diagonal front box','SHORT SERVE · diagonal front service box'],
  flickServe:['Swipe ↑ for flick serve · aim deep, not out','FLICK SERVE · aim deep, not out'],
@@ -2335,7 +2335,7 @@ function sendHostFrame(){
  if(network?.role==='host'&&!paused&&performance.now()-lastNetSent>(mode==='doubles'?100:66)){lastNetSent=performance.now();try{network.sendSnapshot?.(arenaSnapshot());}catch(error){reportRuntimeFailure('host snapshot',error);}}
 }
 function hostRuntimeWatchdog(){
- if(network?.role!=='host'||paused||broadcastLock||runtimeSimulationBlocked()||!['flight','ready','point','ending','nextgame','interval','recovery'].includes(phase))return;
+ if(network?.role!=='host'||!networkConnected||paused||broadcastLock||runtimeSimulationBlocked()||!['flight','ready','point','ending','nextgame','interval','recovery'].includes(phase))return;
  const now=performance.now();if(now-runtimeStatus.lastFrameAt<350)return;
  // Browser background tabs may stop RAF even while timers/events still
  // run. Share the same monotonic clock and bounded fixed-step accumulator
@@ -2568,7 +2568,7 @@ const trickInputAvailable=()=>!network&&!!renderer&&!webglContextLost&&proModelS
 const swipeAvailable=typeof document.querySelector('.touch-shots')?.append==='function';
 if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=89')).resolveSwipeStroke;
 document.addEventListener('arena:shot-input',e=>{if(e.detail?.mode==='swipe'&&queuedSmartIntent){queued=null;queuedTechnique=null;queuedSmartIntent=null;}syncTouchLabels();});
-const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=93')).installSwipeShotMode({
+const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=94')).installSwipeShotMode({
  canSwitch:()=>phase==='menu'||phase==='result'||paused&&!broadcastLock,
  tricksAvailable:trickInputAvailable,
  begin:()=>canControl()&&!broadcastLock&&!activeCharge&&(phase==='flight'||humanServing())?{matchId,phase,flight,serving:phase==='ready'&&humanServing(),fixedServe:!!network,localFatigue:!network,trickEligible:trickInputAvailable()&&phase==='flight'&&flight?.from===1}:null,
@@ -2654,7 +2654,7 @@ function connectNetwork(o){if(!o||!['host','guest'].includes(o.role))throw Error
  if(o.role==='host')for(const i of o.remoteSlots||[]){const slot=Number(i);if([1,2,3].includes(slot))remoteControls.set(slot,{x:0,z:0,at:-Infinity,shot:null,boostUntil:0,boostCooldown:0,jumpUntil:0,lungeUntil:0,lungeCooldown:0,diveUntil:0,diveCooldown:0,autoReach:false,autoReachFlight:null,autoReachKind:null,manualUntil:0,assist:true,energy:100,hits:0,topSmash:0,seq:-1});}
 }
 function setNetworkConnected(connected){networkConnected=!!connected;paintServiceClock();if(!connected){cancelAutoReach();clearMovement();queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;queuedSmartIntent=null;remoteControls.forEach(c=>{cancelRemoteAutoReach(c);c.x=c.z=0;c.at=-Infinity;c.shot=null});message('Connection interrupted • reconnect to continue');}return networkConnected;}
-function disconnectNetwork(){setOnlineOptions(false);network=null;onlineRestarted=false;paintOnlineOptions();networkConnected=true;remoteControls.clear();guestMarkerColor=null;guestShuttleTarget=guestRotationTarget=null;guestFlightSide=null;clearMovement();}
+function disconnectNetwork(){stopHostHeartbeat();setOnlineOptions(false);network=null;onlineRestarted=false;paintOnlineOptions();networkConnected=true;remoteControls.clear();guestMarkerColor=null;guestShuttleTarget=guestRotationTarget=null;guestFlightSide=null;clearMovement();}
 function receiveInput(slot,payload){if(network?.role!=='host'||!payload||typeof payload!=='object')return false;const c=remoteControls.get(Number(slot));if(!c||payload.matchId!==undefined&&payload.matchId!==matchId||onlineRestarted&&payload.matchId!==matchId)return false;
  if(Number.isFinite(payload.seq)){if(payload.seq<=c.seq)return false;c.seq=payload.seq;}
  if(Number.isFinite(payload.moveX)&&Number.isFinite(payload.moveZ)){c.x=clamp(payload.moveX,-1,1);c.z=clamp(payload.moveZ,-1,1);c.at=clock;if(typeof payload.assist==='boolean')c.assist=payload.assist;if(typeof payload.autoReach==='boolean')c.autoReach=payload.autoReach;if(!c.assist||!c.autoReach||Math.hypot(c.x,c.z)>.06)cancelRemoteAutoReach(c);}
