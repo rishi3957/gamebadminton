@@ -29,9 +29,9 @@ function nextPoint(){const start=completed();for(let t=0;t<3600&&completed()===s
 function seedEnergy(p,value,games){const e=m.energyOf(p);m.changeLocalEnergy(p,(value-e)/(value<e?localFormatMultiplier(games):1))}
 function verifyBreak(slot,expectedRemaining){const q=read(),e=q.actors[slot].energy,game=q.gameNumber,point=completed(),score=q.points.join(),server=q.serverSlot;assert(q.phase==='recovery'&&q.actors[slot].boostersRemaining===expectedRemaining,'one charge consumed at time-out activation');
  assert(!m.requestRecovery(),'cannot stack timeouts');m.hit('clear');assert(read().phase==='recovery'&&read().flightFrom===null,'serve blocked while recovering');
- tick(149);let r=read();assert(r.phase==='recovery'&&r.actors[slot].energy===e&&r.points.join()===score&&completed()===point&&r.serverSlot===server,'149 ticks preserve energy/score/serve before completion');
- tick(1);r=read();assert(r.phase!=='recovery'&&Math.abs(r.actors[slot].energy-Math.min(100,e+37.5))<1e-8&&r.points.join()===score&&completed()===point&&r.gameNumber===game&&r.serverSlot===server,'exact150 ticks +37.5 cap, resume prior score and server');
- const b=boosters.filter(b=>b.slot===slot).slice(-2);assert(b.length===2&&b[0].kind==='start'&&b[1].kind==='done'&&b[1].tick-b[0].tick===150,'actual start/completion event timing');
+ tick(209);let r=read();assert(r.phase==='recovery'&&r.actors[slot].energy===e&&r.points.join()===score&&completed()===point&&r.serverSlot===server,'209 ticks preserve energy/score/serve before completion');
+ tick(1);r=read();assert(r.phase!=='recovery'&&Math.abs(r.actors[slot].energy-Math.min(100,e+37.5))<1e-8&&r.points.join()===score&&completed()===point&&r.gameNumber===game&&r.serverSlot===server,'exact210 ticks +37.5 cap, resume prior score and server');
+ const b=boosters.filter(b=>b.slot===slot).slice(-2);assert(b.length===2&&b[0].kind==='start'&&b[1].kind==='done'&&b[1].tick-b[0].tick===210,'actual start/completion event timing');
  console.log('BOOSTER ACTUAL BREAK',JSON.stringify({slot,point,game,score,energyBefore:e,energyAfter:r.actors[slot].energy,remaining:r.actors[slot].boostersRemaining,cooldown:r.actors[slot].boosterCooldown}));return r;
 }
 // Single game, two allocations; both use actual completed points. A rally
