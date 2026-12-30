@@ -65,3 +65,5 @@ Native ordinary overhead power swing uses staged visual easing, 40 ms staggered 
 - **V82:** Unified five-joint visual kinetic whip, deceptive overhead drops, low net/lift planted lunge, trajectory-targeted racket face and shot-weighted real-tip ribbon. See [V82 QA](V82-UNIFIED-KINETIC-WHIP-QA.md).
 
 - **V83:** 60 Hz broadcast instant replay, 5.65-second native match walk-out, and 3.5-second hydration/towel recovery. See [V83 QA](V83-BROADCAST-QA.md).
+
+- **V84:** Organic native-athlete refinements, living micro-motion, 10.05-second illuminated tunnel/coaches/kit walkout, and original gesture-gated WebAudio stadium introduction. See [V84 QA](V84-ATHLETE-WALKOUT-QA.md).
