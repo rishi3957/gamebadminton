@@ -49,39 +49,93 @@ def seg(q,a,b,A,B):
  d=b-a;D=B-A;u=unit(d);v=unit(D);c=np.cross(u,v);theta=np.arctan2(np.linalg.norm(c),np.dot(u,v));R=Rotation.from_rotvec(unit(c)*theta).as_matrix() if np.linalg.norm(c)>1e-9 else np.eye(3)
  t=((q-a)@d)/(d@d);rad=q-a-t[:,None]*d
  return A+t[:,None]*D+.94*rad@R.T,t
+# Fit the T-pose to anatomical landmarks in the original mesh coordinate
+# system. These fractions are independently calibrated to PlayerNew's
+# measured silhouette, rather than adopting another character's runtime rig.
+lo=p.min(0);hi=p.max(0);height=hi[1]-lo[1];half=(hi[0]-lo[0])/2;cx=(hi[0]+lo[0])/2
 x,y,z=p.T
-ymap=PchipInterpolator([-.953,-.8,-.48,-.06,.10,.31,.55,.65,.72,.950],[0,.119,.516,.949,1.075,1.278,1.353,1.529,1.577,1.793])
-body=np.stack([x*.93,ymap(y),z*.94+.015],axis=1)
+ny=(y-lo[1])/height
+def Y(f):return lo[1]+height*f
+def X(f):return cx+half*f
+def section_center(axis,at,window,mask):
+ pts=p[(np.abs(p[:,axis]-at)<window)&mask]
+ assert len(pts)>10
+ return (np.quantile(pts,.10,axis=0)+np.quantile(pts,.90,axis=0))/2
+# Chest, neck and head use the actual torso proportions of this T-pose.
+# The target joints are kept exactly as authored for animation compatibility.
+ymap=PchipInterpolator([lo[1],Y(.080),Y(.279),Y(.510),Y(.526),Y(.603),Y(.705),Y(.790),Y(.842),Y(.891),hi[1]],
+ [0,.119,.516,.913,.949,1.099,1.278,1.354,1.529,1.577,1.793])
+body=np.stack([(x-cx)*.93,ymap(y),z*.94+.015],axis=1)
 q=body.copy();W=np.zeros((len(p),len(names)))
 def add(key,val):W[:,names.index(key)]+=val
-hs=sm(.955,1.10,q[:,1]);sc=sm(1.10,1.31,q[:,1]);cn=sm(1.38,1.53,q[:,1])*(1-sm(.058,.12,np.abs(x)));nh=sm(1.49,1.59,q[:,1])
+# Source-space torso envelopes: weights do not shift just because the
+# target bind pose has a different spine length.
+hs=sm(.515,.599,ny);sc=sm(.605,.715,ny);cn=sm(.795,.851,ny)*(1-sm(.045,.084,np.abs(x-cx)/height));nh=sm(.842,.887,ny)
 add('Hips',1-hs);add('Spine',hs*(1-sc));add('Chest',hs*sc*(1-cn));add('Neck',hs*sc*cn);W*=1-nh[:,None];add('Head',nh)
-# T-pose source landmarks measured against its actual mesh. Smooth blend
-# between anatomical segments avoids seams at joints or shirt edge.
+landmarks={}
 for side,sign in [('Left',1),('Right',-1)]:
- a=np.array([sign*.20,.553,-.043]);e=np.array([sign*.502,.561,-.052]);h=np.array([sign*.738,.557,-.033])
+ # Measure elbow and wrist centres against the two arms separately so
+ # asymmetry in the scan cannot move one character joint off the limb.
+ mask=(ny>.73)&(ny<.85)
+ a=np.array([X(sign*.213),Y(.791),-.043])
+ e=section_center(0,X(sign*.534),.022*half,mask);e[0]=X(sign*.534)
+ h=section_center(0,X(sign*.787),.020*half,mask);h[0]=X(sign*.787)
  A,E,H=[target[side+k] for k in ['UpperArm','LowerArm','Hand']]
- # Curl distal right fingers towards the palm for a natural racket grip;
- # the left hand remains relaxed and extended.
- source=p.copy()
+ landmarks[side+'Arm']=[a.tolist(),e.tolist(),h.tolist()]
+ u,t=seg(p,a,e,A,E);f,tf=seg(p,e,h,E,H)
+ # A broad elbow envelope prevents the shirt/skin from forming a hard
+ # crease at the transition. Distal hand weights are independent of it.
+ blend=sm(.76,1.16,t)
+ shape=u*(1-blend[:,None])+f*blend[:,None]
+ # A model-specific grip: reorient the palm to the original Arena wrist
+ # frame, and wrap the distal fingers around the existing shaft axis.
+ # This is geometry only; wrist animation and racket IK are unmodified.
+ dist=sign*(x-h[0]);dz=z-h[2];dy=y-h[1]
  if side=='Right':
-  distal=sign*source[:,0]-.810;f=np.clip(distal,0,.125);theta=f/.078
-  source[:,0]-=sign*(f-.078*np.sin(theta));source[:,1]-=.078*(1-np.cos(theta))
- u,t=seg(source,a,e,A,E);f,tf=seg(source,e,h,E,H);blend=sm(.76,1.16,t)
- shape=u*(1-blend[:,None])+f*blend[:,None]
- am=sm(.147,.29,sign*x)*sm(.36,.48,y)*(1-sm(.655,.725,y))
+  # Palm axis matches the canonical native-grip frame.
+  palm=unit(np.array([.139,0,.990]));cross=unit(np.cross(np.array([0,1,0]),palm))
+  flat=dist[:,None]*.79*palm+dz[:,None]*.83*cross+dy[:,None]*.85*np.array([0,1,0])
+  # Flex distal digits around a smooth hinge in the direction of the
+  # shaft, transporting the finger cross-section with the bend. Keeping
+  # arc length proportional to the original digit length avoids crushing
+  # fingertips or welding adjacent fingers together.
+  shaft=unit(np.array([.356337,.313252,.880283]))
+  toward=unit(shaft-palm*np.dot(shaft,palm))
+  hingeAxis=unit(np.cross(palm,toward))
+  knuckle=.071*height/1.90
+  bend=np.maximum(0,dist-knuckle)
+  radius=.041*height/1.90
+  theta=bend*.79/radius
+  offset=dz[:,None]*.83*cross+dy[:,None]*.85*np.array([0,1,0])
+  co=np.cos(theta)[:,None];si=np.sin(theta)[:,None]
+  transported=offset*co+np.cross(hingeAxis,offset)*si+(offset@hingeAxis)[:,None]*hingeAxis*(1-co)
+  curve=knuckle*.79*palm+radius*(si*palm+(1-co)*toward)+transported
+  hand=np.where((bend>0)[:,None],curve,flat)+H
+ else:
+  # Free hand continues naturally out of the forearm in the bind pose.
+  hand=f
+ wristMix=sm(-.025,.038,dist);shape=shape*(1-wristMix[:,None])+hand*wristMix[:,None]
+ # Fit shoulder and underarm together, separating lateral sleeve from
+ # chest. Anchor the central jersey to chest rather than dragging it
+ # across the pivot with the arm.
+ ax=sign*(x-cx)/half
+ am=sm(.158,.305,ax)*sm(.718,.768,ny)*(1-sm(.846,.882,ny))
  q=q*(1-am[:,None])+shape*am[:,None];W*=1-am[:,None]
- hb=sm(.82,1.06,tf);add(side+'UpperArm',am*(1-blend));add(side+'LowerArm',am*blend*(1-hb));add(side+'Hand',am*blend*hb)
-# Lower-body mapping preserves actual shoes/toe direction and puts the
-# outsole on exactly the same canonical ground datum.
-left=sm(-.048,.048,x);legMask=1-sm(-.21,-.035,y);newLeg=np.zeros_like(q);legW=np.zeros_like(W)
+ hb=sm(.82,1.10,tf);add(side+'UpperArm',am*(1-blend));add(side+'LowerArm',am*blend*(1-hb));add(side+'Hand',am*blend*hb)
+# Lower limbs use scan-derived centres at the actual knee and ankle,
+# with a continuous crotch envelope and a rigid outsole.
+left=sm(cx-.044,cx+.044,x);legMask=1-sm(.390,.505,ny);newLeg=np.zeros_like(q);legW=np.zeros_like(W)
 for side,sign,mix in [('Left',1,left),('Right',-1,1-left)]:
- a=np.array([sign*.116,-.06,-.030]);e=np.array([sign*.151,-.48,-.059]);h=np.array([sign*.173,-.80,-.057])
+ mask=sign*(x-cx)>0
+ a=np.array([cx+sign*.058*height,Y(.510),-.030])
+ e=section_center(1,Y(.279),.021*height,mask);e[1]=Y(.279)
+ h=section_center(1,Y(.080),.017*height,mask);h[1]=Y(.080)
  A,E,H=[target[side+k] for k in ['UpperLeg','LowerLeg','Foot']]
- u,t=seg(p,a,e,A,E);f,tf=seg(p,e,h,E,H);blend=sm(.75,1.18,t)
+ landmarks[side+'Leg']=[a.tolist(),e.tolist(),h.tolist()]
+ u,t=seg(p,a,e,A,E);f,tf=seg(p,e,h,E,H);blend=sm(.80,1.20,t)
  shape=u*(1-blend[:,None])+f*blend[:,None]
- foot=(p-h)*np.array([.94,H[1]/(h[1]-p[:,1].min()),.94])+H
- footBlend=sm(.78,1.08,tf);shape=shape*(1-footBlend[:,None])+foot*footBlend[:,None]
+ foot=(p-h)*np.array([.94,H[1]/(h[1]-lo[1]),.94])+H
+ footBlend=sm(.76,1.08,tf);shape=shape*(1-footBlend[:,None])+foot*footBlend[:,None]
  newLeg+=shape*mix[:,None]
  legW[:,names.index(side+'UpperLeg')]+=mix*(1-blend)
  legW[:,names.index(side+'LowerLeg')]+=mix*blend*(1-footBlend)
@@ -106,7 +160,7 @@ g['meshes']=[{'name':'PlayerNew','primitives':[{'attributes':{'POSITION':addacc(
 g['extensionsUsed']=s.get('extensionsUsed',[])
 if s.get('extensionsRequired'):g['extensionsRequired']=s['extensionsRequired']
 else:g.pop('extensionsRequired',None)
-g['asset']={'version':'2.0','generator':'OnlyBadminton PlayerNew canonical rig adapter','extras':{'sourceUrl':'https://badmintongo.live/models/characters/athlete-pro-5.glb?v=4','sourceSha256':hashlib.sha256(sb).hexdigest(),'canonicalRigSha256':hashlib.sha256(cb).hexdigest(),'sourceHasSkin':False,'sourceTriangles':len(tris),'sourceLicenseMetadata':s['asset'].get('copyright'),'retarget':'Original user-supplied mesh, UV and embedded textures; fitted to existing 17 Arena joints and 16 original animation clips.'}}
+g['asset']={'version':'2.0','generator':'OnlyBadminton PlayerNew canonical rig adapter','extras':{'sourceUrl':'https://badmintongo.live/models/characters/athlete-pro-5.glb?v=4','sourceSha256':hashlib.sha256(sb).hexdigest(),'canonicalRigSha256':hashlib.sha256(cb).hexdigest(),'sourceHasSkin':False,'sourceTriangles':len(tris),'sourceLicenseMetadata':s['asset'].get('copyright'),'rigFitVersion':2,'sourceLandmarks':landmarks,'retarget':'Original user-supplied mesh, UV and embedded textures; anatomy-derived skin envelopes and calibrated grip on unchanged 17 Arena joints and 16 original animation clips.'}}
 # Compact unused canonical body payload, keeping animation and inverse-bind
 # accessors and the source texture buffers unchanged.
 used=set()

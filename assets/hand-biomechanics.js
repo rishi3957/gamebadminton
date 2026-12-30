@@ -38,10 +38,38 @@ function closeFingers(mesh,positionDelta,normalDelta){
   }
  }
 }
+// PlayerNew has a different vertex layout from the canonical athlete.
+// Build its own small grip-pressure and free-hand relaxation targets from
+// the fitted skin, without changing any joint origin or animation curve.
+function playerNewHandMorphs(mesh){
+ const geo=mesh.geometry,pos=geo.attributes.position,normal=geo.attributes.normal;
+ if(geo.userData.playerNewHandFit===2&&geo.morphAttributes.position?.length===2){mesh.updateMorphTargets();return mesh;}
+ const right=new THREE.BufferAttribute(new Float32Array(pos.count*3),3),rightNormal=new THREE.BufferAttribute(new Float32Array(pos.count*3),3);
+ const left=new THREE.BufferAttribute(new Float32Array(pos.count*3),3),leftNormal=new THREE.BufferAttribute(new Float32Array(pos.count*3),3);
+ closeFingers(mesh,right,rightNormal);
+ const j=geo.attributes.skinIndex,w=geo.attributes.skinWeight,index=mesh.skeleton.bones.findIndex(b=>b.name==='LeftHand');
+ const hand=mesh.worldToLocal(mesh.skeleton.bones[index].getWorldPosition(V()));
+ const axis=V(.01,-.92,.39).normalize(),hinge=hand.clone().addScaledVector(axis,.065),bendAxis=V(1,0,0);
+ for(let i=0;i<pos.count;i++){
+  let influence=0;
+  for(let k=0;k<4;k++)if(j.getComponent(i,k)===index)influence+=w.getComponent(i,k);
+  if(influence<.94)continue;
+  const p=V().fromBufferAttribute(pos,i),local=p.clone().sub(hinge);
+  const distal=local.dot(axis),angle=.30*smooth(distal/.078)*smooth((influence-.94)/.06);
+  if(angle<.0001)continue;
+  const delta=local.applyAxisAngle(bendAxis,angle).add(hinge).sub(p);
+  left.setXYZ(i,delta.x,delta.y,delta.z);
+  if(normal){const n=V().fromBufferAttribute(normal,i),d=n.clone().applyAxisAngle(bendAxis,angle).sub(n);leftNormal.setXYZ(i,d.x,d.y,d.z);}
+ }
+ geo.morphTargetsRelative=true;geo.morphAttributes.position=[right,left];geo.morphAttributes.normal=[rightNormal,leftNormal];geo.userData.playerNewHandFit=2;
+ mesh.updateMorphTargets();return mesh;
+}
 export function installNativeHandMorphs(rig){
  let mesh=null;
  rig.traverse(o=>{
-  if(mesh||!o.isSkinnedMesh||o.material?.name!=='ArenaSkin')return;
+  if(mesh||!o.isSkinnedMesh)return;
+  if(o.material?.name==='PlayerNewOriginal'){mesh=playerNewHandMorphs(o);return;}
+  if(o.material?.name!=='ArenaSkin')return;
   const geo=o.geometry,pos=geo.attributes.position;
   if(pos.count!==DATA.count||DATA.signature.some(([i,x,y,z])=>Math.hypot(pos.getX(i)-x,pos.getY(i)-y,pos.getZ(i)-z)>.00001))return;
   if(!geo.userData.arenaClosedGrip||geo.morphAttributes.position?.length!==2){
