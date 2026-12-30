@@ -305,7 +305,7 @@ export function sampleBackhandPivotFoot(previous,state,{active=false,remaining=I
   const right=previous[1],rx=Math.cos(yaw),rz=-Math.sin(yaw),bx=Math.sin(yaw),bz=Math.cos(yaw);
   const target={x:x-rx*.105+bx*.25,z:z-rz*.105+bz*.25,y:ground};
   if(Math.hypot(target.x-previous[0].position.x,target.z-previous[0].position.z)<.19)return {state:null,targets:null};
-  const yawFrom=right.footYaw??yaw+Math.PI,wanted=yaw+Math.PI-1.12;
+  const yawFrom=right.footYaw??yaw+Math.PI,wanted=yaw+Math.PI+1.12;
   state={root:{x,z},from:{...right.position},target,age:0,duration:clamp(remaining-.025,.105,.16),yawFrom,yawTo:yawFrom+Math.atan2(Math.sin(wanted-yawFrom),Math.cos(wanted-yawFrom))};
  }
  const duration=state.duration??.16,age=Math.min(duration,state.age+Math.max(0,dt)),u=clamp(age/duration,0,1),k=u*u*(3-2*u),from=state.from,target=state.target;

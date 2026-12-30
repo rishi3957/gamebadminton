@@ -3,7 +3,7 @@
  * skeletal clips stay intact. No external art, geometric changes, or pose
  * logic; shaders are shared per material class across both athletes. */
 import * as THREE from '../three.module.min.js';
-import {APPAREL_GLSL} from './athlete-apparel.mjs?v=79';
+import {APPAREL_GLSL} from './athlete-apparel.mjs?v=80';
 let irisTexture=null;
 function originalIris(){
  if(irisTexture)return irisTexture;
