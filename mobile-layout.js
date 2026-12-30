@@ -165,10 +165,11 @@
   const c=m.court;
   if(r.x<c.x+5-.1||r.x+r.w>c.x+c.w-5+.1||r.y<c.y+5-.1||r.y+r.h>c.y+c.h-5+.1)return false;
   if(m.obstacles.some(o=>o.name==='Score'&&overlaps(r,o.rect,3)))return false;
-  // The default drink HUD used to be outside this editor, so never
-  // invalidate an older saved control because it overlaps that default.
-  // Interactive edits still treat the drink panel as a real control.
-  return safeLook(appearance[k],k).hidden||Object.keys(m.base).every(other=>other===k||(legacySafe&&((other==='energyDrink'&&!layout.energyDrink)||(other==='assist'&&!layout.assist)))||safeLook(appearance[other],other).hidden||!overlaps(r,rectOf(m,other,layout)));
+  // Interactive edits still treat Energy Drink as a real control.
+  // During runtime revalidation its height/visibility can change with
+  // eligibility, cooldown and doubles status text. Never evict another
+  // saved placement merely because that transient HUD expands.
+  return safeLook(appearance[k],k).hidden||Object.keys(m.base).every(other=>other===k||(legacySafe&&(other==='energyDrink'||(other==='assist'&&!layout.assist)))||safeLook(appearance[other],other).hidden||!overlaps(r,rectOf(m,other,layout)));
  }
  function safeLayout(m,raw,appearance=storedAppearance(m)){
   if(!raw||typeof raw!=='object')return {};
@@ -178,10 +179,12 @@
   // fit to the visible court, then fall back to defaults if a collision
   // cannot be resolved without moving another saved control.
   for(const k of Object.keys(result)){const r=rectOf(m,k,result),f=fit(m,r);if(f.x!==r.x||f.y!==r.y)result[k]=encode(m,k,f,getScale(m,k,result))}
-  // On an aspect-ratio change, prefer preserving the established shot
-  // controls; an incompatible drink customization can fall back to default.
-  if(result.energyDrink&&!valid(m,'energyDrink',rectOf(m,'energyDrink',result),result,appearance))delete result.energyDrink;
-  let changed=true;while(changed){changed=false;for(const k of Object.keys(result)){if(!valid(m,k,rectOf(m,k,result),result,appearance,true)){delete result[k];changed=true}}}
+  // Energy Drink has no fixed real-time size/visibility, and the default
+  // Power/Replay/Auto dock changes position between menu, serve and rally.
+  // Fit the user's saved center to the current viewport, but never discard
+  // it on transient geometry: the dock is laid out AGAINST that placed
+  // panel after paint(). New editor moves still reject actual overlap.
+  let changed=true;while(changed){changed=false;for(const k of Object.keys(result)){if(k!=='energyDrink'&&!valid(m,k,rectOf(m,k,result),result,appearance,true)){delete result[k];changed=true}}}
   return result;
  }
  // Settings can reveal both actions in one step, even after the user
