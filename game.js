@@ -1326,7 +1326,7 @@ function tryHumanHit(){if(!flight||flight.from!==1||!queued||!strokeReady(human)
  let action=intended?.technique||queuedTechnique||type;
  if(type==='smash'&&!network&&highBackhandContact((ball.x-human.x)*human.side,ball.y))action='backhandSmash';else if(action==='smash'&&jumpLeft>0)action='jumpSmash';if(!intended&&action==='drop'&&Math.abs(ball.z)<2.3)action='net';
  const rescue=trickReturn(human,flight,ball,!!queuedSwipeIntent?.trickRequested,type,request);if(rescue){type=rescue.shot;action=rescue.type;if(timingQAEnabled){timingQALast.shot=type;timingQALast.swipeTechnique=action;timingQALast.swipeLabel=strokeNames[action];timingQALast.trick=true;}}
- launch(0,type,false,null,q,shotPower,null,action,queuedSwipeAim);if(rescue&&timingQAEnabled){timingQALast.swipeTechnique=human.stroke;timingQALast.swipeLabel=strokeNames[human.stroke];timingQALast.trick=isTrickStroke(human.stroke);}if(intended&&!rescue)message(intended.label+'!');return true;}
+ launch(0,type,false,null,q,shotPower,null,action,queuedSwipeAim);if(rescue&&timingQAEnabled){timingQALast.swipeTechnique=human.stroke;timingQALast.swipeLabel=strokeNames[human.stroke];timingQALast.trick=isTrickStroke(human.stroke);}if(intended&&!rescue)message(human.stroke==='backhandSmash'?'BACKHAND SMASH!':intended.label+'!');return true;}
 function drive(p,x,z,dt,speed,freeDirection=false){const beforeX=p.x,beforeZ=p.z;
  if(!network&&mode!=='practice'){
   if(flight?.sender===p&&gameplaySwinging(p))speed*=fatigueRecovery(p);
