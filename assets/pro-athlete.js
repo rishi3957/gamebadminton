@@ -4,7 +4,7 @@
 import * as THREE from '../three.module.min.js';
 import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=88';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
-import {proStrokeGuide,proMotionFlow,PLAYERNEW_PRO_READY,proReadyCarriage,proReadyPelvisCorrection} from './playernew-pro-motion.js?v=100';
+import {proStrokeGuide,proMotionFlow,PLAYERNEW_PRO_READY,proReadyCarriage,proReadyPelvisCorrection} from './playernew-pro-motion.js?v=101';
 import {buildProAccessories} from './playernew-pro-look.js?v=100';
 import {makePlayerNewProMaterial} from './playernew-pro-material.js?v=100';
 import {makeArenaMaterial} from './athlete-materials.js?v=88';
