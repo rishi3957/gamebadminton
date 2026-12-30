@@ -50,7 +50,7 @@ let exactTemplate;
 export async function loadPlayerNewExact(racketAsset){
  if(!exactTemplate)exactTemplate=(async()=>{
   const source=await loadCachedModel(new GLTFLoader(),new URL('./playernew-source.glb',import.meta.url));
-  const {buildPlayerNewExact}=await import('./playernew-exact-rig.js');
+  const {buildPlayerNewExact}=await import('./playernew-exact-rig.js?v=102');
   const template=buildPlayerNewExact(source.scene);template.racketAsset=racketAsset??null;return template;
  })().catch(e=>{exactTemplate=null;throw e;});
  return exactTemplate;
