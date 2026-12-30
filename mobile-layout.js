@@ -1,8 +1,10 @@
 /* Local-device free positioning and individual scale. Original controls keep
  * their native DOM event handlers; editor previews never send game input. */
 (() => {
- const STORE='arena.touch-layout.v1', selector='#joystick,.mobile-controls button:not(#sprint),#assist';
- const key=e=>e.id||e.dataset.mobileShot;
+ const STORE='arena.touch-layout.v1', selector='#joystick,.mobile-controls button:not(#sprint),#assist,#energyDrinkPanel';
+ // Keep the recovery button and its charge/count HUD together. The
+ // original #energyDrink remains the actual native click target.
+ const key=e=>e.id==='energyDrinkPanel'?'energyDrink':e.id||e.dataset.mobileShot;
  const orientation=()=>document.body.classList.contains('mobile-landscape')?'landscape':'portrait';
  const mode=()=>document.body.classList.contains('arena-swipe-mode')?'swipe':'buttons';
  const allControls=()=>Array.from(document.querySelectorAll(selector));
@@ -78,9 +80,9 @@
   const shots=document.querySelector('.touch-shots'),serving=shots?.classList.contains('serve-state');
   // Stable rally geometry is the reference for both phases. Paint against
   // the real serve/rally rectangle below, so a saved center never jumps.
-  group.classList.add('layout-measure');if(serving)shots.classList.remove('serve-state');
+  group.classList.add('layout-measure');stage.classList.add('layout-measure-energy');if(serving)shots.classList.remove('serve-state');
   const base=Object.fromEntries(controls().map(e=>[key(e),box(e)]).filter(([,r])=>r.w>0&&r.h>0));
-  if(serving)shots.classList.add('serve-state');group.classList.remove('layout-measure');
+  if(serving)shots.classList.add('serve-state');group.classList.remove('layout-measure');stage.classList.remove('layout-measure-energy');
   if(!base.joystick?.w)return null;
   const court=box(stage);
   // Navigation is outside the court (header), and the last-point replay is
@@ -99,11 +101,14 @@
  function rectOf(m,k,layout){const b=m.base[k],v=layout[k],s=getScale(m,k,layout),absolute=Array.isArray(v)&&v[3]==='screen',cx=absolute?m.left+v[0]*m.w:b.x+b.w/2+(Array.isArray(v)&&finite(v[0])?v[0]*m.w:0),cy=absolute?m.top+v[1]*m.h:b.y+b.h/2+(Array.isArray(v)&&finite(v[1])?v[1]*m.h:0);return {x:cx-b.w*s/2,y:cy-b.h*s/2,w:b.w*s,h:b.h*s}}
  function encode(m,k,r,s=getScale(m,k,draft)){return [(r.x+r.w/2-m.left)/m.w,(r.y+r.h/2-m.top)/m.h,s,'screen']}
  function fit(m,r){const c=m.court;return {...r,x:Math.max(c.x+5,Math.min(c.x+c.w-5-r.w,r.x)),y:Math.max(c.y+5,Math.min(c.y+c.h-5-r.h,r.y))}}
- function valid(m,k,r,layout,appearance=storedAppearance(m)){
+ function valid(m,k,r,layout,appearance=storedAppearance(m),legacySafe=false){
   const c=m.court;
   if(r.x<c.x+5-.1||r.x+r.w>c.x+c.w-5+.1||r.y<c.y+5-.1||r.y+r.h>c.y+c.h-5+.1)return false;
   if(m.obstacles.some(o=>o.name==='Score'&&overlaps(r,o.rect,3)))return false;
-  return safeLook(appearance[k],k).hidden||Object.keys(m.base).every(other=>other===k||safeLook(appearance[other],other).hidden||!overlaps(r,rectOf(m,other,layout)));
+  // The default drink HUD used to be outside this editor, so never
+  // invalidate an older saved control because it overlaps that default.
+  // Interactive edits still treat the drink panel as a real control.
+  return safeLook(appearance[k],k).hidden||Object.keys(m.base).every(other=>other===k||(legacySafe&&other==='energyDrink'&&!layout.energyDrink)||safeLook(appearance[other],other).hidden||!overlaps(r,rectOf(m,other,layout)));
  }
  function safeLayout(m,raw,appearance=storedAppearance(m)){
   if(!raw||typeof raw!=='object')return {};
@@ -113,21 +118,24 @@
   // fit to the visible court, then fall back to defaults if a collision
   // cannot be resolved without moving another saved control.
   for(const k of Object.keys(result)){const r=rectOf(m,k,result),f=fit(m,r);if(f.x!==r.x||f.y!==r.y)result[k]=encode(m,k,f,getScale(m,k,result))}
-  let changed=true;while(changed){changed=false;for(const k of Object.keys(result)){if(!valid(m,k,rectOf(m,k,result),result,appearance)){delete result[k];changed=true}}}
+  // On an aspect-ratio change, prefer preserving the established shot
+  // controls; an incompatible drink customization can fall back to default.
+  if(result.energyDrink&&!valid(m,'energyDrink',rectOf(m,'energyDrink',result),result,appearance))delete result.energyDrink;
+  let changed=true;while(changed){changed=false;for(const k of Object.keys(result)){if(!valid(m,k,rectOf(m,k,result),result,appearance,true)){delete result[k];changed=true}}}
   return result;
  }
  function paint(m,layout,sprint=storedSprint(m),appearance=storedAppearance(m)){
   for(const e of allControls()){e.style.removeProperty('translate');e.style.removeProperty('scale')}
   // Measure scaled rectangles before translating. This also handles the
   // joystick's existing translateX(-50%) and Auto's centered parent.
-  const group=document.querySelector('.mobile-controls');group?.classList.add('layout-measure');
+  const group=document.querySelector('.mobile-controls'),stage=document.querySelector('#stage');group?.classList.add('layout-measure');stage?.classList.add('layout-measure-energy');
   const targets=controls().filter(e=>layout[key(e)]&&m.base[key(e)]&&box(e).w>0).map(e=>({e,actual:box(e),target:rectOf(m,key(e),layout)}));
   // Some serve-state intrinsic dimensions differ (e.g. the pad's height).
   // Compensate those axes so the stored rectangle/hit surface is identical.
   for(const {e,actual,target} of targets)e.style.scale=(target.w/Math.max(1,actual.w))+' '+(target.h/Math.max(1,actual.h));
   const scaled=targets.map(({e,target})=>{const r=box(e);return [e,target.x-r.x,target.y-r.y]});
   for(const [e,x,y] of scaled)e.style.translate=x+'px '+y+'px';
-  group?.classList.remove('layout-measure');
+  group?.classList.remove('layout-measure');stage?.classList.remove('layout-measure-energy');
   const active=new Set(controls());for(const e of allControls())paintLook(e,active.has(e)?safeLook(appearance[key(e)],key(e)):null);
   paintSprint(document.querySelector('#joystick'),sprint,m);
  }
@@ -136,7 +144,7 @@
   if(!document.body.classList.contains('mobile-ui')){for(const e of allControls()){paintLook(e,null);e.style.removeProperty('translate');e.style.removeProperty('scale')}return;}
   const m=measure();if(m){measurements.set(slot(m),m);migrateSprint(m);paint(m,safeLayout(m,stored(m)))}
  }
- function labels(k){return {joystick:'MOVE',bhToggle:'BH',assist:'AUTO',backhand:'DEFEND',forehand:'ATTACK'}[k]||k.toUpperCase()}
+ function labels(k){return {joystick:'MOVE',bhToggle:'BH',assist:'AUTO',energyDrink:'ENERGY DRINK',backhand:'DEFEND',forehand:'ATTACK'}[k]||k.toUpperCase()}
  const preview=k=>editor.querySelector('[data-key="'+k+'"]');
  function setRect(e,r){Object.assign(e.style,{left:(r.x-model.left)+'px',top:(r.y-model.top)+'px',width:r.w+'px',height:r.h+'px'});if(e.dataset.key){const b=model.base[e.dataset.key],s=Math.min(r.w/b.w,r.h/b.h);e.style.fontSize=Math.max(8,10*s)+'px'}}
  function hint(s){editor.querySelector('.arena-layout-help').textContent=s}
@@ -234,6 +242,14 @@
   // score/timing-frame update. The measurement's temporary class changes
   // coalesce back to the same final state and do not recurse.
   const shots=document.querySelector('.touch-shots');let lastServe=shots?.classList.contains('serve-state');if(shots)new MutationObserver(()=>{const next=shots.classList.contains('serve-state');if(next!==lastServe){lastServe=next;apply()}}).observe(shots,{attributes:true,attributeFilter:['class']});
+  // Recovery visibility and the status text are owned by game.js. Repaint
+  // the saved rectangle when eligibility changes or the actual HUD wraps
+  // (e.g. doubles counts/cooldown) without ever changing its hidden flag.
+  const energy=document.querySelector('#energyDrinkPanel');if(energy){
+   let lastSize='',pending=false,lastHidden=energy.hidden;const refresh=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;if(editor.hidden)apply()})};
+   new MutationObserver(()=>{if(energy.hidden!==lastHidden){lastHidden=energy.hidden;refresh()}}).observe(energy,{attributes:true,attributeFilter:['hidden']});
+   if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(energy.hidden)return;const size=energy.offsetWidth+':'+energy.offsetHeight;if(size!==lastSize){lastSize=size;refresh()}}).observe(energy);
+  }
   apply();window.addEventListener('load',apply,{once:true});
   window.ArenaTouchLayout={get:()=>JSON.parse(JSON.stringify(saved)),getSprint:()=>{const m={mode:mode(),orientation:orientation()};return storedSprint(measurements.get(slot(m))||m)},getAppearance:()=>JSON.parse(JSON.stringify(storedAppearance({mode:mode(),orientation:orientation()}))),apply};
  }

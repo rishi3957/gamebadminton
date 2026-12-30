@@ -172,3 +172,14 @@ body.mobile-ui [data-layout-hidden=true]{visibility:hidden!important;opacity:0!i
 .arena-layout-appearance button[aria-pressed=true]{background:#355d45;border-color:#b8ed9a;color:#f1fae8}
 .arena-layout-sprint output{min-width:44px}
 @media(orientation:landscape){.arena-layout-appearance{margin-top:3px}.arena-layout-appearance button{min-height:26px}.arena-layout-tools .arena-layout-help{margin-top:3px}}
+
+/* Energy Drink is available in the editor even before the first rally,
+   without ever toggling the game's actual recovery-eligibility [hidden]. */
+body.mobile-ui #stage.layout-measure-energy #energyDrinkPanel[hidden]{
+ display:flex!important;visibility:hidden!important;pointer-events:none!important
+}
+.arena-layout-control[data-key=energyDrink]{
+ border-radius:10px;background:linear-gradient(145deg,#b7ed91,#62a965);color:#112f21;
+ border-color:#d4f4be;white-space:normal;line-height:1.08;overflow-wrap:anywhere
+}
+.arena-layout-control[data-key=energyDrink][data-ghosted=true]{background:#244857b8;color:#dcece8;border-style:dashed}
