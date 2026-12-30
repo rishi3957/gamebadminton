@@ -18,6 +18,8 @@ const ohLoad=make([.36,1.53,.15],[.49,1.57,.71],[-.23,1.83,-.29],.87,-.11,-.72,[
 const ohScratch=make([.40,1.70,.075],[.46,1.17,.36],[-.22,1.85,-.31],.69,-.12,-.88,[.039,.002,.024],-.145,-.13,[.81,.68,.09]);
 const ohLag=make([.40,1.76,-.02],[.45,1.55,.55],[-.22,1.77,-.33],.48,-.04,-.94,[.025,.016,.01],-.22,-.16,[.80,.55,.02]);
 const ohImpact=make([.32,1.78,-.28],[.34,2.33,-.52],[-.44,1.08,.08],-.10,.02,.35,[0,.042,-.042],-.16,.08,[.52,.30,.16]);
+const jumpLoad=make([.39,1.58,.18],[.54,1.61,.75],[-.23,1.91,-.33],.98,-.16,-.75,[.060,-.032,.041],.10,-.13,[.87,.59,.12]);
+const jumpLag=make([.43,1.79,-.02],[.46,1.55,.55],[-.25,1.84,-.32],.55,-.08,-1.01,[.028,.020,.013],-.22,-.17,[.84,.61,.01]);
 const bhLoad=make([-.10,1.50,.08],[-.48,1.95,.32],[-.43,1.16,.02],-.63,-.02,.78,[-.05,-.02,.035],-.04,.10,[-.50,.47,-.32]);
 const bhLag=make([-.26,1.68,-.07],[-.52,1.46,.48],[-.39,1.14,.04],-.42,-.04,.95,[-.03,.01,.012],.20,.14,[-.36,.48,-.15]);
 const netLoad=make([.29,1.07,-.30],[.43,1.32,-.80],[-.45,1.02,.17],.11,.24,-.12,[.015,-.025,-.025],-.015,-.07,[.57,-.55,-.10]);
@@ -44,7 +46,7 @@ const profiles={
   make([.41,1.78,-.34],[.40,2.22,-.75],[-.45,1.01,.16],-.25,.15,.49,[.015,.046,-.065],-.16,.13,[.56,.30,-.24]),
   make([.00,1.33,-.52],[-.32,1.10,-.97],[-.35,.94,.08],-.52,.31,1.25,[-.015,-.005,-.075],.02,.18,[.39,-.10,-.48]),
   make([-.31,.99,-.29],[-.53,.58,-.67],[-.36,.94,.04],-.52,.38,1.40,[-.035,-.042,-.05],.13,.21,[.05,-.48,-.35])),
- jumpSmash:P(.35,ohLoad,ohLag,
+ jumpSmash:P(.35,jumpLoad,jumpLag,
   make([.39,1.82,-.34],[.43,2.28,-.74],[-.47,1.03,.13],-.22,.09,.52,[.015,.045,-.07],-.17,.14,[.54,.30,-.26]),
   make([-.01,1.38,-.52],[-.34,1.16,-.97],[-.34,.96,.08],-.55,.31,1.30,[-.02,-.01,-.08],.02,.19,[.35,-.09,-.48]),
   make([-.34,.98,-.30],[-.54,.57,-.68],[-.40,.94,.07],-.56,.39,1.46,[-.036,-.044,-.05],.14,.22,[.05,-.48,-.40])),
@@ -365,6 +367,28 @@ export function jumpSmashCounterbalance(remaining){
 // the abrupt 12.5cm hip-extension reset when the stroke finishes.
 export function sampleJumpLandingBlend(remaining,seen,followThrough){
  if(!seen||!followThrough)return 0;if(remaining<=0)return 1;const t=clamp(1-remaining/.62,0,1),k=clamp((t-.72)/.25,0,1);return k*k*(3-2*k);
+}
+// Full-body visual phase accents around the existing ballistic jump.
+// The jump clock, contact height and actual player root remain untouched.
+// Pre-impact reach is tapered near the real shuttle; landing compression
+// is a separate spring-like crouch with zero displacement at both ends.
+export function sampleJumpSmashBody(remaining,{landingAge=null,armed=false,remainingToContact=null,struck=false}={}){
+ const neutral={height:0,hipPitch:0,chestPitch:0,twist:0,roll:0,ready:0};
+ if(Number.isFinite(landingAge)&&landingAge>=0&&landingAge<.24){
+  const t=clamp(landingAge/.24,0,1),c=Math.pow(Math.sin(Math.PI*t),1.25);
+  return {...neutral,height:-.085*c,hipPitch:.15*c,chestPitch:.13*c};
+ }
+ if(!(remaining>0)||struck)return neutral;
+ const t=clamp(1-remaining/.62,0,1),keys=[0,.10,.21,.38,.55,.78,1];
+ const a=armed&&Number.isFinite(remainingToContact)?clamp(remainingToContact/.095,0,1):1,g=a*a*(3-2*a),at=values=>cubic(keys,values,t)*g;
+ return {
+  height:at([0,-.055,.014,.032,.008,0,0]),
+  hipPitch:at([0,.16,.025,-.055,-.01,0,0]),
+  chestPitch:at([0,.06,-.14,-.19,-.05,0,0]),
+  twist:at([0,.09,.24,.20,.06,0,0]),
+  roll:at([0,-.03,-.105,-.09,-.025,0,0]),
+  ready:clamp(cubic(keys,[0,.30,.64,.74,.59,.22,0],t),0,1)
+ };
 }
 // Both service shoes remain locked. The right-handed athlete loads the
 // forward racket foot gently, then returns to neutral after the strike.

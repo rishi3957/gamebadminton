@@ -17,7 +17,7 @@ import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms,sampleNeutralCarr
 import {sampleRecoveryAnimation,recoveryHandTarget,recoveryPropOrientation,updateRecoveryProps} from './recovery-animation.js?v=76';
 import {sampleFatiguePosture} from './fatigue-posture.js?v=76';
 import {sampleGaitDynamics,sampleCourtTravel,easeSupportDynamics} from './gait-dynamics.js?v=76';
-import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance,sampleJumpLandingBlend,sampleServiceLoad} from './badminton-kinetics.js?v=76';
+import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance,sampleJumpLandingBlend,sampleJumpSmashBody,sampleServiceLoad} from './badminton-kinetics.js?v=76';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Query-only impact instrumentation. No normal-play allocations or solver changes.
 const CONTACT_QA=typeof location!=='undefined'&&new URLSearchParams(location.search).has('contactqa');
@@ -223,7 +223,15 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  viz.locomotionPhase=(viz.locomotionPhase+Math.max(0,dt)*(desired==='idle-subtle'?1:clamp(speed/(desired==='walk'?1.5:desired==='jog'?3.4:5.7),.55,1.7)))%(motion?.duration||1);
  for(const name of tags){const t=motion?.tracks[name];const sample=t?Q().fromArray(t.evaluate(viz.locomotionPhase)):rest[name].rotation.clone();let previous=viz.baseRotations[name];if(!previous)previous=viz.baseRotations[name]=sample.clone();else previous.slerp(sample,1-Math.exp(-Math.max(dt,.016)*16));bones[name].position.copy(rest[name].position);bones[name].quaternion.copy(previous);}
  const target=shotPose(viz,actor,info,newImpact);
- if(!newImpact&&actor.swing<=0&&!info.serving&&!reach&&(!info.preview||['smash','jumpSmash'].includes(info.preview))){const air=jumpSmashCounterbalance(actor.motion?.jump||0);if(air)target.off=target.off.map((v,i)=>v+(air.off[i]-v)*air.weight);}
+ if(!newImpact&&actor.swing<=0&&!info.serving&&!reach&&(!info.preview||['smash','jumpSmash'].includes(info.preview))){
+  const air=jumpSmashCounterbalance(actor.motion?.jump||0);
+  if(air){
+   // A jump without a held stroke still raises the racket, rather than
+   // leaving the player in a suspended waist-high walking carriage.
+   if(!info.preview){const body=sampleJumpSmashBody(actor.motion.jump);const airbornePose=sampleBadmintonStroke({type:'jumpSmash',phase:'prep',t:body.ready,base:target});Object.assign(target,airbornePose);}
+   target.off=target.off.map((v,i)=>v+(air.off[i]-v)*air.weight);
+  }
+ }
  viz.pose=viz.pose?blendStrokePose(viz.pose,target,1-Math.exp(-Math.max(dt,.016)*(actor.swing>0||info.preview?32:18))):target;
  if(newImpact)viz.pose=target;
  else if(actor.swing<=0&&isTrickShot(info.preview)&&info.remaining<.08){const k=clamp(1-info.remaining/.08,0,1);viz.pose=blendStrokePose(viz.pose,target,k*k*(3-2*k));}
@@ -248,15 +256,19 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  // snapping the pelvis and wrists down on the first movement tick.
  const readyGain=readyActive?(viz.readyGain??readyWanted)+(readyWanted-(viz.readyGain??readyWanted))*(1-Math.exp(-Math.max(dt,.016)*20)):0;viz.readyGain=readyGain;
  const highPreview=['clear','smash','jumpSmash','reverseSlice','fakeSmashDrop','backhandSmash','drop','backhandDrop','rearBackhandDrop','rearBackhandSmash','rearBackhand'].includes(info.plannedContact?visualStrokeType(info.preview,info.plannedContact.y,info.plannedContact.z):info.preview)||info.preview==='forehand'&&viz.visualStroke==='clear',overheadContact=actor.swing>0&&(actor.contactPos?.y>1.75||highPreview);
- const jumpRemaining=actor.motion?.jump||0;if(jumpRemaining>0)viz.jumpLandingSeen=true;else if(actor.swing<=0)viz.jumpLandingSeen=false;
+ const jumpRemaining=actor.motion?.jump||0,jumpAttack=actor.stroke==='jumpSmash'||info.preview==='jumpSmash'||info.preview==='smash'||!info.preview&&actor.swing<=0;
+ if(jumpRemaining>0){viz.jumpLandingSeen=true;viz.jumpLandingAge=null;viz.jumpAttackSeen=jumpAttack||viz.jumpAttackSeen;}
+ else if(viz.jumpLandingSeen&&viz.jumpAttackSeen){viz.jumpLandingAge=Math.min(.24,(viz.jumpLandingAge??0)+Math.max(0,dt));if(viz.jumpLandingAge>=.24&&actor.swing<=0){viz.jumpLandingSeen=false;viz.jumpAttackSeen=false;viz.jumpLandingAge=null;}}
+ else if(actor.swing<=0){viz.jumpLandingSeen=false;viz.jumpAttackSeen=false;viz.jumpLandingAge=null;}
+ const jumpBody=!newImpact&&!reach&&!info.serving&&(jumpAttack||viz.jumpAttackSeen)?sampleJumpSmashBody(jumpRemaining,{landingAge:viz.jumpLandingAge,armed:!!info.preview,remainingToContact:info.remaining,struck:actor.swing>0}):{height:0,hipPitch:0,chestPitch:0,twist:0,roll:0};
  const landing=sampleJumpLandingBlend(jumpRemaining,viz.jumpLandingSeen,actor.stroke==='jumpSmash'&&actor.swing>0&&!newImpact&&actor.swingAge>.10),baseExtension=overheadContact?.055:info.serving?-.025:-.070+(actor.swing<=0&&highPreview?.125*overheadPreparationRise(info.remaining):0),extension=baseExtension+(-.070-baseExtension)*landing;
  const service=sampleServiceLoad(viz.serviceLoad,{serving:!!info.serving,following:actor.swing>0&&actor.swingMode==='contact'&&['shortServe','flickServe'].includes(actor.stroke)&&actor.swingAge<.13,dt});viz.serviceLoad=service.load;
  const trickType=isTrickShot(viz.visualStroke)?viz.visualStroke:isTrickShot(info.preview)?info.preview:null,trickGain=trickType==='tweener'?(newImpact?1:actor.swing>0?(()=>{const k=clamp((actor.swingAge-.16)/.42,0,1);return 1-k*k*(3-2*k);})():info.preview?clamp(preparing*1.8,0,1):0):0;
  const gaitLift=!newImpact&&actor.swing<=0&&gait?clamp(gait[12]*.42,-.031,.032):0,heightLift=actor.swing<=0&&!reach?balance.heightLift:0;
- bones.Hips.position.set(rest.Hips.position.x-(balance.pelvisSide+dynamics.side+travel.side+service.side)*(1-rw),Math.max(.54,actor.body.position.y+extension+gaitLift+heightLift+dynamics.height+travel.height+fatigue.hipHeight-.095*trickGain)/viz.scale,rest.Hips.position.z+(balance.pelvisForward+travel.forward+service.forward)*(1-rw));
- bones.Hips.quaternion.copy(rest.Hips.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.hipPitch+travel.hipPitch+fatigue.hipPitch+.34*trickGain+(recovery?.hipPitch??0)+(actor.swing<=0&&gait?clamp(gait[14]*.12,-.045,.045):0),reachPitch*.76),turn(-pose.twist*hipTwist*weight-pose.hipLead+(actor.swing<=0&&gait?clamp(gait[13]*.32,-.16,.16):0)+dynamics.hipYaw+travel.hipYaw,0),turn(balance.hipRoll+dynamics.hipRoll+travel.hipRoll,0))));
- bones.Spine.quaternion.copy(rest.Spine.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.spinePitch+fatigue.spinePitch+.20*trickGain+(recovery?.spinePitch??0),reachPitch*.16),turn(-pose.twist*spineTwist*weight+pose.hipLead*.30,0),turn(balance.spineRoll,0))));
- bones.Chest.quaternion.copy(rest.Chest.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.chestPitch+travel.chestPitch+fatigue.chestPitch+.10*trickGain+(recovery?.chestPitch??0),reachPitch*.08),turn(-pose.twist*chestTwist*weight+pose.hipLead*.70+dynamics.chestYaw+travel.chestYaw,0),turn(balance.chestRoll+dynamics.chestRoll+travel.chestRoll,0))));
+ bones.Hips.position.set(rest.Hips.position.x-(balance.pelvisSide+dynamics.side+travel.side+service.side)*(1-rw),Math.max(.54,actor.body.position.y+extension+gaitLift+heightLift+dynamics.height+travel.height+fatigue.hipHeight+jumpBody.height-.095*trickGain)/viz.scale,rest.Hips.position.z+(balance.pelvisForward+travel.forward+service.forward)*(1-rw));
+ bones.Hips.quaternion.copy(rest.Hips.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.hipPitch+travel.hipPitch+fatigue.hipPitch+jumpBody.hipPitch+.34*trickGain+(recovery?.hipPitch??0)+(actor.swing<=0&&gait?clamp(gait[14]*.12,-.045,.045):0),reachPitch*.76),turn(-(pose.twist+jumpBody.twist)*hipTwist*weight-pose.hipLead+(actor.swing<=0&&gait?clamp(gait[13]*.32,-.16,.16):0)+dynamics.hipYaw+travel.hipYaw,0),turn(balance.hipRoll+dynamics.hipRoll+travel.hipRoll+jumpBody.roll*.55,0))));
+ bones.Spine.quaternion.copy(rest.Spine.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.spinePitch+fatigue.spinePitch+.20*trickGain+(recovery?.spinePitch??0),reachPitch*.16),turn(-(pose.twist+jumpBody.twist)*spineTwist*weight+pose.hipLead*.30,0),turn(balance.spineRoll,0))));
+ bones.Chest.quaternion.copy(rest.Chest.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(balance.chestPitch+travel.chestPitch+fatigue.chestPitch+jumpBody.chestPitch+.10*trickGain+(recovery?.chestPitch??0),reachPitch*.08),turn(-(pose.twist+jumpBody.twist)*chestTwist*weight+pose.hipLead*.70+dynamics.chestYaw+travel.chestYaw,0),turn(balance.chestRoll+dynamics.chestRoll+travel.chestRoll+jumpBody.roll*.45,0))));
  bones.Neck.quaternion.copy(rest.Neck.rotation);bones.Head.quaternion.copy(rest.Head.rotation);
  if(newImpact){viz.contactTorso=null;viz.trickSafe=null;viz.trickClearance=null;}
  else if(viz.contactTorso&&actor.swing>0&&actor.swingMode==='contact') {
