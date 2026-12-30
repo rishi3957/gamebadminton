@@ -1257,14 +1257,14 @@ function paintChargeGauge(power){
 // or a queued/dry swing. The host records it by hitter slot for online guests.
 function clearContactFeedback(){
  clearTimeout(contactFeedbackTimer);contactFeedbackTimer=null;lastReleaseCue=null;
- const el=$('contactFeedback');if(el)el.hidden=true;
+ const el=$('contactFeedback');if(el){el.hidden=true;el.inert=true;}
 }
 function showContactFeedback(record){
  const el=$('contactFeedback');if(!el||!record)return;
  clearTimeout(contactFeedbackTimer);
  const release=releasePresentation(record.grade,record.power);lastReleaseCue=release?{...release,until:clock+.9}:null;
  setText('contactFeedbackGrade',record.grade);setText('contactFeedbackPower',record.powerGrade);
- el.dataset.grade=record.grade;el.dataset.zone=record.zone;el.hidden=false;
+ el.dataset.grade=record.grade;el.dataset.zone=record.zone;el.inert=false;el.hidden=false;
  contactFeedbackTimer=setTimeout(clearContactFeedback,950);
 }
 function recordContactFeedback(p,serve,shot,power,contactGrade,serviceLegal){

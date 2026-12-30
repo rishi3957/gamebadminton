@@ -124,8 +124,7 @@ export function installSwipeShotMode(actions){
   // A slim meter above wider rows does not occupy the empty left
   // corners of its bounding grid. Include reserved replay/feedback rows
   // in the collision footprint, even while their visibility is hidden.
-  const reserved=powerDock.querySelector(':scope > #assist:not([data-layout-hidden=true])');
-  const shapes=reserved?[...powerDock.children].filter(el=>!el.matches('#chargeGauge,#arena-swipe-power-meter')).map(el=>el.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0).map(b=>({left:b.left-d.left,right:b.right-d.left,top:b.top-d.top,bottom:b.bottom-d.top})): [{left:0,right:d.width,top:0,bottom:d.height}];
+  const shapes=[...powerDock.children].filter(el=>!el.matches('#chargeGauge,#arena-swipe-power-meter')).map(el=>el.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0).map(b=>({left:b.left-d.left,right:b.right-d.left,top:b.top-d.top,bottom:b.bottom-d.top}));
   const ys=[preferred,minY,maxY,...blocked.flatMap(b=>shapes.flatMap(q=>[b.top-r.top-q.bottom-3,b.bottom-r.top-q.top+3]))];
   const xs=[maxX,minX,...blocked.flatMap(b=>shapes.flatMap(q=>[b.left-r.left-q.right-3,b.right-r.left-q.left+3]))];
   let best={top:clamp(preferred,minY,maxY),left:maxX,score:Infinity};
