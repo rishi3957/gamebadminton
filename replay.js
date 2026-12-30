@@ -2,27 +2,36 @@
    playback and isolated renderer lock. The game remains authoritative. */
 (async () => {
  const {ReplayRing,REPLAY_MAX_FRAMES,replayTimeSample}=await import('./assets/replay-buffer.mjs?v=86');
- let arena,current=new ReplayRing(),saved=[],matchId='',playing=false,index=0,raf=0,last=0,playTime=0,view='cinematic',speed=1,replayLock=null,recording=false,lastDraw=0;
+ const {MatchReplayArchive,replayTimeline,timelineSample,MATCH_REPLAY_FRAME_BUDGET}=await import('./assets/match-replay.mjs?v=93');
+ const archive=new MatchReplayArchive();
+ let arena,current=new ReplayRing(),saved=[],matchId='',playing=false,index=0,raf=0,last=0,playTime=0,view='cinematic',speed=1,replayLock=null,recording=false,lastDraw=0,kind='last',active=null,chapterIndex=-1,resultPointCount=0;
  const modal=document.createElement('dialog');modal.className='arena-replay';modal.setAttribute('aria-label','Last point instant replay');modal.dataset.replayMode='REPLAY';
- modal.innerHTML='<section><header><div><small class="rp-badge"><i aria-hidden="true"></i> REPLAY</small><h2>Last point replay</h2></div><button type="button" data-rp-close aria-label="Exit replay">EXIT REPLAY ✕</button></header><p data-rp-score>Replay your last completed point.</p><div class="rp-view" role="group" aria-label="Replay camera angles"><span class="rp-camera-hint" aria-hidden="true">14 CAMERAS · SCROLL FOR MORE ↓</span><button type="button" data-rp-view="behind">BROADCAST COURT</button><button type="button" data-rp-view="cinematic">SIDELINE NET CAM</button><button type="button" data-rp-view="follow">FOLLOW SHUTTLE</button><button type="button" data-rp-view="overhead">OVERHEAD 3D</button><button type="button" data-rp-view="baseline">PLAYER BASELINE</button><button type="button" data-rp-view="impact">IMPACT CLOSE-UP</button><button type="button" data-rp-view="reverse">REVERSE COURT</button><button type="button" data-rp-view="umpire">UMPIRE CAM</button><button type="button" data-rp-view="tape">NET TAPE CAM</button><button type="button" data-rp-view="player-pov">PLAYER POV</button><button type="button" data-rp-view="opponent-pov">OPPONENT POV</button><button type="button" data-rp-view="corner">CORNER DIAGONAL</button><button type="button" data-rp-view="cable">CABLE CAM</button><button type="button" data-rp-view="tactical">TACTICAL</button></div><canvas data-rp-cinema width="960" height="540" aria-label="Recorded cinematic three-dimensional rally"></canvas><canvas data-rp-tactical width="500" height="650" aria-label="Recorded court and shuttle movement" hidden></canvas><div class="rp-infos"><span data-rp-time></span><span data-rp-state role="status"></span><span data-rp-height></span></div><label class="rp-timebar">Timeline<input type="range" min="0" step="1" value="0" aria-label="Replay timeline"></label><div class="rp-actions"><button type="button" data-rp-play aria-label="Play replay">▶︎ PLAY</button><button type="button" data-rp-restart aria-label="Restart replay">↺ RESTART</button><label>Speed<select aria-label="Playback speed"><option value=".25">0.25×</option><option value=".4">0.4×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div><p class="rp-note">Recorded at 60 Hz · up to 30 seconds · simulation paused</p></section>';
+ modal.innerHTML='<section><header><div><small class="rp-badge"><i aria-hidden="true"></i> REPLAY</small><h2 data-rp-title>Last point replay</h2></div><button type="button" data-rp-close aria-label="Exit replay">EXIT REPLAY ✕</button></header><p data-rp-score>Replay your last completed point.</p><div class="rp-view" role="group" aria-label="Replay camera angles"><span class="rp-camera-hint" aria-hidden="true">14 CAMERAS · SCROLL FOR MORE ↓</span><button type="button" data-rp-view="behind">BROADCAST COURT</button><button type="button" data-rp-view="cinematic">SIDELINE NET CAM</button><button type="button" data-rp-view="follow">FOLLOW SHUTTLE</button><button type="button" data-rp-view="overhead">OVERHEAD 3D</button><button type="button" data-rp-view="baseline">PLAYER BASELINE</button><button type="button" data-rp-view="impact">IMPACT CLOSE-UP</button><button type="button" data-rp-view="reverse">REVERSE COURT</button><button type="button" data-rp-view="umpire">UMPIRE CAM</button><button type="button" data-rp-view="tape">NET TAPE CAM</button><button type="button" data-rp-view="player-pov">PLAYER POV</button><button type="button" data-rp-view="opponent-pov">OPPONENT POV</button><button type="button" data-rp-view="corner">CORNER DIAGONAL</button><button type="button" data-rp-view="cable">CABLE CAM</button><button type="button" data-rp-view="tactical">TACTICAL</button></div><canvas data-rp-cinema width="960" height="540" aria-label="Recorded cinematic three-dimensional rally"></canvas><canvas data-rp-tactical width="500" height="650" aria-label="Recorded court and shuttle movement" hidden></canvas><div class="rp-infos"><span data-rp-time></span><span data-rp-state role="status"></span><span data-rp-height></span></div><label class="rp-timebar">Timeline<input type="range" min="0" step="1" value="0" aria-label="Replay timeline"></label><div class="rp-chapters" hidden><div class="rp-chapter-top"><b data-rp-chapter-label>POINTS</b><button type="button" data-rp-all>PLAY ALL</button></div><div class="rp-point-strip" role="group" aria-label="Point clips"></div><div class="rp-point-nav"><button type="button" data-rp-prev>‹ PREV POINT</button><button type="button" data-rp-next>NEXT POINT ›</button></div></div><div class="rp-actions"><button type="button" data-rp-play aria-label="Play replay">▶︎ PLAY</button><button type="button" data-rp-restart aria-label="Restart replay">↺ RESTART</button><label>Speed<select aria-label="Playback speed"><option value=".25">0.25×</option><option value=".4">0.4×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div><p class="rp-note">Recorded at 60 Hz · up to 30 seconds · simulation paused</p></section>';
  document.body.append(modal);
  const q=s=>modal.querySelector(s),canvas=q('[data-rp-tactical]'),cinema=q('[data-rp-cinema]'),range=q('input'),play=q('[data-rp-play]'),selector=q('select');
- const duration=()=>saved.length?saved.at(-1).t-saved[0].t:0;
- const ended=()=>saved.length>0&&playTime>=saved.at(-1).t;
+ const lastDuration=()=>saved.length?saved.at(-1).t-saved[0].t:0;
+ const duration=()=>active?.duration??lastDuration();
+ const ended=()=>!!active&&playTime>=active.duration;
+ const sourceAt=()=>timelineSample(active,playTime);
+ const lastClip=()=>({...archive.clips.at(-1),frames:saved,number:archive.clips.at(-1)?.number??1,game:saved.at(-1)?.frame.gameNumber??1,points:saved.at(-1)?.frame.points??[0,0],mode:saved.at(-1)?.frame.mode,rally:saved.at(-1)?.frame.rally});
+ const currentFrames=()=>sourceAt()?.segment.clip.frames??saved;
+ function clockText(ms){const seconds=Math.max(0,ms)/1000,mins=Math.floor(seconds/60);return mins?mins+':'+(seconds%60).toFixed(2).padStart(5,'0'):seconds.toFixed(2)+' s';}
+
  const angleNames={behind:'broadcast',cinematic:'net',follow:'follow',overhead:'overhead',baseline:'behind',impact:'impact',reverse:'reverse',umpire:'umpire',tape:'tape','player-pov':'player-pov','opponent-pov':'opponent-pov',corner:'corner',cable:'cable'};
  function paintTransport(){
-  const complete=ended(),status=playing?'PLAYING':complete?'POINT COMPLETE • PAUSED':'PAUSED';
+  const complete=ended(),status=playing?'PLAYING':complete?(kind==='full'?'MATCH COMPLETE • PAUSED':'POINT COMPLETE • PAUSED'):'PAUSED';
   const text=playing?'Ⅱ PAUSE':complete?'↻ PLAY AGAIN':'▶︎ PLAY',label=playing?'Pause replay':complete?'Play replay again':'Play replay';
   if(play.textContent!==text)play.textContent=text;play.setAttribute('aria-label',label);
   const state=q('[data-rp-state]');if(state.textContent!==status)state.textContent=status;
   modal.dataset.replayState=playing?'playing':complete?'complete':'paused';
  }
- function reset(id=''){matchId=id;current.clear();saved=[];recording=false;syncButtons();}
+ function reset(id=''){matchId=id;current.clear();saved=[];archive.reset();recording=false;resultPointCount=0;active=null;kind='last';syncButtons();}
  function capture(item){
   if(!arena||!item)return;
   if(item.matchId!==matchId)reset(item.matchId);
+  if(item.frame.mode!=='practice')archive.push(item);
   if(!recording){
-   if(item.final)return;
+   if(item.final&&item.frame.mode==='practice')return;
    current.clear();recording=true;
    if(item.frame.mode!=='practice')saved=[];
    syncButtons();
@@ -30,24 +39,26 @@
   current.push(item);
   if(item.final){saved=current.toArray();current.clear();recording=false;syncButtons();}
  }
- function available(){
-  if(!arena||saved.length<2||arena.getStats().matchId!==matchId)return false;
-  return !!arena.canReviewLastPoint?.();
+ function available(which='last'){
+  if(!arena||arena.getStats().matchId!==matchId||!arena.canReviewLastPoint?.())return false;
+  if(which==='last')return saved.length>0;
+  if(arena.getStats().phase!=='result')return false;
+  return which==='full'?archive.clips.length>0:which==='winning'?!!archive.winning:false;
  }
  function syncButtons(){
   if(!arena)return;
-  const ok=available(),options=arena.getBroadcastOptions?.(),paused=arena.isPaused?.(),phase=arena.getStats().phase;
-  for(const b of document.querySelectorAll('[data-arena-replay]')){
-   const show=ok&&(!b.hasAttribute('data-last-point-replay')||!!options?.replay&&!paused&&phase!=='result');
+  const options=arena.getBroadcastOptions?.(),paused=arena.isPaused?.(),phase=arena.getStats().phase;
+  for(const b of document.querySelectorAll('[data-arena-replay],[data-match-replay]')){
+   const show=available(b.dataset.replayKind||'last')&&(!b.hasAttribute('data-last-point-replay')||!!options?.replay&&!paused&&phase!=='result');
    if(b.hidden===show)b.hidden=!show;if(b.disabled===show)b.disabled=!show;
   }
  }
  function syncView(){
-  const native=saved.some(f=>f.visual);modal.dataset.replayNative=String(native);
+  const native=!!sourceAt()?.segment.clip.frames.some(f=>f.visual);modal.dataset.replayNative=String(native);if(!native)view='tactical';
   for(const b of modal.querySelectorAll('[data-rp-view]')){b.setAttribute('aria-pressed',String(b.dataset.rpView===view));b.disabled=b.dataset.rpView!=='tactical'&&!native;}
   cinema.hidden=view==='tactical';canvas.hidden=view!=='tactical';
  }
-  function tactical(f,i,target=canvas,source=saved){const ctx=target.getContext('2d'),w=target.width,h=target.height,scale=Math.min((w-70)/6.1,(h-82)/13.4),x=p=>w/2+p*scale,z=p=>h/2+p*scale;
+  function tactical(f,i,target=canvas,source=currentFrames()){const ctx=target.getContext('2d'),w=target.width,h=target.height,scale=Math.min((w-70)/6.1,(h-82)/13.4),x=p=>w/2+p*scale,z=p=>h/2+p*scale;
     ctx.fillStyle='#081a24';ctx.fillRect(0,0,w,h);ctx.fillStyle='#26615c';ctx.fillRect(x(-3.05),z(-6.7),x(3.05)-x(-3.05),z(6.7)-z(-6.7));ctx.strokeStyle='#e3f5e8';ctx.lineWidth=2;ctx.strokeRect(x(-3.05),z(-6.7),x(3.05)-x(-3.05),z(6.7)-z(-6.7));
     const line=(x1,z1,x2,z2)=>{ctx.beginPath();ctx.moveTo(x(x1),z(z1));ctx.lineTo(x(x2),z(z2));ctx.stroke();};[-2.59,2.59].forEach(a=>line(a,-6.7,a,6.7));[-4.72,-1.98,0,1.98,4.72].forEach(a=>line(-3.05,a,3.05,a));line(0,-6.7,0,-1.98);line(0,1.98,0,6.7);ctx.lineWidth=3;ctx.strokeStyle='#c4d1ce';line(-3.3,0,3.3,0);
     ctx.lineWidth=2;ctx.strokeStyle='#f9d385';ctx.setLineDash([5,6]);ctx.beginPath();for(let j=Math.max(0,i-90);j<=i;j++){const p=source[j].frame.shuttle.position;ctx.lineTo(x(p[0]),z(p[2]));}ctx.stroke();ctx.setLineDash([]);
@@ -56,8 +67,13 @@
   }
 
  function draw(ms=playTime){
-  const at=replayTimeSample(saved,ms);if(!at)return false;
+  const pick=timelineSample(active,ms);if(!pick)return false;
+  const {clip}=pick.segment,source=clip.frames;
+  const at=replayTimeSample(source,source[0].t+pick.local);if(!at)return false;
   const {index:i,a,b,alpha}=at;index=i;
+  const chapter=archive.clips.findIndex(c=>c.number===clip.number);
+  if(chapter!==chapterIndex){chapterIndex=chapter;syncView();paintChapterSelection();}
+
   const f=a.frame,next=b.frame,lerp=(x,y)=>x+(y-x)*alpha;
   if(view!=='tactical'){
    const angle=angleNames[view]||'broadcast';
@@ -65,12 +81,14 @@
   }
   if(view==='tactical'){
    const shuttle={position:f.shuttle.position.map((n,j)=>lerp(n,next.shuttle.position[j]))},actors=f.actors.map((p,j)=>({...p,x:lerp(p.x,next.actors[j]?.x??p.x),z:lerp(p.z,next.actors[j]?.z??p.z)}));
-   tactical({...f,shuttle,actors},i);
+   tactical({...f,shuttle,actors},i,canvas,source);
   }
-  const end=saved.at(-1).frame,qscore=end.points||[0,0];
-  q('[data-rp-score]').textContent='COMPLETED POINT  ·  '+qscore[0]+' – '+qscore[1]+'  ·  '+end.mode.toUpperCase()+'  ·  '+end.rally+' SHOTS';
-  const time=at.at-saved[0].t,y=lerp(f.shuttle.position[1],next.shuttle.position[1]);
-  q('[data-rp-time]').textContent=(time/1000).toFixed(2)+' / '+(duration()/1000).toFixed(2)+' s';
+  const end=source.at(-1).frame,qscore=clip.points||end.points||[0,0];
+  const tag=clip.winning?'MATCH-WINNING POINT':kind==='last'?'COMPLETED POINT':'GAME '+clip.game+' • POINT '+clip.number;
+  const winner=clip.winner===0?'YOU':clip.winner===1?'RIVAL':'';
+  q('[data-rp-score]').textContent=tag+'  ·  '+qscore[0]+' – '+qscore[1]+'  ·  '+(winner?winner+' WON  ·  ':'')+end.rally+' SHOTS'+(clip.reason==='SERVICE TIMEOUT'?'  ·  SERVICE TIMEOUT':'');
+  const time=pick.at,y=lerp(f.shuttle.position[1],next.shuttle.position[1]);
+  q('[data-rp-time]').textContent=clockText(time)+' / '+clockText(duration());
   q('[data-rp-height]').textContent='SHUTTLE '+y.toFixed(2)+' m';
   range.value=ended()?range.max:Math.round(time);range.setAttribute('aria-valuetext',(time/1000).toFixed(2)+' seconds');
   range.style.setProperty('--rp-progress',(duration()?100*time/duration():100)+'%');
@@ -84,7 +102,7 @@
   // devices avoid jumping through an entire short rally between two
   // rendered frames; normal 60/30Hz and tactical playback remain real-time.
   const elapsed=Math.max(0,now-last),visibleElapsed=view==='tactical'?elapsed:Math.min(100,elapsed);
-  playTime=Math.min(saved.at(-1).t,playTime+visibleElapsed*speed);last=now;
+  playTime=Math.min(duration(),playTime+visibleElapsed*speed);last=now;
  }
  function loop(now){
   if(!playing||!modal.open)return;
@@ -98,28 +116,66 @@
   }catch{stop();view='tactical';syncView();draw();}
  }
  function seek(ms){
-  if(!saved.length||!modal.open)return;stop();playTime=Math.min(saved.at(-1).t,saved[0].t+Math.max(0,Number(ms)||0));draw();paintTransport();
+  if(!active||!modal.open)return;stop();playTime=Math.min(duration(),Math.max(0,Number(ms)||0));draw();paintTransport();
  }
  function startPlaying(){
-  if(!saved.length||!modal.open||playing)return;
-  if(ended()){playTime=saved[0].t;draw();}
+  if(!active||!modal.open||playing)return;
+  if(ended()){playTime=0;draw();}
   playing=true;last=performance.now();lastDraw=0;paintTransport();raf=requestAnimationFrame(loop);
  }
  function releaseReplay(){
-  stop();const old=replayLock;replayLock=null;document.body.classList.remove('arena-replaying');
+  stop();const old=replayLock;replayLock=null;active=null;kind='last';document.body.classList.remove('arena-replaying');
   if(old)arena?.setBroadcastLock?.('replay',false,old.id);
   syncButtons();
  }
  function closeReplay(){if(modal.open)modal.close();releaseReplay();}
- function open(){
-  if(modal.open||!available()||document.hidden||arena.getBroadcastLock?.())return false;
+ function paintChapterSelection(){
+  const strip=q('.rp-point-strip'),selected=archive.clips[chapterIndex];
+  for(const b of strip.querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.rpPoint)===chapterIndex));
+  const button=strip.querySelector('[data-rp-point="'+chapterIndex+'"]');
+  if(button&&strip.clientWidth){const left=button.offsetLeft-strip.offsetLeft;if(left<strip.scrollLeft||left+button.offsetWidth>strip.scrollLeft+strip.clientWidth)strip.scrollLeft=Math.max(0,left-strip.clientWidth/3);}
+  q('[data-rp-prev]').disabled=chapterIndex<=0;q('[data-rp-next]').disabled=chapterIndex>=archive.clips.length-1;
+  q('[data-rp-chapter-label]').textContent=selected?'POINT '+selected.number+' / '+Math.max(resultPointCount,archive.clips.length)+' • GAME '+selected.game:'POINTS';
+ }
+ function buildChapterStrip(){
+  const strip=q('.rp-point-strip');strip.replaceChildren();
+  archive.clips.forEach((clip,i)=>{
+   const b=document.createElement('button');b.type='button';b.dataset.rpPoint=i;
+   b.className='rp-point-chip';b.dataset.winner=clip.winner===0?'you':clip.winner===1?'rival':'';
+   const label=document.createElement('b');label.textContent='G'+clip.game+' · P'+clip.number;
+   const score=document.createElement('small');score.textContent=clip.points.join('–')+(clip.winning?' ★':'');
+   b.append(label,score);b.setAttribute('aria-label','Game '+clip.game+', point '+clip.number+', score '+clip.points.join(' to ')+(clip.winning?', match-winning point':''));
+   b.onclick=()=>selectPlayback('point',i,true);strip.append(b);
+  });
+ }
+ function selectPlayback(which,point=-1,autoplay=false){
+  stop();kind=which;chapterIndex=-1;
+  const clips=which==='full'?archive.clips:which==='winning'?[archive.winning]:which==='point'?[archive.clips[point]]:[lastClip()];
+  if(!clips.length||clips.some(c=>!c?.frames?.length))return false;
+  active=replayTimeline(clips,{holdMs:which==='full'?350:0});
+  // Preserve the original last-point duration (unless it is a single static
+  // service-timeout frame). Whole-match time is a sequence of rally clips.
+  if(which==='last'&&lastDuration()>0){active.duration=lastDuration();active.segments[0].end=lastDuration();}
+  playTime=0;index=0;modal.dataset.replayKind=which;range.max=Math.ceil(duration());range.value=0;
+  const titles={last:'Last point replay',winning:'Winning point replay',full:'Full match replay',point:'Point '+clips[0].number+' replay'};
+  q('[data-rp-title]').textContent=titles[which];modal.setAttribute('aria-label',titles[which]);
+  q('.rp-chapters').hidden=arena.getStats().phase!=='result'||!archive.clips.length;
+  q('[data-rp-all]').disabled=which==='full';
+  q('.rp-note').textContent=which==='last'?'Recorded point · up to 30 seconds · simulation paused':which==='full'?'All recorded rallies · breaks between points skipped · '+(archive.clips.length<resultPointCount?'Partial recording ('+archive.clips.length+'/'+resultPointCount+' points)':'every scored point included'):'Recorded point clip · select any camera or seek to contact';
+  syncView();draw();paintTransport();if(autoplay)startPlaying();return true;
+ }
+ q('[data-rp-all]').onclick=()=>selectPlayback('full',-1,true);
+ q('[data-rp-prev]').onclick=()=>{if(chapterIndex>0)selectPlayback('point',chapterIndex-1,true);};
+ q('[data-rp-next]').onclick=()=>{if(chapterIndex<archive.clips.length-1)selectPlayback('point',chapterIndex+1,true);};
+ function open(which='last'){
+  if(modal.open||!available(which)||document.hidden||arena.getBroadcastLock?.())return false;
   const st=arena.getStats();
   if(!arena.setBroadcastLock?.('replay',true,st.matchId))return false;
   replayLock={id:st.matchId};document.body.classList.add('arena-replaying');
   try{
-   stop();index=0;playTime=saved[0].t;speed=1;selector.value='1';range.max=Math.ceil(duration());
-   view=saved.some(f=>f.visual)?(st.mode==='practice'?'cinematic':'behind'):'tactical';syncView();
-   modal.showModal();syncButtons();startPlaying();return true;
+   speed=1;selector.value='1';resultPointCount=Math.max(resultPointCount,st.completedPoints||0,archive.clips.at(-1)?.number||0);
+   buildChapterStrip();view=(which==='last'?saved:archive.clips[0]?.frames||[]).some(f=>f.visual)?(st.mode==='practice'?'cinematic':'behind'):'tactical';
+   modal.showModal();selectPlayback(which,-1,true);syncButtons();return true;
   }catch{closeReplay();return false;}
  }
  play.onclick=()=>{if(playing){advanceTime(performance.now());stop();draw();}else startPlaying();};
@@ -128,24 +184,28 @@
  modal.addEventListener('cancel',e=>{e.preventDefault();closeReplay();});modal.addEventListener('close',()=>{if(!modal.open)releaseReplay();});
  modal.addEventListener('keydown',e=>{if(e.target===range||e.target===selector||e.target.tagName==='BUTTON')return;if(e.code==='Space'){e.preventDefault();e.stopPropagation();play.click();}});
  for(const b of modal.querySelectorAll('[data-rp-view]'))b.onclick=()=>{view=b.dataset.rpView;syncView();draw();};
- document.addEventListener('click',e=>{if(e.target.closest('[data-arena-replay]'))open();});
+ document.addEventListener('click',e=>{const button=e.target.closest('[data-arena-replay],[data-match-replay]');if(button)open(button.dataset.replayKind||'last');});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){stop();}});
  function bind(){
   if(!window.Arena)return false;
   arena=window.Arena;
-  window.ArenaReplay={open,close:closeReplay,getInfo:()=>({
-   mode:modal.open?'REPLAY':'LIVE',frames:saved.length,durationMs:duration(),view,visualFrames:saved.filter(f=>f.visual).length,
-   ribbonFrames:saved.filter(f=>f.visual?.actors.some(a=>a.ribbon)).length,captureHz:60,maxFrames:REPLAY_MAX_FRAMES,
-   anchors:saved.filter(f=>f.anchor).length,terminal:!!saved.at(-1)?.final,recording,bufferFrames:current.length,available:available(),
-   maxFrameGapMs:saved.length>1?Math.max(...saved.slice(1).map((f,i)=>f.t-saved[i].t)):0,
-   playback:modal.open?{playing,ended:ended(),speed,timeMs:playTime-(saved[0]?.t||0),sampledAtMs:last,index}:null,
+  window.ArenaReplay={open,close:closeReplay,getInfo:()=>{
+   const frames=modal.open?currentFrames():saved;
+   return {
+   mode:modal.open?'REPLAY':'LIVE',kind:modal.open?kind:'last',frames:frames.length,durationMs:duration(),view,visualFrames:frames.filter(f=>f.visual).length,
+   ribbonFrames:frames.filter(f=>f.visual?.actors.some(a=>a.ribbon)).length,captureHz:60,maxFrames:REPLAY_MAX_FRAMES,
+   anchors:frames.filter(f=>f.anchor).length,terminal:!!frames.at(-1)?.final,recording,bufferFrames:current.length,available:available(),
+   maxFrameGapMs:frames.length>1?Math.max(...frames.slice(1).map((f,i)=>f.t-frames[i].t)):0,
+   archive:{points:archive.clips.length,frames:archive.frameCount,maxFrames:MATCH_REPLAY_FRAME_BUDGET,sampleMs:archive.sampleMs,winningPoint:archive.winning?.number??null,clips:archive.clips.map(c=>({number:c.number,game:c.game,points:c.points,winner:c.winner,winning:c.winning,reason:c.reason,frames:c.frames.length,durationMs:c.frames.at(-1).t-c.frames[0].t}))},
+   playback:modal.open?{playing,ended:ended(),speed,timeMs:playTime,sampledAtMs:last,index,point:sourceAt()?.segment.clip.number??null,chapterIndex}:null,
    broadcast:window.ArenaIntro?.getInfo?.()??null
-  })};
+  };}};
   arena.on('matchStart',st=>{closeReplay();reset(st.matchId);});
   arena.on('replayFrame',capture);
+  arena.on('replayGap',()=>{archive.discardPending();current.clear();saved=[];recording=false;syncButtons();});
   arena.on('menu',()=>{closeReplay();reset();});
   arena.on('pause',r=>{if(r?.paused&&modal.open)closeReplay();syncButtons();});
-  arena.on('presentation',syncButtons);arena.on('matchEnd',syncButtons);arena.on('point',syncButtons);arena.on('drillUpdate',syncButtons);
+  arena.on('presentation',syncButtons);arena.on('matchEnd',st=>{resultPointCount=Math.max(st.completedPoints||0,archive.clips.at(-1)?.number||0);syncButtons();});arena.on('point',syncButtons);arena.on('drillUpdate',syncButtons);
   setInterval(syncButtons,100);
   return true;
  }
