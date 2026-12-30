@@ -7,9 +7,9 @@ function validateGrab(template){
 }
 export async function loadFemaleAthlete(sharedMotion,{courtStyle=false}={}){
  const loader=new GLTFLoader();let template;
- const original=()=>loader.loadAsync(new URL('./court-athlete-female-original.glb?v=84',import.meta.url).href);
+ const original=()=>loader.loadAsync(new URL('./court-athlete-female-original.glb?v=86',import.meta.url).href);
  const alternate=async()=>{
-  const model=await loader.loadAsync(new URL('./court-athlete-female.glb?v=84',import.meta.url).href);
+  const model=await loader.loadAsync(new URL('./court-athlete-female.glb?v=86',import.meta.url).href);
   validateGrab(model);
   return model;
  };
