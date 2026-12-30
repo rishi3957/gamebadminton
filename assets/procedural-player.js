@@ -81,7 +81,16 @@ function faceSculpt(){
   const jaw=.003*gauss(xx,y,.035,.007,.025,.022),mouth=.004*gauss(x,y,0,.019,.033,.010)-.0025*gauss(x,y,0,.035,.008,.014);
   p.setZ(i,z+f*(nose+cheek+orbit+brow+jaw+mouth));
  }
- g.computeVertexNormals();return g;
+ g.computeVertexNormals();
+ // Human skin scatters light across the underside of the nose. A softly
+ // blended local normal prevents a hard black cavity from the direct
+ // arena spotlight without moving the actual sculpt or contact landmarks.
+ const n=g.attributes.normal,temp=V(),soft=V(0,.04,1).normalize();
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),w=.82*gauss(x,y,0,.036,.026,.018)*smooth((z-.045)/.035);
+  if(w>.005){temp.fromBufferAttribute(n,i).lerp(soft,w).normalize();n.setXYZ(i,temp.x,temp.y,temp.z);}
+ }
+ n.needsUpdate=true;return g;
 }
 function addHead(head,materials,{visor=false}){
  const {skin,hair,iris,pupil,white,skinShade,lip,trim}=materials;
@@ -101,7 +110,7 @@ function addHead(head,materials,{visor=false}){
   line(head,'Swept eyebrow',[[sign*.018,.104,.078],[sign*.032,.108,.077],[sign*.044,.106,.072],[sign*.053,.102,.066]],.0023,hair);
   // Nostrils are now integrated surface pigment, never detached dark spheres.
  }
- line(head,'Natural lip line',[[-.020,.020,.071],[-.010,.0185,.076],[0,.018,.077],[.010,.0185,.076],[.020,.020,.071]],.00095,lip);
+ line(head,'Natural lip line',[[-.020,.020,.075],[-.010,.0185,.080],[0,.018,.082],[.010,.0185,.080],[.020,.020,.075]],.00125,lip);
  // Hair cap is a custom surface cropped above the brows with a lower
  // nape, not a helmet sphere. Curved strand ridges are baked geometry.
  const segments=48,ringCount=14,verts=[],idx=[];
@@ -114,10 +123,13 @@ function addHead(head,materials,{visor=false}){
  const hg=new THREE.BufferGeometry();hg.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));hg.setIndex(idx);hg.computeVertexNormals();mesh(head,'Sculpted short brush hair',hg,hair);
  // Deliberately low-profile headband around upper forehead. Optional
  // visor peaks above eye line; never covers eyebrows/eyes.
- const band=[];
- for(let i=0;i<=40;i++){const a=2*PI*i/40;band.push([Math.cos(a)*.077,.130+.004*Math.sin(a),Math.sin(a)*.069-.006]);}
- line(head,'Low profile performance wrap',band,.0041,trim);
- const edge=band.map(([x,y,z])=>[x*.995,y+.0038,z*.995]);line(head,'Headband woven edge',edge,.0011,materials.stitch);
+ const hairBand=theta=>Array.from({length:49},(_,i)=>{
+  const a=2*PI*i/48,front=Math.max(0,Math.sin(a)),back=Math.max(0,-Math.sin(a)),t=theta/(1.13+.54*back+.10*(1-front-back)+.045*Math.sin(a*5));
+  const sweep=Math.sin(theta*PI/2),ruffle=1+.022*Math.sin(19*a+theta*7)*Math.sin(t*PI)+.018*Math.sin(9*a-theta*11);
+  return [Math.cos(a)*(Math.sin(theta)*.086*ruffle+.0032)+.009*Math.cos(theta)*sweep,.091+Math.cos(theta)*.092+.006*Math.sin(a*2+theta*2)*sweep,-.010+Math.sin(a)*(Math.sin(theta)*.089*ruffle+.0032)];
+ });
+ line(head,'Conformal performance wrap',hairBand(1.015),.0041,trim);
+ line(head,'Headband woven edge',hairBand(.978),.00115,materials.stitch);
  if(visor){const pts=[];for(let i=0;i<=24;i++){const a=PI*i/24;pts.push([Math.cos(a)*.086,.127+Math.sin(a)*.003,.013+Math.sin(a)*.097]);}const vertices=[0,.128,.010,...pts.flat()],tri=[];for(let i=1;i<=24;i++)tri.push(0,i+1,i);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(tri);g.computeVertexNormals();mesh(head,'Curved visor brim',g,trim);}
 }
 function addShoe(foot,materials){
