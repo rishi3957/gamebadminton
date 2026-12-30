@@ -124,8 +124,8 @@ window.ArenaCareerEngine=engine;
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 let savedGraphics=restorePrefs().graphics,graphicsOverride=linkQuality(location.search);
-let trainingPreviousInput=null;
-function restoreTrainingInput(){if(trainingPreviousInput){window.ArenaSwipeMode?.set(trainingPreviousInput);trainingPreviousInput=null;}}
+let trainingInputOverride=false;
+function restoreTrainingInput(){if(trainingInputOverride){window.ArenaSwipeMode?.restorePreferred();trainingInputOverride=false;}}
 let data=restore(), view='home', prefs=effectivePrefs(restorePrefs(),location.search), pending=null,pendingMatchId=null,drillProgress=0,last=null,lastCompletedSettings=null,confirmWithdraw=false,toast='', root, arena, bound=false;
 function persistDevicePrefs(){return savePrefs({...prefs,graphics:savedGraphics});}
 try{if(sessionStorage.getItem(PREF_KEY+'.returnView')==='settings'){view='settings';sessionStorage.removeItem(PREF_KEY+'.returnView');}}catch{}
@@ -357,7 +357,7 @@ function hide(){if(root)root.hidden=true;}
 function start(settings){if(!arena||pending)return;settings={...settings,graphicsTransient:!!graphicsOverride};pending=settings;pendingMatchId=null;drillProgress=0;setCosmetics();hide();try{const r=arena.startMatch(settings);if(r===false)throw new Error('Could not start');if(r?.catch)r.catch(()=>{pending=null;restoreTrainingInput();stopCourtAudio();show();notify('Could not start the match. Try again.');});}catch{pending=null;restoreTrainingInput();stopCourtAudio();show();notify('Could not start the match. Try again.');}}
 function click(e){const b=e.target.closest('button');if(!b||b.disabled)return;toast='';
  if(b.dataset.view){confirmWithdraw=false;view=b.dataset.view;render();root.querySelector('.ac-content').scrollTop=0;root.scrollTop=0;return;}
- if(b.dataset.drill){const id=b.dataset.drill,guided=id==='tutorial';if(trickDrill(id)){if(arena?.getGraphics?.().webgl===false){notify('Trick training requires full 3D.');return;}const m=window.ArenaSwipeMode;trainingPreviousInput=m?.get();if(trainingPreviousInput!=='swipe')m?.set('swipe');}start({...prefs,mode:'practice',footwork:guided?'manual':prefs.trainingFootwork,guided,drill:id,shotTraining:!guided&&id!=='defense',source:'training'});return;}
+ if(b.dataset.drill){const id=b.dataset.drill,guided=id==='tutorial';if(trickDrill(id)){if(arena?.getGraphics?.().webgl===false){notify('Trick training requires full 3D.');return;}const m=window.ArenaSwipeMode;trainingInputOverride=!!m?.setTemporary('swipe');}start({...prefs,mode:'practice',footwork:guided?'manual':prefs.trainingFootwork,guided,drill:id,shotTraining:!guided&&id!=='defense',source:'training'});return;}
  if(b.dataset.athleteModel){if(!cosmeticCapabilities().has('athleteModel'))return;Promise.resolve(arena.setAthleteModel?.(b.dataset.athleteModel)).then(ok=>notify(ok?'Athlete selected. No gameplay advantage.':'Athlete unavailable. Try again.'));return;}
  if(b.dataset.appearance){const key=b.dataset.appearance,value=b.dataset.color==='original'?null:b.dataset.color;if(!cosmeticCapabilities().has(key)||!chooseAppearance(data,key,value))return;persist();setCosmetics();notify('Appearance updated. No gameplay advantage.');return;}
  if(b.dataset.item){const item=items.find(i=>i.id===b.dataset.item);if(!item||!cosmeticCapabilities().has(item.type))return;const r=buy(data,b.dataset.item);if(r==='coins'){notify('Not enough coins. Play a match or claim your daily reward.');return;}persist();setCosmetics();notify('Gear equipped for your next match.');return;}

@@ -8,8 +8,8 @@ function validateGrab(template){
 }
 export async function loadFemaleAthlete(sharedMotion){
  const loader=new GLTFLoader();let template;
- try{template=await loader.loadAsync(new URL('./court-athlete-female.glb?v=74',import.meta.url).href);validateGrab(template);}
- catch(error){console.warn('Grab3D female asset unavailable; retaining original athlete fallback.',error);template=await loader.loadAsync(new URL('./court-athlete-female-original.glb?v=74',import.meta.url).href);}
+ try{template=await loader.loadAsync(new URL('./court-athlete-female.glb?v=75',import.meta.url).href);validateGrab(template);}
+ catch(error){console.warn('Grab3D female asset unavailable; retaining original athlete fallback.',error);template=await loader.loadAsync(new URL('./court-athlete-female-original.glb?v=75',import.meta.url).href);}
  template.sportsMotion=sharedMotion;
  return template;
 }
