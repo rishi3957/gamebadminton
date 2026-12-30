@@ -205,6 +205,29 @@ export function constrainServiceStance(actor,score,mode,partner,beforeX,beforeZ,
  actor.x=pos.x;actor.z=pos.z;
  actor.vx=(actor.x-beforeX)/Math.max(dt,.001);actor.vz=(actor.z-beforeZ)/Math.max(dt,.001);
 }
+// Doubles partners may position anywhere on their own half, except
+// directly screening the receiver's eye-to-held-shuttle sightline during
+// delivery. This narrow geometric check is not a second service box.
+export const SERVICE_SIGHTLINE_CLEARANCE=.43;
+export function servicePartnerObstructs(partner,serving,receiving,held=null){
+ if(!partner||!serving||!receiving||partner===serving||partner===receiving)return false;
+ const sx=held?.x??serving.x+.12,sz=held?.z??serving.z-serving.side*.37,dx=receiving.x-sx,dz=receiving.z-sz,l2=dx*dx+dz*dz;
+ if(l2<1e-6)return false;
+ const t=((partner.x-sx)*dx+(partner.z-sz)*dz)/l2;
+ if(t<=0||t>=1)return false;
+ return Math.hypot(partner.x-(sx+t*dx),partner.z-(sz+t*dz))<SERVICE_SIGHTLINE_CLEARANCE;
+}
+export function servicePartnerClearPosition(partner,serving,receiving,held=null){
+ if(!servicePartnerObstructs(partner,serving,receiving,held))return {x:partner.x,z:partner.z};
+ const sx=held?.x??serving.x+.12,sz=held?.z??serving.z-serving.side*.37,dx=receiving.x-sx,dz=receiving.z-sz,len=Math.hypot(dx,dz),t=((partner.x-sx)*dx+(partner.z-sz)*dz)/(len*len),cx=sx+t*dx,cz=sz+t*dz,nx=-dz/len,nz=dx/len;
+ const choices=[];
+ for(const sign of [-1,1])for(const margin of [SERVICE_SIGHTLINE_CLEARANCE+.055,.65,.90]){
+  const q={x:clamp(cx+sign*nx*margin,-3,3),z:partner.side*clamp((cz+sign*nz*margin)*partner.side,.85,6.55)};
+  if(!servicePartnerObstructs({...partner,...q},serving,receiving,held))choices.push(q);
+ }
+ choices.sort((a,b)=>Math.hypot(a.x-partner.x,a.z-partner.z)-Math.hypot(b.x-partner.x,b.z-partner.z));
+ return choices[0]||{x:partner.x,z:partner.z};
+}
 export function isGameWon(points,winner,target){const cap=target===21?30:target+4;return (points[winner]>=target&&points[winner]-points[1-winner]>=2)||points[winner]>=cap;}
 export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,poweredServe=false,poweredSwipe=false,localFatigue=false,exhausted=false,random}){
  let nextEnergy=energy;

@@ -823,3 +823,29 @@ body.mobile-ui .training-coach b{font-size:11px}body.mobile-ui .training-coach p
 @media(max-height:360px) and (orientation:landscape){body.mobile-landscape .training-coach{top:56px;width:min(180px,32%);padding:5px 6px}body.mobile-landscape .training-coach p{font-size:10px}}
 body.mobile-landscape .training-coach,body.mobile-landscape .guided-lesson{top:76px}
 @media(max-height:360px) and (orientation:landscape){body.mobile-landscape .training-coach,body.mobile-landscape .guided-lesson{top:71px}}
+
+/* Label belongs to the moving thumb pad, not a separate header above it. */
+body.mobile-ui .left-thumb>.touch-label{display:none!important}
+#joyKnob{display:grid;place-items:center}
+#joyKnob .joy-caption{font-size:clamp(8px,1.3vmin,11px);font-weight:900;letter-spacing:.025em;line-height:1;color:#16301b;text-shadow:0 1px 0 #d6ffab70;pointer-events:none;user-select:none}
+/* V95 slim power rail: only the amount is shown before contact. The wider
+   replay/confirmed-contact cards reserve room only when actually visible. */
+#powerDock{width:min(46px,calc(50% - 14px))}
+#powerDock:has(>.last-point-replay:not([hidden])),#powerDock:has(>#contactFeedback:not([hidden])){width:min(92px,calc(50% - 14px))}
+#powerDock>.power-readout,#powerDock>.charge-gauge,#powerDock>#arena-swipe-power-meter{width:46px;max-width:100%;justify-self:end;min-height:calc(var(--power-track-height) + 32px);padding:4px 3px}
+#powerDock small,#powerDock .swipe-power-caption{font-size:8px;letter-spacing:0}
+#powerDock #powerValue,#powerDock #chargeGaugeText{font-size:11px;font-weight:900}
+#powerDock .charge-label{flex-direction:column;gap:1px}
+#powerDock #chargeGaugeZone[hidden]{display:none!important}
+#powerDock .power-readout i,#powerDock .charge-track,#powerDock .swipe-meter-track{width:13px}
+#powerDock #contactFeedback{grid-area:3/1;justify-self:end;width:100%;padding:5px 4px;text-align:center;border:1px solid #77cda1;border-radius:7px;color:#dbffad;background:#102b29f4;box-shadow:0 3px 10px #00171380;font-variant-numeric:tabular-nums;pointer-events:none;display:flex;flex-direction:column;gap:3px}
+#powerDock #contactFeedback[hidden]{display:none!important}
+#powerDock #contactFeedback b{font-size:11px;line-height:1.15;color:#e5ffb7}
+#powerDock #contactFeedback small{font-size:9px;color:#cbe9c2;line-height:1.1;font-weight:850}
+#powerDock #contactFeedback[data-grade=EARLY],#powerDock #contactFeedback[data-grade=LATE],#powerDock #contactFeedback[data-grade=STRETCH],#powerDock #contactFeedback:is([data-zone=low],[data-zone=over]){border-color:#f3b77f;background:#352a21ef}
+#powerDock #contactFeedback:is([data-zone=low],[data-zone=over]) small{color:#ffd095}
+#powerDock:has(>#contactFeedback:not([hidden])){row-gap:5px}
+#powerDock:not(:has(>.last-point-replay:not([hidden])))>#contactFeedback{grid-area:2/1}
+@media(max-width:360px) and (orientation:portrait){
+ #powerDock:has(>.last-point-replay:not([hidden])),#powerDock:has(>#contactFeedback:not([hidden])){width:min(76px,calc(50% - 14px))}
+}
