@@ -58,4 +58,19 @@ for(const kind of ['lunge','dive'])for(const config of [{pref:'manual'},{footwor
 }
 incoming({kind:'lunge',pref:'manual'});m.lunge();assert.equal(m.state().lungeLeft,.52);assert.equal(reaches.length,0,'manual button preserved, not autonomous');
 for(const d of [0,1,2,3]){const {f}=incoming({difficulty:d});const t=f.t;m.update(dt);assert.ok(Math.abs(f.t-t-dt*[.87,.89,1,1][d])<1e-9,'exact AI flight rate');}
+// Host authoritative remote target: mirror a legal drop, then stage a late
+// receiver fixture. The guest's heartbeat intentionally elects its preference.
+for(const autoReach of [true,false]){
+ A.disconnectNetwork();A.connectNetwork({role:'host',localSlot:0,remoteSlots:[1],members:[{slot:0,name:'Host Adult'},{slot:1,name:'Guest Player'}]});A.startMatch({mode:'singles',difficulty:2,target:7,seed:42,multiplayer:true});
+ const [h,r]=m.players;r.x=2.7;r.z=-5.9;h.x=1.2;h.z=1.3;m.shuttle.position.set(1.2,1.7,1.3);
+ m.launch(0,'drop',false,h,1,.58,{x:-2.2,z:-1.7,duration:1.3});
+ const f=m.liveFlight();assert.ok(m.legalLanding(f));assert.ok(f.plan.c.y<1.48,JSON.stringify(f.plan));assert.equal(f.receiver,r);
+ f.t=f.plan.t*f.duration-(.15+dt);r.x=f.plan.zone.x+1.8;r.z=f.plan.zone.z;r.vx=-5;r.vz=0;r.swing=r.swingAge=0;m.shuttle.position.copy(m.sample(f,f.t/f.duration));
+ reaches=[];shotEvents=[];A.receiveInput(1,{seq:1,moveX:0,moveZ:0,assist:true,autoReach});m.update(dt);const snap=A.getSnapshot();
+ assert.equal(reaches.length,autoReach?1:0,JSON.stringify({autoReach,reaches,plan:f.plan,p:r.x}));if(autoReach)assert.equal(reaches[0].slot,1);
+ assert.equal(snap.actors[0].displayName,'YOU');assert.equal(snap.actors[1].displayName,'Guest');assert.equal(snap.actors[1].hits,0);assert.equal(shotEvents.length,0,'remote auto reach does not queue a shot');
+ if(autoReach){A.receiveInput(1,{seq:2,moveX:0,moveZ:0,assist:true,autoReach:false});m.update(dt);assert.equal(A.getSnapshot().actors[1].motion.autoReach,null);}
+}
+A.disconnectNetwork();
+A.connectNetwork({role:'guest',localSlot:1,members:[{slot:0,name:'Host Smith'},{slot:1,name:'Guest Player'}]});A.startMatch({mode:'singles',target:7,multiplayer:true});assert.equal(A.getSnapshot().actors[0].displayName,'YOU');assert.equal(A.getSnapshot().actors[1].displayName,'Host');A.disconnectNetwork();
 console.log('V90 AUTO REACH PASS: ordinary/lunge/dive, manual preference, no auto hit, pacing');

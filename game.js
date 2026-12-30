@@ -1801,9 +1801,12 @@ function update(dt){
  const pos=sample(f,t),d=velocityAtPosition(f,t);shuttle.position.copy(pos);appendTrail(pos);const vel=v(d.x,d.y,d.z);if(t>.018&&Math.floor(clock*10)!==f.lastSpeedFrame){f.lastSpeedFrame=Math.floor(clock*10);const rate=f.rate||1,kmh=3.6*vel.length()*rate;$('flightMetrics').textContent=Math.round(kmh)+' km/h · '+(f.t/rate).toFixed(2)+' / '+(f.duration/rate).toFixed(2)+'s';}if(vel.lengthSq()>1e-8){const desired=new THREE.Quaternion().setFromUnitVectors(v(0,1,0),vel.normalize());if(f.tapeGraze&&f.t>=f.tapeGraze.contactTime){const age=f.t-f.tapeGraze.contactTime,wobble=.44*Math.exp(-age*8)*Math.sin(age*28);desired.multiply(new THREE.Quaternion().setFromAxisAngle(v(0,0,1),wobble));}shuttle.quaternion.slerp(desired,1-Math.exp(-dt*(f.shot==='net'?10:22)));}birdShadow.position.set(pos.x,.052,pos.z);
  if(netCollision(f,t)){finishPoint(1-f.from,'NET FAULT');meter('NET FAULT',shotPower,null,f.serve&&f.from===0?'Underpowered serve • use more power':f.from===0&&f.swipePower!=null&&f.swipePower<.34?'Too little power • shuttle hit the net':'Low contact or flat trajectory');return;}
  const inBounds=legalLanding(f);
+ // Select a genuine reach before the existing close-contact posture cue,
+ // so the same incoming shuttle never pays for two kinds of lunge.
+ if(inBounds&&!moveKeys.size&&Math.hypot(joyX,joyZ)<=.08)maybeAutoReach();
  if(!network&&mode!=='practice'&&inBounds&&f.receiver){
   const r=f.receiver,remaining=f.plan.t*f.duration-f.t,wide=Math.abs(f.plan.c.x)>1.75&&f.plan.c.y<1.65&&(f.plan.c.z-r.z)*r.side<.32,low=f.plan.c.y<1.28;
-  if(r!==human&&(wide||low)&&remaining<=.30&&remaining>=-.14&&Math.hypot(r.x-f.plan.zone.x,r.z-f.plan.zone.z)<1.15&&energyOf(r)>=5&&!exhausted(r)&&!(r===human&&(jumpLeft||lungeLeft||diveLeft))&&!f.autoLungeStarted){r.autoLungeUntil=clock+.34;f.autoLungeStarted=true;const load=Math.hypot(r.x-f.plan.zone.x,r.z-f.plan.zone.z);changeLocalEnergy(r,-localActionCost('lunge')*(.22+.30*clamp(load/1.15,0,1)));}
+  if((r!==human||autoReachEnabled&&assist&&!f.autoReachStarted)&&(wide||low)&&remaining<=.30&&remaining>=-.14&&Math.hypot(r.x-f.plan.zone.x,r.z-f.plan.zone.z)<1.15&&energyOf(r)>=5&&!exhausted(r)&&!(r===human&&(jumpLeft||lungeLeft||diveLeft))&&!f.autoLungeStarted){r.autoLungeUntil=clock+.34;f.autoLungeStarted=true;const load=Math.hypot(r.x-f.plan.zone.x,r.z-f.plan.zone.z);changeLocalEnergy(r,-localActionCost('lunge')*(.22+.30*clamp(load/1.15,0,1)));}
  }
  refreshContactMarker(f);
  if(mode==='practice'&&f.from===0){
@@ -2266,7 +2269,7 @@ function requestOnlineRestart(){
 function togglePause(){if(broadcastLock)return;if(network){if(['flight','ready','point','ending','nextgame','interval'].includes(phase))setOnlineOptions(!onlineMenuOpen);return;}if(!['flight','ready','point','ending','nextgame','interval','recovery'].includes(phase))return;if(webglRecovery==='lost'||webglRecovery==='restoring')return;resetWebglRecovery();paused=!paused;if(paused)resetCinematics();$('pauseOverlay').classList.toggle('hidden',!paused);clearMovement();score();arenaEmit('pause',{matchId,paused});}
 $('start').onclick=()=>{broadcastOptions={intro:true,replay:true};begin();};$('retry').onclick=()=>{broadcastOptions.intro=false;return network?requestOnlineRestart():begin();};$('menu').onclick=menu;$('quit').onclick=menu;$('restart').onclick=()=>{broadcastOptions.intro=false;return network?requestOnlineRestart():begin();};$('resume').onclick=togglePause;$('pause').onclick=togglePause;$('roomOptions').onclick=()=>{if(network&&onlineMenuOpen)window.ArenaMultiplayer?.open({fromMatch:true});};
 chargeControl($('serve'),power=>{if(!paused&&phase==='ready'&&humanServing())hit('clear',power);});
-function setAssist(value){assist=!!value;if(!assist)cancelAutoReach();$('assist').setAttribute('aria-pressed',String(assist));$('assist').innerHTML='AUTO FOOTWORK <b>'+(assist?'ON':'OFF')+'</b>';$('landingHint').textContent=assist?'Auto footwork on':'Manual footwork';}
+function setAssist(value){assist=!!value;if(!assist){cancelAutoReach();human.autoLungeUntil=human.impactHoldUntil=0;}$('assist').setAttribute('aria-pressed',String(assist));$('assist').innerHTML='AUTO FOOTWORK <b>'+(assist?'ON':'OFF')+'</b>';$('landingHint').textContent=assist?'Auto footwork on':'Manual footwork';}
 $('assist').onclick=()=>{if(guidedLesson&&guidedLesson.step<3){message('Manual controls during lesson');return;}setAssist(!assist);message(assist?'Auto footwork enabled':'Manual footwork enabled');};
 document.querySelectorAll('[data-shot]').forEach(b=>chargeControl(b,power=>{const smart=smartButtonFor(b);if(smart)smartButtonShot(smart,power);else if(!smartButtonsEnabled())hit(b.dataset.shot,power);}));
 // Count active input sources, not just directions: alternate keys and
@@ -2327,10 +2330,10 @@ function mobileShot(type,power=.58,swipeAim=null,swipeIntent=null){
 // the first action (and its buffered shot) intact; never debit a retry.
 function cancelAutoReach(){if(autoReachFlight){lungeLeft=diveLeft=0;autoReachFlight=autoReachKind=null;}}
 function cancelRemoteAutoReach(c){if(c.autoReachFlight){c.lungeUntil=c.diveUntil=0;c.autoReachFlight=c.autoReachKind=null;}}
-function setAutoReach(value){autoReachEnabled=!!value;if(!autoReachEnabled)cancelAutoReach();return autoReachEnabled;}
+function setAutoReach(value){autoReachEnabled=!!value;if(!autoReachEnabled){cancelAutoReach();human.autoLungeUntil=human.impactHoldUntil=0;}return autoReachEnabled;}
 function maybeAutoReach(){
  const f=flight;
- if(!autoReachEnabled||!assist||onlineMenuOpen||paused||mode==='practice'||phase!=='flight'||!f||f.from!==1||f.receiver!==human||f.autoReachStarted||!legalLanding(f)||clock<manualUntil||jumpLeft||lungeLeft||diveLeft||exhausted(human)||!strokeReady(human)||f.t<assistReaction()*(f.rate||1))return;
+ if(!autoReachEnabled||!assist||onlineMenuOpen||paused||mode==='practice'||phase!=='flight'||!f||f.from!==1||f.receiver!==human||f.autoReachStarted||f.autoLungeStarted||!legalLanding(f)||clock<manualUntil||jumpLeft||lungeLeft||diveLeft||exhausted(human)||!strokeReady(human)||f.t<assistReaction()*(f.rate||1))return;
  const factor=network?1:fatigueSpeed(human),lc=network?6:localActionCost('lunge'),dc=network?12:localActionCost('dive');
  const kind=chooseAutomaticReach(human,f.plan,{remaining:(f.plan.t*f.duration-f.t)/(f.rate||1),normalSpeed:(assistSpeed()+(splitLeft>0?1.2:0))*factor,lungeSpeed:REACH_SPEED.lunge*factor,diveSpeed:REACH_SPEED.dive*factor,acceleration:network?Infinity:58*fatigueAccel(human),currentVX:human.previousVX,currentVZ:human.previousVZ,reachScale:fatigueReach(human),lungeAvailable:lungeCooldown<=0&&stamina>=lc+2,diveAvailable:diveCooldown<=0&&stamina>=dc+5});
  if(!kind)return;

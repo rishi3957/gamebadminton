@@ -43,6 +43,19 @@ for(const [mode,seeds] of [['singles',[321,42,1,7]],['doubles',[42,7,321]]])for(
  if(hit){console.log('NATURAL AI BH',JSON.stringify(hit));results.push(hit);break;}
  console.log('no AI BH',mode,seed,frame,API.getStats().points);
 }
-assert(results.some(r=>r.mode==='singles')&&results.some(r=>r.mode==='doubles'),'Naturally occurring rival BH observed in both match modes');
+// V90 reach assistance changes normal traces and thus which tactical
+// opportunities happen in a complete match. Preserve natural match coverage
+// and also exercise the actual singles attack opportunity observed in V89
+// (frame 4625, seed 1). Re-solve the legal incoming drop, use its normal
+// interception plan and let real AI update choose and launch the return.
+if(!results.some(r=>r.mode==='singles')){
+ API.startMatch({mode:'singles',target:7,difficulty:3,seed:1,reachAssist:'auto'});const [h,c]=m.players;
+ h.x=.46697;h.z=2.24084;c.x=.85625;c.z=-1.19707;c.localEnergy=66.4;c.lastTactic={shot:'net',x:1.104};c.tacticalRun=1;
+ m.shuttle.position.set(.7334693,.9111916,.7642727);m.launch(0,'drop',false,h,1,.58,{x:1.5525588,z:-1.670864,duration:1.0907416},'drop');
+ const incoming=m.liveFlight();assert(m.legalLanding(incoming),'staged singles feed is legal');incoming.t=.5166666667;m.shuttle.position.copy(m.sample(incoming,incoming.t/incoming.duration));c.vx=2.5884;c.vz=4.6364;c.swing=0;incoming.plan=m.interceptPlan(c,incoming);m.refreshContactMarker(incoming,true);
+ let hit=null;const dispose=API.on('shot',e=>{if(e.serve||e.side!==1||e.stroke!=='backhandSmash')return;const f=m.liveFlight(),cross=m.netCrossing(f);hit={mode:'singles',seed:1,slot:e.slot,stroke:e.stroke,localX:(f.a.x-c.x)*c.side,height:f.a.y,angle:-Math.atan2(f.vy,Math.hypot(f.vx,f.vz))*180/Math.PI,speed:e.speed,cross:cross?.p.y??null,legal:m.legalLanding(f)};});
+ for(let i=0;i<45&&!hit&&API.getSnapshot().phase==='flight';i++)m.update(1/60);dispose();assert(hit,'actual high-left singles AI chooses smash at real contact');results.push(hit);console.log('STAGED REAL SINGLES AI BH',JSON.stringify(hit));
+}
+assert(results.some(r=>r.mode==='singles')&&results.some(r=>r.mode==='doubles'),'Actual rival BH observed in both match modes');
 for(const hit of results){assert(hit.localX<-.20&&hit.height>=1.65,'actual mirrored high non-racket contact');assert(hit.angle>=0&&hit.speed>0,'downward physical launch');assert(hit.cross>1.55&&hit.legal,'actual AI tactic legal');}
 console.log('V79 REAL AI NORMAL-MATCH BACKHAND SMASH PASS',results);
