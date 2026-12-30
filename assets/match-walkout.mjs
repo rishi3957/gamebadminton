@@ -58,7 +58,7 @@ export function walkoutCamera(seconds,gamePosition,gameLook,gameFov,aspect=2.13)
  if(t>=WALKOUT_SECONDS)return {position:gamePosition.slice(),look:gameLook.slice(),fov:gameFov};
  // Portrait uses a tighter tracking composition: home entrance/coach
  // fills the vertical frame, then a longer axial view fits the net pair.
- const narrow=clamp((1.1-aspect)/.55),entryFocus=narrow*(1-ramp(t,2.2,3.6)),netFocus=narrow*ramp(t,2.4,4.9)*(1-ramp(t,6.3,8.1));
+ const narrow=clamp((1.1-aspect)/.55),entryFocus=Math.max(.34,narrow)*(1-ramp(t,2.2,3.6)),netFocus=narrow*ramp(t,2.4,4.9)*(1-ramp(t,6.3,8.1));
  const tracked=sampleWalkout(t,0,{x:0,z:4,yaw:0}).position;look[0]=lerp(look[0],tracked[0]-.18,entryFocus);look[2]=lerp(look[2],tracked[1],entryFocus);
  pos[0]-=.25*entryFocus;pos[2]+=.55*entryFocus;
  pos[0]=lerp(pos[0],-2.1,netFocus);pos[2]=lerp(pos[2],4.1,netFocus);pos[1]+=.75*netFocus;
