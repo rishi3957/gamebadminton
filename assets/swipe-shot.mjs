@@ -1,4 +1,4 @@
-import {swipeSoftTouch} from './swipe-intent.mjs?v=77';
+import {swipeSoftTouch} from './swipe-intent.mjs?v=78';
 /* Six distinct directional selections. Coordinates are CSS pixels, independent
    of render scale and device pixel ratio. Lower diagonals choose the nearer
    side/Smash; an actual swipe must cross the dead zone. */

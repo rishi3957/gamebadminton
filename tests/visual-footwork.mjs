@@ -110,3 +110,9 @@ for(let i=0;i<12;i++){const r=sampleBackhandPivotFoot(pivotTargets,pivotState,{a
 assert.ok(maxLift>.06&&pivotTargets[1].position.x<-.08&&pivotTargets[1].position.z>.24&&!pivotTargets[1].swing);
 assert.equal(sampleBackhandPivotFoot(pivotTargets,pivotState,{active:true,remaining:0,speed:1,x:0,z:0,yaw:0}).targets,null,'normal gait resumes on movement');
 console.log('V78 DOMINANT FOOT PIVOT PASS',maxLift,pivotTargets[1].position);
+// Far-side right-handed athlete mirrors world direction but keeps the
+// same actor-local crossover. No separate human-only animation branch.
+const mirrorStart=pivotStart.map(f=>({...f,position:{x:-f.position.x,y:f.position.y,z:-f.position.z},footYaw:0}));
+let mirrorState=null,mirrorTargets=mirrorStart;
+for(let i=0;i<12;i++){const r=sampleBackhandPivotFoot(mirrorTargets,mirrorState,{active:true,remaining:.32-i/60,speed:0,x:0,z:0,yaw:Math.PI,dt:1/60});mirrorState=r.state;mirrorTargets=r.targets;assert.ok(mirrorTargets);assert.deepEqual(mirrorTargets[0].position,mirrorStart[0].position);}
+assert.ok(Math.abs(mirrorTargets[1].position.x-.085)<1e-9&&Math.abs(mirrorTargets[1].position.z+.25)<1e-9);
