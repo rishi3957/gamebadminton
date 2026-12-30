@@ -40,3 +40,18 @@ move(58,-28);assert(m.isSprinting(),'fresh gesture after cooldown activates');
 m.changeLocalEnergy(m.players[0],-100);
 assert(!m.isSprinting(),'exhaustion stops held sprint');
 m.clearJoystick();console.log('V77 RECOVERED SPRINT PASS',{activationCost:initial-after,stamina:m.state().stamina});
+// V89 physical radius is identical after changing MOVE size and aspect.
+// The old percent fallback above remains valid for pre-V89 clients.
+joy.dataset.sprintRadiusPx='90';joy.dataset.sprintDirection='up';
+for(const [w,h] of [[100,100],[160,132]]){
+ API.startMatch({mode:'singles',target:21,games:1,difficulty:0});
+ joy.getBoundingClientRect=()=>({left:0,top:0,width:w,height:h});
+ const cx=w/2,cy=h/2,initial=m.state().stamina;
+ m.updateJoystick({clientX:cx,clientY:cy-89});assert(!m.isSprinting(),'89px below independent radius at '+w);
+ m.updateJoystick({clientX:cx,clientY:cy-91});assert(m.isSprinting(),'91px crosses same radius at '+w);
+ const after=m.state().stamina;assert(Math.abs(initial-after-.756)<.001,'one activation debit at '+w);
+ m.updateJoystick({clientX:cx,clientY:cy-82});assert(m.isSprinting(),'screen-space hysteresis retained at '+w);
+ m.updateJoystick({clientX:cx,clientY:cy-75});assert(!m.isSprinting(),'inward hysteresis exit at '+w);
+ m.clearJoystick();
+}
+console.log('V89 physical sprint radius PASS at 100×100 and 160×132 Move sizes');

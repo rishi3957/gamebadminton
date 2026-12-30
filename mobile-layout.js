@@ -198,10 +198,14 @@
   editor.querySelector('[data-layout-visibility]').addEventListener('click',()=>changeLook({hidden:!safeLook(draftAppearance[selectedKey],selectedKey).hidden}));
   editor.querySelector('[data-layout-sprint-radius]').addEventListener('input',e=>{draftSprint=safeSprint({...draftSprint,radiusPx:Number(e.target.value)},model);paintSprintEditor();hint('Pull beyond the dashed ring to sprint. MOVE size does not change this distance.');});
   editor.querySelector('[data-layout-sprint-direction]').addEventListener('change',e=>{draftSprint=safeSprint({...draftSprint,direction:e.target.value},model);paintSprintEditor();hint('Sprint activates in the chosen direction beyond the ring.');});
+  // A preview tap can expose the sprint row and move the flipped toolbar
+  // underneath that same finger. Only a gesture which BEGAN on a toolbar
+  // button may activate it; a compatibility click must not Reset the draft.
+  let toolbarPress=null;
   // Direct touch selection must work even on mobile browsers that suppress
   // a compatibility click or omit a PointerEvent after a prior drag.
-  editor.addEventListener('touchstart',e=>{const b=e.target.closest('[data-key]');if(b)selectControl(b.dataset.key)},{passive:true});
-  editor.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-key]');if(!b||drag)return;e.preventDefault();selectControl(b.dataset.key);const r=rectOf(model,b.dataset.key,draft);drag={id:e.pointerId,b,k:b.dataset.key,start:r,dx:e.clientX-r.x,dy:e.clientY-r.y};b.dataset.active='true';b.setPointerCapture(e.pointerId)});
+  editor.addEventListener('touchstart',e=>{const b=e.target.closest('[data-key]');toolbarPress=b?null:e.target.closest('[data-layout-action]')?.dataset.layoutAction||null;if(b)selectControl(b.dataset.key)},{passive:true});
+  editor.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-key]');toolbarPress=b?null:e.target.closest('[data-layout-action]')?.dataset.layoutAction||null;if(!b||drag)return;e.preventDefault();selectControl(b.dataset.key);const r=rectOf(model,b.dataset.key,draft);drag={id:e.pointerId,b,k:b.dataset.key,start:r,dx:e.clientX-r.x,dy:e.clientY-r.y};b.dataset.active='true';b.setPointerCapture(e.pointerId)});
   editor.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId)tryMove(drag.k,e.clientX-drag.dx,e.clientY-drag.dy,drag.b)});
   for(const name of ['pointerup','pointercancel','lostpointercapture'])editor.addEventListener(name,e=>{if(drag?.id===e.pointerId){if(name==='pointerup'&&drag.b.dataset.blocked==='true'){
     // Swap arbitrary controls by dropping on another control; keep each
@@ -211,11 +215,11 @@
       if(valid(model,k,ra,next,draftAppearance)&&valid(model,other,rb,next,draftAppearance)){draft=next;setRect(drag.b,ra);setRect(preview(other),rb)}}
    }delete drag.b.dataset.active;delete drag.b.dataset.blocked;drag=null;intro()}});
   let toolbarTimer=null,suppressedTap=null;
-  function runToolbar(action){if(editor.hidden)return;if(action==='reset'){draft={};draftAppearance={};draftSprint=defaultSprint(model);placeEditor();intro()}else if(action==='flip'){const t=editor.querySelector('.arena-layout-tools');t.dataset.bottom=String(t.dataset.bottom!=='true')}else if(action==='save'||action==='cancel')close(action)}
+  function runToolbar(action){if(editor.hidden)return;toolbarPress=null;if(action==='reset'){draft={};draftAppearance={};draftSprint=defaultSprint(model);placeEditor();intro()}else if(action==='flip'){const t=editor.querySelector('.arena-layout-tools');t.dataset.bottom=String(t.dataset.bottom!=='true')}else if(action==='save'||action==='cancel')close(action)}
   // Keep the editor above the court until the completed click. Some touch
   // browsers omit click after moving; suppress late compatibility clicks.
-  editor.addEventListener('pointerup',e=>{const action=e.target.dataset.layoutAction;if(!action||editor.hidden)return;clearTimeout(toolbarTimer);const x=e.clientX,y=e.clientY;toolbarTimer=setTimeout(()=>{if(editor.hidden)return;suppressedTap={x,y,until:performance.now()+1200};runToolbar(action)},450)});
-  editor.addEventListener('click',e=>{if(editor.hidden)return;const b=e.target.closest('[data-key]');if(b){e.preventDefault();e.stopImmediatePropagation();selectControl(b.dataset.key);return}const action=e.target.dataset.layoutAction;if(!action)return;clearTimeout(toolbarTimer);e.preventDefault();e.stopImmediatePropagation();runToolbar(action)});
+  editor.addEventListener('pointerup',e=>{const action=e.target.dataset.layoutAction;if(!action||editor.hidden||toolbarPress!==action)return;clearTimeout(toolbarTimer);const x=e.clientX,y=e.clientY;toolbarTimer=setTimeout(()=>{if(editor.hidden)return;suppressedTap={x,y,until:performance.now()+1200};runToolbar(action)},450)});
+  editor.addEventListener('click',e=>{if(editor.hidden)return;const b=e.target.closest('[data-key]');if(b){e.preventDefault();e.stopImmediatePropagation();selectControl(b.dataset.key);return}const action=e.target.dataset.layoutAction;if(!action)return;clearTimeout(toolbarTimer);e.preventDefault();e.stopImmediatePropagation();if(toolbarPress===action||e.detail===0)runToolbar(action)});
   document.addEventListener('pointerdown',()=>{suppressedTap=null},true);
   document.addEventListener('click',e=>{if(suppressedTap&&performance.now()<suppressedTap.until&&Math.abs(e.clientX-suppressedTap.x)<8&&Math.abs(e.clientY-suppressedTap.y)<8){suppressedTap=null;e.preventDefault();e.stopImmediatePropagation()}},true);
   document.addEventListener('keydown',e=>{if(editor.hidden)return;e.stopImmediatePropagation();const b=e.target.closest('[data-key]');if(e.key==='Escape'){e.preventDefault();close('cancel');return}if(e.key==='Tab'){const focusable=[...editor.querySelectorAll('button,input,select')].filter(x=>!x.closest('[hidden]'));if(e.shiftKey&&e.target===focusable[0]||!e.shiftKey&&e.target===focusable.at(-1)){e.preventDefault();focusable[e.shiftKey?focusable.length-1:0].focus()}return}const delta={ArrowUp:[0,-4],ArrowDown:[0,4],ArrowLeft:[-4,0],ArrowRight:[4,0]}[e.key];if(b&&delta){e.preventDefault();selectControl(b.dataset.key);const r=rectOf(model,b.dataset.key,draft);tryMove(b.dataset.key,r.x+delta[0],r.y+delta[1],b)}},true);
