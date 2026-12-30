@@ -165,3 +165,13 @@ body.mobile-ui #powerDock>.last-point-replay{min-height:40px}
  .arena-replay:has(.rp-chapters:not([hidden])) .rp-view{max-height:80px}
 }
 @media(max-width:540px) and (orientation:portrait){.arena-replay:has(.rp-chapters:not([hidden])) [data-rp-cinema],.arena-replay:has(.rp-chapters:not([hidden])) [data-rp-tactical]{max-height:30dvh}.arena-replay:has(.rp-chapters:not([hidden])) .rp-view{max-height:100px}}
+/* Keep Exit accessible when the compact chapter/camera banks scroll. */
+.arena-replay:has(.rp-chapters:not([hidden])) header{position:sticky;top:0;z-index:3;background:#122336;box-shadow:0 4px 10px #09121f77}
+@media(max-height:520px) and (orientation:landscape){
+ .arena-replay:has(.rp-chapters:not([hidden])) .rp-view{max-height:64px}
+ .arena-replay .rp-chapter-top button,.arena-replay .rp-point-nav button{min-height:28px;padding-block:3px}
+ .arena-replay .rp-point-chip{min-height:36px;padding-block:3px}
+ .arena-replay .rp-chapter-top,.arena-replay .rp-point-nav{gap:4px}
+ .arena-replay .rp-point-strip{padding-block:4px;gap:4px}
+ .arena-replay .rp-chapters{padding-block:4px 2px}
+}

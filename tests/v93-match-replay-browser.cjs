@@ -48,6 +48,11 @@ const root=path.resolve(__dirname,'..'),out=process.env.ARENA_ARTIFACTS||'/tmp/v
   console.log('FULL MATCH REPLAY PASS',JSON.stringify({side:p===h?'host/local':'guest',native,online,points:ar.points,frames:ar.frames,durationMs:total,winning:ar.winningPoint}));
  }
  assert.deepEqual(errors,[]);
+ if(online){
+  await g.locator('#result [data-replay-kind=full]').click();assert.equal(await g.evaluate(()=>ArenaReplay.getInfo().mode),'REPLAY');
+  assert.equal(await h.evaluate(()=>Arena.restartOnlineMatch()),true);const reset=await h.evaluate(()=>Arena.getSnapshot());await g.evaluate(s=>Arena.applySnapshot(s),reset);
+  assert.equal(await g.evaluate(()=>ArenaReplay.getInfo().mode),'LIVE');assert.equal(await g.evaluate(()=>ArenaReplay.getInfo().archive.points),0);assert.equal(await g.evaluate(()=>Arena.getBroadcastLock()),null);assert.equal(await g.evaluate(()=>Arena.getStats().phase),'ready');
+ }
  if(!online){await h.locator('#retry').click();assert.equal(await h.evaluate(()=>ArenaReplay.getInfo().archive.points),0);}
  }finally{await browser.close();srv.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
