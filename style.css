@@ -750,3 +750,4 @@ body.arena-swipe-mode .buttons-auto-key{display:none}
  body.desktop-immersive:not(.mobile-ui):not(.arena-swipe-mode) .controls{display:flex;max-width:520px;margin:6px auto 2px}
  body.desktop-immersive:not(.mobile-ui):not(.arena-swipe-mode) .controls .move,body.desktop-immersive:not(.mobile-ui):not(.arena-swipe-mode) .controls .shots>.label{display:none}
 }
+body:not(.arena-swipe-mode) #desktopBhToggle{display:none!important}
