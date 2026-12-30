@@ -2501,7 +2501,9 @@ function startExternalMatch(o={}){
  drillKind=['smash','net','defense','tutorial',...Object.keys(SHOT_DRILLS)].includes(o.drill)?o.drill:'tutorial';
  shotTraining=selectedMode==='practice'&&!!SHOT_DRILLS[drillKind]&&(o.shotTraining===true||!['smash','net'].includes(drillKind));
  if(shotTraining&&SHOT_DRILLS[drillKind].trick&&!renderer){message('Trick training requires full 3D');return false;}
- if(!o.multiplayer&&!network&&['auto','manual'].includes(o.reachAssist))setAutoReach(o.reachAssist==='auto');
+ const layoutReach=window.ArenaTouchLayout?.getReachAssist?.();
+ if(['auto','manual'].includes(layoutReach))setAutoReach(layoutReach==='auto');
+ else if(!o.multiplayer&&!network&&['auto','manual'].includes(o.reachAssist))setAutoReach(o.reachAssist==='auto');
  setAssist(!guidedRequested&&o.assist!==false&&o.footwork!=='manual');
  begin();
 }
