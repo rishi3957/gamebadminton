@@ -131,3 +131,5 @@ body.mobile-landscape .last-point-replay{top:71px;min-height:40px;padding:8px 13
 @media(max-height:520px) and (orientation:landscape){
  .arena-replay .rp-view{grid-template-columns:repeat(3,minmax(0,1fr));max-height:clamp(88px,31dvh,134px);padding-right:3px}
 }
+.arena-replay .rp-camera-hint{display:none;grid-column:1/-1;font-size:9px;letter-spacing:.09em;color:#96b9cc;font-weight:800;white-space:nowrap}
+@media(max-width:540px) and (orientation:portrait),(max-height:520px) and (orientation:landscape){.arena-replay[data-replay-native=true] .rp-camera-hint{display:block}}

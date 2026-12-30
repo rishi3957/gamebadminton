@@ -2824,9 +2824,14 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
    const athlete=angle==='player-pov'?human:cpu,root=athlete.root.position,sign=root.z>=0?1:-1;
    const eye=athlete.pro?.bones.Head?.getWorldPosition(v())??root.clone().add(v(0,1.64,0));eye.y+=.065;
    const dx=ball.x-eye.x,dz=ball.z-eye.z,distance=Math.hypot(dx,dz);
-   const yaw=clamp(Math.atan2(dx,-sign*dz),-1.22,1.22),pitch=clamp(Math.atan2(ball.y-eye.y,Math.max(.85,distance)),-.44,.76);
+   const yaw=clamp(Math.atan2(dx,Math.max(.55,-sign*dz)),-1.22,1.22),requestedPitch=Math.atan2(ball.y-eye.y,Math.max(.85,distance));
+   // Widen the first-person lens as a high shuttle nears the athlete.
+   // Keep some court/horizon in view even while tracking an overhead,
+   // and avoid a 140-degree yaw flip when the ball passes behind the head.
+   const fov=82+14*THREE.MathUtils.smoothstep(requestedPitch,.65,1.40);
+   const pitch=clamp(requestedPitch,-.44,clamp(requestedPitch-fov*Math.PI/360+.09,.40,.68));
    const forward=v(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-sign*Math.cos(yaw)*Math.cos(pitch));
-   replayCamera.fov=70;replayCamera.position.copy(eye).addScaledVector(forward,.14);replayCamera.lookAt(eye.clone().addScaledVector(forward,7));replayCamera.updateProjectionMatrix();
+   replayCamera.fov=fov;replayCamera.position.copy(eye).addScaledVector(forward,.14);replayCamera.lookAt(eye.clone().addScaledVector(forward,7));replayCamera.updateProjectionMatrix();
    // Only the viewpoint athlete's own rendering surfaces are concealed
    // from the near lens. Keep racket geometry and its original world
    // pose, and hide the floating name tag. Restore in the same render
