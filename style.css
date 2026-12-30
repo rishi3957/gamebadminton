@@ -789,3 +789,18 @@ body:not(.arena-swipe-mode) #desktopBhToggle{display:none!important}
 
 /* V90: keep callout text for state/replay/network, not as a floating HUD banner. */
 #callout{display:none!important}
+
+/* V92: timing/contact diagnostics continue to update, but never occupy the
+   court. Only the current shuttle speed is promoted to the stamina card. */
+#shotMeter{display:none!important}
+.telemetry .energy .shuttle-readout{display:flex;flex-direction:column;gap:2px;margin-top:2px;padding-top:3px;border-top:1px solid #93a6b044}
+.telemetry .energy .shuttle-readout small{font-size:8px;line-height:1.1;letter-spacing:.3px;color:#bfdae5}
+.telemetry .energy .shuttle-readout b{color:#a4e8d1;font-size:11px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+body.mobile-landscape .telemetry .energy .shuttle-readout{margin-top:0;padding-top:2px;gap:1px}
+body.mobile-landscape .telemetry .energy .shuttle-readout small{font-size:7px}
+body.mobile-landscape .telemetry .energy .shuttle-readout b{font-size:9px}
+/* The footer mirrors the same point/contact status. Keep the data nodes but
+   leave Auto Footwork as the only displayed element in that control group. */
+.control-head .statusline{display:none!important}
+.control-head{justify-content:flex-end}
+body.mobile-ui .control-head{justify-content:center}
