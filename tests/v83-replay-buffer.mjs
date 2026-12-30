@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {ReplayRing,REPLAY_MAX_FRAMES,replayTimeSample} from '../assets/replay-buffer.mjs';
+const r=new ReplayRing(3);
+r.push({t:0,anchor:true,pose:'shake'});r.push({t:0,pose:'post'});
+assert.equal(r.at(0).pose,'shake','exact contact sample survives duplicate step');
+r.push({t:16.67});r.push({t:33.33});r.push({t:50});assert.equal(r.length,3);assert.deepEqual(r.toArray().map(x=>x.t),[16.67,33.33,50]);
+assert.equal(r.push({t:12}),false,'out of order impossible');
+r.push({t:50,final:true,score:[1,0]});assert.ok(r.at(-1).final);
+const f=r.toArray();assert.deepEqual(replayTimeSample(f,100).a.score,[1,0]);assert.equal(replayTimeSample(f,-10).index,0);
+const middle=replayTimeSample(f,(f[0].t+f[1].t)/2);assert.equal(middle.index,0);assert.ok(Math.abs(middle.alpha-.5)<1e-9);
+r.clear();assert.equal(r.length,0);assert.equal(replayTimeSample(r.toArray(),0),null);
+const long=new ReplayRing();for(let j=0;j<REPLAY_MAX_FRAMES*3;j++)long.push({t:j*1000/60});
+assert.equal(long.length,1801);assert.ok(Math.abs(long.at(-1).t-long.at(0).t-30000)<1e-8);
+console.log('V83 REPLAY BUFFER PASS: bounded 30s ring, exact anchors/terminal and time interpolation');

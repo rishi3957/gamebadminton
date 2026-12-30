@@ -1,0 +1,52 @@
+/* Real mobile and desktop replay button, local 60Hz fixed-step match clock;
+   no injected shuttle contacts, score or replay frames. */
+const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),out=process.env.ARENA_ARTIFACTS||'/tmp/v83-replay';
+const mime={'.html':'text/html','.js':'application/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary'};
+(async()=>{
+ fs.mkdirSync(out,{recursive:true});
+ const srv=http.createServer((req,res)=>{const route=new URL(req.url,'http://localhost').pathname,f=path.resolve(root,'.'+(route==='/'?'/index.html':route));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();try{res.setHeader('content-type',mime[path.extname(f)]||'application/octet-stream');let body=fs.readFileSync(f);if(route==='/game.js'){const js=body.toString();body=js.replaceAll('requestAnimationFrame(tick)','void 0')+'\nwindow.v83Step=()=>advanceSimulation(1/60);';}res.end(body);}catch{res.writeHead(404).end();}});
+ await new Promise(r=>srv.listen(0,'127.0.0.1',r));
+ const browser=await chromium.launch({headless:true,executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--in-process-gpu']});
+ try{
+  const mobile=process.env.REPLAY_MOBILE!=='0',lite=process.env.REPLAY_LITE==='1';
+  const ctx=await browser.newContext({viewport:mobile?{width:844,height:390}:{width:960,height:640},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
+  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+srv.address().port+'/?'+(lite?'lite=1':'quality=low'));
+  await page.waitForFunction(()=>window.v83Step&&window.ArenaReplay&&(Arena.getGraphics().webgl===false||Arena.getGraphics().modelStatus==='ready'),null,{timeout:90000});
+  await page.evaluate(()=>{window.pointEvents=0;Arena.on('point',()=>pointEvents++);Arena.startMatch({mode:'singles',target:7,difficulty:0,seed:42,broadcastIntro:'off',broadcastReplay:'on',footwork:'auto',graphics:'low'});});
+  assert.equal(await page.evaluate(()=>Arena.getStats().phase),'ready');
+  await page.keyboard.press('Space');
+  assert.equal(await page.evaluate(()=>Arena.getStats().phase),'flight');
+  await page.evaluate(()=>{for(let i=0;i<600&&Arena.getStats().phase==='flight';i++)v83Step();});
+  const before=await page.evaluate(()=>({snapshot:Arena.getSnapshot(),info:ArenaReplay.getInfo(),pointEvents,visual:JSON.stringify(Arena.getReplayVisual())}));
+  console.log('CAPTURE',JSON.stringify(before.info));assert.equal(before.pointEvents,1);assert.ok(before.info.frames>30&&before.info.terminal);assert.ok(before.info.maxFrameGapMs<17,'actual fixed-step frame gap');assert.ok(before.info.anchors>=1);
+  assert.equal(before.info.visualFrames,lite?0:before.info.frames);
+  await page.locator('[data-last-point-replay]').click();const dlg=page.locator('.arena-replay');await dlg.waitFor({state:'visible'});
+  // Pause immediately to inspect the recorded point irrespective of render speed.
+  await dlg.locator('[data-rp-restart]').click();
+  assert.equal(await page.evaluate(()=>Arena.getBroadcastLock().kind),'replay');
+  assert.match(await dlg.locator('.rp-badge').textContent(),/REPLAY/);
+  assert.equal(await page.evaluate(()=>ArenaReplay.getInfo().mode),'REPLAY');
+  const dur=before.info.durationMs;
+  const seek=async ms=>dlg.locator('input[type=range]').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));},ms);
+  await seek(Math.floor(dur*.37));
+  const seekInfo=await page.evaluate(()=>ArenaReplay.getInfo().playback);assert.ok(Math.abs(seekInfo.timeMs-dur*.37)<2);assert.equal(seekInfo.playing,false);
+  const digests=[];
+  for(const angle of lite?['tactical']:['behind','cinematic','follow','tactical']){
+   await dlg.locator('[data-rp-view="'+angle+'"]').click();const data=await page.evaluate(()=>document.querySelector(ArenaReplay.getInfo().view==='tactical'?'[data-rp-tactical]':'[data-rp-cinema]').toDataURL());
+   digests.push(data);fs.writeFileSync(path.join(out,(lite?'lite':'native')+'-'+angle+'.png'),Buffer.from(data.split(',')[1],'base64'));
+  }
+  assert.equal(new Set(digests).size,digests.length,'three distinct native camera images + tactical');
+  await page.screenshot({path:path.join(out,(lite?'lite':'native')+'-hud.png')});
+  const frozen=await page.evaluate(()=>({snapshot:Arena.getSnapshot(),visual:JSON.stringify(Arena.getReplayVisual()),pointEvents}));assert.equal(frozen.snapshot.tick,before.snapshot.tick);assert.deepEqual(frozen.snapshot.points,before.snapshot.points);assert.equal(frozen.snapshot.elapsedGame,before.snapshot.elapsedGame);const compare=(a,b,path='pose')=>{if(typeof a==='number'&&typeof b==='number')return assert.ok(Math.abs(a-b)<1e-7,path+' numerical restore');if(Array.isArray(a)&&Array.isArray(b)){assert.equal(a.length,b.length);if(a.length===4&&path.endsWith('.q')&&a.every(Number.isFinite)&&b.every(Number.isFinite)&&a.reduce((v,n,j)=>v+n*b[j],0)<0)b=b.map(n=>-n);for(let j=0;j<a.length;j++)compare(a[j],b[j],path+'.'+j);return;}if(a&&b&&typeof a==='object'&&typeof b==='object'){assert.deepEqual(Object.keys(a),Object.keys(b));for(const k of Object.keys(a))compare(a[k],b[k],path+'.'+k);return;}assert.equal(a,b,path);};compare(JSON.parse(frozen.visual),JSON.parse(before.visual));assert.equal(frozen.pointEvents,before.pointEvents);
+  const speed=dlg.locator('select');await speed.selectOption('.25');await seek(0);await dlg.locator('[data-rp-play]').click();await page.waitForFunction(()=>ArenaReplay.getInfo().playback.timeMs>20);
+  let a=await page.evaluate(()=>ArenaReplay.getInfo().playback);await page.waitForFunction(last=>ArenaReplay.getInfo().playback.sampledAtMs>last+30,a.sampledAtMs);let b=await page.evaluate(()=>ArenaReplay.getInfo().playback);assert.ok(Math.abs((b.timeMs-a.timeMs)/(b.sampledAtMs-a.sampledAtMs)-.25)<.03,'actual quarter-speed playback');
+  await seek(Math.ceil(dur)-55);await speed.selectOption('1');await dlg.locator('[data-rp-play]').click();await dlg.waitFor({state:'hidden',timeout:12000});assert.equal(await page.evaluate(()=>Arena.isPaused()),false);assert.equal(await page.evaluate(()=>Arena.getBroadcastLock()),null);
+  const after=await page.evaluate(()=>Arena.getSnapshot());assert.equal(after.tick,before.snapshot.tick);assert.deepEqual(after.points,before.snapshot.points);
+  // Explicit Exit restores prior pause state rather than unpausing a paused point.
+  await page.locator('#pause').click();await page.locator('#pauseOverlay [data-arena-replay]').click();await dlg.locator('[data-rp-restart]').click();await dlg.locator('[data-rp-close]').click();assert.equal(await page.evaluate(()=>Arena.isPaused()),true);
+  await page.locator('#resume').click();await page.evaluate(()=>{for(let i=0;i<240&&Arena.getStats().phase!=='ready'&&Arena.getStats().phase!=='flight';i++)v83Step();});assert.ok(['ready','flight'].includes(await page.evaluate(()=>Arena.getStats().phase)));
+  assert.deepEqual(errors,[]);console.log('V83 NATIVE REPLAY PASS',JSON.stringify({mobile,lite,frames:before.info.frames,maxGapMs:before.info.maxFrameGapMs,anchors:before.info.anchors,ribbonFrames:before.info.ribbonFrames,point:before.snapshot.points,speed:.25,restored:true,autoExit:true,cameras:digests.length,errors}));
+  await ctx.close();
+ }finally{await browser.close();srv.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

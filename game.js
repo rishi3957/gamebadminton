@@ -982,7 +982,7 @@ function begin(){if(!network&&webglContextLost){message('Graphics unavailable �
 function menu(){for(const p of players)clearRacketRibbon(p.whipRibbon);resetCinematics();broadcastLock=null;resetWebglRecovery();setVenue('centre');stopLesson();if(network){window.ArenaMultiplayer?.leave();disconnectNetwork();}clearMovement();paused=false;phase='menu';flight=null;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;completedPoints=0;recoveryBreak=null;rightServer=[human,cpu];lastTeamReceiver=null;server=0;best=rally=0;if(bhMode)setBackhandMode(false);for(const p of players){resetFatigue(p);p.localEnergy=100;}setStamina(100);setMode(selectedMode);resetPositions();positionBird();score();$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');$('setup').classList.remove('hidden');hud('WAITING TO START','Choose a mode to begin');message('Ready to play?');arenaEmit('menu',arenaStats());shotTraining=false;drillKind='tutorial';}
 function finishPoint(winner,reason){
  if(phase!=='flight')return;const landedFlight=flight;clearMovement();longest=Math.max(longest,rally);flight=null;queued=null;marker.visible=markerFill.visible=false;phase='point';pointTimer=1.25;if(!network)for(const p of players)if(p.root.visible){p.pointRestLeft=4.5;p.intervalRestLeft=0;}
- if(mode==='practice'){const match=winner===0&&drillMatchingStroke(landedFlight);if(serveTraining()&&landedFlight.from===0)practiceFeeds++;if(match){practiceReturns++;lessonReturn();drillStreak++;drillBest=Math.max(drillBest,drillStreak);}else{drillFaults++;drillStreak=0;}document.querySelectorAll('.shot,.touch-shot').forEach(b=>b.classList.remove('chosen'));message((match?'DRILL • successful '+(serveTraining()?'serve':'return'):winner===0&&activeShotDrill()?'LEGAL RETURN • try '+activeShotDrill().title:'DRILL • next feed')+(landingOutcome?' • '+landingOutcome.label:''));hud('PRACTICE',(serveTraining()?'Serves ':'Returns ')+practiceReturns+' / '+practiceFeeds);server=serveTraining()?0:1;score();arenaEmit('drillUpdate',arenaStats());return;}
+ if(mode==='practice'){const match=winner===0&&drillMatchingStroke(landedFlight);if(serveTraining()&&landedFlight.from===0)practiceFeeds++;if(match){practiceReturns++;lessonReturn();drillStreak++;drillBest=Math.max(drillBest,drillStreak);}else{drillFaults++;drillStreak=0;}document.querySelectorAll('.shot,.touch-shot').forEach(b=>b.classList.remove('chosen'));message((match?'DRILL • successful '+(serveTraining()?'serve':'return'):winner===0&&activeShotDrill()?'LEGAL RETURN • try '+activeShotDrill().title:'DRILL • next feed')+(landingOutcome?' • '+landingOutcome.label:''));hud('PRACTICE',(serveTraining()?'Serves ':'Returns ')+practiceReturns+' / '+practiceFeeds);server=serveTraining()?0:1;score();recordReplayFrame(true);arenaEmit('drillUpdate',arenaStats());return;}
  const previousServer=server;if(mode==='doubles'&&winner===server)rightServer[winner]=other(rightServer[winner],winner);points[winner]++;completedPoints++;server=winner;score();
  // Read-only point metadata for the umpire call; use the exact game's rules,
  // before scores/game counters advance. No audio callback alters authority.
@@ -990,7 +990,7 @@ function finishPoint(winner,reason){
  const gameComplete=isGameWon(points,winner,target),matchComplete=gameComplete&&gamesWon[winner]+1>=Math.floor(gamesMax/2)+1;
  const nextScore=[...points];nextScore[winner]++;const gamePoint=!gameComplete&&isGameWon(nextScore,winner,target),matchPoint=gamePoint&&gamesWon[winner]+1>=Math.floor(gamesMax/2)+1;
  const interval=!gameComplete&&target===21&&!intervalTaken&&points[winner]===11;
- arenaEmit('point',{...arenaStats(),winner,previousServer,servingSide:server,gameComplete,matchComplete,gamePoint,matchPoint,interval,changeEnds:interval&&gamesMax===3&&gameNumber===3});document.querySelectorAll('.shot,.touch-shot').forEach(b=>b.classList.remove('chosen'));message((winner===0?'YOUR POINT':'RIVAL POINT')+'  •  '+reason);hud('POINT COMPLETE',points[0]+' – '+points[1]);meter('POINT COMPLETE',shotPower,null,'Prepare for the next serve');$('serve').disabled=true;
+ recordReplayFrame(true);arenaEmit('point',{...arenaStats(),winner,previousServer,servingSide:server,gameComplete,matchComplete,gamePoint,matchPoint,interval,changeEnds:interval&&gamesMax===3&&gameNumber===3});document.querySelectorAll('.shot,.touch-shot').forEach(b=>b.classList.remove('chosen'));message((winner===0?'YOUR POINT':'RIVAL POINT')+'  •  '+reason);hud('POINT COMPLETE',points[0]+' – '+points[1]);meter('POINT COMPLETE',shotPower,null,'Prepare for the next serve');$('serve').disabled=true;
  if(isGameWon(points,winner,target)){
   gameScores.push([...points]);gamesWon[winner]++;score();if(gamesWon[winner]>=Math.floor(gamesMax/2)+1){phase='ending';pointTimer=1.6;}
   else{phase='nextgame';pointTimer=2.3;if(!network)for(const p of players)if(p.root.visible){p.intervalRestLeft=18;p.pointRestLeft=0;}message('GAME '+gameNumber+' COMPLETE • '+points[0]+'–'+points[1]);hud('NEXT GAME',gamesWon[0]+' – '+gamesWon[1]);}
@@ -1303,7 +1303,7 @@ function launch(from,shot,serve=false,hitter=null,quality=1,power=.58,tactical=n
  const shotSpeed=Math.round(3.6*Math.hypot(velocity.vx,velocity.vy,velocity.vz));
  prepareDecisiveShot(flight,p,shot,power,shotSpeed);
  arenaEmit('shot',{stroke,speed:shotSpeed,slot:players.indexOf(p),matchId,side:from,serve:!!serve,...(trick?{trick:true,reaction:stroke==='tweener'?'gasp':'cheer'}:{}),...(serve&&from===0?{power}:{})});
- queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;score();message(stroke==='backhandSmash'&&quality>=.80?'BACKHAND SMASH!':from===0?(serve?strokeNames[stroke]+' in play':(p===partner?'PARTNER ':'')+strokeNames[stroke]+(stroke==='backhandSmash'?'':'!')):(mode==='practice'?'DRILL FEED':(p===cpu2?'Rival 2 ':'Rival ')+strokeNames[stroke]));hud(stroke==='backhandSmash'&&quality>=.80?'BACKHAND SMASH!':from===0?'RALLY IN PLAY':flight.receiver===partner?'PARTNER COVERING':'TRACK THE SHUTTLE',from===0?'Watch your rival':flight.receiver===human?'YOUR SHOT • reach the ring':'Partner covers this shot');
+ queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;score();message(stroke==='backhandSmash'&&quality>=.80?'BACKHAND SMASH!':from===0?(serve?strokeNames[stroke]+' in play':(p===partner?'PARTNER ':'')+strokeNames[stroke]+(stroke==='backhandSmash'?'':'!')):(mode==='practice'?'DRILL FEED':(p===cpu2?'Rival 2 ':'Rival ')+strokeNames[stroke]));hud(stroke==='backhandSmash'&&quality>=.80?'BACKHAND SMASH!':from===0?'RALLY IN PLAY':flight.receiver===partner?'PARTNER COVERING':'TRACK THE SHUTTLE',from===0?'Watch your rival':flight.receiver===human?'YOUR SHOT • reach the ring':'Partner covers this shot');recordReplayFrame(false,true);
 }
 function strokeReady(actor){return actor.swing<=0||actor.swingAge>=(actor.swingMode==='dry'?.28:.14)/(network?1:fatigueRecovery(actor));}
 function contextSwipe(intent,actual=false){
@@ -1968,7 +1968,7 @@ function paintMotionHud(now){
 }
 function advanceSimulation(dt){
  simulationAccumulator=Math.min(.12,simulationAccumulator+Math.max(0,dt));
- let steps=0;while(simulationAccumulator+1e-8>=1/60&&!paused){const slowBefore=slowRemaining;update(1/60);simulationAccumulator-=1/60;steps++;if(decisiveHighlight||slowRemaining>slowBefore+1e-7){simulationAccumulator=0;break;}}
+ let steps=0;while(simulationAccumulator+1e-8>=1/60&&!paused){const slowBefore=slowRemaining;update(1/60);if(phase==='flight')recordReplayFrame();simulationAccumulator-=1/60;steps++;if(decisiveHighlight||slowRemaining>slowBefore+1e-7){simulationAccumulator=0;break;}}
  return steps;
 }
 function setSceneDetail(){const low=qualityMode==='low'||(qualityMode==='auto'&&autoLowDetail);
@@ -2367,11 +2367,11 @@ function drawAvatarPreview(target,options={}){
 }
 // Local presentation intermission. No simulation, game events, or player inputs are replayed.
 function getBroadcastOptions(){return network||mode==='practice'?{intro:false,replay:false}:{...broadcastOptions};}
-function canReviewLastPoint(){return !decisiveHighlight&&slowRemaining<=0&&!network&&mode!=='practice'&&!webglContextLost&&!webglRecovery&&['point','ready','ending','nextgame','interval','result'].includes(phase);}
+function canReviewLastPoint(){return !decisiveHighlight&&slowRemaining<=0&&!network&&!broadcastLock&&!webglContextLost&&!webglRecovery&&(mode==='practice'?paused&&!['recovery','menu'].includes(phase):['point','ready','ending','nextgame','interval','result'].includes(phase));}
 function setBroadcastLock(kind,active,id){
  if(id!==matchId||!['intro','replay'].includes(kind))return false;
  if(active){
-  if(network||mode==='practice'||broadcastLock||webglContextLost||kind==='intro'&&(paused||phase!=='ready')||kind==='replay'&&!canReviewLastPoint())return false;
+  if(network||broadcastLock||webglContextLost||kind==='intro'&&(mode==='practice'||paused||phase!=='ready')||kind==='replay'&&!canReviewLastPoint())return false;
   broadcastLock={kind,id,priorPaused:paused};paused=true;clearMovement();
   if(kind==='intro')for(const p of players)if(p.root.visible)animatePlayer(p,0);
  }else{
@@ -2392,14 +2392,46 @@ const poseRecord=o=>({p:o.position.toArray(),q:o.quaternion.toArray()});
 // Preserve the historical root-local racket pose contract as well as the
 // new bone-local pose, so native QA and older replay frames remain valid.
 const rootRacketPose=p=>({p:p.root.worldToLocal(p.pro.racket.getWorldPosition(v())).toArray(),q:p.root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(p.pro.racket.getWorldQuaternion(new THREE.Quaternion())).toArray()});
-function getReplayVisual(visibleOnly=false){if(!renderer||proModelStatus!=='ready')return null;return {
+function recordRibbon(ribbon){
+ if(!ribbon?.mesh.visible)return null;
+ const count=Math.min(ribbon.pos.length/6,Math.floor(ribbon.geometry.drawRange.count/6)+1);
+ if(count<2)return null;
+ return {count,p:ribbon.pos.slice(0,count*6),c:ribbon.colors.slice(0,count*8)};
+}
+// Shared immutable bone name table plus 7 float32s per joint. This retains
+// every native bone but avoids two ordinary JS arrays/object per joint in
+// each 60Hz sample (especially important for 30s of doubles).
+const replayBoneTables=new WeakMap();
+function recordBones(bones){
+ let boneNames=replayBoneTables.get(bones);
+ if(!boneNames){boneNames=Object.freeze(Object.keys(bones));replayBoneTables.set(bones,boneNames);}
+ const boneData=new Float32Array(boneNames.length*7);
+ for(let i=0;i<boneNames.length;i++){const b=bones[boneNames[i]];b.position.toArray(boneData,i*7);b.quaternion.toArray(boneData,i*7+3);}
+ return {boneNames,boneData};
+}
+function getReplayVisual(visibleOnly=false,recording=false){if(!renderer||proModelStatus!=='ready')return null;return {
  shuttle:poseRecord(shuttle),shadow:birdShadow.position.toArray(),actors:players.map(p=>({
  visible:p.root.visible,root:poseRecord(p.root),shadow:p.shadow.position.toArray(),shadowScale:p.shadow.scale.toArray(),
- handShape:p.pro?.handMorph?.morphTargetInfluences&&(!visibleOnly||p.root.visible)?p.pro.handMorph.morphTargetInfluences.slice(0,2):null,group:p.pro&&(!visibleOnly||p.root.visible)?poseRecord(p.pro.group):null,racket:p.pro&&(!visibleOnly||p.root.visible)?rootRacketPose(p):null,racketHand:p.pro&&(!visibleOnly||p.root.visible)?poseRecord(p.pro.racket):null,bones:p.pro&&(!visibleOnly||p.root.visible)?Object.fromEntries(Object.entries(p.pro.bones).map(([name,b])=>[name,poseRecord(b)])):null
+ handShape:p.pro?.handMorph?.morphTargetInfluences&&(!visibleOnly||p.root.visible)?p.pro.handMorph.morphTargetInfluences.slice(0,2):null,group:p.pro&&(!visibleOnly||p.root.visible)?poseRecord(p.pro.group):null,racket:!recording&&p.pro&&(!visibleOnly||p.root.visible)?rootRacketPose(p):null,racketHand:p.pro&&(!visibleOnly||p.root.visible)?poseRecord(p.pro.racket):null,bones:!recording&&p.pro&&(!visibleOnly||p.root.visible)?Object.fromEntries(Object.entries(p.pro.bones).map(([name,b])=>[name,poseRecord(b)])):null,
+ ...(recording&&p.pro&&p.root.visible?{...recordBones(p.pro.bones),ribbon:recordRibbon(p.whipRibbon)}:{})
  }))};}
+// The recorder subscribes once. Avoid allocations and snapshot sequence
+// increments in online matches or if replay is not installed. Point-ending
+// samples are emitted before timers/AI recovery can move the game onward.
+function recordReplayFrame(final=false,anchor=false){
+ if(network||broadcastLock||webglContextLost||!arenaListeners.get('replayFrame')?.size||(!final&&phase!=='flight'))return;
+ const visual=getReplayVisual(true,true),bird=visual?.shuttle;
+ const frame={mode,phase,points:[...points],rally,tick:simulationTick,elapsedGame,shuttle:{position:bird?.p??shuttle.position.toArray(),quaternion:bird?.q??shuttle.quaternion.toArray()},actors:players.map(p=>({x:p.x,z:p.z,visible:p.root.visible}))};
+ arenaEmit('replayFrame',{matchId,t:simulationTick*1000/60,final,anchor,frame,visual});
+}
 function applyReplayPose(o,a,b,t){if(!o||!a)return;o.position.fromArray(a.p);o.quaternion.fromArray(a.q);if(b&&t>0){o.position.lerp(v(...b.p),t);o.quaternion.slerp(new THREE.Quaternion().fromArray(b.q),t);}}
 function applyReplayVisual(a,b=null,t=0){applyReplayPose(shuttle,a.shuttle,b?.shuttle,t);birdShadow.position.fromArray(a.shadow);if(b&&t>0)birdShadow.position.lerp(v(...b.shadow),t);
- for(let i=0;i<players.length;i++){const p=players[i],q=a.actors[i],next=b?.actors[i];if(!q)continue;p.root.visible=p.shadow.visible=q.visible;applyReplayPose(p.root,q.root,next?.root,t);p.shadow.position.fromArray(q.shadow);p.shadow.scale.fromArray(q.shadowScale);if(next&&t>0){p.shadow.position.lerp(v(...next.shadow),t);p.shadow.scale.lerp(v(...next.shadowScale),t);}if(p.pro&&q.bones){applyReplayPose(p.pro.group,q.group,next?.group,t);for(const [name,pose] of Object.entries(q.bones))applyReplayPose(p.pro.bones[name],pose,next?.bones?.[name],t);if(q.racketHand)applyReplayPose(p.pro.racket,q.racketHand,next?.racketHand,t);else if(q.racket){
+ for(let i=0;i<players.length;i++){const p=players[i],q=a.actors[i],next=b?.actors[i];if(!q)continue;p.root.visible=p.shadow.visible=q.visible;applyReplayPose(p.root,q.root,next?.root,t);p.shadow.position.fromArray(q.shadow);p.shadow.scale.fromArray(q.shadowScale);if(next&&t>0){p.shadow.position.lerp(v(...next.shadow),t);p.shadow.scale.lerp(v(...next.shadowScale),t);}if(p.pro&&(q.bones||q.boneData)){applyReplayPose(p.pro.group,q.group,next?.group,t);
+ if(q.boneData){const compatible=next?.boneNames===q.boneNames&&next?.boneData;for(let j=0;j<q.boneNames.length;j++){
+  const bone=p.pro.bones[q.boneNames[j]],offset=j*7;if(!bone)continue;
+  bone.position.fromArray(q.boneData,offset);bone.quaternion.fromArray(q.boneData,offset+3).normalize();
+  if(compatible&&t>0){bone.position.lerp(v().fromArray(next.boneData,offset),t);bone.quaternion.slerp(new THREE.Quaternion().fromArray(next.boneData,offset+3).normalize(),t);}
+ }}else for(const [name,pose] of Object.entries(q.bones))applyReplayPose(p.pro.bones[name],pose,next?.bones?.[name],t);if(q.racketHand)applyReplayPose(p.pro.racket,q.racketHand,next?.racketHand,t);else if(q.racket){
  const r=p.pro.racket,localPos=v(...q.racket.p),localQ=new THREE.Quaternion().fromArray(q.racket.q);
  if(next?.racket&&t>0){localPos.lerp(v(...next.racket.p),t);localQ.slerp(new THREE.Quaternion().fromArray(next.racket.q),t);}
  p.root.updateMatrixWorld(true);r.position.copy(r.parent.worldToLocal(p.root.localToWorld(localPos)));r.quaternion.copy(r.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(p.root.getWorldQuaternion(new THREE.Quaternion())).multiply(localQ));
@@ -2407,6 +2439,22 @@ function applyReplayVisual(a,b=null,t=0){applyReplayPose(shuttle,a.shuttle,b?.sh
  scene.updateMatrixWorld(true);
 }
 let replayCamera=null,introStageScene=null;
+const replayRibbons=[];
+function paintRecordedRibbons(a,b,t){
+ for(let i=0;i<players.length;i++){
+  const first=a.actors[i]?.ribbon,second=b?.actors[i]?.ribbon,r=t<.5?first:(second??(!b?first:null));let mesh=replayRibbons[i];
+  if(!r){if(mesh)mesh.mesh.visible=false;continue;}
+  if(!mesh){if(!createRacketRibbon)continue;mesh=replayRibbons[i]=createRacketRibbon(scene);mesh.mesh.name='RecordedRacketRibbon';}
+  const count=Math.min(r.count,mesh.pos.length/6);
+  // Same-length consecutive recorded strips are smoothly blended; changes
+  // in sample count keep the exact nearest recorded exposure.
+  const blend=first&&second&&first.count===second.count&&first.count===count;
+  for(let j=0;j<count*6;j++)mesh.pos[j]=blend?first.p[j]+(second.p[j]-first.p[j])*t:r.p[j];
+  for(let j=0;j<count*8;j++)mesh.colors[j]=blend?first.c[j]+(second.c[j]-first.c[j])*t:r.c[j];
+  mesh.geometry.attributes.position.needsUpdate=true;mesh.geometry.attributes.tint.needsUpdate=true;
+  mesh.geometry.setDrawRange(0,Math.max(0,count-1)*6);mesh.mesh.visible=count>=2;
+ }
+}
 function getIntroStageScene(){
  if(introStageScene)return introStageScene;
  const stage=new THREE.Scene();stage.background=new THREE.Color(0x0a1a25);
@@ -2467,11 +2515,22 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
    }
    const fit=Math.max(1,...points.map(q=>{const n=q.project(replayCamera);return Math.max(Math.abs(n.x)/.88,Math.abs(n.y)/.88);}));
    if(fit>1){replayCamera.fov=Math.min(78,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(replayCamera.fov)/2)*fit)));replayCamera.updateProjectionMatrix();}
+  }else if(angle==='broadcast'){
+   // Elevated full-court TV angle keeps both halves and their sidelines in
+   // frame; a small shuttle-aware centre shift preserves its trajectory.
+   replayCamera.fov=53;replayCamera.updateProjectionMatrix();replayCamera.position.set(-8.4,6.4,2.0);replayCamera.lookAt(ball.x*.13,.65,ball.z*.10);
+  }else if(angle==='net'){
+   // Net-mounted sideline camera, looking across the tape at contact.
+   replayCamera.fov=66;replayCamera.updateProjectionMatrix();replayCamera.position.set(-4.65,2.35,.12);replayCamera.lookAt(0,clamp(ball.y*.33+.72,.9,2.3),clamp(ball.z*.42,-2.5,2.5));
+  }else if(angle==='follow'){
+   // Deterministic moving camera derived from the recorded shuttle. No
+   // accumulated camera lag: scrubbing backwards lands on the same shot.
+   replayCamera.fov=54;replayCamera.updateProjectionMatrix();replayCamera.position.set(-6.0+ball.x*.18,clamp(ball.y*.31+3.15,3.4,5.2),clamp(ball.z*.66+2.9,-6.6,7.5));replayCamera.lookAt(ball.x*.60,clamp(ball.y*.52+.48,.8,4.2),ball.z*.88);
   }else if(angle==='behind'){replayCamera.position.set(p.x*.6,3.4,Math.min(10.5,p.z+5.1));replayCamera.lookAt(p.x*.3+ball.x*.2,1.35,ball.z*.35);}
   else{const x=p.x>0?-3.85:3.85;replayCamera.position.set(x,1.62,clamp(p.z+2.25,-6.2,7.6));replayCamera.lookAt(p.x*.7+ball.x*.3,clamp((p.y+1.20+ball.y)*.45,1.1,2.4),p.z*.55+ball.z*.45);}
-  if(renderScene===scene)paintAthleteShadows(performance.now(),true);renderer.setViewport(vx,vy,vw,vh);renderer.render(renderScene,replayCamera);
+  if(renderScene===scene){paintAthleteShadows(performance.now(),true);paintRecordedRibbons(a,b,clamp(t,0,1));}renderer.setViewport(vx,vy,vw,vh);renderer.render(renderScene,replayCamera);
   ctx.fillStyle='#07131c';ctx.fillRect(0,0,target.width,target.height);ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);return true;
- }catch{return false;}finally{renderer.setViewport(oldViewport);for(const [object,parent] of stagedParents)parent?.add(object);shadowMat.opacity=oldShadowOpacity;applyReplayVisual(live);paintAthleteShadows(performance.now(),true);hidden.forEach((o,i)=>o.visible=vis[i]);}
+ }catch{return false;}finally{for(const r of replayRibbons)if(r)r.mesh.visible=false;renderer.setViewport(oldViewport);for(const [object,parent] of stagedParents)parent?.add(object);shadowMat.opacity=oldShadowOpacity;applyReplayVisual(live);paintAthleteShadows(performance.now(),true);hidden.forEach((o,i)=>o.visible=vis[i]);}
 }
 const cosmeticKeys=['shirtColor','shoeColor','racketColor','skinColor','hairColor','shortsColor'];
 const cosmeticProps={shirtColor:'cosmeticColor',shoeColor:'cosmeticShoe',racketColor:'cosmeticRacket',skinColor:'cosmeticSkin',hairColor:'cosmeticHair',shortsColor:'cosmeticShorts'};
