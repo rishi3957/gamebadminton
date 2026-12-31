@@ -45,7 +45,7 @@ export function makePlayerNewAthlete(template,actor,color='#83d146',scale=.98,nu
 }
 function reset(v){for(const [k,b] of Object.entries(v.bones))b.quaternion.copy(v.rest[k].rotation);}
 function rot(b,pitch=0,yaw=0,roll=0){b.quaternion.multiply(Q().setFromEuler(new THREE.Euler(pitch,yaw,roll,'YXZ')));}
-function lowProfile(type,height){return Number.isFinite(height)&&height<1.55?({clear:'forehandLift',forehand:'forehandLift',backhand:'backhandLift',drop:'lowDrop',backhandDrop:'backhandLowDrop'}[type]??type):type;}
+function lowProfile(type,height){return Number.isFinite(height)&&height<1.65?({clear:'forehandLift',forehand:'forehandLift',backhand:'backhandLift',drop:'lowDrop',backhandDrop:'backhandLowDrop'}[type]??type):type;}
 function guide(viz,actor,info){
  const state=viz.playerNewState,base=info.serving?service:ready;
  let type=actor.swing>0?actor.stroke:info.preview,phase='ready',t=0,pose=base,hit=!!(actor.swing>0&&actor.swingMode==='contact'&&actor.contactPos&&state.lastContact!==actor.contactPos);
