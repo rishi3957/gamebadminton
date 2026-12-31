@@ -2,10 +2,11 @@
  * original badminton-specific world-space contact/pose choreography.
  * Renderer only: the established game engine remains authoritative. */
 import * as THREE from '../three.module.min.js';
-import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=88';
+import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=114';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
 import {makeArenaMaterial} from './athlete-materials.js?v=88';
 import {refineOrganicGeometry,sampleLivingMotion} from './athlete-organic.mjs?v=86';
+import {refineRelaxedShoulders} from './shoulder-contour.mjs?v=114';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {loadCachedModel} from './model-cache.mjs?v=103';
 import {clone} from './vendor/SkeletonUtils.js';
@@ -126,7 +127,7 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07',style=
  let shorts;
  rig.traverse(o=>{
   if(!o.isSkinnedMesh)return;
-  refineOrganicGeometry(o);
+  refineOrganicGeometry(o);refineRelaxedShoulders(o);
   shapeCourtHair(o,style);
   if(o.material.name==='ArenaShorts')shorts=o;
  });
