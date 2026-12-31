@@ -6,9 +6,21 @@ const Y=new THREE.Vector3(0,1,0), V=(...a)=>new THREE.Vector3(...a), clamp=(x,a,
 const standard=(color,roughness=.78,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 // Shared layout for native meshes and the compatibility renderer.
 export const ORIGINAL_COURTSIDE_LAYOUT=Object.freeze([
- ['judge',-2.97,-7.47,0,0],['judge',2.97,7.47,Math.PI,1],['judge',-3.87,0,Math.PI/2,2],
- ['desk',3.76,-7.45,-Math.PI/2],['crate',-3.71,7.05,Math.PI/2],['cooler',-3.72,7.65,Math.PI/2],
- ['kit',1.90,-7.50,0],['crate',-3.71,-7.05,Math.PI/2],['cooler',-3.72,-7.65,Math.PI/2]
+ // Side-line judges at opposite rear corners; baseline judges behind the
+ // back service lines. Stadium depth is shorter than the placement reference.
+ ['judge',-4.75,6.70,Math.PI/2,0],['judge',4.75,-6.70,-Math.PI/2,1],
+ ['judge',-2.15,-8.10,0,3],['judge',2.15,8.10,Math.PI,4],
+ // Service official across the net from the high umpire; technical station
+ // behind the opposite sideline, seated technician facing the laptop/court.
+ ['judge',4.48,0,-Math.PI/2,2],['serviceTable',3.84,0,Math.PI/2],
+ ['desk',4.82,-2.85,Math.PI/2],['judge',5.42,-2.85,-Math.PI/2,5],
+ // Both players' changeover supplies are on the umpire side, by the
+ // service line rather than the baselines. Crates sit on equipment stands.
+ ...[-1,1].flatMap(side=>[
+  ['station',-4.48,side*3.00,0],['crate',-4.48,side*3.17,.24,.44],
+  ['cooler',-4.50,side*3.80,Math.PI/2],
+  ['kit',-5.13,side*2.78,Math.PI/2+side*.35]
+ ])
 ].map(Object.freeze));
 export function createOriginalCourtside(scene){
  const root=new THREE.Group();root.name='ArenaOriginalCourtside';scene.add(root);
@@ -29,7 +41,7 @@ export function createOriginalCourtside(scene){
  // Small graphic motifs instead of any third-party labels.
  const mark=(p,x,y,z,w=.16)=>{box(p,m.lime,x-w*.23,y,z,w*.30,.037,.004);box(p,m.cyan,x+w*.16,y,z,w*.35,.017,.004);};
  function bottle(p,x,z,y=.065){cyl(p,m.glass,x,y+.13,z,.046,.052,.25);cyl(p,m.blue,x,y+.265,z,.034,.046,.03);cyl(p,m.white,x,y+.29,z,.034,.034,.029);cyl(p,m.cyan,x,y+.126,z,.053,.053,.072);cyl(p,m.white,x,y+.136,z,.054,.054,.014);}
- function crate(x,z,yaw){const p=anchor('HydrationCrate',x,z,yaw);box(p,m.dark,0,.035,0,.52,.07,.37);for(let k of [-1,1]){box(p,m.blue,k*.247,.15,0,.035,.23,.37);box(p,m.blue,0,.15,k*.17,.50,.23,.027);box(p,m.dark,0,.27,k*.17,.53,.045,.045);box(p,m.dark,k*.25,.27,0,.04,.045,.39);}
+ function crate(x,z,yaw,height=0){const p=anchor('HydrationCrate',x,z,yaw);p.position.y+=height;box(p,m.dark,0,.035,0,.52,.07,.37);for(let k of [-1,1]){box(p,m.blue,k*.247,.15,0,.035,.23,.37);box(p,m.blue,0,.15,k*.17,.50,.23,.027);box(p,m.dark,0,.27,k*.17,.53,.045,.045);box(p,m.dark,k*.25,.27,0,.04,.045,.39);}
   // molded sidewall ribs and handle slots
   for(const k of [-1,1])for(let j=-2;j<=2;j++)box(p,m.dark,j*.092,.165,k*.187,.015,.15,.013);
   for(let i=-1;i<=1;i++)for(const j of [-1,1])bottle(p,i*.15,j*.077);
@@ -61,14 +73,15 @@ export function createOriginalCourtside(scene){
   for(const k of [-1,1]){ell(head,skin,k*.096,.004,0,.022,.035,.023);ell(head,m.hair,k*.034,.04,.092,.014,.007,.007);}
   judges.push({head,anchor:p,yaw,offset:judges.length*.82});
  }
- function judge(x,z,yaw,index){const p=anchor(index===2?'ServiceOfficial':'LineJudge'+(index+1),x,z,yaw);seated(p,0,0,0,index===1?m.skin2:m.skin,index===2);}
+ function judge(x,z,yaw,index){const p=anchor(index===2?'ServiceOfficial':index===5?'TechnicalOfficial':'LineJudge'+(index+1),x,z,yaw);seated(p,0,0,0,index===1||index===4?m.skin2:m.skin,index===2);}
  function table(x,z,yaw){const p=anchor('OfficialsDesk',x,z,yaw);
   box(p,m.dark,0,.69,0,.76,.060,.46);box(p,m.navy,0,.44,-.19,.69,.41,.032);for(let k of [-1,1])for(let j of [-1,1])rod(p,m.frame,[k*.32,.015,j*.17],[k*.32,.65,j*.17],.023);
   const laptop=new THREE.Group();laptop.position.set(-.09,.73,.015);p.add(laptop);box(laptop,m.slate,0,0,0,.30,.023,.23);box(laptop,m.rubber,0,.014,-.025,.253,.004,.125);
   const screen=new THREE.Group();screen.position.set(0,.012,-.104);screen.rotation.x=-.22;laptop.add(screen);box(screen,m.dark,0,.115,0,.30,.232,.018);box(screen,m.screen,0,.115,.012,.269,.195,.004);for(let i=0;i<4;i++)box(screen,m.white,-.045,.18-i*.038,.016,.13-(i%2)*.044,.008,.003);
   box(p,m.white,.235,.731,.03,.14,.018,.20);rod(p,m.cyan,[.195,.75,-.04],[.27,.75,.08],.009);
-  chair(p,0,.50,Math.PI);
  }
+ function station(x,z,yaw){const p=anchor('HydrationStand',x,z,yaw);box(p,m.navy,0,.21,0,.56,.42,.88);box(p,m.dark,0,.425,0,.59,.035,.90);box(p,m.rubber,0,.045,0,.58,.045,.89);mark(p,0,.24,.446,.20);}
+ function serviceTable(x,z,yaw){const p=anchor('ServiceJudgeTable',x,z,yaw);box(p,m.dark,0,.73,0,.72,.035,.30);box(p,m.slate,0,.60,-.13,.68,.24,.035);for(const a of [-.32,.32]){rod(p,m.frame,[a,.02,0],[a,.71,0]);box(p,m.rubber,a,.025,0,.055,.035,.26);}box(p,m.white,0,.76,0,.24,.018,.16);}
  function kit(x,z,yaw){const p=anchor('EquipmentKit',x,z,yaw);
   const bag=mesh(p,new THREE.CapsuleGeometry(.157,.59,4,12),m.bag,0,.167,0);bag.rotation.z=Math.PI/2;bag.scale.set(1,1,.87);
   const pocket=mesh(p,new THREE.CapsuleGeometry(.080,.47,4,10),m.navy,0,.185,.111);pocket.rotation.z=Math.PI/2;pocket.scale.set(.9,1,.55);
@@ -80,10 +93,20 @@ export function createOriginalCourtside(scene){
  // End-court corners, outside the 6.1 x 13.4 m doubles rectangle. Do not
  // occupy the walkout portal, seated coaches, hydration actors' temporary
  // side stations, or the existing high umpire stand on +X at net centre.
- const builders={judge,desk:table,crate,cooler,kit};
+ const builders={judge,desk:table,crate,cooler,kit,station,serviceTable};
  for(const [kind,...args] of ORIGINAL_COURTSIDE_LAYOUT)builders[kind](...args);
  // Combine static pieces by material into one compact mesh each, excluding
  // movable head groups. Preserve named anchor positions + tested footprints.
+ root.updateMatrixWorld(true);
+ // Each gaze pivot needs only its skin and hair draw calls, even with six
+ // seated officials. Merge its little sculpted face components locally.
+ for(const {head} of judges){
+  const mats=new Map();for(const o of head.children){if(!o.isMesh)continue;const list=mats.get(o.material)||[];list.push(o);mats.set(o.material,list);}
+  for(const [mat,list] of mats){if(list.length<2)continue;const p=[],n=[];
+   for(const o of list){o.updateMatrix();const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrix);p.push(...g.attributes.position.array);n.push(...g.attributes.normal.array);g.dispose();o.geometry.dispose();head.remove(o);}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.computeBoundingSphere();head.add(new THREE.Mesh(g,mat));
+  }
+ }
  root.updateMatrixWorld(true);
  const footprints=props.map(g=>{const b=new THREE.Box3().setFromObject(g);return {name:g.name,min:b.min.toArray(),max:b.max.toArray()};});
  const staticByMaterial=new Map(),parentInv=new THREE.Matrix4().copy(root.matrixWorld).invert(),transform=new THREE.Matrix4();

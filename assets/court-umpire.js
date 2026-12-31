@@ -41,7 +41,7 @@ export async function loadCourtOfficial(official,{scene,camera,getState,version=
   if(state.phase!==oldPhase&&['point','ending','nextgame','interval'].includes(state.phase))nodAt=state.clock;
   oldPhase=state.phase;
   const active=state.phase==='flight'||state.phase==='ready';
-  const yaw=active?clamp(state.z*.035,-.20,.20):0;
+  const yaw=active?clamp(state.z*.035*Math.sign(official.position.x),-.20,.20):0;
   const age=state.clock-nodAt,nod=age>=0&&age<.45?-.10*Math.sin(Math.PI*age/.45):0;
   const pitch=(active?clamp((state.y-2.5)*.037,-.085,.085):0)+nod;
   pivot.rotation.y+=(yaw-pivot.rotation.y)*.48;

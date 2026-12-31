@@ -63,7 +63,7 @@ const concrete=mat(0x374756,.95), railMat=mat(0x687f90,.64), trimMat=mat(0x23364
 // lower-cost diffuse path; this is not a global shader-cost increase.
 const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor,M.line]);
 let premiumMaps=null,stadiumReflection=null,stadiumReflectionFactory=null;const premiumDetail=[];
-let walkoutModule=null;if(renderer)try{walkoutModule=await import('./assets/match-walkout.mjs?v=96');}catch(e){console.warn('Walk-out animation unavailable',e);}
+let walkoutModule=null;if(renderer)try{walkoutModule=await import('./assets/match-walkout.mjs?v=105');}catch(e){console.warn('Walk-out animation unavailable',e);}
 if(renderer){
  const {createPremiumCourt,createStadiumReflection}=await import('./assets/premium-court.js?v=88');const maps=premiumMaps=createPremiumCourt(crispAnisotropy);stadiumReflectionFactory=createStadiumReflection;
  M.court.name='ArenaSportMatPVC';M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.30,.30);M.court.roughness=.78;M.court.metalness=.005;
@@ -82,9 +82,9 @@ function ringSlab(x,y,z,w,h,d,m){const o=box(x,y,z,w,h,d,m);if(renderer&&(m===M.
  for(let i=0;i<p.count;i++)if(n.getY(i)>.5)uv.setXY(i,(p.getX(i)+x)/meters,(p.getZ(i)+z)/meters);uv.needsUpdate=true;
  }return o;}
 function floorRing(iw,id,ow,od,y,h,m){const w=(ow-iw)/2,d=(od-id)/2;if(w>0)for(const side of [-1,1])ringSlab(side*(iw+w)/2,y,0,w,h,od,m);if(d>0)for(const side of [-1,1])ringSlab(0,y,side*(id+d)/2,iw,h,d,m);}
-floorRing(8.6,15.95,31,37,-.17,.30,M.floor);
-floorRing(8.4,15.8,8.6,15.95,-.098,.18,trimMat);
-floorRing(6.1,13.4,8.4,15.8,-.048,.12,M.outer);
+floorRing(11.72,17.3,31,37,-.17,.30,M.floor);
+floorRing(11.52,17.1,11.72,17.3,-.098,.18,trimMat);
+floorRing(6.1,13.4,11.52,17.1,-.048,.12,M.outer);
 box(0,.01,0,6.1,.035,13.4,M.court);
 const stripe=(x,z,w,d)=>box(x,.035,z,w,.012,d,M.line);
 [-3.05,-2.59,2.59,3.05].forEach(x=>stripe(x,0,.043,13.4));
@@ -224,9 +224,9 @@ function grandstand(parent,x,z,yaw,rows,seed){
  batchStatic(g);
 }
 for(const s of [-1,1]){
- box(s*4.37,.13,0,.24,.25,16.3,trimMat);box(s*4.36,.265,0,.06,.035,16.3,led);
- box(s*4.65,.43,0,.28,.84,16.6,M.black);box(s*4.49,.62,0,.032,.10,16.3,blueLED);
- const shell=sideShells[s>0?1:0];
+ box(s*5.67,.13,0,.24,.25,16.3,trimMat);box(s*5.66,.265,0,.06,.035,16.3,led);
+ box(s*5.95,.43,0,.28,.84,16.6,M.black);box(s*5.79,.62,0,.032,.10,16.3,blueLED);
+ const shell=sideShells[s>0?1:0];shell.position.x=s*1.3;
  grandstand(shell,s*4.98,0,-s*Math.PI/2,5,s>0?37:13);
  box(s*10.0,4.6,0,.42,9.2,24,acoustic,shell);
  box(s*9.76,4.43,0,.13,.48,23,trimMat,shell);box(s*9.66,4.67,0,.045,.045,23,blueLED,shell);
@@ -256,7 +256,7 @@ for(let x of [-8.9,8.9]){
  box(x,3.92,-12.23,.20,.24,.24,railMat,endShell);
  box(x,3.99,-12.02,1.65,.095,.12,lightLED,endShell);
 }
-for(let z of [-8.7,8.7]){box(0,.15,z,8.8,.30,.15,trimMat);box(0,.32,z,8.8,.04,.04,blueLED);}
+for(let z of [-8.7,8.7]){box(0,.15,z,11.7,.30,.15,trimMat);box(0,.32,z,11.7,.04,.04,blueLED);}
 // LED panel with original branding
 // Only decorative surfaces change. The green playing mat, white lines, net,
 // shuttle, athletes and contact marker keep their original materials.
@@ -333,9 +333,9 @@ if(renderer){
  fasciaContext=fascia.getContext('2d');paintVenueFascia();
  const banner=fasciaTexture=new THREE.CanvasTexture(fascia);banner.colorSpace=THREE.SRGBColorSpace;banner.anisotropy=crispAnisotropy;const bm=new THREE.MeshBasicMaterial({map:banner});
  for(const side of [-1,1]){
-  const panel=mesh(new THREE.PlaneGeometry(14.0,.64),bm,4.49*side,.40,0);panel.rotation.y=-side*Math.PI/2;
+  const panel=mesh(new THREE.PlaneGeometry(14.0,.64),bm,5.79*side,.40,0);panel.rotation.y=-side*Math.PI/2;
  }
- mesh(new THREE.PlaneGeometry(8.5,.64),bm,0,.48,-8.77);
+ mesh(new THREE.PlaneGeometry(11.5,.64),bm,0,.48,-8.77);
  for(const s of [-1,1])mesh(new THREE.PlaneGeometry(4.1,.57),bm,s*6.75,.40,-8.87,endShell);
  const steel=mat(0x35434c,.62),roof=mat(0x4e5e66,.94);
  box(0,9.3,0,22,.20,27,roof,roofShell);box(0,8.3,12.15,22,2.15,.28,roof,roofShell);
@@ -350,14 +350,14 @@ if(renderer){
  for(let z=-10;z<=10;z+=4){box(0,8.4,z,20,.17,.19,steel,roofShell);for(const side of [-1,1]){box(side*3.5,8.21,z,2.2,.065,.48,lightLED,roofShell);box(side*8.75,5.8,z,.14,5.0,.14,steel,sideShells[side>0?1:0]);segment(roofShell,v(side*8.7,8.42,z),v(side*5.4,9.05,z),.045,.045,steel);segment(roofShell,v(side*5.4,9.05,z),v(side*1.85,8.42,z),.045,.045,steel);}}
 
  // Off-court neutral umpire chair: always outside playing bounds.
- const chairX=3.77,chairMat=mat(0x1a2e3c,.55),suitMat=mat(0x202b34,.8);
- for(const z of [-.39,.39]){segment(scene,v(chairX-.27,.02,z),v(chairX-.20,2.05,z),.027,.027,railMat);segment(scene,v(chairX+.29,.02,z),v(chairX+.22,2.05,z),.027,.027,railMat);}
- for(let h=.26;h<1.9;h+=.34)box(chairX+.24,h,0,.04,.035,.72,railMat);
- box(chairX,2.04,0,.53,.11,.60,chairMat);box(chairX+.26,2.29,0,.075,.46,.57,chairMat);
- const official=courtOfficial=new THREE.Group();official.position.set(chairX-.06,2.12,0);
+ const chairX=-4.35,chairMat=mat(0x1a2e3c,.55),suitMat=mat(0x202b34,.8);
+ for(const z of [-.39,.39]){segment(scene,v(chairX+.27,.02,z),v(chairX+.20,2.05,z),.027,.027,railMat);segment(scene,v(chairX-.29,.02,z),v(chairX-.22,2.05,z),.027,.027,railMat);}
+ for(let h=.26;h<1.9;h+=.34)box(chairX-.24,h,0,.04,.035,.72,railMat);
+ box(chairX,2.04,0,.53,.11,.60,chairMat);box(chairX-.26,2.29,0,.075,.46,.57,chairMat);
+ const official=courtOfficial=new THREE.Group();official.position.set(chairX+.06,2.12,0);
  // The seated model's shirt, hands, knees and feet all face local -Z.
- // At the east chair (+X), +90° maps that front to court-centre -X.
- official.rotation.y=Math.PI/2;scene.add(official);
+ // At the west chair (-X), -90° maps the front to court-centre +X.
+ official.rotation.y=-Math.PI/2;scene.add(official);
  const uniform=sphere(0,.33,0,.21,suitMat,official);uniform.scale.set(.95,1.36,.71);
  const head=sphere(0,.64,0,.112,M.skin2,official);head.scale.set(.85,1.12,.94);
  const hair=sphere(0,.70,.02,.111,M.hair,official);hair.scale.set(.90,.55,.90);
@@ -367,13 +367,13 @@ if(renderer){
  official.userData.official='fallback';
  // Actual shoe sole sits on the added platform; all chair parts remain
  // outside the side line. Fallback remains visible until texture/model ready.
- box(chairX-.39,1.675,0,.42,.028,.54,chairMat);
- for(const z of [-.24,.24])segment(scene,v(chairX-.19,1.46,z),v(chairX-.49,1.675,z),.018,.018,railMat);
+ box(chairX+.39,1.675,0,.42,.028,.54,chairMat);
+ for(const z of [-.24,.24])segment(scene,v(chairX+.19,1.46,z),v(chairX+.49,1.675,z),.018,.018,railMat);
  if(!new URLSearchParams(location.search).has('legacyUmpire')){
-  import('./assets/court-umpire.js?v=103').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
+  import('./assets/court-umpire.js?v=105').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
  }
 }
-if(renderer||typeof location.href==='string')try{const {createOriginalCourtside,ORIGINAL_COURTSIDE_LAYOUT}=await import('./assets/original-courtside.mjs?v=104');originalCourtsideLayout=ORIGINAL_COURTSIDE_LAYOUT;if(renderer)originalCourtside=createOriginalCourtside(scene);}catch(error){console.warn('Optional original courtside dressing unavailable',error);}
+if(renderer||typeof location.href==='string')try{const {createOriginalCourtside,ORIGINAL_COURTSIDE_LAYOUT}=await import('./assets/original-courtside.mjs?v=105');originalCourtsideLayout=ORIGINAL_COURTSIDE_LAYOUT;if(renderer)originalCourtside=createOriginalCourtside(scene);}catch(error){console.warn('Optional original courtside dressing unavailable',error);}
 // Prestige tier: original segmented floodlights and the upper LED ribbon.
 // No extra shadow-casting lights or full-screen postprocess; all fixtures
 // are baked static batches and removed from Low/Adaptive performance mode.
@@ -895,7 +895,7 @@ function activateRecovery(actors){
  phase='recovery';flight=null;marker.visible=markerFill.visible=false;
  for(const p of chosen){
   p.boostersUsed=(p.boostersUsed||0)+1;p.lastBoosterPoint=completedPoints;
-  const side=p.x>=0?1:-1,targetX=side*(mode==='doubles'?3.53:3.38),targetZ=p.side*clamp(Math.abs(p.z),1.45,6.35);
+  const side=p.x>=0?1:-1,targetX=side*(mode==='doubles'?3.53:3.38);let recoveryZ=clamp(Math.abs(p.z),1.45,5.5);if(side<0&&recoveryZ>2&&recoveryZ<4.45)recoveryZ=4.85;if(side>0&&p.side<0&&recoveryZ>2&&recoveryZ<3.75)recoveryZ=4.15;const targetZ=p.side*recoveryZ;
   // Face the technical table with the nondominant hand on the outside
   // of the court. Keep every actual starting position for an exact return.
   const stationYaw=side>0?Math.PI:0,originYaw=p.root.rotation.y;
@@ -1994,7 +1994,7 @@ function ellipseAt(x,z,rx,rz,color){let vertices=[];for(let i=0;i<32;i++){let a=
 // are painted into the cached court backdrop; no extra per-frame work.
 function drawLiteCourtside(){
  for(const [kind,x,z,yaw,index] of originalCourtsideLayout){
-  const c=Math.cos(yaw),s=Math.sin(yaw),at=(a,b,d)=>[x+c*a+s*d,b,z-s*a+c*d],sz=scaleAt(x,.5,z),w=Math.max(1,sz*.025);
+  const c=Math.cos(yaw),s=Math.sin(yaw),rise=kind==='crate'?(index||0):0,at=(a,b,d)=>[x+c*a+s*d,b+rise,z-s*a+c*d],sz=scaleAt(x,.5,z),w=Math.max(1,sz*.025);
   const rect=(a,b,d,dx,dy,dz,color,top=color)=>{
    const q=(i,j,k)=>at(a+i*dx,b+j*dy,d+k*dz);
    poly([q(-.5,0,.5),q(.5,0,.5),q(.5,1,.5),q(-.5,1,.5)].map(P),color);
@@ -2010,7 +2010,10 @@ function drawLiteCourtside(){
   }else if(kind==='desk'){
    for(const a of [-.32,.32])for(const d of [-.17,.17])line(at(a,.03,d),at(a,.69,d),'#8395a3',w);
    rect(0,.66,0,.76,.06,.46,'#1a2836','#3f5968');rect(-.09,.73,.01,.30,.025,.23,'#344450');rect(-.09,.75,-.09,.30,.23,.025,'#5d9cad','#90bdcb');
-   rect(0,.43,.50,.45,.075,.41,'#233a4e');rect(0,.51,.69,.45,.43,.06,'#293d51');for(const a of [-.19,.19])line(at(a,.03,.50),at(a,.46,.50),'#91a7b0',w);
+  }else if(kind==='station'){
+   rect(0,.015,0,.56,.42,.88,'#1e3449','#152733');rect(0,.425,0,.59,.035,.90,'#152733');
+  }else if(kind==='serviceTable'){
+   rect(0,.71,0,.72,.035,.30,'#152733');for(const a of [-.32,.32])line(at(a,.02,0),at(a,.71,0),'#91a7b0',w);
   }else if(kind==='crate'){
    rect(0,.03,0,.52,.23,.38,'#315d78','#142e42');
    for(const a of [-.15,0,.15])for(const d of [-.075,.075]){line(at(a,.23,d),at(a,.36,d),'#b1d9e3',Math.max(2,sz*.079));circle(P(at(a,.37,d)),sz*.032,'#ecf4eb');}
@@ -2048,7 +2051,7 @@ function drawSoftware(){
    line([side*4.5,6.6,-10+n*4.4],[side*5.9,6.6,-10+n*4.4],'#ecffff',2.4);
   }
   for(let side of [-1,1]){
-   for(let j=4;j>=0;j--){let x=side*(4.9+j*.9),baseY=j*.48;
+   for(let j=4;j>=0;j--){let x=side*(6.2+j*.9),baseY=j*.48;
     poly([[x,baseY,-9],[x+side*.9,baseY,-9],[x+side*.9,baseY,9],[x,baseY,9]].map(P),j%2?'#203344':'#1a2c3b','#3e5867',1);
     line([x,baseY+.02,-9],[x,baseY+.02,9],'#5b7c8b80',1.1);
     for(let n=0;n<23;n++){if(n===10||n===11)continue;let z=-8.55+n*.77;let palette=['#27546c','#346b70','#253f57','#3b5365'];const c=palette[(n+j)%4];
@@ -2057,13 +2060,13 @@ function drawSoftware(){
      if((n*5+j*7+Math.round(side+1))%5!==0){let a=[x+side*.43,baseY+.43,z+.29],head=[a[0],a[1]+.22,a[2]],bodyColor=['#45647b','#78586b','#527c75','#66758a','#334b63'][(n+j)%5];line([a[0],a[1]-.17,a[2]],a,bodyColor,Math.max(1.7,scaleAt(...a)*.20));circle(P(head),Math.max(1.1,scaleAt(...head)*.083),'#bc9d88');}
     }
    }
-   for(let z=-8;z<=8;z+=2.6){line([side*4.68,.22,z],[side*4.68,1.02,z],'#829fad',2);}
-   line([side*4.68,1.02,-8.7],[side*4.68,1.02,8.7],'#9fb5bd88',2);
-   poly([[side*4.27,0,-8.6],[side*4.27,0,8.6],[side*4.27,.45,8.6],[side*4.27,.45,-8.6]].map(P),'#0b2433','#385867',1.2);
-   line([side*4.25,.46,-8.6],[side*4.25,.46,8.6],'#80f8a5',2);
-   line([side*4.28,.2,-8.6],[side*4.28,.2,8.6],'#38c8e0',1.6);
+   for(let z=-8;z<=8;z+=2.6){line([side*5.98,.22,z],[side*5.98,1.02,z],'#829fad',2);}
+   line([side*5.98,1.02,-8.7],[side*5.98,1.02,8.7],'#9fb5bd88',2);
+   poly([[side*5.79,0,-8.6],[side*5.79,0,8.6],[side*5.79,.45,8.6],[side*5.79,.45,-8.6]].map(P),'#0b2433','#385867',1.2);
+   line([side*5.77,.46,-8.6],[side*5.77,.46,8.6],'#80f8a5',2);
+   line([side*5.80,.2,-8.6],[side*5.80,.2,8.6],'#38c8e0',1.6);
   }
-  surface(-4.28,4.28,-7.95,7.95,0,'#0b4054','#46798a',1.7);
+  surface(-5.76,5.76,-8.55,8.55,0,'#0b4054','#46798a',1.7);
   const cgrad=ctx.createLinearGradient(0,project(0,0,-6.7)[1],0,project(0,0,6.7)[1]);cgrad.addColorStop(0,'#1b7769');cgrad.addColorStop(.52,'#0c8b73');cgrad.addColorStop(1,'#0a6b63');
   surface(-3.05,3.05,-6.7,6.7,.02,cgrad);
   for(let z=-6.6;z<6.7;z+=.4)line([-3.04,.025,z],[3.04,.025,z],'#e3ffde0b',.65);
@@ -3106,7 +3109,7 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
    replayCamera.fov=53;replayCamera.updateProjectionMatrix();replayCamera.position.set(-8.4,6.4,2.0);replayCamera.lookAt(ball.x*.13,.65,ball.z*.10);
   }else if(angle==='net'){
    // Net-mounted sideline camera, looking across the tape at contact.
-   replayCamera.fov=66;replayCamera.updateProjectionMatrix();replayCamera.position.set(-4.65,2.35,.12);replayCamera.lookAt(0,clamp(ball.y*.33+.72,.9,2.3),clamp(ball.z*.42,-2.5,2.5));
+   replayCamera.fov=66;replayCamera.updateProjectionMatrix();replayCamera.position.set(-4.65,2.35,1.04);replayCamera.lookAt(0,clamp(ball.y*.33+.72,.9,2.3),clamp(ball.z*.42,-2.5,2.5));
   }else if(angle==='follow'){
    // Deterministic moving camera derived from the recorded shuttle. No
    // accumulated camera lag: scrubbing backwards lands on the same shot.
@@ -3139,7 +3142,7 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
   }else if(angle==='umpire'){
    // The camera is mounted just above and court-side of the actual chair,
    // not behind the official's head or in the spectator shell.
-   replayCamera.fov=82;replayCamera.position.set(3.30,3.25,.34);replayCamera.lookAt(-.48,clamp(.9+ball.y*.18,1.0,2.55),clamp(ball.z*.68,-3.25,3.25));replayCamera.updateProjectionMatrix();
+   replayCamera.fov=82;replayCamera.position.set(-3.88,3.25,.34);replayCamera.lookAt(.48,clamp(.9+ball.y*.18,1.0,2.55),clamp(ball.z*.68,-3.25,3.25));replayCamera.updateProjectionMatrix();
   }else if(angle==='tape'){
    // Tape-level mini camera just inside the west post. Lower than the
    // existing side-net view, with the real woven net and service lines.
