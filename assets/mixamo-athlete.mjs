@@ -6,10 +6,9 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {loadCachedModel} from './model-cache.mjs?v=103';
 import {clone} from './vendor/SkeletonUtils.js';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
-import {sampleKineticWhipStroke,strokePreparationWindow,strokeBasePose,blendStrokePose,visualStrokeType,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock} from './badminton-kinetics.js?v=109';
+import {sampleKineticWhipStroke,strokePreparationWindow,strokeBasePose,blendStrokePose,visualStrokeType,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock} from './badminton-kinetics.js?v=110';
 import {solveVisualContactChain} from './contact-chain.js?v=86';
 import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=86';
-import {isTrickShot,solveTrickShotChain,trickChainClearance} from './trick-shot-chain.js?v=86';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),W=o=>o.getWorldPosition(V()),clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=n=>{n=clamp(n);return n*n*(3-2*n);},damp=(a,b,dt,k=18)=>a+(b-a)*(1-Math.exp(-Math.max(0,dt)*k));
 const strip=n=>n.replace(/^mixamorig[:_]?/i,'');
 const canonical={Hips:'Hips',Spine:'Spine',Chest:'Spine2',Neck:'Neck',Head:'Head',RightUpperArm:'RightArm',RightLowerArm:'RightForeArm',RightHand:'RightHand',LeftUpperArm:'LeftArm',LeftLowerArm:'LeftForeArm',LeftHand:'LeftHand',RightUpperLeg:'RightUpLeg',RightLowerLeg:'RightLeg',RightFoot:'RightFoot',LeftUpperLeg:'LeftUpLeg',LeftLowerLeg:'LeftLeg',LeftFoot:'LeftFoot'};
@@ -176,35 +175,12 @@ function handFrame(viz,wrist,goal,forearm,forward,right,{impulse=null,contact=fa
  for(let i=-12;i<=12;i++){const a=i*Math.PI/12+roll,q=Q().setFromAxisAngle(axis,a).multiply(base),normal=localNormal.clone().applyQuaternion(q),plane=Math.acos(clamp(Math.abs(normal.dot(wanted)),0,1)),bend=f.angleTo(V(0,1,0).applyQuaternion(q)),continuity=viz.mixamo.previousHand?.angleTo(q)??current.angleTo(q),score=plane*(contact?2.4:.85)+Math.max(0,bend-1.18)*3.5+bend*.16+continuity*(contact?.22:.45);if(score<cost){best=q;cost=score;}}
  viz.mixamo.previousHand=best.clone();worldQ(hand,best);
 }
-// Rotation-only rescue-route correction for the uploaded rig. Use its
-// actual bone lengths and wrist-to-stringbed length, never native GLB
-// dimensions. This visual-only path does not change the physical solver.
-function dryRescueRoute(viz,actor,type,wrist,tip,forward,right){
- const b=viz.bones,P=n=>W(b[n]),shoulder=P('RightUpperArm'),elbow=P('RightLowerArm'),head=P('Head'),chest=P('Chest'),neck=P('Neck'),hips=P('Hips');
- const obs=[{a:hips.clone().add(V(0,.075,0)),b:chest,radius:.13},{a:chest,b:neck,radius:.13},{a:head,b:head.clone().add(V(0,.14,0)),radius:.105}];
- for(const s of ['Left','Right'])obs.push({a:P(s+'UpperLeg'),b:P(s+'LowerLeg'),radius:.073},{a:P(s+'LowerLeg'),b:P(s+'Foot'),radius:.054});
- const shaft=tip.clone().sub(wrist).normalize(),len=wrist.distanceTo(viz.racket.localToWorld(V(0,.63,0))),actualTip=wrist.clone().addScaledVector(shaft,len);
- if(trickChainClearance([shoulder,elbow,wrist,actualTip],obs)>=.005)return null;
- const opts={type,shoulder,elbowHint:elbow,wristHint:wrist,lens:[viz.lengths.RightLowerArm,viz.lengths.RightHand,len],obstacles:obs,forward,right,origin:actor.root.position,corridor:false};
- // Keep authored tip if possible. If the leg gap is narrower on this rig,
- // ease outward rather than drawing a shaft through the knee or snapping
- // directly into the default ready stance.
- for(const f of [0,.24,.48,.76,1]){
-  const target=actualTip.clone().lerp(local(actor, V(.68,.83,-.12).toArray()),f),route=solveTrickShotChain({...opts,tip:target});
-  if(route?.safe)return route.j;
- }
- return null;
-}
 function armGuides(viz,actor,info,pose,type,hit,dt,forward,right){
  const shoulder=viz.bones.RightUpperArm,elbow=viz.bones.RightLowerArm,hand=viz.bones.RightHand;
  const hint=right.clone().multiplyScalar(pose.elbow[0]||.5).add(V(0,pose.elbow[1]||-.15,0)).addScaledVector(forward,-(pose.elbow[2]||0));
  const free=actor.swing<=0&&!info.preview&&!info.serving,guide=local(actor,pose.hand);
  let wrist=limb(viz,'RightUpperArm','RightLowerArm','RightHand',guide,hint),tip=local(actor,pose.tip);
  if(info.previewContact&&info.preview&&!info.serving&&!hit&&actor.swing<=0){const k=smooth(clamp((.15-(info.remaining??1))/.12));tip.lerp(info.previewContact,k*.85);}
- if(!hit&&actor.swing>0&&actor.swingMode==='dry'&&isTrickShot(type)){
-  const route=dryRescueRoute(viz,actor,type,wrist,tip,forward,right);
-  if(route){aim(shoulder,elbow,route[1]);aim(elbow,hand,route[2]);wrist=W(hand);tip=route[3];}
- }
  handFrame(viz,wrist,tip,wrist.clone().sub(W(elbow)),forward,right,{dt,roll:pose.roll});
  const off=info.serving&&info.shuttle?info.shuttle.clone().add(V(0,.028,0)).addScaledVector(right,-.035):local(actor,pose.off);
  limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',off,right.clone().multiplyScalar(free?-.35:-1).add(V(0,free?-.80:-.22,0)).addScaledVector(forward,.18));
@@ -261,11 +237,7 @@ export function updateMixamoAthlete(viz,actor,dt,info){
  actor.root.updateMatrixWorld(true);
  const targets=readyFootTargets(viz,actor,forward,right,info.serving);
  if(grounded&&(settled||!active)){
-  // A dry tweener needs a visible planted squat, not a rigid standing
-  // wrist sweep. Group translation and leg rotations keep all 52 original
-  // bind positions/scales invariant. Keep the normal contact fit untouched.
-  const t=g.phase==='dry'&&g.type==='tweener'?g.t:0,load=smooth(t/.39)*(1-smooth((t-.56)/.38));
-  const wanted=standHeight(viz,actor,targets,info.serving?16:actor.swing>0?18+load*39:37);
+  const wanted=standHeight(viz,actor,targets,info.serving?16:actor.swing>0?18:37);
   m.footGroupY=hit||reset?wanted:damp(m.footGroupY,wanted,dt,20);viz.group.position.y=m.footGroupY;actor.root.updateMatrixWorld(true);fitLegs(viz,actor,targets,forward,right);
  }else if(grounded){viz.group.position.copy(native.hip);actor.root.updateMatrixWorld(true);}else m.footGroupY=0;
  armGuides(viz,actor,poseInfo,pose,g.type,hit,dt,forward,right);if(hit&&settled)fitLegs(viz,actor,targets,forward,right);
