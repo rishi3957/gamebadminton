@@ -866,3 +866,10 @@ body.mobile-landscape #powerDock{--dock-assist-width:79px;--dock-assist-height:3
 @media(max-height:360px) and (orientation:landscape){
  body.mobile-ui #powerDock{--dock-replay-height:34px}
 }
+
+/* In-court drill selector, attached to the training coach rather than a
+   second menu. Only the native dropdown accepts input. */
+.training-coach:has(.training-drill-select) #trainingCoachTitle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.training-drill-select{pointer-events:auto;touch-action:manipulation;min-width:0;max-width:100%;flex:1;padding:4px 5px;background:#1e403d;color:#dfffbb;border:1px solid #88b48b;border-radius:6px;font:750 16px/1.15 system-ui,sans-serif;cursor:pointer}
+.training-drill-select option{background:#17343c;color:#f1fbef}
+@media(max-height:360px) and (orientation:landscape){.training-drill-select{font-size:13px;padding:3px 4px}}
