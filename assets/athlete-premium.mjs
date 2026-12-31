@@ -2,6 +2,7 @@
  * canonical rest pose; detail follows the rigid or skinned athlete. The
  * derivative-filtered weave fades automatically when too small to resolve. */
 import {APPAREL_GLSL} from './athlete-apparel.mjs?v=86';
+import {applyAthleteDetail} from './athlete-detail.mjs?v=126';
 export const PREMIUM_ATHLETE_GLSL=`
  float arenaV88Wave(float q){return sin(q)*(1.-smoothstep(.70,2.40,fwidth(q)));}
  float arenaV88Band(float q,float w){return (1.-smoothstep(w,w+max(fwidth(q),.001),abs(q)));}
@@ -88,5 +89,5 @@ export function makeProceduralSurface(material,kind){
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+c).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+rough).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+normal);
  };
  material.customProgramCacheKey=()=> 'arena-v88-procedural-'+kind;
- return material;
+ return applyAthleteDetail(material,{kind,rest:'arenaHumanRest',kit:kind==='shirt',skinTone:kind==='skin'});
 }

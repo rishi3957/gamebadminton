@@ -6,7 +6,7 @@ import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {loadCachedModel} from './model-cache.mjs?v=103';
 import {clone} from './vendor/SkeletonUtils.js';
-import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=123';
+import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=126';
 import {serveRacketGuide,sourceServePinch} from './serve-stance.mjs?v=123';
 import {readyPelvisCorrection} from './body-balance.js?v=122';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';

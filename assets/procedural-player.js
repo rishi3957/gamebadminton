@@ -4,8 +4,8 @@
  * live in vertex geometry; every joint and mesh keeps unit scale. */
 import * as THREE from '../three.module.min.js';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
-import {createArticulatedHand,setArticulatedHandPose} from './articulated-hands.mjs?v=118';
-import {makeProceduralSurface} from './athlete-premium.mjs?v=88';
+import {createArticulatedHand,setArticulatedHandPose} from './articulated-hands.mjs?v=126';
+import {makeProceduralSurface} from './athlete-premium.mjs?v=126';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const Q=()=>new THREE.Quaternion(), Y=V(0,1,0), PI=Math.PI;
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), smooth=x=>{x=clamp(x);return x*x*(3-2*x);};

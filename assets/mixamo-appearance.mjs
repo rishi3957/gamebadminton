@@ -1,6 +1,7 @@
 // Original material treatment for the supplied 1.9 m, UV-less A-pose athlete.
 // Coordinates are immutable bind-mesh positions, never animated skeleton transforms.
 import * as THREE from '../three.module.min.js';
+import {applyAthleteDetail,addAthleteDetailRegions} from './athlete-detail.mjs?v=126';
 
 export const MIXAMO_DEFAULT_COLORS=Object.freeze({
   shirt:0x176ac4, shorts:0x202a3c, skin:0xc58b65, hair:0x352a24,
@@ -96,8 +97,10 @@ export function applyMixamoAppearance(rig,colors={}){
    // All original positions, indices, normals, skin and weights stay untouched.
    const geo=mesh.geometry.clone();
    geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(mask.count*3),3));
+   addAthleteDetailRegions(geo,mask.count,i=>[names[mask.region[i*2]],names[mask.region[i*2+1]],mask.mix[i]/255]);
    mesh.geometry=geo;
    mesh.material=new THREE.MeshStandardMaterial({vertexColors:true,color:0xffffff,roughness:.86,metalness:0});
+   applyAthleteDetail(mesh.material,{attribute:true,kit:true,skinTone:true,shoeDesign:true});
    parts.push({mesh,mask});
  });
  if(!parts.length)return null;

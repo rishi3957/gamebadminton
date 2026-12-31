@@ -2,10 +2,11 @@
  * original badminton-specific world-space contact/pose choreography.
  * Renderer only: the established game engine remains authoritative. */
 import * as THREE from '../three.module.min.js';
-import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=118';
-import {installBuiltInArticulatedHands} from './articulated-hands.mjs?v=118';
+import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=126';
+import {installBuiltInArticulatedHands} from './articulated-hands.mjs?v=126';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
-import {makeArenaMaterial} from './athlete-materials.js?v=88';
+import {makeArenaMaterial} from './athlete-materials.js?v=126';
+import {applyAthleteDetail} from './athlete-detail.mjs?v=126';
 import {refineOrganicGeometry,sampleLivingMotion} from './athlete-organic.mjs?v=86';
 import {refineRelaxedShoulders} from './shoulder-contour.mjs?v=114';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
@@ -25,7 +26,7 @@ import {sampleRecoveryAnimation,recoveryHandTarget,recoveryPropOrientation,updat
 import {sampleFatiguePosture} from './fatigue-posture.js?v=86';
 import {sampleGaitDynamics,sampleCourtTravel,easeSupportDynamics} from './gait-dynamics.js?v=86';
 import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance,sampleJumpLandingBlend,sampleJumpSmashBody,sampleBackhandSmashDrive,isBackhandVisualStroke,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock,sampleKineticWhipStroke,sampleServiceLoad} from './badminton-kinetics.js?v=110';
-import {addCourtPonytail,fitCourtSkort,shapeCourtHair} from './court-athlete-style.js?v=88';
+import {addCourtPonytail,fitCourtSkort,shapeCourtHair} from './court-athlete-style.js?v=126';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Query-only impact instrumentation. No normal-play allocations or solver changes.
 const CONTACT_QA=typeof location!=='undefined'&&new URLSearchParams(location.search).has('contactqa');
@@ -86,7 +87,7 @@ function recolor(mat,color,number,style){if(mat.name?.startsWith('Arena')||['Eye
  diffuseColor.rgb=mix(diffuseColor.rgb,shoeTint,arenaShoe.a*shoeMask);
  diffuseColor.rgb=mix(diffuseColor.rgb,shortsTint,arenaShorts.a*shortsMask);
  vec2 markUV=vec2(.5-arenaRest.x/.24,(arenaRest.y-1.06)/.32);if(arenaRest.z<-.075&&markUV.x>=0.&&markUV.x<=1.&&markUV.y>=0.&&markUV.y<=1.){vec4 logo=texture2D(arenaMark,markUV);diffuseColor.rgb=mix(diffuseColor.rgb,logo.rgb,logo.a*fabricMask*.86);}
- `);};mat.customProgramCacheKey=()=> 'arena-court-kit-v5';return {mat,tint,appearance};}
+ `);};mat.customProgramCacheKey=()=> 'arena-court-kit-v5';applyAthleteDetail(mat,{mask:'vec4(clamp(fabricMask+shortsMask,0.,1.),skinMask,hairMask,shoeMask)',kit:true,skinTone:true});return {mat,tint,appearance};}
 /** Geometry-only alternative. The canonical joint transforms are deliberately
  * the same as the existing contact solver; all visible pieces are rigid, and
  * there is no GLTF load, skin, morph geometry or stretch for this athlete. */

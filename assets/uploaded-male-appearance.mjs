@@ -2,6 +2,7 @@
  * original geometry/materials without painting new texture files or changing
  * weights, joints, fit, or the other Locker athletes. */
 import * as THREE from '../three.module.min.js';
+import {applyAthleteDetail} from './athlete-detail.mjs?v=126';
 export const PLAYER_MALE_PALETTE=Object.freeze({skin:'#c99476',shirt:'#2466bf',shorts:'#1c293a',racket:'#25a7ba'});
 // The supplied suit is one material but two disconnected garment meshes.
 // Weld only for classification (never modify the actual geometry); UV seams
@@ -20,8 +21,11 @@ export function installMaleAppearance(viz){
  if(viz.maleAppearance)return viz.maleAppearance;
  const body=[],suits=[];
  viz.rig.traverse(o=>{if(!o.isSkinnedMesh||Array.isArray(o.material))return;const name=o.material.name??'';
-  if(/Human\.body/i.test(name))body.push(o.material);
-  if(/male_casualsuit/i.test(name)){const g=o.geometry.clone(),mask=classifyMaleGarments(g);g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(mask.length*3),3));o.geometry=g;o.material.vertexColors=true;o.material.color.set(0xffffff);o.material.needsUpdate=true;suits.push({g,mask});}
+  if(/Human\.body/i.test(name)){body.push(o.material);applyAthleteDetail(o.material,{kind:'skin',skinTone:true});}
+  if(/Human\.shoes/i.test(name))applyAthleteDetail(o.material,{kind:'shoes',shoeDesign:true,offset:.017});
+  if(/Human\.short02/i.test(name))applyAthleteDetail(o.material,{kind:'hair'});
+  if(/Human\.high-poly/i.test(name)){o.material.roughness=.34;o.material.needsUpdate=true;}
+  if(/male_casualsuit/i.test(name)){const g=o.geometry.clone(),mask=classifyMaleGarments(g);g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(mask.length*3),3));o.geometry=g;o.material.vertexColors=true;o.material.color.set(0xffffff);o.material.needsUpdate=true;applyAthleteDetail(o.material,{kind:'cloth',kit:true});suits.push({g,mask});}
  });
  if(!body.length||!suits.length)throw Error('PlayerMale source wardrobe unavailable');
  return viz.maleAppearance={body,suits,palette:null};

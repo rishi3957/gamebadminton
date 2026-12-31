@@ -1,5 +1,5 @@
 import * as THREE from '../three.module.min.js';
-import {makeProceduralSurface} from './athlete-premium.mjs?v=88';
+import {makeProceduralSurface} from './athlete-premium.mjs?v=126';
 
 // Rest-space panels travel with the skinned garment, including during replay.
 export function courtAppearance(kind, style) {

@@ -3,6 +3,7 @@
  * the wrist, racket socket, forearm and physical shuttle contact are not
  * changed. Geometry is in the same calibrated canonical grasp frame. */
 import * as THREE from '../three.module.min.js';
+import {applyAthleteDetail} from './athlete-detail.mjs?v=126';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),Y=V(0,1,0);
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -143,7 +144,7 @@ function originalSkinTone(mesh,side){
 }
 function skinMaterial(color,appearance){
  const m=new THREE.MeshStandardMaterial({name:'ArenaArticulatedSkin',color,roughness:.64,metalness:0});
- m.onBeforeCompile=shader=>{shader.uniforms.arenaHandAppearance={value:appearance.skinColor};shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform vec4 arenaHandAppearance;').replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,clamp(diffuseColor.rgb*arenaHandAppearance.rgb/vec3(.59,.36,.27),0.,1.),arenaHandAppearance.a);');};m.customProgramCacheKey=()=> 'arena-articulated-skin-v1';return m;
+ m.onBeforeCompile=shader=>{shader.uniforms.arenaHandAppearance={value:appearance.skinColor};shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform vec4 arenaHandAppearance;').replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,clamp(diffuseColor.rgb*arenaHandAppearance.rgb/vec3(.59,.36,.27),0.,1.),arenaHandAppearance.a);');};m.customProgramCacheKey=()=> 'arena-articulated-skin-v1';return applyAthleteDetail(m,{kind:'skin'});
 }
 // Clip only distal hand-weighted faces from a private cloned geometry.
 // Keep the blended forearm/wrist boundary; the replacement wrist bridge

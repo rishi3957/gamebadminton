@@ -2,6 +2,7 @@
 // No external assets or previous character/equipment code. All coordinates
 // refer to the supplied original mesh's rest positions.
 import * as THREE from '../three.module.min.js';
+import {applyAthleteDetail,addAthleteDetailRegions} from './athlete-detail.mjs?v=126';
 
 export const PLAYERNEW_PALETTE=Object.freeze({
  shirt:0x147f83, shorts:0x24303c, skin:0xc68f70, hair:0x352a27,
@@ -102,7 +103,9 @@ export function applyPlayerNewAppearance(viz,palette={}){
    if(!mesh.isSkinnedMesh||!mesh.geometry.getAttribute('skinWeight'))return;
    const mask=computePlayerNewMask(mesh),geo=mesh.geometry.clone();
    geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(mask.count*3),3));
+   addAthleteDetailRegions(geo,mask.count,i=>[PALETTE_KEYS[mask.primary[i]],PALETTE_KEYS[mask.secondary[i]],mask.weight[i]/255]);
    mesh.geometry=geo;mesh.material=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.83,metalness:0});
+   applyAthleteDetail(mesh.material,{attribute:true,offset:.95164,kit:true,skinTone:true,shoeDesign:true});
    mesh.castShadow=true;mesh.receiveShadow=true;
    meshes.push({mesh,mask});
  });
