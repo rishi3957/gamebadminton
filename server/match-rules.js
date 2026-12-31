@@ -229,7 +229,28 @@ export function servicePartnerClearPosition(partner,serving,receiving,held=null)
  return choices[0]||{x:partner.x,z:partner.z};
 }
 export function isGameWon(points,winner,target){const cap=target===21?30:target+4;return (points[winner]>=target&&points[winner]-points[1-winner]>=2)||points[winner]>=cap;}
-export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,poweredServe=false,poweredSwipe=false,localFatigue=false,exhausted=false,random}){
+// A serving swipe is one continuous stroke, not a directional short/flick
+// selector. The angle steers within the diagonal service box, and travel
+// plus active speed control depth and lift. Internal stroke names only
+// choose the existing low/high animation; they do not select physics.
+export function swipeServeShot(power,elevation=0){
+ const effort=clamp((clamp(Number.isFinite(power)?power:.58,.18,1)-.18)/.82,0,1);
+ const tilt=clamp(Number.isFinite(elevation)?elevation:0,-1,1);
+ return effort*(6+.35*tilt)+1.25>=4.45?'clear':'drop';
+}
+export function planSwipeServe(start,side,mode,power,gesture){
+ const effort=clamp((clamp(Number.isFinite(power)?power:.58,.18,1)-.18)/.82,0,1);
+ const elevation=clamp(Number.isFinite(gesture?.elevation)?gesture.elevation:0,-1,1),aim=clamp(Number.isFinite(gesture?.aim)?gesture.aim:0,-1,1);
+ const width=mode==='doubles'?3.05:2.59,sign=start.x>=0?-1:1;
+ const x=sign*width*.5+aim*(width*.5-.23);
+ const depth=1.25+(6+.35*elevation)*effort;
+ const wanted=1.43+.35*effort+1.08*effort*effort+.24*elevation*effort;
+ const intended={x,y:.035,z:-side*depth};
+ const duration=tuneTouchDurationPure(start,intended,wanted,.48,2.45);
+ return {velocity:solveTrajectory(start,intended,duration),duration,intended};
+}
+export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,poweredServe=false,serveSwipe=null,poweredSwipe=false,localFatigue=false,exhausted=false,random}){
+ if(serve&&serveSwipe&&!tactical)return {...planSwipeServe(start,side,mode,power,serveSwipe),nextEnergy:energy};
  let nextEnergy=energy;
  let tx=0,tz=0,duration=0;
  const choose=(a,b)=>a+random()*(b-a);

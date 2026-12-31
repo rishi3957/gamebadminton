@@ -17,7 +17,7 @@ export function applyTrailStyle(el,value){const v=sanitizeTrail(value);el.style.
 // reduce only the display offset to keep the complete visible stroke intact.
 export function swipeTrailLift(points,width,height){
  if(!points.length)return 0;
- const edge=Math.min(width,height),desired=Math.max(30,Math.min(48,Number.isFinite(edge)?edge*.11:42));
+ const edge=Math.min(width,height),desired=Math.max(60,Math.min(96,Number.isFinite(edge)?edge*.22:84));
  const top=Math.min(...points.map(p=>p[1]));
  return Math.max(0,Math.min(desired,top-6));
 }

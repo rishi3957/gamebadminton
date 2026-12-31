@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..'),remote=process.env.ARENA_LIVE_URL;
 const srv=http.createServer((req,res)=>{const route=new URL(req.url,'http://localhost').pathname,f=path.resolve(root,'.'+(route==='/'?'/index.html':route));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();try{let data=fs.readFileSync(f);res.setHeader('content-type',({'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.json':'application/json'})[path.extname(f)]||'application/octet-stream');res.end(data);}catch{res.writeHead(404).end()}});
 await new Promise(r=>srv.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',headless:true,args:['--no-sandbox','--disable-webgl'],...(remote&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})});
 try{
- const url=(remote||'http://127.0.0.1:'+srv.address().port+'/')+'?lite=1&timingqa=1&v=124',errors=[];
+ const url=(remote||'http://127.0.0.1:'+srv.address().port+'/')+'?lite=1&timingqa=1&v=125',errors=[];
  const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,ignoreHTTPSErrors:true}),p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
  const boot=async()=>{await p.goto(url);await p.waitForFunction(()=>window.ArenaCareer&&ArenaSwipeMode?.getTrailSettings&&window.ArenaTouchLayout,null,{timeout:90000})};
  const start=async(mode='swipe')=>p.evaluate(mode=>{Arena.openMenu();ArenaSwipeMode.set(mode);Arena.startMatch({mode:'practice',drill:'smash',target:7,seed:42,difficulty:0,footwork:'auto',graphics:'low'});ArenaCareer.hide();window.hits=[];if(!window.hitListener){window.hitListener=true;Arena.on('shot',e=>hits.push(e));}},mode);
@@ -28,16 +28,16 @@ try{
  const origin=async()=>p.evaluate(()=>{const s=document.querySelector('#stage').getBoundingClientRect(),c=document.querySelector('#court');for(const fy of [.40,.47,.55])for(const fx of [.5,.4,.6]){const x=s.x+s.width*fx,y=s.y+s.height*fy;if(document.elementFromPoint(x,y)===c)return {x,y,id:3};}return null;});
  await p.waitForFunction(()=>Arena.getTimingQA().current?.delta<-.75);let from=await origin();assert.ok(from);await send('touchStart',[from]);for(const [dx,dy] of [[-6,12],[-10,26],[-4,40],[6,58],[0,78]]){await p.waitForTimeout(65);await send('touchMove',[{...from,x:from.x+dx,y:from.y+dy}]);}
  // Native touch dispatch can coalesce until the next rendered frame.
- await p.waitForFunction(from=>{const t=document.querySelector('#arena-swipe-trail'),r=t.getBoundingClientRect(),tip=t.querySelector('.swipe-trail-tip');return t.dataset.visible==='true'&&Math.abs(+tip.getAttribute('cx')-(from.x-r.left))<1&&Math.abs(+tip.getAttribute('cy')-(from.y+78-r.top-Math.min(48,Math.max(30,Math.min(r.width,r.height)*.11))))<1;},from);
+ await p.waitForFunction(from=>{const t=document.querySelector('#arena-swipe-trail'),r=t.getBoundingClientRect(),tip=t.querySelector('.swipe-trail-tip');return t.dataset.visible==='true'&&Math.abs(+tip.getAttribute('cx')-(from.x-r.left))<1&&Math.abs(+tip.getAttribute('cy')-(from.y+78-r.top-Math.min(96,Math.max(60,Math.min(r.width,r.height)*.22))))<1;},from);
  const trace=await p.evaluate(()=>{const t=document.querySelector('#arena-swipe-trail'),line=t.querySelector('.swipe-trail-core');return {enabled:t.dataset.trailEnabled,opacity:+getComputedStyle(t).opacity,color:getComputedStyle(line).stroke,width:getComputedStyle(line).strokeWidth,path:line.getAttribute('d'),points:t.dataset.points,pointer:getComputedStyle(t).pointerEvents,rect:{left:t.getBoundingClientRect().left,top:t.getBoundingClientRect().top},tip:{x:+t.querySelector('.swipe-trail-tip').getAttribute('cx'),y:+t.querySelector('.swipe-trail-tip').getAttribute('cy')}};});
  assert.equal(trace.enabled,'true');assert.equal(trace.opacity,.25);assert.equal(trace.color,'rgb(253, 137, 212)');assert.equal(trace.pointer,'none');assert.ok(parseFloat(trace.width)>3.3);assert.ok(trace.path.includes(' C')&&new Set(trace.points.split(' ').map(v=>v.split(',')[0])).size>=4);
  const lift=from.y+78-trace.rect.top-trace.tip.y;
- assert.ok(lift>=40&&lift<=48,'tip should float above the touch: '+lift);
+ assert.ok(lift>=80&&lift<=96,'tip should float above the touch: '+lift);
  assert.ok(Math.abs(trace.tip.x-(from.x-trace.rect.left))<1);
  const drawn=trace.points.split(' ').map(pair=>pair.split(',').map(Number));
  assert.ok(Math.abs(drawn[0][1]+lift-(from.y-trace.rect.top))<.2);
  assert.ok(Math.abs(drawn.at(-1)[1]-drawn[0][1]-78)<.2);
- await p.screenshot({path:'/tmp/v124-actual-trail.png'});await send('touchEnd',[]);await p.waitForFunction(()=>hits.some(e=>e.side===0&&!e.serve));await p.waitForFunction(()=>document.querySelector('#arena-swipe-trail').dataset.visible==='false');
+ await p.screenshot({path:'/tmp/v125-actual-trail.png'});await send('touchEnd',[]);await p.waitForFunction(()=>hits.some(e=>e.side===0&&!e.serve));await p.waitForFunction(()=>document.querySelector('#arena-swipe-trail').dataset.visible==='false');
  // Editor cancel does not persist visual changes; reload restores values.
  await open();await pref.locator('summary').tap();await setField(pref,'[data-trail-opacity]',71);await close('cancel');assert.deepEqual(await p.evaluate(()=>ArenaSwipeMode.getTrailSettings()),custom);
  await p.reload();await p.waitForFunction(()=>window.ArenaCareer&&window.ArenaSwipeMode?.getTrailSettings);await start();assert.equal((await hidden()).hidden,false);assert.deepEqual(await p.evaluate(()=>ArenaSwipeMode.getTrailSettings()),custom);

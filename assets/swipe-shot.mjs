@@ -1,5 +1,5 @@
 import {swipeVelocity,swipeTempo} from './swipe-intent.mjs?v=119';
-import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,swipeTrailLift,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=124';
+import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,swipeTrailLift,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=125';
 // A new device (including sites that block storage) starts in Swipe.
 // A valid explicit legacy choice is never overwritten on an upgrade.
 export const DEFAULT_SHOT_INPUT='swipe';
@@ -206,7 +206,7 @@ export function installSwipeShotMode(actions){
  function display(type){
   const label=feedback.querySelector('.swipe-name'),aimLabel=feedback.querySelector('.swipe-aim'),serving=actions.isServing(),oldLabel=label.textContent,wasHidden=feedback.hidden;
   feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.dataset.trickRequested=String(!!type&&!!gesture?.requestedTrickType);feedback.dataset.requestedTrickType=type?gesture?.requestedTrickType||'':'';feedback.hidden=mode!=='swipe'||!type&&!retained;guide.hidden=mode!=='swipe'||!!type;feedback.dataset.retained=String(!type&&!!retained);
-  const normal=type?(serving?(type==='backhand'||type==='drop'||type==='net'?'SHORT SERVE':'FLICK SERVE'):actions.label(type,gesture)):'';
+  const normal=type?(serving?'SERVE':actions.label(type,gesture)):'';
   label.textContent=type&&gesture?.requestedTrickType?trickName(gesture.requestedTrickType):type?normal:retained?.label||'';
   if(!type){refreshCapabilities();feedback.dataset.power='';feedback.dataset.aim='';aimLabel.textContent='';}
   if(wasHidden!==feedback.hidden||oldLabel!==label.textContent)positionFeedback();
@@ -227,7 +227,7 @@ export function installSwipeShotMode(actions){
   // Refresh predicted technique as the shuttle descends or slow motion becomes evident.
   if(!changed)display(type);
   g.paintPower(g.powerAt(now));feedback.dataset.velocity=g.velocity.toFixed(3);feedback.dataset.tempo=swipeTempo(g.velocity);
-  const aim=g.state.serving?null:g.aim,trick=g.requestedTrickType;feedback.dataset.aim=aim===null?'':String(aim);feedback.querySelector('.swipe-aim').textContent=trick==='reverseSlice'?'CROSS-COURT DROP':trick==='fakeSmashDrop'?'SOFT DROP':trick?'TRICK INTENT':aim===null?'':aim<-.01?'← LEFT':aim>.01?'RIGHT →':'↑ STRAIGHT';
+  const aim=g.aim,trick=g.requestedTrickType;feedback.dataset.aim=aim===null?'':String(aim);feedback.querySelector('.swipe-aim').textContent=trick==='reverseSlice'?'CROSS-COURT DROP':trick==='fakeSmashDrop'?'SOFT DROP':trick?'TRICK INTENT':aim===null?'':aim<-.01?'← LEFT':aim>.01?'RIGHT →':'↑ STRAIGHT';
  }
  function begin(e){
   if(mode!=='swipe'||e.button!==0&&e.pointerType!=='touch')return;
@@ -246,7 +246,7 @@ export function installSwipeShotMode(actions){
  }
  function updateMotion(g,e,now){
   const dx=e.clientX-g.x,dy=e.clientY-g.y;
-  g.distance=Math.hypot(dx,dy);g.downward=swipeDownward(dx,dy);g.peakDistance=Math.max(g.peakDistance,g.distance);g.aim=swipeLateralAim(dx,dy,g.deadZone);
+  g.distance=Math.hypot(dx,dy);g.elevation=g.distance?clamp(-dy/g.distance,-1,1):0;g.downward=swipeDownward(dx,dy);g.peakDistance=Math.max(g.peakDistance,g.distance);g.aim=swipeLateralAim(dx,dy,g.deadZone);
   if(g.trickMotionAt===null&&g.peakDistance>=Math.min(TRICK_GESTURE.maxTapTravel,g.deadZone*.65)){g.trickMotionAt=now;clearHold();g.trickRequested=!!(g.eligible&&(g.tapArmed||trickHoldQualifies(g.downAt,now)));if(!g.trickRequested){actions.armTrick?.(false,g.state,null);guide.textContent=guideDefault()}}
   const requested=g.trickRequested?trickDirection(dx,dy,g.deadZone,g.requestedTrickType):null;if(g.requestedTrickType!==requested){g.requestedTrickType=requested;actions.armTrick?.(!!requested,g.state,requested);}
   if(Math.hypot(e.clientX-g.lastX,e.clientY-g.lastY)>=2){
@@ -304,7 +304,7 @@ export function installSwipeShotMode(actions){
  function addEntry(root){
   if(!root||root.querySelector('[data-arena-shot-input]'))return;
   const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref';
-  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Free swipe gestures (default)</option><option value="buttons">Buttons</option></select><small>Swipe anywhere on the free court. Slow touch: drop/net; fast ↑ clear/lift, → drive, ↓ smash when high, ← backhand clear/drive. Fast diagonals clear/lift or drive; slow diagonals drop/net. Aim by angling the swipe. Length and active swipe speed combine for power; holding still does not charge. Shot technique adapts to shuttle height and side. For serve, ↑ flick and ← short. Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
+  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Free swipe gestures (default)</option><option value="buttons">Buttons</option></select><small>Swipe anywhere on the free court. Slow touch: drop/net; fast ↑ clear/lift, → drive, ↓ smash when high, ← backhand clear/drive. Fast diagonals clear/lift or drive; slow diagonals drop/net. Aim by angling the swipe. Length and active swipe speed combine for power; holding still does not charge. Shot technique adapts to shuttle height and side. For serve, swipe in any direction; speed and length set depth, angle steers within the diagonal box. Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
   const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
   const panel=createTrailSettingsPanel(doc,trailSettings,setTrailSettings);trailPanels.set(panel.root,panel);root.append(panel.root);
   const desktop=doc.createElement('label');desktop.className='arena-desktop-bh-pref';desktop.innerHTML='<input type="checkbox" data-desktop-bh-visible> Show manual BH button';desktop.querySelector('input').checked=desktopBh;desktop.querySelector('input').addEventListener('change',e=>setDesktopBH(e.target.checked));root.append(desktop);

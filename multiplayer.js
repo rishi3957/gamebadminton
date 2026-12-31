@@ -24,7 +24,7 @@ function sanitizeArenaInput(payload,requireSeq=false) {
     else if(shotSet.has(payload.shot)&&Number.isFinite(payload.power)){
       out.action='shot';out.shot=payload.shot;out.power=Math.max(.05,Math.min(1,payload.power));
       if(typeof payload.technique==='string'&&/^[a-zA-Z][a-zA-Z0-9]{0,31}$/.test(payload.technique))out.technique=payload.technique;
-      const g=payload.swipe;if(g&&typeof g==='object'&&['forehand','backhand','drive','drop','net','smash'].includes(g.type)&&Number.isFinite(g.velocity)&&Number.isFinite(g.aim))out.swipe={type:g.type,velocity:Math.max(0,Math.min(8,g.velocity)),aim:Math.max(-1,Math.min(1,g.aim)),backhand:g.backhand===true,downward:g.downward===true};
+      const g=payload.swipe;if(g&&typeof g==='object'&&['forehand','backhand','drive','drop','net','smash'].includes(g.type)&&Number.isFinite(g.velocity)&&Number.isFinite(g.aim))out.swipe={type:g.type,velocity:Math.max(0,Math.min(8,g.velocity)),aim:Math.max(-1,Math.min(1,g.aim)),backhand:g.backhand===true,downward:g.downward===true,...(g.serve===true&&Number.isFinite(g.elevation)?{serve:true,elevation:Math.max(-1,Math.min(1,g.elevation))}:{})};
     }
   }
   return out.action||Object.hasOwn(out,'moveX')?out:null;

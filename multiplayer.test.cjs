@@ -87,6 +87,9 @@ test('sanitizes malformed, forged slot and out-of-range controls',()=>{
  assert.deepEqual(sanitizeArenaInput({action:'split'}),{action:'split'});
  assert.deepEqual(sanitizeArenaInput({moveX:0,moveZ:0,assist:true,autoReach:false}),{moveX:0,moveZ:0,assist:true,autoReach:false});
  assert.deepEqual(sanitizeArenaInput({action:'sprint'}),{action:'sprint'});
+ assert.deepEqual(sanitizeArenaInput({action:'shot',shot:'clear',power:.72,swipe:{type:'forehand',velocity:20,aim:-2,serve:true,elevation:3}}),{action:'shot',shot:'clear',power:.72,swipe:{type:'forehand',velocity:8,aim:-1,backhand:false,downward:false,serve:true,elevation:1}});
+ assert.equal(sanitizeArenaInput({action:'shot',shot:'drop',power:.4,swipe:{type:'drop',velocity:1,aim:0,serve:true,elevation:NaN}}).swipe.serve,undefined);
+
 });
 test('automatic reconnect rebuilds subscriptions without restarting active engine',async()=>{
  const server=makeServer(), hgame=game(),ggame=game();

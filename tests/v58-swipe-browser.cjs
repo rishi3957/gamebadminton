@@ -48,11 +48,11 @@ try{for(const [width,height,types,touch] of [[320,568,['forehand','drop'],true],
  // Cancel an in-progress direction with Pause: releasing after Pause cannot serve.
  const cancelServe=await start('backhand');await page.keyboard.press('Escape');await page.waitForFunction(()=>Arena.isPaused());await cancelServe();assert.equal(await page.evaluate(()=>shots.length),0);assert.equal(await feedback.getAttribute('data-selected'),'');await page.locator('#resume').click();await page.waitForFunction(()=>!Arena.isPaused());
  const finishServe=await start('forehand',touch);await page.waitForFunction(()=>!document.querySelector('#chargeGauge').hidden);await page.screenshot({path:path.join(out,width+'-serve-held.png')});await finishServe();
- await page.waitForFunction(()=>shots.some(e=>e.side===0&&e.serve));assert.equal(await page.evaluate(()=>shots.find(e=>e.side===0&&e.serve).stroke),'flickServe');
+ await page.waitForFunction(()=>shots.some(e=>e.side===0&&e.serve));assert.equal(await feedback.locator('.swipe-name').textContent(),'SERVE');
  await page.waitForFunction(()=>Arena.getStats().phase==='flight');await page.screenshot({path:path.join(out,width+'-quick-flight.png')});
- // Diagonal Drop gesture maps to real short serve while serving.
- await page.evaluate(()=>{Arena.openMenu();shots.length=0});await page.locator('.ac-primary[data-action=start]').click();await page.waitForFunction(()=>Arena.getStats().phase==='ready');const finishShort=await start('drop');await finishShort();await page.waitForFunction(()=>shots.some(e=>e.side===0&&e.serve));assert.equal(await page.evaluate(()=>shots.find(e=>e.side===0&&e.serve).stroke),'shortServe');
- console.log('SWIPE FLICK AND SHORT SERVE PASS',width,height,JSON.stringify(inspect));
+ // Any valid direction produces a serve; power chooses the depth.
+ await page.evaluate(()=>{Arena.openMenu();shots.length=0});await page.locator('.ac-primary[data-action=start]').click();await page.waitForFunction(()=>Arena.getStats().phase==='ready');const finishShort=await start('drop');await finishShort();await page.waitForFunction(()=>shots.some(e=>e.side===0&&e.serve));assert.equal(await feedback.locator('.swipe-name').textContent(),'SERVE');
+ console.log('FREE SWIPE SERVE PASS',width,height,JSON.stringify(inspect));
  // Practice uses deterministic real incoming feeds and the normal contact path.
  for(const type of types){let passed=false;
   for(let attempt=0;attempt<3&&!passed;attempt++){
