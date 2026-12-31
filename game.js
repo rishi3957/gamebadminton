@@ -3307,15 +3307,15 @@ async function switchAthleteModel(model,{initial=false}={}){
   if(!humanVariants[model]){
    const style=model==='procedural'?'procedural':courtStyleFor(model);
    if(model==='uploaded-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=123');
-    uploadedFemaleAppearance??=await import('./assets/uploaded-female-appearance.mjs?v=115');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=126');
+    uploadedFemaleAppearance??=await import('./assets/uploaded-female-appearance.mjs?v=126');
     const template=await uploadedFemaleModule.loadUploadedFemale();configureAthleteTemplate(template);
     const viz=uploadedFemaleModule.makeUploadedFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
    }else if(model==='uploaded-male'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=123');
-    uploadedMaleModule??=await import('./assets/uploaded-male.mjs?v=123');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=126');
+    uploadedMaleModule??=await import('./assets/uploaded-male.mjs?v=126');
     const template=await uploadedMaleModule.loadUploadedMale();configureAthleteTemplate(template);
     const viz=uploadedMaleModule.makeUploadedMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{uploadedMaleModule.applyUploadedMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
@@ -3325,7 +3325,7 @@ async function switchAthleteModel(model,{initial=false}={}){
     configureAthleteTemplate(template);
     const viz=mixamoModule.makeMixamoAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');
     viz.mixamo??=true;
-    try{mixamoAppearanceModule??=await import('./assets/mixamo-appearance.mjs?v=106');mixamoAppearanceModule.applyMixamoAppearance(viz,{});}catch(error){console.warn('Mixamo appearance unavailable',error);}
+    try{mixamoAppearanceModule??=await import('./assets/mixamo-appearance.mjs?v=126');mixamoAppearanceModule.applyMixamoAppearance(viz,{});}catch(error){console.warn('Mixamo appearance unavailable',error);}
     humanVariants[model]=viz;
    }else{
     let template=maleAthleteTemplate;
@@ -3413,7 +3413,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 // Full skinned athlete and its motion library must load before WebGL play.
 async function prepareProAthletes(){
  if(!renderer)return;
- try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=123'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
+ try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=126'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;
   let requestedAthlete;
