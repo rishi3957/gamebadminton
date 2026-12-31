@@ -6,10 +6,13 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {loadCachedModel} from './model-cache.mjs?v=103';
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-export async function loadCourtOfficial(official,{scene,camera,getState,version='54'}){
- const {scene:asset}=await loadCachedModel(new GLTFLoader(),new URL('./court-umpire.glb',import.meta.url));
- const pivot=asset.getObjectByName('OfficialHeadPivot');
- if(!pivot)throw Error('Official head pivot missing');
+// The exact checked-in, MIT-licensed seated mesh is shared by the high
+// umpire and the ground officials. Decode textures/geometry once, clone
+// only the transforms and inexpensive diffuse material tints per person.
+let templatePromise;
+export function loadSeatedOfficialTemplate(){
+ return templatePromise??=(async()=>{const {scene:asset}=await loadCachedModel(new GLTFLoader(),new URL('./court-umpire.glb',import.meta.url));
+ const pivot=asset.getObjectByName('OfficialHeadPivot');if(!pivot)throw Error('Official head pivot missing');
  let meshes=0,triangles=0;
  asset.traverse(o=>{if(!o.isMesh)return;meshes++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
   const m=o.material;
@@ -19,6 +22,16 @@ export async function loadCourtOfficial(official,{scene,camera,getState,version=
   o.castShadow=o.receiveShadow=false;
  });
  if(meshes!==3||triangles!==7448)throw Error('Unexpected official geometry');
+ return {asset,meshes,triangles};
+ })().catch(error=>{templatePromise=null;throw error;});
+}
+export function cloneSeatedOfficial(template,{uniform=0xffffff,skin=0xffffff,hair=0xffffff}={}){
+ const asset=template.asset.clone(true),head=asset.getObjectByName('OfficialHeadPivot');
+ asset.traverse(o=>{if(!o.isMesh)return;const m=o.material.clone(),tint=o.name==='OfficialBody'?uniform:o.name==='OfficialHairCards'?hair:skin;m.color.multiply(new THREE.Color(tint));o.material=m;});
+ return {asset,head,meshes:template.meshes,triangles:template.triangles};
+}
+export async function loadCourtOfficial(official,{scene,camera,getState,version='54'}){
+ const {asset,head:pivot,meshes,triangles}=cloneSeatedOfficial(await loadSeatedOfficialTemplate());
  // Calibrate actual baked butt/sole support to chair seat. Root remains
  // fixed and courtward; the head pivot is the only animated object.
  asset.position.y=-.046;
@@ -41,11 +54,12 @@ export async function loadCourtOfficial(official,{scene,camera,getState,version=
   if(state.phase!==oldPhase&&['point','ending','nextgame','interval'].includes(state.phase))nodAt=state.clock;
   oldPhase=state.phase;
   const active=state.phase==='flight'||state.phase==='ready';
-  const yaw=active?clamp(state.z*.035*Math.sign(official.position.x),-.20,.20):0;
+  const yaw=active?clamp(state.z*.037*Math.sign(official.position.x),-.20,.20):0;
   const age=state.clock-nodAt,nod=age>=0&&age<.45?-.10*Math.sin(Math.PI*age/.45):0;
   const pitch=(active?clamp((state.y-2.5)*.037,-.085,.085):0)+nod;
   pivot.rotation.y+=(yaw-pivot.rotation.y)*.48;
   pivot.rotation.x+=(pitch-pivot.rotation.x)*.48;
+  pivot.rotation.z+=(.009*Math.sin(state.clock*.76)-pivot.rotation.z)*.35;
   pivot.updateMatrixWorld(true);
  };
  return {meshes,triangles};

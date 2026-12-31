@@ -37,8 +37,8 @@ export function sampleWalkout(seconds,slot,service,doubles=false,predict=true){
  return {t,position,yaw,shoulderLead,headLead,side,pairX,walk,jog,move:walk+jog,wave,nod,tap,fist,adjust,shirt,official,warmSwing,warmBounce,settle,stage,path:{from:path[0],to:path[1],fraction:path[2]},gaitDistance:Math.hypot(path[1][0]-path[0][0],path[1][1]-path[0][1])*path[2],gaitYaw:legYaw};
 }
 export function sampleCoach(seconds,side,predict=true){
- const t=clamp(seconds,0,WALKOUT_SECONDS),entry=[-side*4.07,side*2.15],bench=[-side*3.87,side*4.36],seat=[-side*3.91,side*4.57],arrival=1.55;
- const u=travel(clamp(t/arrival),.14),walk=ramp(t,0,.18)*(1-ramp(t,1.30,arrival));
+ const t=clamp(seconds,0,WALKOUT_SECONDS),entry=[-side*4.58,side*2.05],bench=[-side*3.87,side*4.36],seat=[-side*3.91,side*4.57],arrival=1.55;
+ const wait=.20,u=travel(clamp((t-wait)/(arrival-wait)),.14),walk=ramp(t,wait,wait+.18)*(1-ramp(t,1.30,arrival));
  const seatProgress=ramp(t,2.23,2.63),position=t<arrival?[lerp(entry[0],bench[0],u),lerp(entry[1],bench[1],u)]:[lerp(bench[0],seat[0],seatProgress),lerp(bench[1],seat[1],seatProgress)];
  const facing=-side*Math.PI/2,entryYaw=toward(entry,bench),yaw=yawBetween(entryYaw,facing,ramp(t,1.14,arrival));
  const drop=ramp(t,1.56,1.93),crouch=ramp(t,1.50,1.80)*(1-ramp(t,1.95,2.08)),fist=ramp(t,1.91,2.08)*(1-ramp(t,2.20,2.39)),sit=ramp(t,2.38,2.75);
@@ -304,14 +304,24 @@ function label(parent,text,color,x,y,z,w,h,rotation=0){if(typeof document==='und
 // Coach keeps the native skeleton, face, hair and hands but wears a
 // contrasting track jacket and full-length trousers instead of match shorts.
 // The textile sleeves / trouser legs are attached to the same moving bones.
+// Coach uses the complete native human silhouette, sports polo and
+// shorts with the actual skinned knees, elbows and hands. Distinguish
+// technical staff by darker footwear, collared shirt and accreditation,
+// not bulky primitive sleeves covering an existing athlete.
 export function dressNativeCoach(coach,side){if(!coach?.pro)return;
- const pro=coach.pro,jacket=standard(side===1?0x34596d:0x654b5a,.91),trousers=standard(0x172833,.92),stripe=standard(side===1?0x88b5b3:0xbda49c,.85),zip=standard(0xbfc8c3,.55);
- function covering(boneName,nextName,radius,material,endGap=0){const bone=pro.bones[boneName],delta=pro.rest[nextName].position.clone(),len=delta.length();if(!bone||len<.05)return;
-  const d=delta.clone().normalize(),section=Math.max(.015,len-2*radius-endGap),coat=mesh(bone,new THREE.CapsuleGeometry(radius,section,4,10),material,...d.clone().multiplyScalar((len-endGap)*.5).toArray());coat.quaternion.setFromUnitVectors(Y,d);coat.name='ArenaCoachTrackwear';
-  return {bone,d,len};}
- for(const name of ['Left','Right']){covering(name+'UpperArm',name+'LowerArm',.087,jacket,.015);covering(name+'LowerArm',name+'Hand',.064,jacket,.045);const thigh=covering(name+'UpperLeg',name+'LowerLeg',.108,trousers,.015),calf=covering(name+'LowerLeg',name+'Foot',.082,trousers,.055);
-  for(const leg of [thigh,calf])if(leg){const sideOffset=name==='Left'?.071:-.071,from=leg.d.clone().multiplyScalar(.06),to=leg.d.clone().multiplyScalar(leg.len-.075);from.x+=sideOffset;to.x+=sideOffset;line(leg.bone,stripe,from.toArray(),to.toArray(),.009);}}
- const chest=pro.bones.Chest;if(chest){const z=.115;line(chest,zip,[0,-.11,z],[0,.055,z],.008);box(chest,jacket,-.028,.038,z,.023,.055,.012);box(chest,jacket,.028,.038,z,.023,.055,.012);}
+ const pro=coach.pro,jacket=standard(side===1?0x34596d:0x654b5a,.88),stripe=standard(side===1?0x88b5b3:0xbda49c,.85),cuff=standard(side===1?0x223d4d:0x483643,.89);
+ pro.rig?.traverse(o=>{if(o.isSkinnedMesh&&/shoe|lace/i.test(o.material?.name||''))o.material.color.set(side===1?0x253849:0x303641);});
+ const chest=pro.bones.Chest;if(chest){
+  const z=.116,lanyard=standard(side===1?0x8bbcc1:0xbfa39c,.88),card=standard(0xcfddd9,.73);
+  // A narrow, flat accreditation lanyard follows the chest instead of
+  // covering or replacing the native jersey silhouette.
+  line(chest,lanyard,[-.045,.058,z+.01],[0,-.055,z+.025],.0055);
+  line(chest,lanyard,[.045,.058,z+.01],[0,-.055,z+.025],.0055);
+  const badge=box(chest,card,0,-.090,z+.041,.061,.075,.009);badge.rotation.z=.045;
+  box(chest,cuff,0,-.067,z+.049,.044,.019,.004);
+  box(chest,stripe,0,-.104,z+.049,.040,.010,.004);
+  const patch=box(chest,jacket,-.083,-.009,z+.008,.046,.032,.004);patch.rotation.z=-.08;
+ }
 }
 function buildGate(parent,side,color){const gate=new THREE.Group(),wall=standard(0x071522),frame=standard(0x26394a,.42,.18),led=luminous(color);gate.position.set(-side*5.70,0,side*1.55);gate.rotation.y=side*Math.PI/2;parent.add(gate);
  // At local z=-.10 the dark tunnel recess covers the existing court apron
@@ -363,4 +373,7 @@ export function poseWalkoutDressing(dressing,t){if(!dressing)return [];dressing.
 export function setWalkoutDressingSeated(dressing,visible=true){if(!dressing)return [];if(!visible){dressing.root.visible=false;for(const t of dressing.teams){t.beam.beam.visible=false;t.beam.light.intensity=0;}return [];}
  const seats=poseWalkoutDressing(dressing,WALKOUT_SECONDS);for(const t of dressing.teams){t.beam.beam.visible=false;t.beam.light.intensity=0;if(t.coach?.pro){const {Spine,Chest,Head}=t.coach.pro.bones;t.seatedRest=[Spine.quaternion.clone(),Chest.quaternion.clone(),Head.quaternion.clone()];}}return seats;}
 const idleEuler=new THREE.Euler(),idleDelta=Q();
-export function animateSeatedCoaches(dressing,time){if(!dressing?.root.visible)return;for(const team of dressing.teams){if(!team.coach?.root.visible||!team.seatedRest)continue;const {Spine,Chest,Head}=team.coach.pro.bones,phase=time*1.8+team.side*.8,twist=Math.sin(time*.74+team.side)*.055;Spine.quaternion.copy(team.seatedRest[0]).multiply(idleDelta.setFromEuler(idleEuler.set(.008*Math.sin(phase),0,0)));Chest.quaternion.copy(team.seatedRest[1]).multiply(idleDelta.setFromEuler(idleEuler.set(.016*Math.cos(phase),twist*.25,0)));Head.quaternion.copy(team.seatedRest[2]).multiply(idleDelta.setFromEuler(idleEuler.set(.020*Math.sin(phase*.8),twist,0)));}}
+export function animateSeatedCoaches(dressing,time,shuttle){if(!dressing?.root.visible)return;for(const team of dressing.teams){if(!team.coach?.root.visible||!team.seatedRest)continue;const {Spine,Chest,Head}=team.coach.pro.bones,phase=time*1.8+team.side*.8,twist=Math.sin(time*.74+team.side)*.055;let look=0,pitch=0;
+ if(shuttle&&Number.isFinite(shuttle.x)&&Number.isFinite(shuttle.z)){const root=team.coach.root,d=shuttle.clone().sub(root.position),forward=V(-Math.sin(root.rotation.y),0,-Math.cos(root.rotation.y)),right=V(Math.cos(root.rotation.y),0,-Math.sin(root.rotation.y));look=clamp(-Math.atan2(d.dot(right),Math.max(.5,d.dot(forward))),-.44,.44);pitch=clamp(-Math.atan2((shuttle.y||1)-1.15,Math.max(2,Math.hypot(d.x,d.z))),-.16,.13);}
+ team.gaze??={yaw:0,pitch:0};team.gaze.yaw+=(look-team.gaze.yaw)*.12;team.gaze.pitch+=(pitch-team.gaze.pitch)*.12;
+ Spine.quaternion.copy(team.seatedRest[0]).multiply(idleDelta.setFromEuler(idleEuler.set(.008*Math.sin(phase),0,0)));Chest.quaternion.copy(team.seatedRest[1]).multiply(idleDelta.setFromEuler(idleEuler.set(.016*Math.cos(phase),twist*.25+team.gaze.yaw*.16,0)));Head.quaternion.copy(team.seatedRest[2]).multiply(idleDelta.setFromEuler(idleEuler.set(.020*Math.sin(phase*.8)+team.gaze.pitch,twist+team.gaze.yaw*.74,0)));}}

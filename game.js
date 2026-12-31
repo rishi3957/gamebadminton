@@ -370,6 +370,15 @@ if(renderer){
  // outside the side line. Fallback remains visible until texture/model ready.
  box(chairX+.39,1.675,0,.42,.028,.54,chairMat);
  for(const z of [-.24,.24])segment(scene,v(chairX+.19,1.46,z),v(chairX+.49,1.675,z),.018,.018,railMat);
+ // Compact umpire score terminal and gooseneck microphone: restrained
+ // tournament equipment attached to the existing chair, not gameplay.
+ const screenShell=mat(0x162731,.63),terminalFace=mat(0x274a58,.48);
+ box(chairX+.28,2.34,.39,.22,.18,.035,screenShell);box(chairX+.28,2.34,.412,.18,.135,.008,terminalFace);
+ for(let i=0;i<3;i++)box(chairX+.22+i*.057,2.275,.413,.038,.013,.008,blueLED);
+ segment(scene,v(chairX+.10,2.12,.36),v(chairX+.21,2.31,.36),.014,.014,railMat);
+ segment(scene,v(chairX+.20,2.38,-.34),v(chairX+.28,2.60,-.27),.011,.010,screenShell);
+ segment(scene,v(chairX+.28,2.60,-.27),v(chairX+.19,2.66,-.23),.010,.013,screenShell);
+ 
  if(!new URLSearchParams(location.search).has('legacyUmpire')){
   import('./assets/court-umpire.js?v=105').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
  }
@@ -2474,7 +2483,7 @@ function renderFrame(now,raw){
  if(webglContextLost){if(network)showRuntimeFallback();return;}
  if(runtimeStatus.retryAt>now){showRuntimeFallback();return;}
  try{
-  syncWalkoutTechnicalVisibility();originalCourtside?.update(clock,shuttle.position);adaptGraphics(raw);paintTrail();paintTrickCues();paintAthleteShadows(now);if(!drawConfirmedImpact())renderer.render(scene,camera);
+  syncWalkoutTechnicalVisibility();originalCourtside?.update(clock,shuttle.position,{phase,paused,landing:landingOutcome,low:qualityMode==='low'||qualityMode==='auto'&&autoLowDetail});adaptGraphics(raw);paintTrail();paintTrickCues();paintAthleteShadows(now);if(!drawConfirmedImpact())renderer.render(scene,camera);
   if(!network&&webglRecovery==='restoring'&&!renderer.getContext().isContextLost()){webglRecovery='ready';paintWebglRecovery();}
   if(gaitQAEnabled&&!broadcastLock)recordGaitQA('render',performance.now());
   runtimeStatus.renderFailures=0;runtimeStatus.retryAt=0;hideRuntimeFallback();
@@ -2904,7 +2913,7 @@ function ensureWalkoutDressing(){
    const coach={root,body,shadow,racket:human.racket,racketMaterial:human.racketMaterial,side};
    coach.pro=makeVariantAthlete(maleAthleteTemplate,coach,side===1?'#3b7185':'#795365',.98,'C');coach.pro.racket.visible=false;
    // Distinct understated technical staff kits, again on native mesh/rig.
-   for(const m of coach.pro.appearanceTints||[]){if(m.hairColor)m.hairColor.set(.29,.31,.32,.68);if(m.shortsColor)m.shortsColor.set(.065,.11,.15,.86);}
+   for(const m of coach.pro.appearanceTints||[]){if(m.hairColor)m.hairColor.set(.29,.31,.32,.68);if(m.shortsColor)m.shortsColor.set(.065,.11,.15,.86);if(m.shoeColor)m.shoeColor.set(.065,.10,.14,.92);}
    configureArenaCast(coach.pro);return coach;
  });return walkoutDressing;}catch(e){console.warn('Optional courtside entourage unavailable',e);return null;}
 }
@@ -2916,7 +2925,7 @@ function seatWalkoutCoaches(visible=true){
 function syncWalkoutTechnicalVisibility(){if(!walkoutDressing?.root.visible)return;for(const t of walkoutDressing.teams){
   const conflict=phase==='recovery'&&players.some(p=>p.recovery?.station&&Math.hypot(p.recovery.station[0]+t.side*3.91,p.recovery.station[2]-t.side*4.72)<1.17);
   t.chair.visible=t.bag.visible=!conflict;if(t.coach?.root)t.coach.root.visible=!conflict;if(t.coach?.shadow)t.coach.shadow.visible=!conflict;
- }walkoutModule.animateSeatedCoaches(walkoutDressing,clock);}
+ }walkoutModule.animateSeatedCoaches(walkoutDressing,clock,shuttle.position);}
 
 function renderMatchIntro(target,seconds){
  if(!renderer||renderer.getContext().isContextLost()||!walkoutModule||broadcastLock?.kind!=='intro'||!paused||webglContextLost||!target||proModelStatus!=='ready')return false;
@@ -3361,6 +3370,7 @@ for(const event of ['matchStart','menu','matchEnd'])ArenaAPI.on(event,()=>swipeM
 ArenaAPI.on('matchStart',()=>seatWalkoutCoaches(!network&&mode!=='practice'));
 ArenaAPI.on('menu',()=>seatWalkoutCoaches(false));
 ArenaAPI.getRuntimeStatus=()=>({...runtimeStatus,phase,tick:simulationTick,webglContextLost,webglRecovery,simulationBlocked:runtimeSimulationBlocked(),lastError:runtimeStatus.lastError?{...runtimeStatus.lastError}:null});
+ArenaAPI.getCourtsideOfficials=()=>profileEnabled&&originalCourtside?originalCourtside.officialQA?.()??[]:null;
 ArenaAPI.getWalkoutCoaches=()=>renderer?walkoutCoachState.map(t=>{const team=walkoutDressing?.teams.find(x=>x.side===t.side),active=!!walkoutDressing?.root.visible;return {...t,visible:active&&!!team?.coach?.root.visible,bagVisible:active&&!!team?.bag.visible,chairVisible:active&&!!team?.chair.visible};}):(!network&&mode!=='practice'&&phase!=='menu'?[1,-1].map(side=>({side,seated:true,dropped:true,bag:[-side*3.89,.20,side*5.25],visible:true,bagVisible:true,chairVisible:true,compatibility:true})):[]);
 if(typeof window!=='undefined'){ArenaAPI.renderMatchIntro=renderMatchIntro;
 window.Arena=ArenaAPI;try{window.dispatchEvent(new CustomEvent('arena-ready',{detail:ArenaAPI}));}catch{}}
