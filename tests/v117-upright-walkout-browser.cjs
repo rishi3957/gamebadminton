@@ -1,6 +1,6 @@
 /* Exercise actual match intro renderer across every Locker selection. */
 const {chromium}=require('playwright'),fs=require('node:fs'),http=require('node:http'),path=require('node:path'),assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'..'),out=process.env.ARENA_ARTIFACTS||'/tmp/v118-natural-walkout';fs.mkdirSync(out,{recursive:true});
+const root=path.resolve(__dirname,'..'),out=process.env.ARENA_ARTIFACTS||'/tmp/v120-smooth-walkout';fs.mkdirSync(out,{recursive:true});
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary','.png':'image/png','.webp':'image/webp'};
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost'),f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();fs.readFile(f,(e,d)=>e?res.writeHead(404).end():res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream'}).end(d));});
 const span=a=>Math.max(...a)-Math.min(...a),depth=(a,hand)=>(a[hand][0]-a.root[0])*-Math.sin(a.yaw)+(a[hand][2]-a.root[2])*-Math.cos(a.yaw);
@@ -20,8 +20,16 @@ const span=a=>Math.max(...a)-Math.min(...a),depth=(a,hand)=>(a[hand][0]-a.root[0
   assert(supporting.every(n=>n<=48),model+' no deep supporting bend '+JSON.stringify(entrances));
   assert(Math.max(...swing)>=30&&Math.max(...swing)<=65&&span(swing)>15,model+' natural swing knee '+JSON.stringify(entrances));
   assert(Math.min(...pitch)<-.10&&Math.max(...pitch)>.18,model+' heel/toe roll');
+  const all=entrances.flatMap(f=>f.legs),hinges=all.map(l=>l.hinge),kneeFacing=all.map(l=>l.facing),widths=entrances.map(({legs:[l,r]})=>(r.foot[0]-l.foot[0])*Math.cos(l.heading)-(r.foot[2]-l.foot[2])*Math.sin(l.heading));
+  const soles=all.filter(l=>l.support&&l.sole!==null).map(l=>l.sole);
+  assert(Math.min(...hinges)>.985,model+' knee hinge twist: '+Math.min(...hinges));
+  assert(Math.min(...kneeFacing)>.78,model+' knee tracks foot heading: '+Math.min(...kneeFacing));
+  assert(Math.min(...widths)>.19,model+' ankles cross/stance collapse: '+Math.min(...widths));
+  for(let j=0;j<2;j++){const batch=entrances.map(f=>f.legs[j]);assert(span(batch.map(l=>l.upper))<1e-5&&span(batch.map(l=>l.lower))<1e-5,model+' original limb lengths');}
+  assert(soles.every(y=>y>=-.025&&y<=.05),model+' grounded support sole: '+JSON.stringify(soles));
+  console.log('LEG ALIGNMENT',model,i,JSON.stringify({minHinge:Math.min(...hinges),minKneeFacing:Math.min(...kneeFacing),minWidth:Math.min(...widths),soleRange:soles.length?[Math.min(...soles),Math.max(...soles)]:null}));
   const samples=a.frames.filter(f=>f.sec>=2.9&&f.sec<=4.9).map(f=>f.r.actors[i]),left=samples.map(s=>depth(s,'leftHand')),right=samples.map(s=>depth(s,'rightHand')),cov=left.reduce((n,x,j)=>n+(x-left.reduce((s,v)=>s+v,0)/left.length)*(right[j]-right.reduce((s,v)=>s+v,0)/right.length),0);assert.ok(span(left)>.16&&span(right)>.16,model+' both arms move '+JSON.stringify({left,right}));assert.ok(cov<0,model+' opposing arms');assert.ok(samples.every(s=>s.racketTip[1]>.12),model+' racket above floor');console.log(model,i,JSON.stringify({leftSpan:span(left),rightSpan:span(right),cov}));}
   const skip=p.locator('.arena-walkout [data-bc-skip]');if(await skip.isVisible())await skip.click({timeout:10000}).catch(()=>{});await p.waitForFunction(()=>!Arena.getBroadcastLock()&&!Arena.isPaused(),null,{timeout:30000});assert.equal(await p.evaluate(()=>Arena.getStats().phase),'ready');
  }
- assert.deepEqual(errors,[]);console.log('V118 natural real walkout PASS');
+ assert.deepEqual(errors,[]);console.log('V120 smooth aligned real walkout PASS');
  }finally{await browser.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

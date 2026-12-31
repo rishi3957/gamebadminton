@@ -8,7 +8,7 @@ import {loadCachedModel} from './model-cache.mjs?v=103';
 import {clone} from './vendor/SkeletonUtils.js';
 import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=118';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
-import {poseWalkout,rememberWalkout,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics} from './match-walkout.mjs?v=118';
+import {poseWalkout,rememberWalkout,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,fitWalkoutLeg} from './match-walkout.mjs?v=118';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),Y=V(0,1,0),W=o=>o.getWorldPosition(V()),clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),ease=x=>{x=clamp(x);return x*x*(3-2*x)},damp=(a,b,dt,k)=>a+(b-a)*(1-Math.exp(-Math.max(0,dt)*k));
 const names={Hips:'Hips',Spine:'Spine',MidSpine:'Spine1',Chest:'Spine2',Neck:'Neck',Head:'Head',RightShoulder:'RightShoulder',RightUpperArm:'RightArm',RightLowerArm:'RightForeArm',RightHand:'RightHand',LeftShoulder:'LeftShoulder',LeftUpperArm:'LeftArm',LeftLowerArm:'LeftForeArm',LeftHand:'LeftHand',RightUpperLeg:'RightUpLeg',RightLowerLeg:'RightLeg',RightFoot:'RightFoot',LeftUpperLeg:'LeftUpLeg',LeftLowerLeg:'LeftLeg',LeftFoot:'LeftFoot'};
 const boneName=s=>s.replace(/^mixamorig[:_]?/i,'');
@@ -132,11 +132,12 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  // Keep both target ankles reachable: proportions can differ slightly
  // from the canonical driver, but no source segment is stretched.
  let lower=0;for(const side of ['Left','Right']){const h=W(b[side+'UpperLeg']),p=footGoals[side],l=viz.lengths[side+'LowerLeg']+viz.lengths[side+'Foot']-.004,xz=Math.hypot(p.x-h.x,p.z-h.z);if(xz<l)lower=Math.min(lower,p.y+Math.sqrt(l*l-xz*xz)-h.y);}
+ let entranceGuides=null;
  if(walkout&&info.walkoutSample&&isUprightEntrance(info.walkoutSample)){
-  const guides=['Left','Right'].map((side,i)=>{const g=footGuide(info.walkoutSample,i===0,s.datum[side]);footGoals[side]=g.target;return g;});
+  const guides=entranceGuides=['Left','Right'].map((side,i)=>{const g=footGuide(info.walkoutSample,i===0,s.datum[side]);footGoals[side]=g.target;return g;});
   shiftGroup(viz,V(0,uprightWalkoutHeight(viz,guides),0));
  }else if(lower<-.001)shiftGroup(viz,V(0,Math.max(-.20,lower),0));
- const fit=()=>{for(const side of ['Left','Right']){const a=side+'UpperLeg',l=side+'LowerLeg',f=side+'Foot',pole=driverPole(db[a],db[l],db[f]);limb(viz,a,l,f,footGoals[side],pole.lengthSq()>.1?pole:F.forward);worldQ(b[f],transformFromDriver(viz,f));}};
+ const fit=()=>{for(const side of ['Left','Right']){if(entranceGuides){fitWalkoutLeg(viz,side,entranceGuides[side==='Left'?0:1],info.walkoutSample);continue;}const a=side+'UpperLeg',l=side+'LowerLeg',f=side+'Foot',pole=driverPole(db[a],db[l],db[f]);limb(viz,a,l,f,footGoals[side],pole.lengthSq()>.1?pole:F.forward);worldQ(b[f],transformFromDriver(viz,f));}};
  fit();
  const armPole=side=>{const a=side+'UpperArm',l=side+'LowerArm',h=side+'Hand',p=driverPole(db[a],db[l],db[h]);return p.lengthSq()>.1?p:F.right.clone().multiplyScalar(side==='Right'?1:-1).add(V(0,-.5,0));};
  const offTarget=W(db.LeftHand),offPole=armPole('Left');limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',offTarget,offPole);worldQ(b.LeftHand,transformFromDriver(viz,'LeftHand'));
