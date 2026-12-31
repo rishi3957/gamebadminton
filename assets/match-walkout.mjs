@@ -20,11 +20,11 @@ export function sampleWalkout(seconds,slot,service,doubles=false,predict=true){
  let path,walk=0,jog=0,yaw,legYaw,stage;
  const entryYaw=toward(entry,bench),benchYaw=mate?-side*Math.PI/2:side*Math.PI/2,approachYaw=toward(bench,net),netYaw=side===1?0:Math.PI,jogYaw=toward(net,end);
  if(t<arrival){path=[entry,bench,travel(clamp((t-wait)/(arrival-wait)),.16)];walk=ramp(t,wait,wait+.18)*(1-ramp(t,1.31,arrival));legYaw=entryYaw;yaw=entryYaw;stage='entry';}
- else if(t<depart){path=[bench,bench,0];legYaw=benchYaw;yaw=t<1.90?yawBetween(entryYaw,benchYaw,ramp(t,arrival,1.90)):yawBetween(benchYaw,approachYaw,ramp(t,2.22,depart));stage='bench';}
+ else if(t<depart){path=[bench,bench,0];legYaw=benchYaw;yaw=t<1.98?yawBetween(entryYaw,benchYaw,ramp(t,arrival,1.98)):yawBetween(benchYaw,approachYaw,ramp(t,2.22,depart));stage='bench';}
  else if(t<netAt){path=[bench,net,travel((t-depart)/(netAt-depart),.12)];walk=ramp(t,depart,depart+.18)*(1-ramp(t,5.08,netAt));legYaw=approachYaw;yaw=approachYaw;stage='approach';}
- else if(t<jogAt){path=[net,net,0];legYaw=netYaw;yaw=t<5.60?yawBetween(approachYaw,netYaw,ramp(t,netAt,5.60)):yawBetween(netYaw,jogYaw,ramp(t,5.98,jogAt));stage='salute';}
+ else if(t<jogAt){path=[net,net,0];legYaw=netYaw;yaw=t<5.60?yawBetween(approachYaw,netYaw,ramp(t,netAt,5.60)):yawBetween(netYaw,jogYaw,ramp(t,5.86,jogAt));stage='salute';}
  else if(t<jogEnd){path=[net,end,travel((t-jogAt)/(jogEnd-jogAt),.15)];jog=ramp(t,jogAt,jogAt+.18)*(1-ramp(t,8.32,jogEnd));legYaw=jogYaw;yaw=jogYaw;stage='service';}
- else{path=[end,end,0];yaw=yawBetween(jogYaw,serviceYaw,ramp(t,jogEnd,8.96));legYaw=yaw;stage='warmup';}
+ else{path=[end,end,0];yaw=yawBetween(jogYaw,serviceYaw,ramp(t,jogEnd,9.02));legYaw=yaw;stage='warmup';}
 
  const position=t>=jogEnd?end.slice():[lerp(path[0][0],path[1][0],path[2]),lerp(path[0][1],path[1][1],path[2])];
  const wave=ramp(t,.30+wait,.53+wait)*(1-ramp(t,.81+wait,1.08+wait)),fist=mate?0:ramp(t,1.91,2.08)*(1-ramp(t,2.20,2.39));
@@ -33,7 +33,7 @@ export function sampleWalkout(seconds,slot,service,doubles=false,predict=true){
  const warmT=clamp((t-8.65)/1.13),warmGain=ramp(t,8.65,8.76)*(1-ramp(t,9.64,9.78)),warmSwing=Math.sin(warmT*4*Math.PI)*warmGain,warmBounce=Math.sin(warmT*4*Math.PI)**2*warmGain;
  const settle=ramp(t,9.75,WALKOUT_SECONDS),lead=delta=>Math.atan2(Math.sin(delta-yaw),Math.cos(delta-yaw));
  const anticipation=stage==='entry'?lead(benchYaw)*ramp(t,1.08,arrival):stage==='approach'?lead(netYaw)*ramp(t,4.70,netAt):0,shoulderLead=predict?clamp(lead(sampleWalkout(t+.08,slot,service,doubles,false).yaw)+anticipation*.18,-.24,.24):0,headLead=predict?clamp(lead(sampleWalkout(t+.16,slot,service,doubles,false).yaw)+anticipation*.38,-.46,.46):0;
- return {t,position,yaw,shoulderLead,headLead,side,pairX,walk,jog,move:walk+jog,wave,nod,tap,fist,adjust,shirt,official,warmSwing,warmBounce,settle,stage,path:{from:path[0],to:path[1],fraction:path[2]},gaitDistance:Math.hypot(path[1][0]-path[0][0],path[1][1]-path[0][1])*path[2],gaitYaw:legYaw,walkPlan:stage==='entry'?{from:entry,to:bench,startYaw:entryYaw,endYaw:entryYaw}:stage==='approach'?{from:bench,to:net,startYaw:approachYaw,endYaw:approachYaw}:stage==='service'?{from:net,to:end,startYaw:jogYaw,endYaw:jogYaw,running:true}:null,pivot:stage==='bench'?(t<1.90?{from:entryYaw,to:benchYaw,progress:clamp((t-arrival)/(1.90-arrival))}:{from:benchYaw,to:approachYaw,progress:clamp((t-2.22)/(depart-2.22))}):stage==='salute'?(t<5.60?{from:approachYaw,to:netYaw,progress:clamp((t-netAt)/(.20))}:{from:netYaw,to:jogYaw,progress:clamp((t-5.98)/(jogAt-5.98))}):stage==='warmup'&&t<8.96?{from:jogYaw,to:serviceYaw,progress:clamp((t-jogEnd)/(.31))}:null};
+ return {t,position,yaw,shoulderLead,headLead,side,pairX,walk,jog,move:walk+jog,wave,nod,tap,fist,adjust,shirt,official,warmSwing,warmBounce,settle,stage,path:{from:path[0],to:path[1],fraction:path[2]},gaitDistance:Math.hypot(path[1][0]-path[0][0],path[1][1]-path[0][1])*path[2],gaitYaw:legYaw,walkPlan:stage==='entry'?{from:entry,to:bench,startYaw:entryYaw,endYaw:entryYaw}:stage==='approach'?{from:bench,to:net,startYaw:approachYaw,endYaw:approachYaw}:stage==='service'?{from:net,to:end,startYaw:jogYaw,endYaw:jogYaw,running:true}:null,pivot:stage==='bench'?(t<1.98?{from:entryYaw,to:benchYaw,progress:clamp((t-arrival)/(1.98-arrival))}:{from:benchYaw,to:approachYaw,progress:clamp((t-2.22)/(depart-2.22))}):stage==='salute'?(t<5.60?{from:approachYaw,to:netYaw,progress:clamp((t-netAt)/(.20))}:{from:netYaw,to:jogYaw,progress:clamp((t-5.86)/(jogAt-5.86))}):stage==='warmup'&&t<9.02?{from:jogYaw,to:serviceYaw,progress:clamp((t-jogEnd)/(.37))}:null};
 }
 export function sampleCoach(seconds,side,predict=true){
  const t=clamp(seconds,0,WALKOUT_SECONDS),entry=[-side*4.58,side*2.05],bench=[-side*3.87,side*4.36],seat=[-side*3.91,side*4.57],arrival=1.55;
@@ -72,7 +72,7 @@ function limb(pro,upper,lower,last,target,hint){const a=pro.bones[upper],b=pro.b
 // remain at the current heading and feet continue to obey planted targets.
 function turnLead(b,s){const chest=s.shoulderLead||0,head=(s.headLead||0)-chest;if(Math.abs(chest)>.0001){b.Spine.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,chest*.38,0)));b.Chest.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,chest*.62,0)));}if(Math.abs(head)>.0001){b.Neck.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,head*.42,0)));b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,head*.58,0)));}}
 function setWorldQ(o,q){o.quaternion.copy(o.parent.getWorldQuaternion(Q()).invert().multiply(q));o.updateMatrixWorld(true);}
-export const isUprightEntrance=s=>['entry','bench','approach','salute','service'].includes(s.stage)||s.stage==='warmup'&&!!s.pivot;
+export const isUprightEntrance=s=>['entry','bench','approach','salute','service','warmup'].includes(s.stage);
 const WALK_CYCLE=1.06;
 const stepPlans=new WeakMap();
 function planSteps(plan){
@@ -110,8 +110,20 @@ function plannedFoot(s,left,ankle){
  return {target:point(current),yaw:current.yaw,support:true,flex:14,pitch:0,load:1,floorY:0,swing:0,datum:ankle};
 }
 function pivotFoot(s,left,ankle){
- const p=s.pivot;if(!p)return {target:footPoint(s.position,s.yaw,left,ankle),yaw:s.yaw,support:true,flex:14,pitch:0,load:1,floorY:0,swing:0,datum:ankle};
- const u=clamp(p.progress*2-(left?0:1)),yaw=yawBetween(p.from,p.to,smooth(u)),target=footPoint(s.position,yaw,left,ankle).addScaledVector(V(Math.cos(yaw),0,-Math.sin(yaw)),(left?-1:1)*.035*Math.sin(Math.PI*u)),lift=.04*Math.sin(Math.PI*u)**1.5;
+ const p=s.pivot;if(!p){const bounce=(s.warmBounce||0)*.032*ramp(s.t,9.02,9.15),target=footPoint(s.position,s.yaw,left,ankle);target.y+=bounce;return {target,yaw:s.yaw,support:bounce<.002,flex:14,pitch:.10*(s.warmBounce||0)*ramp(s.t,9.02,9.15),load:bounce<.002?1:0,floorY:bounce,swing:bounce>.002?.5:0,datum:ankle};}
+ const angle=Math.atan2(Math.sin(p.to-p.from),Math.cos(p.to-p.from)),firstLeft=angle>=0,first=left===firstLeft,large=Math.abs(angle)>Math.PI*.46;
+ const pose=(yaw,r=.135)=>footPoint(s.position,yaw,left,ankle).addScaledVector(V(Math.cos(yaw),0,-Math.sin(yaw)),(left?-1:1)*(r-.135));
+ let from=p.from,to=p.to,u,fromR=.135,toR=.135;
+ if(large){
+  // A 180° two-foot pivot puts one shoe directly through the other.
+  // Use a genuine three-step turn: step out to a temporary wide contact,
+  // rotate the other foot, then bring the first foot home.
+  const mid=yawBetween(p.from,p.to,.5),phase=p.progress*3;
+  if(first&&phase<2){from=p.from;to=mid;u=clamp(phase);toR=.21;}
+  else if(first){from=mid;to=p.to;u=clamp(phase-2);fromR=.21;}
+  else{u=clamp(phase-1);}
+ }else u=clamp(p.progress*2-(first?0:1));
+ const v=smooth(u),yaw=yawBetween(from,to,v),target=pose(yaw,lerp(fromR,toR,v)+.018*Math.sin(Math.PI*u)),lift=.028*Math.sin(Math.PI*u)**2;
  target.y+=lift;return {target,yaw,support:u===0||u===1,flex:14+14*Math.sin(Math.PI*u),pitch:0,load:u===0||u===1?1:0,floorY:lift,swing:u,datum:ankle};
 }
 export function footGuide(s,left,ankle=.13){
@@ -132,7 +144,7 @@ export function uprightWalkoutHeight(pro,guides,s){
  const rows=['Left','Right'].map((side,i)=>{
   const b=pro.bones,h=world(b[side+'UpperLeg']),k=world(b[side+'LowerLeg']),a=world(b[side+'Foot']),f=guides[i],l1=h.distanceTo(k),l2=k.distanceTo(a),xz=Math.hypot(f.target.x-h.x,f.target.z-h.z);
   const length=flex=>Math.sqrt(l1*l1+l2*l2+2*l1*l2*Math.cos(flex*Math.PI/180)),drop=d=>Math.sqrt(Math.max(0,d*d-xz*xz));
-  const flat=(f.datum??.13)+length(14),stepBase=flat-bob;
+  const flat=(f.datum??.13)+length(14)+(s?.stage==='warmup'?(s.warmBounce||0)*.015*ramp(s.t,9.02,9.15):0),stepBase=flat-bob;
   return {f,h,length,drop,nominal:lerp(flat,stepBase,moving)-h.y,limit:f.target.y+drop(length(10))-h.y};
  });
  const softMin=(x,y,k)=>Math.min(x,y)-.25*k*Math.max(0,1-Math.abs(x-y)/k)**2;
