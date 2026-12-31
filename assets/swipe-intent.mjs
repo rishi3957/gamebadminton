@@ -15,8 +15,19 @@ export function swipeFastAttack({distance,travelMs,moves,width,height}){
  return Number.isFinite(edge)&&edge>0&&Number.isFinite(distance)&&distance>0&&
     (moves<2||travelMs<=0||distance/edge/(travelMs/1000)>.82);
 }
-export function resolveSwipeStroke(gesture,{height,depth,lateral=0,backhand=false,jump=false,soft=false,downward=false,trickRequested=false,fastAttack=true}={}){
+// Velocity in short-viewport lengths/second: independent of DPR and orientation.
+export function swipeVelocity(distance,travelMs,width,height){
+ const edge=Math.min(width,height);
+ if(!Number.isFinite(distance)||distance<0||!Number.isFinite(edge)||edge<=0||!Number.isFinite(travelMs))return 0;
+ return Math.min(8,distance/edge/Math.max(.016,travelMs/1000));
+}
+export function swipeTempo(velocity){return velocity<=.65?'soft':velocity>=1.05?'fast':'medium';}
+// Deliberate same-direction strokes vary by tempo and actual contact.
+// An absent velocity preserves older callers and deterministic legacy inputs.
+export function resolveSwipeStroke(gesture,{height,depth,lateral=0,backhand=false,jump=false,soft=false,downward=false,trickRequested=false,fastAttack=true,velocity=null}={}){
  if(!Number.isFinite(height)||!Number.isFinite(depth))return null;
+ const tempo=Number.isFinite(velocity)?swipeTempo(velocity):null;
+ if(tempo){soft=tempo==='soft';fastAttack=tempo==='fast';}
  const highBH=highBackhandContact(lateral,height),downAttack=gesture==='smash'||downward,attackBH=highBH&&!soft&&fastAttack&&downAttack;
  const high=height>=1.85,low=height<1.52,near=Math.abs(depth)<2.30;
  const bh=backhand||gesture==='backhand'||lateral<-.45;
@@ -26,7 +37,19 @@ export function resolveSwipeStroke(gesture,{height,depth,lateral=0,backhand=fals
  // a feasible defensive return, never a phantom downward smash.
  if(attackBH)return {shot:'smash',technique:'backhandSmash',label:'BH SMASH',...(trickRequested?{backhandPriority:true}:{})};
  if(highBH&&downAttack&&(soft||!fastAttack))return {shot:'drop',technique:'backhandDrop',label:'BH '+(height<1.75?'LOW ARM DROP':'OVERHEAD DROP')};
- if(gesture==='smash'){
+ if(tempo&&!trickRequested){
+  // Vertical/side/diagonal inputs express intent, not a fixed shot.
+  // High attacks only at overhead height; low strokes remain feasible.
+  const touch=near&&height<1.75?'net':'drop';
+  if(downAttack){shot=tempo==='fast'?(high?'smash':low?'clear':'drive'):tempo==='soft'?'drop':high?'drop':low?touch:'drive';}
+  else if(gesture==='forehand'||gesture==='backhand'){
+   shot=tempo==='soft'?(low&&!near?'clear':touch):gesture==='backhand'&&tempo==='fast'&&!high&&!low?'drive':'clear';
+  }else if(gesture==='drive'){
+   shot=tempo==='soft'?touch:low?'clear':'drive';
+  }else if(gesture==='drop'||gesture==='net'){
+   shot=tempo==='fast'?(high?'clear':low?'clear':'drive'):gesture==='net'?touch:'drop';
+  }
+ }else if(gesture==='smash'){
   if(soft)shot='drop';
   else if(!high)shot=low?'clear':'drive';
  }
