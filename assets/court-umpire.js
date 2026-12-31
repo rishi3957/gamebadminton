@@ -4,6 +4,7 @@
 import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {loadCachedModel} from './model-cache.mjs?v=103';
+import {styleOfficialBody,decorateOfficial} from './official-attire.mjs?v=123';
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 // The exact checked-in, MIT-licensed seated mesh is shared by the high
@@ -25,13 +26,14 @@ export function loadSeatedOfficialTemplate(){
  return {asset,meshes,triangles};
  })().catch(error=>{templatePromise=null;throw error;});
 }
-export function cloneSeatedOfficial(template,{uniform=0xffffff,skin=0xffffff,hair=0xffffff}={}){
- const asset=template.asset.clone(true),head=asset.getObjectByName('OfficialHeadPivot');
- asset.traverse(o=>{if(!o.isMesh)return;const m=o.material.clone(),tint=o.name==='OfficialBody'?uniform:o.name==='OfficialHairCards'?hair:skin;m.color.multiply(new THREE.Color(tint));o.material=m;});
- return {asset,head,meshes:template.meshes,triangles:template.triangles};
+export function cloneSeatedOfficial(template,{role='umpire',skin=0xffffff,hair=0xffffff}={}){
+ const asset=template.asset.clone(true),head=asset.getObjectByName('OfficialHeadPivot'),body=asset.getObjectByName('OfficialBody');
+ asset.traverse(o=>{if(!o.isMesh)return;const m=o.material.clone();if(o===body)styleOfficialBody(m,role,skin);else m.color.multiply(new THREE.Color(o.name==='OfficialHairCards'?hair:skin));o.material=m;});
+ const attireParts=decorateOfficial(asset,head,body,role);
+ return {asset,head,meshes:template.meshes,triangles:template.triangles,attireParts,attire:asset.userData.attire};
 }
 export async function loadCourtOfficial(official,{scene,camera,getState,version='54'}){
- const {asset,head:pivot,meshes,triangles}=cloneSeatedOfficial(await loadSeatedOfficialTemplate());
+ const {asset,head:pivot,meshes,triangles,attire}=cloneSeatedOfficial(await loadSeatedOfficialTemplate(),{role:'umpire'});
  // Calibrate actual baked butt/sole support to chair seat. Root remains
  // fixed and courtward; the head pivot is the only animated object.
  asset.position.y=-.046;
@@ -39,7 +41,7 @@ export async function loadCourtOfficial(official,{scene,camera,getState,version=
  for(const child of [...official.children]){official.remove(child);child.traverse(o=>{if(o.isMesh)o.geometry.dispose();});}
  official.add(asset);
  official.userData.official='native';
- official.userData.officialRender={meshes,triangles,seatY:2.095,soleY:1.690205,headPivot:pivot};
+ official.userData.officialRender={meshes,triangles,seatY:2.095,soleY:1.690205,headPivot:pivot,attire};
  // Pose updates are deliberately throttled to 8 Hz. The camera's original
  // render hook remains intact; preview/replay cameras do not change the gaze.
  let last=-Infinity,oldPhase='',nodAt=-Infinity;

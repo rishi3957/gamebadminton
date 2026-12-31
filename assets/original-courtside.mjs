@@ -2,7 +2,9 @@
  * primitives; no downloaded geometry, textures, brand art, or scripts.
  * Decorative only. The footprint is wholly outside the marked doubles court. */
 import * as THREE from '../three.module.min.js';
-import {loadSeatedOfficialTemplate,cloneSeatedOfficial} from './court-umpire.js?v=121';
+import {loadSeatedOfficialTemplate,cloneSeatedOfficial} from './court-umpire.js?v=123';
+import {OFFICIAL_ATTIRE,officialRole} from './official-attire.mjs?v=123';
+export {OFFICIAL_ATTIRE};
 const Y=new THREE.Vector3(0,1,0), V=(...a)=>new THREE.Vector3(...a), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const standard=(color,roughness=.78,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 // Shared layout for native meshes and the compatibility renderer.
@@ -33,6 +35,7 @@ export function createOriginalCourtside(scene){
   skin:standard(0xc99274,.89), skin2:standard(0x825b44,.90), hair:standard(0x382b28,.96),
   slate:standard(0x3f4d59,.75), screen:new THREE.MeshBasicMaterial({color:0x4b93ab}), glass:standard(0x99ccdc,.27,.08)
  };
+ const roleMats=Object.fromEntries(Object.entries(OFFICIAL_ATTIRE).map(([role,a])=>[role,{coat:standard(a.coat),trousers:standard(a.trousers),accent:standard(a.accent)}]));
  const mesh=(p,g,mat,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,mat);o.position.set(x,y,z);p.add(o);return o;};
  const box=(p,mat,x,y,z,w,h,d)=>mesh(p,new THREE.BoxGeometry(w,h,d),mat,x,y,z);
  const ell=(p,mat,x,y,z,w,h,d)=>{let o=mesh(p,new THREE.SphereGeometry(1,12,8),mat,x,y,z);o.scale.set(w,h,d);return o;};
@@ -55,15 +58,15 @@ export function createOriginalCourtside(scene){
   for(const k of [-1,1]){rod(g,m.frame,[k*.19,.015,.16],[k*.19,.39,.16]);rod(g,m.frame,[k*.19,.015,-.20],[k*.19,.90,-.20]);rod(g,m.frame,[k*.19,.34,-.20],[k*.19,.34,.16]);box(g,m.rubber,k*.19,.015,.16,.065,.03,.06);box(g,m.rubber,k*.19,.015,-.20,.065,.03,.06);}
   return g;
  }
- function seated(p,x,z,yaw,skin=m.skin,service=false,index=0){const c=chair(p,x,z,yaw),a=new THREE.Group();a.position.y=.44;a.userData.seatedFallback=true;c.add(a);
-  ell(a,m.navy,0,.24,0,.20,.28,.121);box(a,m.slate,0,.025,.035,.30,.095,.24);
-  box(a,m.white,-.09,.34,.108,.056,.067,.009);box(a,m.cyan,.07,.34,.11,.068,.04,.01);
+ function seated(p,x,z,yaw,skin=m.skin,service=false,index=0){const c=chair(p,x,z,yaw),a=new THREE.Group();a.position.y=.44;a.userData.seatedFallback=true;c.add(a);const role=officialRole(index),look=roleMats[role];
+  ell(a,look.coat,0,.24,0,.20,.28,.121);box(a,m.slate,0,.025,.035,.30,.095,.24);
+  box(a,m.white,-.09,.34,.108,.056,.067,.009);box(a,look.accent,.07,.34,.11,.068,.04,.01);
   for(const k of [-1,1]){
-   rod(a,m.dark,[k*.10,.055,.015],[k*.10,.01,.31],.083,.069);
-   rod(a,m.dark,[k*.10,.01,.31],[k*.105,-.35,.315],.066,.042);
+   rod(a,look.trousers,[k*.10,.055,.015],[k*.10,.01,.31],.083,.069);
+   rod(a,look.trousers,[k*.10,.01,.31],[k*.105,-.35,.315],.066,.042);
    ell(a,m.rubber,k*.105,-.406,.36,.06,.046,.106);
-   rod(a,m.navy,[k*.16,.38,.005],[k*.205,.17,.12],.066,.049);
-   rod(a,m.navy,[k*.205,.17,.12],[k*.125,.06,.29],.048,.037);
+   rod(a,look.coat,[k*.16,.38,.005],[k*.205,.17,.12],.066,.049);
+   rod(a,look.coat,[k*.205,.17,.12],[k*.125,.06,.29],.048,.037);
    ell(a,skin,k*.124,.065,.29,.037,.032,.057);
   }
   if(service)box(a,m.dark,0,.075,.28,.19,.025,.16);
@@ -71,8 +74,9 @@ export function createOriginalCourtside(scene){
   const head=new THREE.Group();head.position.set(0,.56,0);head.name='ArenaOriginalOfficialHead';a.add(head);
   ell(head,skin,0,.015,0,.10,.137,.103);ell(head,m.hair,0,.079,-.014,.104,.078,.108);
   ell(head,skin,0,.015,.092,.022,.027,.022);
+  if(role==='line'){ell(head,m.hair,0,.093,-.008,.103,.050,.111);ell(head,m.hair,0,.075,.075,.085,.012,.072);}
   for(const k of [-1,1]){ell(head,skin,k*.096,.004,0,.022,.035,.023);ell(head,m.hair,k*.034,.04,.092,.014,.007,.007);}
-  judges.push({head,anchor:p,chair:c,fallback:a,yaw,index,offset:judges.length*.82,native:false,role:index===2?'service':index===5?'technical':'line'});
+  judges.push({head,anchor:p,chair:c,fallback:a,yaw,index,offset:judges.length*.82,native:false,role});
  }
  function judge(x,z,yaw,index){const p=anchor(index===2?'ServiceOfficial':index===5?'TechnicalOfficial':'LineJudge'+(index+1),x,z,yaw);seated(p,0,0,0,index===1||index===4?m.skin2:m.skin,index===2,index);}
  function table(x,z,yaw){const p=anchor('OfficialsDesk',x,z,yaw);
@@ -123,11 +127,11 @@ export function createOriginalCourtside(scene){
  // is a static three-mesh clone; no extra live skeleton/IK or network
  // requests. Calibrate butt to chair top and sole to floor.
  let disposed=false,upgradeError=false;
- const palette=[{uniform:0xb8c9dc,skin:0xffe6d2,hair:0x91908b},{uniform:0xaebed2,skin:0xb88c71,hair:0x5b5755},{uniform:0xd5e1e8,skin:0xe8c9a8,hair:0xb4afa8},{uniform:0xb6c7ce,skin:0xf2d5c0,hair:0x817b74},{uniform:0x9cb5c2,skin:0xc69a7e,hair:0x544d46},{uniform:0xb7c7d0,skin:0xf0d0ae,hair:0x958c7f}];
+ const palette=[{skin:0xffe6d2,hair:0x91908b},{skin:0xb88c71,hair:0x5b5755},{skin:0xe8c9a8,hair:0xb4afa8},{skin:0xf2d5c0,hair:0x817b74},{skin:0xc69a7e,hair:0x544d46},{skin:0xf0d0ae,hair:0x958c7f}];
  const nativeReady=loadSeatedOfficialTemplate().then(template=>{
   if(disposed)return false;
   for(const j of judges){
-   const {asset,head,meshes,triangles}=cloneSeatedOfficial(template,palette[j.index]);asset.name='ArenaNative'+j.role+'Official';asset.rotation.y=Math.PI;
+   const {asset,head,meshes,triangles,attire}=cloneSeatedOfficial(template,{...palette[j.index],role:j.role});j.attire=attire;asset.name='ArenaNative'+j.role+'Official';asset.rotation.y=Math.PI;
    const seat=.4575,sole=-.3837949634,butt=.021,scale=seat/(butt-sole);
    asset.scale.setScalar(scale);asset.position.y=-sole*scale;
    j.chair.add(asset);j.asset=asset;j.head=head;j.native=true;j.meshes=meshes;j.triangles=triangles;j.seatY=seat+.015;j.soleY=.015;
@@ -160,8 +164,8 @@ export function createOriginalCourtside(scene){
    head.rotation.x+=(targetX-head.rotation.x)*smooth;head.rotation.y+=(targetY-head.rotation.y)*smooth;head.rotation.z=.008*Math.sin(t*.5+offset);
   }
  }
- function officialQA(){return judges.map(j=>({name:j.anchor.name,role:j.role,native:j.native,meshes:j.meshes??null,triangles:j.triangles??null,seatY:j.seatY??null,soleY:j.soleY??null,head:j.head.rotation.toArray().slice(0,3),position:j.anchor.position.toArray(),acknowledging:j===ack&&lastTime-pointAt<.55}));}
- function dispose(){disposed=true;root.removeFromParent();root.traverse(o=>{if(!o.isMesh)return;if(o.parent?.name==='OfficialHeadPivot'||o.name==='OfficialBody'||o.name==='OfficialHead'||o.name==='OfficialHairCards'){o.material.dispose();return;}o.geometry?.dispose();});for(const mat of Object.values(m))mat.dispose();}
+ function officialQA(){return judges.map(j=>({name:j.anchor.name,role:j.role,attire:j.attire||{role:j.role,...OFFICIAL_ATTIRE[j.role]},native:j.native,meshes:j.meshes??null,triangles:j.triangles??null,seatY:j.seatY??null,soleY:j.soleY??null,head:j.head.rotation.toArray().slice(0,3),position:j.anchor.position.toArray(),acknowledging:j===ack&&lastTime-pointAt<.55}));}
+ function dispose(){disposed=true;root.removeFromParent();root.traverse(o=>{if(!o.isMesh)return;if(o.name==='ArenaLineOfficialCap'||o.name==='ArenaOfficialRoleBadge'){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();return;}if(o.parent?.name==='OfficialHeadPivot'||o.name==='OfficialBody'||o.name==='OfficialHead'||o.name==='OfficialHairCards'){o.material.dispose();return;}o.geometry?.dispose();});for(const mat of Object.values(m))mat.dispose();for(const look of Object.values(roleMats))for(const mat of Object.values(look))mat.dispose();}
  root.userData.footprints=footprints;
  return {root,update,dispose,footprints,nativeReady,officialQA,get upgradeError(){return upgradeError}};
 }

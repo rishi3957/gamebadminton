@@ -347,7 +347,7 @@ function label(parent,text,color,x,y,z,w,h,rotation=0){if(typeof document==='und
 // technical staff by darker footwear, collared shirt and accreditation,
 // not bulky primitive sleeves covering an existing athlete.
 export function dressNativeCoach(coach,side){if(!coach?.pro)return;
- const pro=coach.pro,jacket=standard(side===1?0x34596d:0x654b5a,.88),stripe=standard(side===1?0x88b5b3:0xbda49c,.85),cuff=standard(side===1?0x223d4d:0x483643,.89);
+ const pro=coach.pro,jacket=standard(side===1?0x17636a:0xa36b28,.88),stripe=standard(side===1?0x88c9c4:0xe6c58f,.85),cuff=standard(side===1?0x223d4d:0x604323,.89);
  pro.rig?.traverse(o=>{if(o.isSkinnedMesh&&/shoe|lace/i.test(o.material?.name||''))o.material.color.set(side===1?0x253849:0x303641);});
  const chest=pro.bones.Chest;if(chest){
   const z=.116,lanyard=standard(side===1?0x8bbcc1:0xbfa39c,.88),card=standard(0xcfddd9,.73);
@@ -359,6 +359,10 @@ export function dressNativeCoach(coach,side){if(!coach?.pro)return;
   box(chest,cuff,0,-.067,z+.049,.044,.019,.004);
   box(chest,stripe,0,-.104,z+.049,.040,.010,.004);
   const patch=box(chest,jacket,-.083,-.009,z+.008,.046,.032,.004);patch.rotation.z=-.08;
+  label(chest,'COACH',side===1?'#88c9c4':'#e6c58f',-.083,-.009,z+.014,.068,.022);
+  label(chest,'COACH',side===1?'#88c9c4':'#e6c58f',0,-.087,z+.051,.055,.018);
+  label(chest,'COACH',side===1?'#88c9c4':'#e6c58f',0,.012,-.14,.155,.032,Math.PI);
+  coach.root.userData.attire={role:'coach',color:side===1?'#17636a':'#a36b28',label:'COACH'};
  }
 }
 function buildGate(parent,side,color){const gate=new THREE.Group(),wall=standard(0x071522),frame=standard(0x26394a,.42,.18),led=luminous(color);gate.position.set(-side*5.70,0,side*1.55);gate.rotation.y=side*Math.PI/2;parent.add(gate);
