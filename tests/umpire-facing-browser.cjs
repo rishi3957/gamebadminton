@@ -16,7 +16,7 @@ const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL
    // Wait until a genuine render frame reflects camera state, not just input.
    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    const p=await page.evaluate(()=>Arena.getUmpireProfile());assert.ok(Math.abs(p.towardCourt-(baseline?-1:1))<1e-8,'seated model front faces court centre');
-   if(side)assert.ok((baseline?side:-side)*p.towardCamera>.8,'same official has the expected front/back side to actual camera');
+   if(side)assert.ok(side*p.towardCamera>.8,'same official has the expected front/back side to actual camera');
    const xs=p.corners.map(c=>c[0]),ys=p.corners.map(c=>c[1]);assert.ok(p.corners.every(c=>c[2]>=-1&&c[2]<=1));const l=Math.max(0,Math.floor(Math.min(...xs)-8)),t=Math.max(0,Math.floor(Math.min(...ys)-8)),r=Math.min(1280,Math.ceil(Math.max(...xs)+8)),b=Math.min(720,Math.ceil(Math.max(...ys)+8));assert.ok(r>l&&b>t);
    await page.screenshot({path:path.join(out,name+'-court.png'),scale:'css'});await page.screenshot({path:path.join(out,name+'-official.png'),clip:{x:l,y:t,width:r-l,height:b-t},scale:'device'});
    report[name]={...p,clip:[l,t,r-l,b-t]};console.log('UMPIRE',name,JSON.stringify({forward:p.forward,towardCourt:p.towardCourt,towardCamera:p.towardCamera,camera:p.camera,geometry:p.geometry,calls:p.calls,triangles:p.triangles}));

@@ -125,7 +125,7 @@ export function poseWalkout(actor,s,saved){
  // Brief polite glance / nod towards opponent; head returns gently when
  // changing directions. No fabricated collision with the umpire or net.
  if(s.nod>.001)b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.25*s.nod,.08*s.nod*s.side,0)));
- if(s.official>.001)b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.10*s.official,-s.side*.46*s.official,0)));
+ if(s.official>.001)b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.10*s.official,s.side*.46*s.official,0)));
  if(s.wave>.001)b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(-.035*s.wave,-.22*s.wave,0)));
  if(s.settle>0){for(const [name,pose] of Object.entries(ready)){b[name].position.lerp(pose.p,s.settle);b[name].quaternion.slerp(pose.q,s.settle);}}
  if(pro.handMorph?.morphTargetInfluences){pro.handMorph.morphTargetInfluences[0]=lerp(.70,saved.handShape?.[0]??.70,s.settle);pro.handMorph.morphTargetInfluences[1]=lerp(1-.9*s.wave,saved.handShape?.[1]??1,s.settle);}
@@ -153,7 +153,7 @@ export function dressNativeCoach(coach,side){if(!coach?.pro)return;
   for(const leg of [thigh,calf])if(leg){const sideOffset=name==='Left'?.071:-.071,from=leg.d.clone().multiplyScalar(.06),to=leg.d.clone().multiplyScalar(leg.len-.075);from.x+=sideOffset;to.x+=sideOffset;line(leg.bone,stripe,from.toArray(),to.toArray(),.009);}}
  const chest=pro.bones.Chest;if(chest){const z=.115;line(chest,zip,[0,-.11,z],[0,.055,z],.008);box(chest,jacket,-.028,.038,z,.023,.055,.012);box(chest,jacket,.028,.038,z,.023,.055,.012);}
 }
-function buildGate(parent,side,color){const gate=new THREE.Group(),wall=standard(0x071522),frame=standard(0x26394a,.42,.18),led=luminous(color);gate.position.set(-side*4.29,0,side*2.48);gate.rotation.y=side*Math.PI/2;parent.add(gate);
+function buildGate(parent,side,color){const gate=new THREE.Group(),wall=standard(0x071522),frame=standard(0x26394a,.42,.18),led=luminous(color);gate.position.set(-side*5.70,0,side*1.55);gate.rotation.y=side*Math.PI/2;parent.add(gate);
  // At local z=-.10 the dark tunnel recess covers the existing court apron
  // fascia. The open front is toward the playing area: no collision geometry.
  box(gate,wall,0,1.05,-.08,1.83,2.15,.11);for(const x of [-.98,.98]){box(gate,frame,x,1.10,.04,.13,2.20,.22);box(gate,led,x,1.11,.16,.045,2.04,.025);}box(gate,frame,0,2.16,.04,2.09,.22,.27);box(gate,led,0,2.06,.18,1.80,.035,.025);box(gate,frame,0,2.34,.02,2.09,.18,.27);label(gate,side===1?'HOME  /  PLAYER ENTRY':'RIVAL  /  PLAYER ENTRY',side===1?'#c5f576':'#f49c77',0,2.33,.17,1.92,.16);
