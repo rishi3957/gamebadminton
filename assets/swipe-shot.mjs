@@ -1,5 +1,5 @@
 import {swipeVelocity,swipeTempo} from './swipe-intent.mjs?v=119';
-import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=120';
+import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,swipeTrailLift,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=124';
 // A new device (including sites that block storage) starts in Swipe.
 // A valid explicit legacy choice is never overwritten on an upgrade.
 export const DEFAULT_SHOT_INPUT='swipe';
@@ -101,7 +101,8 @@ export function installSwipeShotMode(actions){
  function startTrail(x,y){clearTrail();trailRect=stage.getBoundingClientRect();trailPoints=[[x-trailRect.left,y-trailRect.top]];}
  function paintTrail(x,y,power,active){if(!trailRect)return;const point=[x-trailRect.left,y-trailRect.top],last=trailPoints.at(-1);if(!last||Math.hypot(point[0]-last[0],point[1]-last[1])>=1.5){trailPoints.push(point);if(trailPoints.length>72)trailPoints.splice(1,1);}
   if(!active||!trailSettings.visible)return;
-  const points=trailPoints.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' '),d=smoothTrailPath(trailPoints);trail.dataset.points=points;trailGlow.setAttribute('d',d);trailCore.setAttribute('d',d);trailHead.setAttribute('d',smoothTrailPath(trailPoints.slice(-Math.max(2,Math.ceil(trailPoints.length*.38)))));trail.style.setProperty('--swipe-trail-power',String(.85+power*.3));trailTip.setAttribute('r',String(Math.min(3,trailSettings.width*.85)));trailTip.setAttribute('cx',String(point[0]));trailTip.setAttribute('cy',String(point[1]));trail.dataset.visible='true';
+  const lift=swipeTrailLift([...trailPoints,point],trailRect.width,trailRect.height),raised=trailPoints.map(([px,py])=>[px,py-lift]);
+  const points=raised.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' '),d=smoothTrailPath(raised);trail.dataset.points=points;trailGlow.setAttribute('d',d);trailCore.setAttribute('d',d);trailHead.setAttribute('d',smoothTrailPath(raised.slice(-Math.max(2,Math.ceil(raised.length*.38)))));trail.style.setProperty('--swipe-trail-power',String(.85+power*.3));trailTip.setAttribute('r',String(Math.min(3,trailSettings.width*.85)));trailTip.setAttribute('cx',String(point[0]));trailTip.setAttribute('cy',String(point[1]-lift));trail.dataset.visible='true';
  }
  function finishTrail(){trail.dataset.fade='true';clearTimeout(trailTimer);trailTimer=setTimeout(clearTrail,215);}
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}

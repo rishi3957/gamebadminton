@@ -12,6 +12,15 @@ export function sanitizeTrail(v){
 export function loadTrail(storage){try{return sanitizeTrail(JSON.parse((storage??globalThis.localStorage)?.getItem(TRAIL_STORE)||'null'));}catch{return {...DEFAULT_TRAIL};}}
 export function saveTrail(value,storage){const clean=sanitizeTrail(value);try{(storage??globalThis.localStorage)?.setItem(TRAIL_STORE,JSON.stringify(clean));}catch{}return clean;}
 export function applyTrailStyle(el,value){const v=sanitizeTrail(value);el.style.setProperty('--swipe-trail-color',v.color);el.style.setProperty('--swipe-trail-opacity',String(v.opacity/100));el.style.setProperty('--swipe-trail-width',String(v.width));el.dataset.trailEnabled=String(v.visible);return v;}
+// Raise the entire trace, not individual samples, so its curve/direction
+// remains faithful while the finger no longer covers it. Near the top edge,
+// reduce only the display offset to keep the complete visible stroke intact.
+export function swipeTrailLift(points,width,height){
+ if(!points.length)return 0;
+ const edge=Math.min(width,height),desired=Math.max(30,Math.min(48,Number.isFinite(edge)?edge*.11:42));
+ const top=Math.min(...points.map(p=>p[1]));
+ return Math.max(0,Math.min(desired,top-6));
+}
 // Interpolating cubic spline: every sampled position is on the curve, with
 // bounded control points so a tight turn does not overshoot the finger.
 export function smoothTrailPath(points){
