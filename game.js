@@ -753,7 +753,8 @@ function paintTrainingCoach(){
  el.hidden=!visible;if(!visible)return;
  const d=activeShotDrill(),buttons=window.ArenaSwipeMode?.get()!=='swipe',text=drillInstructions[drillKind]||drillInstructions.tutorial;
  setText('trainingCoachTitle',d?.title|| (drillKind==='defense'?'Defense drill':'Return practice'));
- setText('trainingCoachHint',text[buttons?1:0]);
+ const cue=text[buttons?1:0];
+ setText('trainingCoachHint',contactMarkerVisible()?cue:cue.replace('reach the ring','move to the shuttle').replace('Reach green ring','Reach the shuttle at HIT NOW').replace('before green ring','before HIT NOW').replace('when the ring turns green','at HIT NOW'));
 }
 
 let markerFeedbackState='hidden';
@@ -2708,7 +2709,7 @@ const swipeAvailable=typeof document.querySelector('.touch-shots')?.append==='fu
 if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=89')).resolveSwipeStroke;
 document.addEventListener('arena:shot-input',e=>{if(e.detail?.mode==='swipe'&&queuedSmartIntent){queued=null;queuedTechnique=null;queuedSmartIntent=null;}syncTouchLabels();});
 const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=98')).installSwipeShotMode({
- canSwitch:()=>phase==='menu'||phase==='result'||paused&&!broadcastLock,
+ canSwitch:()=>phase==='menu'||phase==='result'||!broadcastLock&&(paused||mode==='practice'&&!network&&!guidedLesson),
  tricksAvailable:trickInputAvailable,
  begin:()=>canControl()&&!broadcastLock&&!activeCharge&&(phase==='flight'||phase==='ready'&&(humanServing()||trickInputAvailable()))?{matchId,phase,flight,point:completedPoints,feed:practiceFeeds,serving:phase==='ready'&&humanServing(),fixedServe:!!network,localFatigue:!network,trickEligible:trickInputAvailable()&&(phase==='flight'||!humanServing())}:null,
  valid:g=>canControl()&&!broadcastLock&&g.matchId===matchId&&(
