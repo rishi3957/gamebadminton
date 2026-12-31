@@ -1,5 +1,5 @@
-/* Actual Training menu → real touch gesture → incoming and outgoing flight
- * → landed matching trick credits. No injected game state or input bypass. */
+/* Real held touch gestures produce animation-only trick attempts on early
+ * manual misses. No contact/shot events or successful drill credit. */
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),http=require('http');
 const root=path.resolve(__dirname,'..'),mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary'};
 (async()=>{const srv=http.createServer((req,res)=>{const route=new URL(req.url,'http://localhost').pathname,f=path.resolve(root,'.'+(route==='/'?'/index.html':route));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();try{res.setHeader('content-type',mime[path.extname(f)]||'application/octet-stream');res.end(fs.readFileSync(f))}catch{res.writeHead(404).end()}});await new Promise(r=>srv.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:process.env.ARENA_CHROMIUM||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--in-process-gpu']});try{const ctx=await b.newContext({viewport:{width:844,height:390},deviceScaleFactor:1,isMobile:true,hasTouch:true}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+srv.address().port+'/?timingqa=1&contactqa=1&profile=1&quality=low');await p.waitForFunction(()=>window.ArenaSwipeMode&&Arena.getGraphics().modelStatus==='ready',null,{timeout:90000});assert.equal(await p.evaluate(()=>Arena.getGraphics().webgl),true);await p.evaluate(()=>{window.events=[];window.moves=[];Arena.on('shot',e=>events.push(e));document.getElementById('court').addEventListener('pointermove',()=>{const f=document.getElementById('arena-swipe-feedback');moves.push({requested:f?.dataset.trickRequested,type:f?.dataset.requestedTrickType,now:Arena.getTimingQA().current,swipe:f?.textContent});});});const cdp=await ctx.newCDPSession(p),send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});for(const type of ['behindBack','tweener','reverseSlice','fakeSmashDrop']){
@@ -11,4 +11,17 @@ const root=path.resolve(__dirname,'..'),mime={'.html':'text/html','.js':'applica
  await p.waitForFunction(type=>{const s=Arena.getSnapshot().actors[0];return s.stroke===type&&s.swingMode==='dry'&&s.swing>0;},type,{timeout:10000});
  const row=await p.evaluate(()=>({snap:Arena.getSnapshot(),events:events.slice(),moves:moves.slice()}));assert.equal(row.snap.actors[0].contact,null);assert.equal(row.snap.flightFrom,1);assert.ok(!row.events.some(e=>e.side===0));assert.ok(row.moves.some(m=>m.requested==='true'&&m.type===type));console.log('DRY TRICK',type,row.snap.actors[0].swingMode,row.snap.actors[0].swing);
  await p.waitForFunction(()=>Arena.getStats().drillFaults>0,null,{timeout:30000});assert.equal(await p.evaluate(()=>Arena.getStats().practiceReturns),0);
-}assert.deepEqual(errors,[]);console.log('V108 DRY TRICK PASS');}finally{await b.close();srv.close()}})().catch(e=>{console.error(e);process.exitCode=1;});
+}
+ // Normal local singles, serve with ordinary swipe, then hold a different
+ // direction during the outbound flight. The serve is still the only
+ // player hit, and the held trick is a genuine dry animation.
+ await p.evaluate(()=>{Arena.openMenu();ArenaSwipeMode.set('swipe');Arena.startMatch({mode:'singles',footwork:'manual',difficulty:0,seed:42,graphics:'low'});events.length=0;moves.length=0;});
+ const start=await p.evaluate(()=>{const s=document.querySelector('#stage').getBoundingClientRect(),court=document.querySelector('#court');for(const fy of [.48,.54,.58,.64])for(const fx of [.5,.42,.58,.32,.68]){const x=s.left+s.width*fx,y=s.top+s.height*fy;if(document.elementFromPoint(x,y)===court)return{x,y,id:3}}return null});
+ assert.ok(start);await send('touchStart',[start]);await send('touchMove',[{...start,y:start.y-100}]);await send('touchEnd',[]);
+ await p.waitForFunction(()=>events.some(e=>e.side===0&&e.serve)&&Arena.getSnapshot().actors[0].swingAge>.14,null,{timeout:10000});
+ await send('touchStart',[start]);await p.waitForTimeout(500);await send('touchMove',[{...start,x:start.x-65}]);await send('touchEnd',[]);
+ await p.waitForFunction(()=>{const s=Arena.getSnapshot().actors[0];return s.stroke==='behindBack'&&s.swingMode==='dry'&&s.swing>0;},null,{timeout:10000});
+ assert.equal(await p.evaluate(()=>events.filter(e=>e.side===0).length),1);
+ assert.equal(await p.evaluate(()=>Arena.getSnapshot().actors[0].contact),null);
+ console.log('NORMAL SINGLES DRY TRICK PASS');
+ assert.deepEqual(errors,[]);console.log('V108 DRY TRICK PASS');}finally{await b.close();srv.close()}})().catch(e=>{console.error(e);process.exitCode=1;});
