@@ -1,5 +1,5 @@
 /* Original uploaded PlayerMale rig with customizable skin, shirt and trousers. */
-import {loadRetargetedTemplate,makeRetargetedAthlete,updateRetargetedAthlete,poseRetargetedWalkout,canAnimateRetargetedTrick,getRetargetedQA} from './uploaded-female.mjs?v=122';
+import {loadRetargetedTemplate,makeRetargetedAthlete,updateRetargetedAthlete,poseRetargetedWalkout,canAnimateRetargetedTrick,getRetargetedQA} from './uploaded-female.mjs?v=123';
 import {applyMaleAppearance} from './uploaded-male-appearance.mjs?v=117';
 const asset=new URL('./uploaded-male.glb',import.meta.url);
 export function loadUploadedMale(){return loadRetargetedTemplate(asset,52);}
