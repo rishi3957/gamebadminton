@@ -179,7 +179,7 @@ function previewControls(cap){
  const {yawDegrees,zoom}=previewOptions(prefs);
  return '<div class="ac-preview-controls"><label>Rotate <output data-preview-value="previewYaw">'+yawDegrees+'°</output><input type="range" min="-180" max="180" step="5" data-preview="previewYaw" value="'+yawDegrees+'"></label><label>Zoom <output data-preview-value="previewZoom">'+Math.round(zoom*100)+'%</output><input type="range" min=".8" max="1.4" step=".05" data-preview="previewZoom" value="'+zoom+'"></label><button class="ac-secondary" data-action="preview-reset">RESET VIEW</button></div>';
 }
-const athleteModels=[['male','Male athlete'],['female','Female athlete'],['court-male','Court Blue · Male'],['court-female','Court Navy · Female'],['procedural','Aero · Procedural Athlete']];
+const athleteModels=[['male','Male athlete'],['female','Female athlete'],['court-male','Court Blue · Male'],['court-female','Court Navy · Female'],['procedural','Aero · Procedural Athlete'],['mixamo','Mixamo · Badminton Pro']];
 function athleteModelSection(cap){
  if(!cap.has('athleteModel'))return '';
  const selected=arena.getAthleteModel?.()||'male';
@@ -412,7 +412,7 @@ function attach(){
  if(prefs.cueSound==='on'){loadImpactFX();loadScoreSpeech();loadIntroSound();}
  for(const type of ['click','pointerup','keydown'])document.addEventListener(type,gestureAudio,true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCourtAudio();});addAudioToggle();
- arena.on('modelReady',()=>{setCosmetics();render();});
+ arena.on('modelReady',()=>{setCosmetics();render();});arena.on('mixamoGrip',()=>scheduleAvatar());
  arena.on('matchStart',r=>{drillProgress=0;lastDrillFaults=lastDrillReturns=0;lastPointScore=[0,0];lastPointGame=1;pendingMatchId=pending?r?.matchId??null:null;stopScoreSpeech();pointVoiceState={matchId:pendingMatchId,gameNumber:0,total:0};if(pending){syncCourtAudio();playCue('start');}if($('retry'))$('retry').textContent='PLAY AGAIN';hide();});
  arena.on('shot',r=>playImpact('shot',r));
  arena.on('shuttleLand',r=>playImpact('land',r));
