@@ -56,7 +56,7 @@ function guide(viz,actor,info){
  return {pose,type:type||'ready',phase,t,hit,base};
 }
 function usePose(viz,g,dt){const s=viz.playerNewState;if(!s.pose||g.hit){s.pose={...g.pose};return s.pose;}const a=1-Math.exp(-Math.max(0,dt)*29);for(const [k,x] of Object.entries(g.pose)){if(Array.isArray(x))s.pose[k]=x.map((n,i)=>damp(s.pose[k]?.[i]??n,n,dt,29));else if(Number.isFinite(x))s.pose[k]=(s.pose[k]??x)+(x-(s.pose[k]??x))*a;}return s.pose;}
-function stance(viz,actor,F,serving,reach=0){const d=viz.playerNewState.datum,width=serving?.18:.24+.06*reach;return ['Left','Right'].map((side,i)=>F.at([(i?1:-1)*width,d[side],i?(serving?.095:.10+.22*reach):-.055-.09*reach]));}
+function stance(viz,actor,F,serving,reach=0){const d=viz.playerNewState.datum,lateral=Math.abs((actor.vx||0)*F.right.x+(actor.vz||0)*F.right.z),width=serving?.18:.24-.075*clamp(lateral/3)+.06*reach;return ['Left','Right'].map((side,i)=>F.at([(i?1:-1)*width,d[side],i?(serving?.095:.10+.22*reach):-.055-.09*reach]));}
 function stepTargets(viz,actor,F,info,dt){
  const s=viz.playerNewState,m=actor.motion||{},speed=Math.hypot(actor.vx||0,actor.vz||0),pos=actor.root.position,yaw=actor.root.rotation.y;
  const lunge=Math.max(0,m.lunge||0),dive=Math.max(0,m.dive||0),reach=ease(clamp(lunge/.40))* .85+ease(clamp(dive/.48))*.95;
@@ -65,20 +65,23 @@ function stepTargets(viz,actor,F,info,dt){
  if(reset||s.feet.length!==2)s.feet=base.map(p=>({p:p.clone(),from:p.clone(),to:p.clone(),age:0,duration:0,swing:false}));
  if(m.jump>0||pos.y>.07){for(const [i,f] of s.feet.entries()){f.p.copy(base[i]).addScaledVector(F.forward,i?.04:-.07);f.p.y+=Math.sin(Math.PI*clamp(1-(m.jump||0)/.62))*(i?.105:.14);f.swing=false;}return s.feet;}
  const vel=V(actor.vx||0,0,actor.vz||0),move=speed>.16,split=m.split||0;
- const lead=move?vel.clone().multiplyScalar(clamp(.10+speed*.012,.10,.18)):V();
+ const lead=move?vel.clone().normalize().multiplyScalar(clamp(speed*.095,.02,.30)):V();
  for(let i=0;i<2;i++){const f=s.feet[i];if(f.swing){f.age+=dt;const u=clamp(f.age/f.duration);f.p.copy(f.from).lerp(f.to,ease(u));f.p.y+=Math.sin(Math.PI*u)*clamp(.065+speed*.015,.07,.14);if(u>=1){f.p.copy(f.to);f.swing=false;}}}
  if(!s.feet.some(f=>f.swing)){
   const dst=base.map(p=>p.clone().add(lead));const errors=s.feet.map((f,i)=>Math.hypot(f.p.x-dst[i].x,f.p.z-dst[i].z));
   const order=move?errors[0]===errors[1]?[s.stepIndex,1-s.stepIndex]:errors[0]>errors[1]?[0,1]:[1,0]:errors[0]>errors[1]?[0,1]:[1,0];
-  const i=order[0],threshold=move?clamp(.16+speed*.018,.17,.26):.065;
-  if(errors[i]>threshold||lunge>0&&errors[i]>.10){const f=s.feet[i];f.from.copy(f.p);f.to.copy(dst[i]);f.age=0;f.duration=clamp(.25-speed*.027,.105,.25);f.swing=true;s.stepIndex=1-i;}
+  const i=order[0],threshold=move?clamp(.105+speed*.012,.12,.19):.065;
+  if(errors[i]>threshold||lunge>0&&errors[i]>.10){const f=s.feet[i];f.from.copy(f.p);f.to.copy(dst[i]);f.age=0;f.duration=clamp(.23-speed*.029,.095,.23);f.swing=true;s.stepIndex=1-i;}
  }
  // A visual foot may replant when the real root moves beyond its support
  // radius. Never make a stretched leg or change authoritative coordinates.
- for(let i=0;i<2;i++){const f=s.feet[i],delta=f.p.clone().sub(base[i]);delta.y=0;if(delta.length()>.60){f.p.copy(base[i]).addScaledVector(delta.normalize(),.54);f.swing=false;}if(split>0&&!move)f.p.y=base[i].y+Math.sin(Math.PI*clamp(split/.36))*.055;}
+ for(let i=0;i<2;i++){const f=s.feet[i],delta=f.p.clone().sub(base[i]);delta.y=0;if(delta.length()>.45){f.p.copy(base[i]).addScaledVector(delta.normalize(),.40);f.swing=false;}if(split>0&&!move)f.p.y=base[i].y+Math.sin(Math.PI*clamp(split/.36))*.055;}
  return s.feet;
 }
-function solveHeight(viz,targets,knee){const b=viz.bones;let offset=0,count=0;for(const [i,side] of ['Left','Right'].entries()){const h=W(b[side+'UpperLeg']),p=targets[i].p,a=viz.lengths[side+'LowerLeg'],l=viz.lengths[side+'Foot'],d=Math.sqrt(a*a+l*l+2*a*l*Math.cos(knee*Math.PI/180)),xz=Math.hypot(h.x-p.x,h.z-p.z);if(xz<d){offset+=p.y+Math.sqrt(d*d-xz*xz)-h.y;count++;}}return count?clamp(offset/count,-.35,.12):-.18;}
+function solveHeight(viz,targets,knee){const b=viz.bones,values=[],support=[];for(const [i,side] of ['Left','Right'].entries()){const h=W(b[side+'UpperLeg']),p=targets[i].p,a=viz.lengths[side+'LowerLeg'],l=viz.lengths[side+'Foot'],d=Math.sqrt(a*a+l*l+2*a*l*Math.cos(knee*Math.PI/180)),xz=Math.hypot(h.x-p.x,h.z-p.z);if(xz<d){const y=p.y+Math.sqrt(d*d-xz*xz)-h.y;values.push(y);if(!targets[i].swing)support.push(y);}}
+ // Lowest weight-bearing leg determines body height. An average lets the
+ // shorter, wider support leg hover just above its actual floor contact.
+ return values.length?clamp(Math.min(...values,...support),-.35,.12):-.18;}
 function fitFeet(viz,F,targets){for(const [i,side] of ['Left','Right'].entries()){const f=targets[i];limb(viz,side+'UpperLeg',side+'LowerLeg',side+'Foot',f.p,F.forward.clone().addScaledVector(F.right,i?.12:-.12));const q=viz.group.getWorldQuaternion(Q()).multiply(viz.playerNewState.footFrames[side]);if(f.swing)q.premultiply(Q().setFromAxisAngle(F.right,-.11*Math.sin(Math.PI*clamp(f.age/f.duration))));worldQ(viz.bones[side+'Foot'],q);}}
 function turnTorso(viz,pose,F,actor,dt){const b=viz.bones,s=viz.playerNewState,m=actor.motion||{},v=V(actor.vx||0,0,actor.vz||0),speed=v.length(),breath=Math.sin(s.clock*2.5)*.012,lean=(pose.lean??.13)+speed*.018+(m.exhausted?.18:0),twist=pose.twist??0,roll=(pose.roll??0)*.25+v.dot(F.right)*.018,hip=pose.hipYaw??twist*.42;
  rot(b.Hips,lean*.35,hip,roll*.38);rot(b.Spine,lean*.27+breath,twist*.19,roll*.24);rot(b.MidSpine,lean*.20,twist*.18,roll*.18);rot(b.Chest,lean*.23+breath,twist*.24,roll*.20);
@@ -149,7 +152,7 @@ export function updatePlayerNewAthlete(viz,actor,dt,info={}){
  reset(viz);viz.group.position.set(0,0,0);viz.group.rotation.set(0,Math.PI,0);turnTorso(viz,pose,F,actor,dt);actor.root.updateMatrixWorld(true);
  const reach=ease(clamp((m.lunge||0)/.48)),dive=ease(clamp((m.dive||0)/.66)),split=Math.sin(Math.PI*clamp((m.split||0)/.36));
  const bend=clamp((Number.isFinite(pose.kneeBend)?pose.kneeBend*180/Math.PI:info.serving?20:37)+speed*2+reach*28+dive*42+split*14,15,86),wanted=solveHeight(viz,feet,bend);
- s.hipY=s.lastPose?damp(s.hipY,wanted,dt,22):wanted;s.lastPose=true;viz.group.position.set((pose.hip?.[0]??0)*.28,s.hipY+(pose.hip?.[1]??0)*.26-dive*.13,(pose.hip?.[2]??0)*-.24);
+ s.hipY=s.lastPose?Math.min(wanted+.018,damp(s.hipY,wanted,dt,22)):wanted;s.lastPose=true;viz.group.position.set((pose.hip?.[0]??0)*.28,s.hipY+(pose.hip?.[1]??0)*.26-dive*.13,(pose.hip?.[2]??0)*-.24);
  if(dive){rot(b.Hips,.23*dive,0,-.35*dive);rot(b.Spine,.35*dive,0,-.19*dive);}actor.root.updateMatrixWorld(true);fitFeet(viz,F,feet);
  arms(viz,actor,info,g,pose,F);if(g.hit)fitFeet(viz,F,feet);
  const look=info.phase==='menu'||info.phase==='result'?F.at([0,1.62,4]):info.shuttle;if(look&&!g.hit){const d=look.clone().sub(W(b.Head)).normalize(),yaw=clamp(Math.atan2(d.dot(F.right),Math.max(.15,d.dot(F.forward))),-.7,.7),pitch=clamp(-Math.asin(clamp(d.y,-1,1)),-.42,.22);rot(b.Neck,pitch*.27,-yaw*.32);rot(b.Head,pitch*.55,-yaw*.52);}
