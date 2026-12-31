@@ -245,7 +245,7 @@ export function createBadmintonPlayer({shirtColor=0x28a4c8,skinColor=0xbc865f,ha
  for(const side of ['Left','Right']){
   const s=side==='Right'?-1:1,upper=b[side+'UpperArm'],lower=b[side+'LowerArm'],hand=b[side+'Hand'],thigh=b[side+'UpperLeg'],shin=b[side+'LowerLeg'],foot=b[side+'Foot'];
   // Rounded deltoid and jersey sleeve taper into athletic biceps.
-  limb(upper,side+' deltoid and fitted sleeve',lower.position,[[-.18,0,0],[ -.10,.055,.052],[.04,.074,.065],[.15,.077,.060],[.32,.064,.056],[.43,.061,.054],[.46,.058,.052]],shirt);
+  limb(upper,side+' deltoid and fitted sleeve',lower.position,[[-.13,0,0],[-.075,.040,.040],[.04,.054,.051],[.15,.062,.053],[.32,.064,.056],[.43,.061,.054],[.46,.058,.052]],shirt);
   limb(upper,side+' sleeve binding',lower.position,[[.373,.064,.057],[.415,.064,.057],[.444,.060,.054]],trim);
   limb(upper,side+' biceps and triceps',lower.position,[[.29,.052,.049],[.43,.060,.052],[.56,.057,.049],[.78,.046,.040],[.94,.038,.035],[1.03,.034,.034],[1.105,.025,.026]],skin);
   oval(lower,side+' elbow contour',[.034,.038,.035],skin,[0,0,0]);
