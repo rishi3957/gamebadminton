@@ -58,7 +58,9 @@
   el.style.setProperty('--joy-sprint-edge-x','calc(50% - '+rx+'px)');el.style.setProperty('--joy-sprint-edge-y','calc(50% - '+ry+'px)');
  }
  const reachKeys=['lunge','dive'],isReach=k=>reachKeys.includes(k);
- const safeLook=(v,k)=>({opacity:finite(v?.opacity)?Math.round(Math.max(25,Math.min(100,v.opacity))):100,hidden:typeof v?.hidden==='boolean'?v.hidden:k==='split'||isReach(k)});
+ const safeLook=(v,k)=>({opacity:finite(v?.opacity)?Math.round(Math.max(25,Math.min(100,v.opacity))):100,hidden:typeof v?.hidden==='boolean'?v.hidden:k==='split'||isReach(k),...(k==='joystick'&&v?.showWhenAuto===true?{showWhenAuto:true}:{})});
+ const autoFootworkOn=()=>document.querySelector('#assist')?.getAttribute('aria-pressed')==='true';
+ const liveLook=(v,k)=>{const look=safeLook(v,k);return k==='joystick'&&editor?.hidden!==false&&autoFootworkOn()&&!look.showWhenAuto?{...look,hidden:true}:look;};
  const storedAppearance=m=>saved.controlSettings?.[m.mode]?.[m.orientation]||{};
  const reachMode=appearance=>reachKeys.every(k=>safeLook(appearance[k],k).hidden)?'auto':'manual';
  // Existing explicit reach-control visibility (or a saved moved/resized
@@ -299,7 +301,7 @@
   const scaled=targets.map(({e,target})=>{const r=box(e);return [e,target.x-r.x,target.y-r.y]});
   for(const [e,x,y] of scaled)e.style.translate=x+'px '+y+'px';
   group?.classList.remove('layout-measure');stage?.classList.remove('layout-measure-energy');
-  const active=new Set(controls());for(const e of allControls())paintLook(e,active.has(e)?safeLook(appearance[key(e)],key(e)):null);
+  const active=new Set(controls());for(const e of allControls())paintLook(e,active.has(e)?liveLook(appearance[key(e)],key(e)):null);
   paintSprint(document.querySelector('#joystick'),sprint,m);
   // Explicit Energy Drink owns its screen rectangle even before game eligibility.
   const energy=m.base.energyDrink&&layout.energyDrink&&!safeLook(appearance.energyDrink,'energyDrink').hidden?rectOf(m,'energyDrink',layout):null;
@@ -337,6 +339,7 @@
   const v=safeLook(draftAppearance[k],k),opacity=editor.querySelector('[data-layout-opacity]'),visibility=editor.querySelector('[data-layout-visibility]');
   opacity.value=String(v.opacity);editor.querySelector('[data-layout-opacity-value]').textContent=v.opacity+'%';
   visibility.textContent=v.hidden?'Show control':'Hide control';visibility.setAttribute('aria-pressed',String(v.hidden));
+  const autoMove=editor.querySelector('[data-layout-auto-move]');autoMove.textContent='MOVE in Auto: '+(v.showWhenAuto?'ON':'OFF');autoMove.setAttribute('aria-pressed',String(!!v.showWhenAuto));
  }
  function paintSprintEditor(){const v=safeSprint(draftSprint,model),r=editor.querySelector('[data-layout-sprint-radius]'),d=editor.querySelector('[data-layout-sprint-direction]');r.value=String(v.radiusPx);d.value=v.direction;editor.querySelector('[data-layout-sprint-value]').textContent=v.radiusPx+' px';paintSprint(preview('joystick'),v,model);}
  function paintPreviewLook(k){const e=preview(k);if(!e)return;const v=safeLook(draftAppearance[k],k);e.dataset.ghosted=String(v.hidden);e.style.opacity=String(v.hidden?Math.max(.46,v.opacity/100*.62):v.opacity/100);e.textContent=labels(k)+(v.hidden?' · HIDDEN':'');e.setAttribute('aria-label',(v.hidden?'Hidden ':'')+labels(k)+' control');const option=editor.querySelector('[data-layout-select] option[value="'+k+'"]');if(option)option.textContent=labels(k)+(v.hidden?' (hidden)':'');}
@@ -344,6 +347,7 @@
   const k=selectedKey;if(!k)return;const next={...draftAppearance,[k]:safeLook({...safeLook(draftAppearance[k],k),...patch},k)};
   if(patch.hidden===false&&!valid(model,k,draftRect(k),draft,next)&&!(isHud(k)&&!draft[k])){hint('Move the hidden control to an open spot before showing.');return;}
   draftAppearance=next;refreshPreviewRects();paintPreviewLook(k);selectControl(k);paintReachNotice();
+  if(k==='joystick'&&typeof patch.showWhenAuto==='boolean'){hint(patch.showWhenAuto?'MOVE stays visible during Auto Footwork unless hidden manually.':'MOVE automatically hides while Auto Footwork is ON.');return;}
   if(isReach(k)&&typeof patch.hidden==='boolean'){hint(reachMode(draftAppearance)==='auto'?'Both hidden: automatic reach with Auto Footwork.':'Manual reach: automatic Lunge & Dive disabled.');return;}
   hint(patch.hidden===true?'Hidden during play. Select its ghost or menu entry to show it again.':patch.hidden===false?'Control visible during play.':'Opacity affects visibility, not its touch response.');
  }
@@ -392,13 +396,14 @@
  }
  function init(){
   if(editor)return;editor=document.createElement('div');editor.id='arena-layout-editor';editor.hidden=true;editor.setAttribute('role','dialog');editor.setAttribute('aria-modal','true');editor.setAttribute('aria-label','Customize touch controls');
-  editor.innerHTML='<div class="arena-layout-court"></div><div class="arena-layout-items"></div><div class="arena-layout-tools"><div class="arena-layout-toolbar"><strong>Full screen layout</strong><button type="button" data-layout-action="flip" aria-label="Move editor toolbar">⇅</button><button type="button" data-layout-action="reset">Reset</button><button type="button" data-layout-action="cancel">Cancel</button><button type="button" data-layout-action="save">Save</button></div><div class="arena-layout-sizing"><select data-layout-select aria-label="Select touch control"></select><label>Size <output data-layout-size-value>100%</output><input type="range" data-layout-size aria-label="Selected control size" min="50" max="225" step="1" value="100"></label></div><div class="arena-layout-appearance"><label>Opacity <output data-layout-opacity-value>100%</output><input type="range" data-layout-opacity aria-label="Selected control opacity" min="25" max="100" step="1" value="100"></label><button type="button" data-layout-visibility aria-label="Hide or show selected control">Hide control</button></div><div class="arena-layout-sprint" data-layout-sprint-controls hidden><label>Sprint radius <output data-layout-sprint-value>93 px</output><input type="range" data-layout-sprint-radius aria-label="Sprint activation distance in screen pixels" min="24" max="240" step="1" value="93"></label><label>Direction<select data-layout-sprint-direction aria-label="Sprint activation direction"><option value="any">Any</option><option value="up">Up</option><option value="down">Down</option><option value="left">Left</option><option value="right">Right</option></select></label></div><p class="arena-layout-reach-notice" data-layout-reach-notice data-mode="auto" role="status"></p><div class="arena-layout-footer"><p class="arena-layout-help" role="status"></p><button type="button" data-layout-contact-marker aria-label="Show contact marker" aria-pressed="true">Contact marker: ON</button></div></div>';
+  editor.innerHTML='<div class="arena-layout-court"></div><div class="arena-layout-items"></div><div class="arena-layout-tools"><div class="arena-layout-toolbar"><strong>Full screen layout</strong><button type="button" data-layout-action="flip" aria-label="Move editor toolbar">⇅</button><button type="button" data-layout-action="reset">Reset</button><button type="button" data-layout-action="cancel">Cancel</button><button type="button" data-layout-action="save">Save</button></div><div class="arena-layout-sizing"><select data-layout-select aria-label="Select touch control"></select><label>Size <output data-layout-size-value>100%</output><input type="range" data-layout-size aria-label="Selected control size" min="50" max="225" step="1" value="100"></label></div><div class="arena-layout-appearance"><label>Opacity <output data-layout-opacity-value>100%</output><input type="range" data-layout-opacity aria-label="Selected control opacity" min="25" max="100" step="1" value="100"></label><button type="button" data-layout-visibility aria-label="Hide or show selected control">Hide control</button></div><div class="arena-layout-sprint" data-layout-sprint-controls hidden><label>Sprint radius <output data-layout-sprint-value>93 px</output><input type="range" data-layout-sprint-radius aria-label="Sprint activation distance in screen pixels" min="24" max="240" step="1" value="93"></label><label>Direction<select data-layout-sprint-direction aria-label="Sprint activation direction"><option value="any">Any</option><option value="up">Up</option><option value="down">Down</option><option value="left">Left</option><option value="right">Right</option></select></label><button type="button" data-layout-auto-move aria-label="Show MOVE while Auto Footwork is on" aria-pressed="false">MOVE in Auto: OFF</button></div><p class="arena-layout-reach-notice" data-layout-reach-notice data-mode="auto" role="status"></p><div class="arena-layout-footer"><p class="arena-layout-help" role="status"></p><button type="button" data-layout-contact-marker aria-label="Show contact marker" aria-pressed="true">Contact marker: ON</button></div></div>';
   document.body.append(editor);
   editor.querySelector('[data-layout-select]').addEventListener('change',e=>{selectControl(e.target.value);intro()});
   editor.querySelector('[data-layout-size]').addEventListener('input',e=>resizeControl(e.target.value));
   bindEditorToggle(editor.querySelector('[data-layout-contact-marker]'),()=>{draftMarkerVisible=!draftMarkerVisible;paintMarkerToggle();hint(draftMarkerVisible?'Contact ring visible when a shot is in play.':'Contact ring hidden. Shot timing and hit rules stay the same.');});
   editor.querySelector('[data-layout-opacity]').addEventListener('input',e=>changeLook({opacity:Number(e.target.value)}));
   bindEditorToggle(editor.querySelector('[data-layout-visibility]'),()=>changeLook({hidden:!safeLook(draftAppearance[selectedKey],selectedKey).hidden}));
+  bindEditorToggle(editor.querySelector('[data-layout-auto-move]'),()=>{if(selectedKey==='joystick')changeLook({showWhenAuto:!safeLook(draftAppearance.joystick,'joystick').showWhenAuto});});
   editor.querySelector('[data-layout-sprint-radius]').addEventListener('input',e=>{draftSprint=safeSprint({...draftSprint,radiusPx:Number(e.target.value)},model);paintSprintEditor();hint('Pull beyond the dashed ring to sprint. MOVE size does not change this distance.');});
   editor.querySelector('[data-layout-sprint-direction]').addEventListener('change',e=>{draftSprint={...draftSprint,direction:e.target.value};paintSprintEditor();hint('Sprint activates in the chosen direction beyond the ring.');});
   // A preview tap can expose the sprint row and move the flipped toolbar
@@ -440,6 +445,7 @@
   // Recovery visibility and the status text are owned by game.js. Repaint
   // the saved rectangle when eligibility changes or the actual HUD wraps
   // (e.g. doubles counts/cooldown) without ever changing its hidden flag.
+  const assist=document.querySelector('#assist');if(assist)new MutationObserver(()=>{if(editor.hidden)apply()}).observe(assist,{attributes:true,attributeFilter:['aria-pressed']});
   const energy=document.querySelector('#energyDrinkPanel');if(energy){
    let lastSize='',pending=false,lastHidden=energy.hidden;const refresh=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;if(editor.hidden)apply()})};
    new MutationObserver(()=>{if(energy.hidden!==lastHidden){lastHidden=energy.hidden;refresh()}}).observe(energy,{attributes:true,attributeFilter:['hidden']});

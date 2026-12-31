@@ -207,3 +207,9 @@ body.mobile-ui #stage.layout-measure-energy #serviceClock[hidden]{display:block!
 /* A selected ghost/overlapping HUD can always be dragged after selecting
    it from the dropdown; toolbar remains above every preview. */
 .arena-layout-control[data-selected=true]{z-index:1}
+
+/* MOVE is always available as an editor preview. Its live Auto Footwork
+   override is independent of manual visibility, size and sprint settings. */
+.arena-layout-sprint{flex-wrap:wrap}
+.arena-layout-sprint [data-layout-auto-move]{min-height:27px;padding:4px 7px;font-size:10px;white-space:nowrap;line-height:1.15}
+.arena-layout-sprint [data-layout-auto-move][aria-pressed=true]{background:#355d45;border-color:#b8ed9a;color:#f1fae8}
