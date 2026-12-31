@@ -45,15 +45,17 @@ export function makePlayerNewAthlete(template,actor,color='#83d146',scale=.98,nu
 }
 function reset(v){for(const [k,b] of Object.entries(v.bones))b.quaternion.copy(v.rest[k].rotation);}
 function rot(b,pitch=0,yaw=0,roll=0){b.quaternion.multiply(Q().setFromEuler(new THREE.Euler(pitch,yaw,roll,'YXZ')));}
+function lowProfile(type,height){return Number.isFinite(height)&&height<1.55?({clear:'forehandLift',forehand:'forehandLift',backhand:'backhandLift',drop:'lowDrop',backhandDrop:'backhandLowDrop'}[type]??type):type;}
 function guide(viz,actor,info){
  const state=viz.playerNewState,base=info.serving?service:ready;
  let type=actor.swing>0?actor.stroke:info.preview,phase='ready',t=0,pose=base,hit=!!(actor.swing>0&&actor.swingMode==='contact'&&actor.contactPos&&state.lastContact!==actor.contactPos);
  if(actor.swing>0){phase=actor.swingMode==='dry'?'dry':hit?'contact':'post';t=hit?0:clamp(actor.swingAge/Math.max(.12,actor.strokeDuration));}
  else if(info.serving&&info.serveCharge>0){phase='prep';type=info.preview||'shortServe';t=clamp(info.serveCharge/.48);}
- else if(!info.serving&&info.preview){phase='prep';const window=playerNewPrepDuration(type);t=clamp(1-(info.remaining??window)/window);}
+ else if(!info.serving&&info.preview){phase='prep';const window=playerNewPrepDuration(lowProfile(type,info.plannedContact?.y??info.previewContact?.y));t=clamp(1-(info.remaining??window)/window);}
  const F=frame(actor.root),impact=hit?{point:F.unpoint(actor.contactPos),outgoing:actor.visualOutgoing?F.unpoint(actor.root.position.clone().add(actor.visualOutgoing)):null}:phase==='post'?state.contactPose:null;
- if(phase!=='ready')pose=samplePlayerNewStroke(type,phase,t,{base,impact,duration:actor.strokeDuration})||base;
- return {pose,type:type||'ready',phase,t,hit,base};
+ const profile=lowProfile(type,(actor.swing>0&&actor.contactPos?actor.contactPos.y:info.plannedContact?.y??info.previewContact?.y));
+ if(phase!=='ready')pose=samplePlayerNewStroke(profile,phase,t,{base,impact,duration:actor.strokeDuration})||base;
+ return {pose,type:type||'ready',profile:profile||'ready',phase,t,hit,base};
 }
 function usePose(viz,g,dt){const s=viz.playerNewState;if(!s.pose||g.hit){s.pose={...g.pose};return s.pose;}const a=1-Math.exp(-Math.max(0,dt)*29);for(const [k,x] of Object.entries(g.pose)){if(Array.isArray(x))s.pose[k]=x.map((n,i)=>damp(s.pose[k]?.[i]??n,n,dt,29));else if(Number.isFinite(x))s.pose[k]=(s.pose[k]??x)+(x-(s.pose[k]??x))*a;}return s.pose;}
 function stance(viz,actor,F,serving,reach=0){const d=viz.playerNewState.datum,lateral=Math.abs((actor.vx||0)*F.right.x+(actor.vz||0)*F.right.z),width=serving?.18:.24-.075*clamp(lateral/3)+.06*reach;return ['Left','Right'].map((side,i)=>F.at([(i?1:-1)*width,d[side],i?(serving?.095:.10+.22*reach):-.055-.09*reach]));}
@@ -131,7 +133,7 @@ function arms(viz,actor,info,g,pose,F){
   if(d>range-.012){const dir=point.clone().sub(W(b.RightUpperArm)).normalize(),shift=dir.multiplyScalar(clamp(d-range+.018,0,.18));shift.y=clamp(shift.y,-.13,.16);viz.group.position.add(shift.clone().applyAxisAngle(Y,-actor.root.rotation.y));actor.root.updateMatrixWorld(true);}
   const solved=contactSolve(viz,point,hand,target,pole,F,g.type);aim(b.RightUpperArm,b.RightLowerArm,solved.e);aim(b.RightLowerArm,b.RightHand,solved.w);wrist=W(b.RightHand);
   orientRacket(viz,wrist,solved.tip,F,actor.visualOutgoing||actor.visualStrikeVector,pose.wristRoll,true);
-  const actual=viz.racket.localToWorld(V(0,.63,0));viz.trickSafe=rescueType(g.type)?Number.isFinite(solved.clearance)&&solved.clearance>=0&&actual.distanceTo(point)<.006:null;viz.trickClearance=solved.clearance??null;s.lastContact=point;s.contactPose={point:F.unpoint(point),hand:F.unpoint(wrist),tip:F.unpoint(actual),outgoing:actor.visualOutgoing?F.unpoint(actor.root.position.clone().add(actor.visualOutgoing)):null};viz.impact={seq:++s.impactSequence|| (s.impactSequence=1),stroke:g.type,visualStroke:g.type,error:actual.distanceTo(point),target:point.toArray(),racket:actual.toArray(),age:actor.swingAge,playerNew:true};viz.contactQARows.push(viz.impact);if(viz.contactQARows.length>256)viz.contactQARows.shift();
+  const actual=viz.racket.localToWorld(V(0,.63,0));viz.trickSafe=rescueType(g.type)?Number.isFinite(solved.clearance)&&solved.clearance>=0&&actual.distanceTo(point)<.006:null;viz.trickClearance=solved.clearance??null;s.lastContact=point;s.contactPose={point:F.unpoint(point),hand:F.unpoint(wrist),tip:F.unpoint(actual),outgoing:actor.visualOutgoing?F.unpoint(actor.root.position.clone().add(actor.visualOutgoing)):null};viz.impact={seq:++s.impactSequence|| (s.impactSequence=1),stroke:g.type,visualStroke:g.profile||g.type,error:actual.distanceTo(point),target:point.toArray(),racket:actual.toArray(),age:actor.swingAge,playerNew:true};viz.contactQARows.push(viz.impact);if(viz.contactQARows.length>256)viz.contactQARows.shift();
  }else{
   let aimTarget=target;if(g.phase==='prep'&&info.previewContact&&(info.remaining??1)<.10&&!info.serving){const a=ease((.10-info.remaining)/.10)*.55;aimTarget=target.clone().lerp(info.previewContact,a);}
   if(g.phase==='dry'&&rescueType(g.type)){
@@ -147,7 +149,7 @@ export function updatePlayerNewAthlete(viz,actor,dt,info={}){
  const teleported=!s.lastRoot||Math.hypot(actor.root.position.x-s.lastRoot.x,actor.root.position.z-s.lastRoot.z)>1.12,newReady=info.phase==='ready'&&s.lastPhase!=='ready';
  if(teleported||newReady){s.pose=null;s.handQ=null;s.lastContact=null;s.contactPose=null;s.lastPose=false;s.feet=[];s.hipY=0;}
  const F=frame(actor.root),g=guide(viz,actor,info),m=actor.motion||{},rec=m.recovery,speed=Math.hypot(actor.vx||0,actor.vz||0);
- if(rec&&!rec.walking&&speed<.25){const t=(rec.elapsed||0),wipe=ease((t-.45)/.28)*(1-ease((t-1.06)/.30)),drink=ease((t-1.39)/.27)*(1-ease((t-2.28)/.30));g.pose={...ready,off:[-.30+wipe*.24+drink*.18,1.10+wipe*.53+drink*.38,.24+wipe*.04+drink*.07],hand:[.37,.90,.18],tip:[.63,1.31,.30],lean:.13+wipe*.08-drink*.09,kneeBend:24*Math.PI/180};g.type='recovery';}
+ if(rec&&!rec.walking&&speed<.25){const t=(rec.elapsed||0),wipe=ease((t-.45)/.28)*(1-ease((t-1.06)/.30)),drink=ease((t-1.39)/.27)*(1-ease((t-2.28)/.30));g.pose={...ready,off:[-.30+wipe*.24+drink*.18,1.10+wipe*.53+drink*.38,.24+wipe*.04+drink*.07],hand:[.37,.90,.18],tip:[.63,1.31,.30],lean:.13+wipe*.08-drink*.09,kneeBend:24*Math.PI/180};g.type='recovery';g.profile='recovery';}
  const pose=usePose(viz,g,dt),feet=stepTargets(viz,actor,F,info,dt);
  reset(viz);viz.group.position.set(0,0,0);viz.group.rotation.set(0,Math.PI,0);turnTorso(viz,pose,F,actor,dt);actor.root.updateMatrixWorld(true);
  const reach=ease(clamp((m.lunge||0)/.48)),dive=ease(clamp((m.dive||0)/.66)),split=Math.sin(Math.PI*clamp((m.split||0)/.36));
@@ -156,7 +158,7 @@ export function updatePlayerNewAthlete(viz,actor,dt,info={}){
  if(dive){rot(b.Hips,.23*dive,0,-.35*dive);rot(b.Spine,.35*dive,0,-.19*dive);}actor.root.updateMatrixWorld(true);fitFeet(viz,F,feet);
  arms(viz,actor,info,g,pose,F);if(g.hit)fitFeet(viz,F,feet);
  const look=info.phase==='menu'||info.phase==='result'?F.at([0,1.62,4]):info.shuttle;if(look&&!g.hit){const d=look.clone().sub(W(b.Head)).normalize(),yaw=clamp(Math.atan2(d.dot(F.right),Math.max(.15,d.dot(F.forward))),-.7,.7),pitch=clamp(-Math.asin(clamp(d.y,-1,1)),-.42,.22);rot(b.Neck,pitch*.27,-yaw*.32);rot(b.Head,pitch*.55,-yaw*.52);}
- viz.visualStroke=g.type;viz.whip=g.phase==='ready'?null:{progress:g.phase==='prep'?.35*g.t:g.phase==='dry'?g.t:g.phase==='contact'?.52:.52+.48*g.t,type:g.type};viz.reachVisual=reach||dive?{kind:dive?'dive':'lunge',weight:Math.max(reach,dive)}:null;
+ viz.visualStroke=g.profile||g.type;viz.whip=g.phase==='ready'?null:{progress:g.phase==='prep'?.35*g.t:g.phase==='dry'?g.t:g.phase==='contact'?.52:.52+.48*g.t,type:g.type};viz.reachVisual=reach||dive?{kind:dive?'dive':'lunge',weight:Math.max(reach,dive)}:null;
  actor.footTargets=feet.map(f=>({position:f.p.clone(),swing:f.swing,swingAge:f.age,swingDuration:f.duration}));actor.root.updateMatrixWorld(true);for(const sk of viz.skeletons)sk.update();
 }
 export function getPlayerNewQA(viz){const s=viz?.playerNewState;if(!s)return null;return{boneCount:Object.keys(viz.bones).length,boneNames:Object.keys(s.raw),bindInvariant:Object.entries(viz.bones).every(([k,b])=>b.position.equals(viz.rest[k].position)&&b.scale.equals(viz.rest[k].scale)),feet:s.feet.map(f=>({position:f.p.toArray(),swing:f.swing})),impact:viz.impact??null,hipY:s.hipY,stroke:viz.visualStroke,trickClearance:viz.trickClearance??null,trickSafe:viz.trickSafe??null};}
