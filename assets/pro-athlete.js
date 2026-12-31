@@ -19,7 +19,7 @@ import {extendRacketGrip,installNativeHandMorphs,setNativeHandShape,sampleGripPr
 import {freeArmSupport} from './off-arm-kinetics.js?v=86';
 import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=86';
 import {sampleReachAction,reachActionDirection,shortestActionYaw,lungeLeadReserve} from './reach-actions.js?v=86';
-import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms,sampleNeutralCarriage,readyStanceGain,readyPelvisCorrection,readyArmGuides} from './body-balance.js?v=86';
+import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms,sampleNeutralCarriage,readyStanceGain,readyPelvisCorrection,readyArmGuides} from './body-balance.js?v=122';
 import {sampleRecoveryAnimation,recoveryHandTarget,recoveryPropOrientation,updateRecoveryProps} from './recovery-animation.js?v=86';
 import {sampleFatiguePosture} from './fatigue-posture.js?v=86';
 import {sampleGaitDynamics,sampleCourtTravel,easeSupportDynamics} from './gait-dynamics.js?v=86';
