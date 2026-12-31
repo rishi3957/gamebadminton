@@ -2,7 +2,7 @@
  * primitives; no downloaded geometry, textures, brand art, or scripts.
  * Decorative only. The footprint is wholly outside the marked doubles court. */
 import * as THREE from '../three.module.min.js';
-import {loadSeatedOfficialTemplate,cloneSeatedOfficial} from './court-umpire.js?v=105';
+import {loadSeatedOfficialTemplate,cloneSeatedOfficial} from './court-umpire.js?v=121';
 const Y=new THREE.Vector3(0,1,0), V=(...a)=>new THREE.Vector3(...a), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const standard=(color,roughness=.78,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 // Shared layout for native meshes and the compatibility renderer.
@@ -139,7 +139,7 @@ export function createOriginalCourtside(scene){
  let lastTime=-Infinity,oldPhase='',pointAt=-Infinity,ack=null;
  function update(time=0,shuttle,state={}){
   if(!root.visible||state.paused)return;
-  const t=Number.isFinite(time)?time:0;if(t<lastTime){lastTime=-Infinity;oldPhase='';pointAt=-Infinity;ack=null;}
+  const t=Number.isFinite(time)?time:0,rewound=t<lastTime;if(rewound){lastTime=-Infinity;oldPhase='';pointAt=-Infinity;ack=null;}
   const period=state.low?.12:.075;if(t-lastTime<period)return;const dt=Number.isFinite(lastTime)?clamp(t-lastTime,.025,.25):.12;lastTime=t;
   if(state.phase&&state.phase!==oldPhase){
    if(['point','ending','nextgame','interval'].includes(state.phase)&&state.landing){pointAt=t;const l=state.landing;
@@ -147,7 +147,7 @@ export function createOriginalCourtside(scene){
    }else{ack=null;pointAt=-Infinity;}oldPhase=state.phase;
   }
   for(const j of judges){const {head,anchor,yaw,offset}=j;let look=0,pitch=0;
-   if(shuttle&&Number.isFinite(shuttle.x)&&Number.isFinite(shuttle.z)){const dx=shuttle.x-anchor.position.x,dz=shuttle.z-anchor.position.z,local=Math.atan2(dx,dz)-anchor.rotation.y-yaw;look=clamp(Math.atan2(Math.sin(local),Math.cos(local)),-.50,.50);
+   if(shuttle&&Number.isFinite(shuttle.x)&&Number.isFinite(shuttle.z)){const dx=shuttle.x-anchor.position.x,dz=shuttle.z-anchor.position.z,local=Math.atan2(dx,dz)-anchor.rotation.y-yaw;const limit=j.native?.50:.43;look=clamp(Math.atan2(Math.sin(local),Math.cos(local)),-limit,limit);
     const headHeight=j.native?1.38:1.05;pitch=clamp(Math.atan2((shuttle.y??1)-headHeight,Math.max(1,Math.hypot(dx,dz))),-.19,.18);
    }
    // Service official watches the actual serving court; technical official
@@ -156,7 +156,7 @@ export function createOriginalCourtside(scene){
    if(j.role==='technical'){const consult=.5+.5*Math.sin(t*.57+1.5);look*=.3;pitch=pitch*(1-consult*.8)-.26*consult;}
    if(state.phase==='menu'){look*=.36;pitch*=.25;}
    const age=t-pointAt,nod=j===ack&&age>=0&&age<.55?-.13*Math.sin(Math.PI*age/.55):0;
-   const targetX=(j.native?1:-1)*(pitch+nod)+.009*Math.sin(t*.67+offset),targetY=look+.018*Math.sin(t*.82+offset),smooth=1-Math.exp(-dt*12);
+   const targetX=(j.native?1:-1)*(pitch+nod)+.009*Math.sin(t*.67+offset),targetY=look+.018*Math.sin(t*.82+offset),smooth=rewound?1:1-Math.exp(-dt*12);
    head.rotation.x+=(targetX-head.rotation.x)*smooth;head.rotation.y+=(targetY-head.rotation.y)*smooth;head.rotation.z=.008*Math.sin(t*.5+offset);
   }
  }
