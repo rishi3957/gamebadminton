@@ -9,7 +9,7 @@ import {createBadmintonRacket} from './procedural-racket.js?v=86';
 import {sampleKineticWhipStroke,strokePreparationWindow,strokeBasePose,blendStrokePose,visualStrokeType,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock} from './badminton-kinetics.js?v=110';
 import {solveVisualContactChain} from './contact-chain.js?v=86';
 import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=86';
-import {walkoutArmGuide,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,walkoutBodyMotion,fitWalkoutLeg} from './match-walkout.mjs?v=118';
+import {walkoutArmGuide,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,walkoutBodyMotion,fitWalkoutLeg,walkoutSolePelvisAdjustment} from './match-walkout.mjs?v=118';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),W=o=>o.getWorldPosition(V()),clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=n=>{n=clamp(n);return n*n*(3-2*n);},damp=(a,b,dt,k=18)=>a+(b-a)*(1-Math.exp(-Math.max(0,dt)*k));
 const strip=n=>n.replace(/^mixamorig[:_]?/i,'');
 const canonical={Hips:'Hips',Spine:'Spine',Chest:'Spine2',Neck:'Neck',Head:'Head',RightUpperArm:'RightArm',RightLowerArm:'RightForeArm',RightHand:'RightHand',LeftUpperArm:'LeftArm',LeftLowerArm:'LeftForeArm',LeftHand:'LeftHand',RightUpperLeg:'RightUpLeg',RightLowerLeg:'RightLeg',RightFoot:'RightFoot',LeftUpperLeg:'LeftUpLeg',LeftLowerLeg:'LeftLeg',LeftFoot:'LeftFoot'};
@@ -275,6 +275,7 @@ export function poseMixamoWalkout(actor,s,saved){
    fitWalkoutLeg(viz,side,g,s);
    const toe=m.raw[side+'ToeBase'];if(toe)toe.quaternion.copy(viz.rest['mixamorig:'+side+'ToeBase'].rotation);
   }
+  const adjustment=walkoutSolePelvisAdjustment(viz,guides);if(adjustment>.001){viz.group.position.y+=adjustment;root.updateMatrixWorld(true);for(const [i,side] of ['Left','Right'].entries())fitWalkoutLeg(viz,side,guides[i],s);}
  }
  // The source walk was captured empty-handed. Use its genuine feet and
  // torso, but guide both arms into a relaxed, counter-swinging racket carry.

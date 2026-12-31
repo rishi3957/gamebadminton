@@ -198,8 +198,14 @@ export function fitWalkoutLeg(pro,side,guide,s){
  // The real canonical sole (not its ankle joint) rests on the court.
  // Vertical-only correction leaves the contact's world X/Z unchanged.
  const floor=soleHeight(pro,side),datum=pro.mixamo?.feet?.[side]?.ankle??pro.playerNewState?.datum?.[side]??.13;
- if(Number.isFinite(floor)){const want=guide.support?.006:Math.max(.006,guide.target.y-datum-.012),dy=want-floor;if(Math.abs(dy)>.002){target.y+=clamp(dy,-.06,.06);fit();}}
+ if(Number.isFinite(floor)){const want=guide.support?.006:Math.max(.006,guide.target.y-datum-.012),dy=want-floor;if(Math.abs(dy)>.002){const adjustment=clamp(dy,-.06,.06);target.y+=adjustment;guide.soleShift=adjustment;guide.target.y=target.y;fit();}}
  return f;
+}
+export function walkoutSolePelvisAdjustment(pro,guides){
+ if(!guides.some(g=>g.support&&(g.soleShift||0)>.010))return 0;
+ // Calibrate the loaded hip once more from the real grounded shoe,
+ // rather than bending the knee further to accommodate thicker soles.
+ return clamp(uprightWalkoutHeight(pro,guides),0,.032);
 }
 export function walkoutLegMetrics(pro,s){
  return ['Left','Right'].map((side,i)=>{
@@ -258,6 +264,7 @@ export function poseWalkout(actor,s,saved){
  // The stationary salute uses both flat shoes; approach and departure use
  // the same deterministic walking/jogging stance steps, even after seek.
  for(const left of [true,false]){const side=left?'Left':'Right',f=guides[left?0:1];if(isUprightEntrance(s)){fitWalkoutLeg(pro,side,f,s);}else{const foot=limb(pro,side+'UpperLeg',side+'LowerLeg',side+'Foot',f.target,forward.clone().addScaledVector(right,left?-.12:.12));setWorldQ(foot,Q().setFromAxisAngle(Y,s.yaw+Math.PI).multiply(Q().setFromEuler(new THREE.Euler(f.pitch,0,left?.035:-.035))));}}
+ if(isUprightEntrance(s)){const adjustment=walkoutSolePelvisAdjustment(pro,guides);if(adjustment>.001){b.Hips.position.y+=adjustment/pro.scale;root.updateMatrixWorld(true);for(const [i,side] of ['Left','Right'].entries())fitWalkoutLeg(pro,side,guides[i],s);}}
  const origin=root.position,at=(x,y,z)=>origin.clone().addScaledVector(right,x).add(V(0,y,0)).addScaledVector(forward,z);
  // The planted foot guide starts with the left foot forward; the right
  // arm advances in opposition. The gestures temporarily layer over the
