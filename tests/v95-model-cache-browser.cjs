@@ -36,7 +36,7 @@ const srv=http.createServer((req,res)=>{
   async function allModels(p){
    return p.evaluate(async()=>{
     const rendered=[];
-    for(const model of ['male','female','court-male','court-female','procedural','mixamo','uploaded-female','uploaded-male','unbaked','baked-player-male']){
+    for(const model of ['male','female','court-male','court-female','procedural','mixamo','uploaded-female','uploaded-male']){
      if(!await Arena.setAthleteModel(model)||Arena.getAthleteModel()!==model)throw Error('Model failed: '+model);
      const canvas=document.createElement('canvas');canvas.width=160;canvas.height=210;
      if(!Arena.drawAvatarPreview(canvas))throw Error('Locker failed: '+model);
@@ -64,13 +64,13 @@ const srv=http.createServer((req,res)=>{
   assert.equal(keys.length,all.length);assert.ok(keys.every(x=>x.includes('/assets/')&&x.includes('model-sha=')));
   await page.evaluate(async()=>{
    const disk=await caches.open('onlybadminton-public-models-v1');
-   for(const path of ['playernew.glb','playernew-source.glb','stadium-reference/kit_bag.glb']){
+   for(const path of ['playernew.glb','playernew-source.glb','stadium-reference/kit_bag.glb','baked-player-male.glb']){
     await disk.put('/assets/'+path+'?model-sha='+'0'.repeat(64),new Response('retired'));
    }
    localStorage.setItem('arena.athleteModel','playernew-exact');
   });
   hits=[];await page.reload();await ready(page);
-  await page.waitForFunction(async()=>!(await (await caches.open('onlybadminton-public-models-v1')).keys()).some(k=>/playernew|stadium-reference/.test(k.url)));
+  await page.waitForFunction(async()=>!(await (await caches.open('onlybadminton-public-models-v1')).keys()).some(k=>/playernew|stadium-reference|baked-player-male/.test(k.url)));
   assert.equal(await page.evaluate(()=>Arena.getAthleteModel()),'male');
   assert.equal(await page.evaluate(()=>localStorage.getItem('arena.athleteModel')),null);
   await allModels(page);

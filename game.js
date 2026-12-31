@@ -29,7 +29,7 @@ const autoClarityFloor=()=>Math.min(deviceScale,deviceScale>=1.5?.90:1);
 const autoInitialScale=()=>Math.min(deviceScale,1.35);
 let qualityMode='auto';try{const q=new URLSearchParams(location.search).get('quality')||localStorage.getItem('arena.graphics');if(['auto','high','low'].includes(q))qualityMode=q;}catch{}
 let renderScale=qualityMode==='low'?Math.min(.70,deviceScale):qualityMode==='auto'?autoInitialScale():deviceScale,qualityFrames=0,qualitySeconds=0,severeWindows=0,recoveryWindows=0,fastWindows=0,autoLowDetail=qualityMode==='auto'&&deviceScale>1.25,pendingRenderScale=null;
-let humanVariant='male',humanVariants={},maleAthleteTemplate=null,makeVariantAthlete=null,mixamoModule=null,mixamoAppearanceModule=null,mixamoDebug=null,uploadedFemaleModule=null,uploadedFemaleAppearance=null,uploadedMaleModule=null,unbakedModule=null,bakedPlayerMaleModule=null;
+let humanVariant='male',humanVariants={},maleAthleteTemplate=null,makeVariantAthlete=null,mixamoModule=null,mixamoAppearanceModule=null,mixamoDebug=null,uploadedFemaleModule=null,uploadedFemaleAppearance=null,uploadedMaleModule=null;
 const retargetedModelId=pro=>pro?.retargetedModel||(pro?.uploadedFemale?'uploaded-female':null);
 let renderer;let webglContextLost=false,webglRecovery=null;let proModelStatus='lite',proUpdate=null,groundShadowModule=null;
 try {if(useLite)throw new Error('Lite selected');renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});}
@@ -3226,7 +3226,7 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
   ctx.fillStyle='#07131c';ctx.fillRect(0,0,target.width,target.height);ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);return true;
  }catch{return false;}finally{for(const r of replayRibbons)if(r)r.mesh.visible=false;renderer.setViewport(oldViewport);for(const [object,parent] of stagedParents)parent?.add(object);shadowMat.opacity=oldShadowOpacity;for(const [object,visible] of povHidden)object.visible=visible;applyReplayVisual(live);for(const [shell,visible] of shellState)shell.visible=visible;paintAthleteShadows(performance.now(),true);hidden.forEach((o,i)=>o.visible=vis[i]);}
 }
-const athleteModels=new Set(['male','female','court-male','court-female','procedural','mixamo','uploaded-female','uploaded-male','unbaked','baked-player-male']);
+const athleteModels=new Set(['male','female','court-male','court-female','procedural','mixamo','uploaded-female','uploaded-male']);
 const courtStyleFor=model=>model==='court-male'?'male':model==='court-female'?'female':null;
 function courtKitColor(color,model){
  const style=courtStyleFor(model);
@@ -3237,7 +3237,7 @@ const cosmeticKeys=['shirtColor','shoeColor','racketColor','skinColor','hairColo
 const cosmeticProps={shirtColor:'cosmeticColor',shoeColor:'cosmeticShoe',racketColor:'cosmeticRacket',skinColor:'cosmeticSkin',hairColor:'cosmeticHair',shortsColor:'cosmeticShorts'};
 const modelAppearanceKeys=['skinColor','hairColor','shoeColor','shortsColor'];
 const cosmeticHex=value=>typeof value==='string'&&/^#[a-fA-F0-9]{6}$/.test(value);
-function getCosmeticCapabilities(){if(!renderer)return cosmeticKeys.slice();if(proModelStatus!=='ready')return [];if(human.pro?.mixamo&&!human.pro.mixamoAppearance||['uploaded-male','unbaked','baked-player-male'].includes(retargetedModelId(human.pro)))return ['racketColor','previewOrbit','athleteModel'];return cosmeticKeys.concat('previewOrbit','athleteModel');}
+function getCosmeticCapabilities(){if(!renderer)return cosmeticKeys.slice();if(proModelStatus!=='ready')return [];if(human.pro?.mixamo&&!human.pro.mixamoAppearance)return ['racketColor','previewOrbit','athleteModel'];if(retargetedModelId(human.pro)==='uploaded-male')return ['shirtColor','shortsColor','skinColor','racketColor','previewOrbit','athleteModel'];return cosmeticKeys.concat('previewOrbit','athleteModel');}
 function mixamoDebugState(){return human.pro?.mixamo&&mixamoModule?{active:true,...mixamoModule.getMixamoGrip(human.pro)}:{active:false};}
 function changeMixamoGrip(partial){
  if(!human.pro?.mixamo||!mixamoModule||!partial||typeof partial!=='object')return false;
@@ -3276,25 +3276,18 @@ async function switchAthleteModel(model,{initial=false}={}){
   if(!humanVariants[model]){
    const style=model==='procedural'?'procedural':courtStyleFor(model);
    if(model==='uploaded-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=116');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=117');
     uploadedFemaleAppearance??=await import('./assets/uploaded-female-appearance.mjs?v=115');
     const template=await uploadedFemaleModule.loadUploadedFemale();configureAthleteTemplate(template);
     const viz=uploadedFemaleModule.makeUploadedFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
-   }else if(model==='uploaded-male'||model==='unbaked'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=116');
-    uploadedMaleModule??=await import('./assets/uploaded-male.mjs?v=116');
-    if(model==='unbaked')unbakedModule??=await import('./assets/unbaked-athlete.mjs?v=116');
+   }else if(model==='uploaded-male'){
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=117');
+    uploadedMaleModule??=await import('./assets/uploaded-male.mjs?v=117');
     const template=await uploadedMaleModule.loadUploadedMale();configureAthleteTemplate(template);
-    const viz=model==='unbaked'?unbakedModule.makeUnbakedAthlete(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07'):uploadedMaleModule.makeUploadedMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
+    const viz=uploadedMaleModule.makeUploadedMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{uploadedMaleModule.applyUploadedMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
-   }else if(model==='baked-player-male'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=116');
-    bakedPlayerMaleModule??=await import('./assets/baked-player-male.mjs?v=116');
-    const template=await bakedPlayerMaleModule.loadBakedPlayerMale();configureAthleteTemplate(template);
-    const viz=bakedPlayerMaleModule.makeBakedPlayerMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
-    try{bakedPlayerMaleModule.applyBakedPlayerMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='mixamo'){
     mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=116');
     const template=await mixamoModule.loadMixamoAthlete();
@@ -3325,7 +3318,7 @@ async function switchAthleteModel(model,{initial=false}={}){
 function applyProAppearance(){if(retargetedModelId(human.pro)){
  const palette={},fields={shirt:'shirtColor',shorts:'shortsColor',skin:'skinColor',hair:'hairColor',shoes:'shoeColor',racket:'racketColor'},defaults={shirt:'#befa68',shoes:'#e4e8ec',racket:'#2c3742'};
  for(const [k,key] of Object.entries(fields)){const value=human[cosmeticProps[key]];if(cosmeticHex(value)&&value!==defaults[k])palette[k]=value;}
- if(retargetedModelId(human.pro)==='uploaded-female')uploadedFemaleAppearance?.applyPlayerNewAppearance(human.pro,palette);else if(retargetedModelId(human.pro)==='baked-player-male')bakedPlayerMaleModule?.applyBakedPlayerMaleAppearance(human.pro,palette);else uploadedMaleModule?.applyUploadedMaleAppearance(human.pro,palette);return;
+ if(retargetedModelId(human.pro)==='uploaded-female')uploadedFemaleAppearance?.applyPlayerNewAppearance(human.pro,palette);else uploadedMaleModule?.applyUploadedMaleAppearance(human.pro,palette);return;
  }if(human.pro?.mixamo){const frame=human.pro.racket?.userData?.materials?.frame;if(frame?.color&&human.racketMaterial?.color)frame.color.copy(human.racketMaterial.color);if(mixamoAppearanceModule&&human.pro.mixamoAppearance){const fields={shirt:'shirtColor',shorts:'shortsColor',skin:'skinColor',hair:'hairColor',shoes:'shoeColor'},palette={};for(const [k,key] of Object.entries(fields)){const value=human[cosmeticProps[key]];palette[k]=cosmeticHex(value)?value:mixamoAppearanceModule.MIXAMO_DEFAULT_COLORS[k];}mixamoAppearanceModule.setMixamoAppearance(human.pro,palette);}return;}for(const masks of human.pro?.appearanceTints||[]){for(const key of modelAppearanceKeys){const value=human[cosmeticProps[key]],u=masks[key];if(cosmeticHex(value)){const c=new THREE.Color(value);u.set(c.r,c.g,c.b,1);}else u.set(0,0,0,0);}}const procedural=human.pro?.procedural;if(procedural){const map={skinColor:'skin',hairColor:'hair',shoeColor:'shoes',shortsColor:'shorts'};for(const [key,name] of Object.entries(map)){const material=procedural.materials[name],value=human[cosmeticProps[key]];if(material?.isMaterial){if(cosmeticHex(value))material.color.set(value);else material.color.copy(procedural.defaults[name]);}}if(procedural.materials.skinShade)procedural.materials.skinShade.color.copy(procedural.materials.skin.color).multiplyScalar(.66);if(procedural.materials.lip)procedural.materials.lip.color.copy(procedural.materials.skin.color).lerp(new THREE.Color(0x994c42),.32);procedural.frame.color.copy(human.racketMaterial.color);}}
 function setCosmetics(o={}){
  if(!o||typeof o!=='object')return false;
@@ -3393,6 +3386,7 @@ async function prepareProAthletes(){
   humanVariants.male=human.pro;
   let requestedAthlete;
   try{requestedAthlete=localStorage.getItem(ATHLETE_MODEL_KEY);}catch{}
+  if(['unbaked','baked-player-male'].includes(requestedAthlete))requestedAthlete='uploaded-male';
   if(requestedAthlete&&requestedAthlete!=='male'){
    const restored=athleteModels.has(requestedAthlete)&&await switchAthleteModel(requestedAthlete,{initial:true});
    if(!restored){try{localStorage.removeItem(ATHLETE_MODEL_KEY);}catch{}}
