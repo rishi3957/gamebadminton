@@ -12,7 +12,7 @@ locally-authored stadium signage, coach, walk-out kit bag and introduction
 are retained. New original hydration crate, cooler, equipment kit, officials'
 desk/chair/laptop and service/line officials are created at runtime from
 Three.js primitives in assets/original-courtside.mjs. They are visual only,
-outside the playing lines, material-batched and hidden in low graphics mode.
+outside the playing lines and material-batched. V104 keeps them visible in Auto, Low and High.
 No external assets or scripts are needed for these new props.
 
 The shared native rules use 7 seconds of silent grace and a visible
