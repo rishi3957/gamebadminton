@@ -1,7 +1,7 @@
 // Independent numerical choreography regression. No legacy motion imports.
 import assert from 'node:assert/strict';
 import {PLAYERNEW_STROKES,samplePlayerNewStroke,playerNewPrepDuration} from '../assets/playernew-strokes.mjs';
-const required=['clear','forehand','backhand','backhandDrive','drive','drop','net','smash','jumpSmash','backhandSmash','backhandDrop','shortServe','flickServe','lungeNet','diveNet','behindBack','tweener','reverseSlice','fakeSmashDrop','forehandLift','backhandLift','lowDrop'];
+const required=['clear','forehand','backhand','backhandDrive','drive','drop','net','smash','jumpSmash','backhandSmash','backhandDrop','shortServe','flickServe','lungeNet','diveNet','behindBack','tweener','reverseSlice','fakeSmashDrop','forehandLift','backhandLift','lowDrop','backhandLowDrop'];
 assert.deepEqual(new Set(PLAYERNEW_STROKES),new Set(required));
 const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
 const close=(a,b,e=1e-7)=>{assert(dist(a,b)<e,JSON.stringify({a,b,e}));};
@@ -60,6 +60,9 @@ assert(samplePlayerNewStroke('forehandLift','swing',.65).tip[1]>1.9);
 assert(samplePlayerNewStroke('backhandLift','swing',.65).tip[1]>1.9);
 assert(samplePlayerNewStroke('lowDrop','swing',.65).tip[1]<1.4);
 assert(samplePlayerNewStroke('lowDrop','contact',0).hip[1]<-.10);
+assert(samplePlayerNewStroke('backhandLowDrop','contact',0).tip[0]<-.5);
+assert(samplePlayerNewStroke('backhandLowDrop','swing',.65).tip[1]<1.4);
+assert(samplePlayerNewStroke('backhandLowDrop','contact',0).hip[1]<-.10);
 const signatures=required.map(type=>JSON.stringify([.35,.52,.65].map(t=>values(samplePlayerNewStroke(type,'swing',t)).map(x=>+x.toFixed(4)))));
 assert.equal(new Set(signatures).size,required.length,'every actual shot has distinct motion');
 console.log('PLAYERNEW ORIGINAL STROKES PASS',JSON.stringify(rows));

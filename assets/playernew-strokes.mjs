@@ -125,6 +125,13 @@ const lowDrop=record(
  pose(V(.35,1.02,.55),V(.06,.40,.91),V(-.36,1.12,.04),V(.70,-.18,.69),8,15,-2,V(.02,-.08,.16),6,20,18,28),
  pose(V(.32,1.11,.37),V(.03,.79,.61),V(-.31,1.15,.16),V(.76,-.40,.45),3,6,0,V(0,-.028,.06),2,6,6,17),.24);
 
+const backhandLowDrop=record(
+ pose(V(-.12,.80,.12),V(-.48,-.70,.52),V(-.46,1.05,-.19),V(-.66,-.42,.62),61,22,-6,V(-.086,-.135,.10),38,-30,25,43),
+ pose(V(-.23,.87,.30),V(-.48,-.42,.77),V(-.40,1.06,-.30),V(-.73,-.32,.61),45,24,-5,V(-.10,-.16,.15),24,-19,28,44),
+ pose(V(-.33,.95,.50),V(-.40,.06,.91),V(-.40,1.11,-.20),V(-.70,-.23,.67),24,21,-4,V(-.09,-.13,.20),12,19,25,37),
+ pose(V(-.23,1.05,.53),V(-.12,.44,.89),V(-.39,1.13,.01),V(-.53,-.10,.84),13,14,-2,V(-.06,-.075,.15),5,29,16,27),
+ pose(V(.25,1.11,.37),V(.10,.80,.59),V(-.32,1.15,.17),V(.70,-.37,.53),4,6,0,V(-.018,-.03,.06),1,8,6,17),.25);
+
 // Short and flick serves share compact low setup, deliberate release of
 // shuttle by opposite hand, then differentiated wrist/follow-through.
 const serveCock=pose(V(.12,.96,.28),V(-.35,-.35,.87),V(-.13,1.13,.57),V(.88,-.35,.30),23,10,0,V(-.025,-.048,0),12,-27,14,23);
@@ -162,7 +169,7 @@ const fakeSmashDrop=record(overheadCock,alter(overheadLead,{dir:V(.24,-.08,-.96)
  pose(V(.14,1.58,.47),V(-.24,.57,.79),V(-.33,1.20,.15),V(.53,.24,.80),24,8,-4,V(-.025,-.01,.10),15,17,-10,16),
  pose(V(.29,1.21,.37),V(-.02,.81,.58),V(-.31,1.16,.21),V(.75,-.35,.43),8,5,-1,V(0,-.023,.04),4,7,-2,15),.38);
 
-const profiles=Object.freeze({clear,forehand,smash,jumpSmash,drop,backhand,backhandSmash,backhandDrop,drive,backhandDrive,net,lungeNet,diveNet,forehandLift,backhandLift,lowDrop,shortServe,flickServe,behindBack,tweener,reverseSlice,fakeSmashDrop});
+const profiles=Object.freeze({clear,forehand,smash,jumpSmash,drop,backhand,backhandSmash,backhandDrop,drive,backhandDrive,net,lungeNet,diveNet,forehandLift,backhandLift,lowDrop,backhandLowDrop,shortServe,flickServe,behindBack,tweener,reverseSlice,fakeSmashDrop});
 export const PLAYERNEW_STROKES=Object.freeze(Object.keys(profiles));
 export const playerNewPrepDuration=type=>profiles[type]?.prep??.30;
 // Normalized 3-phase timeline; separate landmarks give a proximal-to-
