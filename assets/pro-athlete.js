@@ -351,7 +351,12 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const bhDrive=(viz.visualStroke==='rearBackhandSmash'||bhPowerPrep)&&actor.swingMode!=='dry'&&!reach&&!info.serving&&!jumpRemaining?sampleBackhandSmashDrive({remaining:info.preview?info.remaining:null,swingAge:actor.swingAge,swinging:actor.swing>0,impact:newImpact}):{height:0,hipPitch:0,chestPitch:0};
  if(bhPowerPrep){const gain=bhDropBrake*bhDropBrake*(3-2*bhDropBrake);for(const key of ['height','hipPitch','chestPitch'])bhDrive[key]*=gain;}
  const service=sampleServiceLoad(viz.serviceLoad,{serving:!!info.serving,following:actor.swing>0&&actor.swingMode==='contact'&&['shortServe','flickServe'].includes(actor.stroke)&&actor.swingAge<.13,dt});viz.serviceLoad=service.load;
- const trickType=isTrickShot(viz.visualStroke)?viz.visualStroke:isTrickShot(info.preview)?info.preview:null,trickGain=trickType==='tweener'?(newImpact?1:actor.swing>0?(()=>{const k=clamp((actor.swingAge-.16)/.42,0,1);return 1-k*k*(3-2*k);})():info.preview?clamp(preparing*1.8,0,1):0):0;
+ const trickType=isTrickShot(viz.visualStroke)?viz.visualStroke:isTrickShot(info.preview)?info.preview:null,trickGain=trickType==='tweener'?(newImpact?1:actor.swing>0?(()=>{
+  // Dry attempts load the hips and knees BEFORE reaching between the legs,
+  // rather than instantly dropping the body on pointer release. Restore the
+  // original exact-contact recovery for real successful saves.
+  if(actor.swingMode==='dry'){const t=clamp(actor.swingAge/actor.strokeDuration,0,1),u=clamp(t/.39,0,1),r=clamp((t-.56)/.38,0,1);return u*u*(3-2*u)*(1-r*r*(3-2*r));}
+  const k=clamp((actor.swingAge-.16)/.42,0,1);return 1-k*k*(3-2*k);})():info.preview?clamp(preparing*1.8,0,1):0):0;
  const gaitLift=!newImpact&&actor.swing<=0&&gait&&!actor.footTargets?clamp(gait[12]*.27,-.022,.023):0,heightLift=actor.swing<=0&&!reach?balance.heightLift:0;
  const yawDrive=strokeTorsoYaw(viz.visualStroke,pose,weight,jumpBody.twist);
  // Locomotion may shade the stance before a shot, but during an actual

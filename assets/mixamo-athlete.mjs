@@ -237,7 +237,11 @@ export function updateMixamoAthlete(viz,actor,dt,info){
  actor.root.updateMatrixWorld(true);
  const targets=readyFootTargets(viz,actor,forward,right,info.serving);
  if(grounded&&(settled||!active)){
-  const wanted=standHeight(viz,actor,targets,info.serving?16:actor.swing>0?18:37);
+  // A dry tweener needs a visible planted squat, not a rigid standing
+  // wrist sweep. Group translation and leg rotations keep all 52 original
+  // bind positions/scales invariant. Keep the normal contact fit untouched.
+  const t=g.phase==='dry'&&g.type==='tweener'?g.t:0,load=smooth(t/.39)*(1-smooth((t-.56)/.38));
+  const wanted=standHeight(viz,actor,targets,info.serving?16:actor.swing>0?18+load*39:37);
   m.footGroupY=hit||reset?wanted:damp(m.footGroupY,wanted,dt,20);viz.group.position.y=m.footGroupY;actor.root.updateMatrixWorld(true);fitLegs(viz,actor,targets,forward,right);
  }else if(grounded){viz.group.position.copy(native.hip);actor.root.updateMatrixWorld(true);}else m.footGroupY=0;
  armGuides(viz,actor,poseInfo,pose,g.type,hit,dt,forward,right);if(hit&&settled)fitLegs(viz,actor,targets,forward,right);
