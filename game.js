@@ -7,7 +7,7 @@ import('./assets/badminton-kinetics.js?v=110').then(m=>{proxyWhipClock=m.kinetic
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
-import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=117';
+import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=118';
 import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,landscapeSinglesFraming} from './assets/action-camera.js?v=86';
 import {cameraRetreat,winningOpportunity,provablyUnreachable,eligibleImpactSlowMotion,slowClockStep} from './assets/cinematic-camera.mjs?v=86';
 import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=86';
@@ -66,7 +66,7 @@ const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor,M.line]);
 let premiumMaps=null,stadiumReflection=null,stadiumReflectionFactory=null;const premiumDetail=[];
 let walkoutModule=null;if(renderer)try{walkoutModule=await import('./assets/match-walkout.mjs?v=117');}catch(e){console.warn('Walk-out animation unavailable',e);}
 if(renderer){
- const {createPremiumCourt,createStadiumReflection}=await import('./assets/premium-court.js?v=117');const maps=premiumMaps=createPremiumCourt(crispAnisotropy);stadiumReflectionFactory=createStadiumReflection;
+ const {createPremiumCourt,createStadiumReflection}=await import('./assets/premium-court.js?v=118');const maps=premiumMaps=createPremiumCourt(crispAnisotropy);stadiumReflectionFactory=createStadiumReflection;
  M.court.name='ArenaSportMatPVC';M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.30,.30);M.court.roughness=.78;M.court.metalness=.005;
  M.outer.name='ArenaSafetyApron';M.outer.color.setHex(0x25466d);M.outer.map=maps.outer;M.outer.roughness=.72;M.outer.metalness=.005;
  M.floor.name='ArenaEngineeredMaple';M.floor.color.setHex(0xdacdc0);M.floor.map=maps.walk;M.floor.roughness=.76;M.floor.metalness=0;
@@ -104,7 +104,7 @@ const crowdHairs=[0x2c2727,0x4b352b,0x352c23,0x66605a,0x191b22];
 // geometric chairs. One batched draw per section, with offline 3D fallback.
 let crowdAtlasReady=false,crowdAtlasMaterial=null,crowdPhotoLocked=null;
 if(renderer){
- const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.webp?v=117',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
+ const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.webp?v=118',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
  atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=crispAnisotropy;
  crowdAtlasMaterial=new THREE.MeshBasicMaterial({map:atlas,color:0xe0e5e9,side:THREE.DoubleSide,alphaTest:.40,toneMapped:false,vertexColors:true});
  crowdAtlasMaterial.name='ArenaSpectatorAtlas';
