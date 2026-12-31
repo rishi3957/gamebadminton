@@ -28,7 +28,7 @@ const autoPreferredFloor=()=>Math.min(deviceScale,deviceScale>=1.5?1.2:1);
 const autoClarityFloor=()=>Math.min(deviceScale,deviceScale>=1.5?.90:1);
 const autoInitialScale=()=>Math.min(deviceScale,1.35);
 let qualityMode='auto';try{const q=new URLSearchParams(location.search).get('quality')||localStorage.getItem('arena.graphics');if(['auto','high','low'].includes(q))qualityMode=q;}catch{}
-let renderScale=qualityMode==='low'?Math.min(.70,deviceScale):qualityMode==='auto'?autoInitialScale():deviceScale,qualityFrames=0,qualitySeconds=0,severeWindows=0,recoveryWindows=0,fastWindows=0,autoLowDetail=qualityMode==='auto'&&deviceScale>1.25;
+let renderScale=qualityMode==='low'?Math.min(.70,deviceScale):qualityMode==='auto'?autoInitialScale():deviceScale,qualityFrames=0,qualitySeconds=0,severeWindows=0,recoveryWindows=0,fastWindows=0,autoLowDetail=qualityMode==='auto'&&deviceScale>1.25,pendingRenderScale=null;
 let humanVariant='male',humanVariants={},maleAthleteTemplate=null,makeVariantAthlete=null;
 let renderer;let webglContextLost=false,webglRecovery=null;let proModelStatus='lite',proUpdate=null,groundShadowModule=null;
 try {if(useLite)throw new Error('Lite selected');renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});}
@@ -101,7 +101,7 @@ const crowdSkins=[0xc99372,0xa47757,0xe0b89a,0x84583f,0xb58d70,0x694938];
 const crowdHairs=[0x2c2727,0x4b352b,0x352c23,0x66605a,0x191b22];
 // Original generated spectator atlas, alpha-cut silhouettes seated on the
 // geometric chairs. One batched draw per section, with offline 3D fallback.
-let crowdAtlasReady=false,crowdAtlasMaterial=null;
+let crowdAtlasReady=false,crowdAtlasMaterial=null,crowdPhotoLocked=null;
 if(renderer){
  const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.png?v=86',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
  atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=crispAnisotropy;
@@ -327,7 +327,7 @@ function batchStatic(parent){
 }
 // Original night-event dressing: numbered panels, overhead steel and
 // a neutral umpire stand. No third-party brand or venue art.
-let courtOfficial=null,originalCourtside=null;
+let courtOfficial=null,originalCourtside=null,originalCourtsideLayout=[];
 if(renderer){
  const fascia=document.createElement('canvas');fascia.width=1024;fascia.height=128;
  fasciaContext=fascia.getContext('2d');paintVenueFascia();
@@ -373,7 +373,7 @@ if(renderer){
   import('./assets/court-umpire.js?v=103').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
  }
 }
-if(renderer){try{const {createOriginalCourtside}=await import('./assets/original-courtside.mjs?v=103');originalCourtside=createOriginalCourtside(scene);premiumDetail.push(originalCourtside.root);}catch(error){console.warn('Optional original courtside dressing unavailable',error);}}
+if(renderer||typeof location.href==='string')try{const {createOriginalCourtside,ORIGINAL_COURTSIDE_LAYOUT}=await import('./assets/original-courtside.mjs?v=104');originalCourtsideLayout=ORIGINAL_COURTSIDE_LAYOUT;if(renderer)originalCourtside=createOriginalCourtside(scene);}catch(error){console.warn('Optional original courtside dressing unavailable',error);}
 // Prestige tier: original segmented floodlights and the upper LED ribbon.
 // No extra shadow-casting lights or full-screen postprocess; all fixtures
 // are baked static batches and removed from Low/Adaptive performance mode.
@@ -1163,8 +1163,8 @@ $('lessonSkip').onclick=()=>{stopLesson();pointTimer=.6;};
 $('lessonFinish').onclick=()=>{stopLesson();menu();};
 function ready(){phase='ready';serviceWait=0;flight=null;paintShuttleTelemetry();activeCharge=null;meter('READY',.58,null,'Reach the ring • time your hit');queued=null;rally=0;if(mode==='practice')server=serveTraining()?0:1;pointTimer=humanServing()?0:activeShotDrill()?1.35:.95;for(const p of players)p.idleSeconds=0;resetPositions();positionBird();if(mode!=='practice')snapReadyServiceVisuals();score();message(humanServing()?(window.ArenaSwipeMode?.get()==='swipe'?'Your serve • swipe ↑ Flick or ← Short · length = power':mobileUI?'Your serve • hold Short or Flick':'Your serve • hold left Short / right Flick'):server===0&&mode==='doubles'?'Partner is serving…':mode==='practice'?'New feed • get ready':'Rival is serving…');hud(humanServing()?'YOUR SERVE':server===0?'PARTNER SERVE':'RECEIVE','Get ready');if(activeShotDrill()){message(drillCue());meter('TRAINING',.58,null,activeShotDrill().cue);}setFormation('SERVICE POSITION');}
 let lastRecordedPoint=null,guestReplayPoint=0,guestReplayLastTick=null;
-function begin(){if(!network&&webglContextLost){message('Graphics unavailable • waiting for recovery');return;}resetWebglRecovery();restoreWalkoutBacking();broadcastLock=null;if(renderer&&proModelStatus!=='ready'){message(proModelStatus==='error'?'Athlete model unavailable • retry':'Loading athlete model…');return;}resetRuntimeSimulationFault();guidedLesson=guidedRequested&&selectedMode==='practice'?{step:0,distance:0,key:''}:null;guidedRequested=false;paintLesson(true);$('onlineResultStatus').hidden=true;elapsedGame=0;lastMotionPaint=-1;simulationAccumulator=0;simulationTick=0;clock=0;manualUntil=0;sprintCooldown=splitCooldown=lungeCooldown=diveCooldown=0;gameRngState=requestedSeed==null?0:(requestedSeed>>>0)||0x9e3779b9;tapeRngState=((requestedSeed>>>0)^0x85ebca6b)>>>0||1;trickRngState=((requestedSeed>>>0)^0xc2b2ae35)>>>0||1;resetCinematics();matchStartedAt=Date.now();matchId=String(matchStartedAt)+'-'+Math.random().toString(36).slice(2,8);drillStreak=drillBest=drillFaults=0;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;completedPoints=0;lastRecordedPoint=null;guestReplayPoint=0;guestReplayLastTick=null;recoveryBreak=null;rightServer=[network?.role==='guest'&&network.localSlot>=2?partner:human,cpu];lastTeamReceiver=null;server=network?.role==='guest'&&network.localSlot%2===1?1:0;if(network?.role==='guest'){guestServerSlot=0;guestReadyReceiverSlot=1;guestServiceCountdown=null;}best=longest=rally=totalHits=partnerHits=practiceReturns=practiceFeeds=0;paused=false;clearMovement();target=+$('target').value;difficulty=+$('difficulty').value;gamesMax=+$('games').value;cameraMode=$('cameraMode').value;viewYaw=0;viewTilt=0;cameraZoom=1;setMode(selectedMode);applyMatchNames();if(bhMode)setBackhandMode(false);for(const p of players){resetFatigue(p);p.localEnergy=100;}setStamina(100);for(const c of remoteControls.values()){c.energy=100;c.hits=0;c.topSmash=0;c.shot=null;c.x=c.z=0;c.at=-Infinity;c.boostUntil=c.boostCooldown=c.jumpUntil=c.lungeUntil=c.lungeCooldown=c.diveUntil=c.diveCooldown=c.manualUntil=0;c.autoReachFlight=c.autoReachKind=null;}resize();$('setup').classList.add('hidden');$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');ready();updateCamera(0,true);arenaEmit('matchStart',arenaStats());recordReplayFrame(false,true,null,simulationTick,true);}
-function menu(){resetRuntimeSimulationFault();setOnlineOptions(false);for(const p of players)clearRacketRibbon(p.whipRibbon);resetCinematics();restoreWalkoutBacking();broadcastLock=null;resetWebglRecovery();setVenue('centre');stopLesson();if(network){window.ArenaMultiplayer?.leave();disconnectNetwork();}clearMovement();paused=false;phase='menu';paintTrainingCoach();flight=null;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;completedPoints=0;recoveryBreak=null;rightServer=[human,cpu];lastTeamReceiver=null;server=0;best=rally=0;if(bhMode)setBackhandMode(false);for(const p of players){resetFatigue(p);p.localEnergy=100;}setStamina(100);setMode(selectedMode);resetPositions();positionBird();score();$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');$('setup').classList.remove('hidden');hud('WAITING TO START','Choose a mode to begin');message('Ready to play?');arenaEmit('menu',arenaStats());shotTraining=false;drillKind='tutorial';}
+function begin(){if(!network&&webglContextLost){message('Graphics unavailable • waiting for recovery');return;}resetWebglRecovery();restoreWalkoutBacking();broadcastLock=null;if(renderer&&proModelStatus!=='ready'){message(proModelStatus==='error'?'Athlete model unavailable • retry':'Loading athlete model…');return;}resetRuntimeSimulationFault();crowdPhotoLocked=crowdAtlasReady;if(qualityMode==='auto')autoLowDetail=deviceScale>1.25||smoothed<27;setSceneDetail();guidedLesson=guidedRequested&&selectedMode==='practice'?{step:0,distance:0,key:''}:null;guidedRequested=false;paintLesson(true);$('onlineResultStatus').hidden=true;elapsedGame=0;lastMotionPaint=-1;simulationAccumulator=0;simulationTick=0;clock=0;manualUntil=0;sprintCooldown=splitCooldown=lungeCooldown=diveCooldown=0;gameRngState=requestedSeed==null?0:(requestedSeed>>>0)||0x9e3779b9;tapeRngState=((requestedSeed>>>0)^0x85ebca6b)>>>0||1;trickRngState=((requestedSeed>>>0)^0xc2b2ae35)>>>0||1;resetCinematics();matchStartedAt=Date.now();matchId=String(matchStartedAt)+'-'+Math.random().toString(36).slice(2,8);drillStreak=drillBest=drillFaults=0;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;completedPoints=0;lastRecordedPoint=null;guestReplayPoint=0;guestReplayLastTick=null;recoveryBreak=null;rightServer=[network?.role==='guest'&&network.localSlot>=2?partner:human,cpu];lastTeamReceiver=null;server=network?.role==='guest'&&network.localSlot%2===1?1:0;if(network?.role==='guest'){guestServerSlot=0;guestReadyReceiverSlot=1;guestServiceCountdown=null;}best=longest=rally=totalHits=partnerHits=practiceReturns=practiceFeeds=0;paused=false;clearMovement();target=+$('target').value;difficulty=+$('difficulty').value;gamesMax=+$('games').value;cameraMode=$('cameraMode').value;viewYaw=0;viewTilt=0;cameraZoom=1;setMode(selectedMode);applyMatchNames();if(bhMode)setBackhandMode(false);for(const p of players){resetFatigue(p);p.localEnergy=100;}setStamina(100);for(const c of remoteControls.values()){c.energy=100;c.hits=0;c.topSmash=0;c.shot=null;c.x=c.z=0;c.at=-Infinity;c.boostUntil=c.boostCooldown=c.jumpUntil=c.lungeUntil=c.lungeCooldown=c.diveUntil=c.diveCooldown=c.manualUntil=0;c.autoReachFlight=c.autoReachKind=null;}resize();$('setup').classList.add('hidden');$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');ready();updateCamera(0,true);arenaEmit('matchStart',arenaStats());recordReplayFrame(false,true,null,simulationTick,true);}
+function menu(){resetRuntimeSimulationFault();crowdPhotoLocked=null;setSceneDetail();setOnlineOptions(false);for(const p of players)clearRacketRibbon(p.whipRibbon);resetCinematics();restoreWalkoutBacking();broadcastLock=null;resetWebglRecovery();setVenue('centre');stopLesson();if(network){window.ArenaMultiplayer?.leave();disconnectNetwork();}clearMovement();paused=false;phase='menu';paintTrainingCoach();flight=null;points=[0,0];gamesWon=[0,0];gameScores=[];intervalTaken=false;courtEnd=0;gameNumber=1;completedPoints=0;recoveryBreak=null;rightServer=[human,cpu];lastTeamReceiver=null;server=0;best=rally=0;if(bhMode)setBackhandMode(false);for(const p of players){resetFatigue(p);p.localEnergy=100;}setStamina(100);setMode(selectedMode);resetPositions();positionBird();score();$('result').classList.add('hidden');$('pauseOverlay').classList.add('hidden');$('setup').classList.remove('hidden');hud('WAITING TO START','Choose a mode to begin');message('Ready to play?');arenaEmit('menu',arenaStats());shotTraining=false;drillKind='tutorial';}
 function touchDrillFeedback(f){
  if(!['net','drop','backhandDrop','lowDrop'].includes(drillKind)||f.sender!==human||f.serve||!['drop','net'].includes(f.shot))return '';
  const crossing=netCrossingPosition(f);
@@ -1990,6 +1990,38 @@ function line(a,b,color,width){ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(..
 function circle(p,r,c){ctx.beginPath();ctx.arc(p[0],p[1],Math.max(.7,r),0,Math.PI*2);ctx.fillStyle=c;ctx.fill();}
 function scaleAt(x,y,z){return Math.max(2,Math.hypot(...(()=>{let a=project(x,y,z),b=project(x,y+1,z);return [a[0]-b[0],a[1]-b[1]]})()));}
 function ellipseAt(x,z,rx,rz,color){let vertices=[];for(let i=0;i<32;i++){let a=i/32*Math.PI*2;vertices.push(project(x+Math.cos(a)*rx,.035,z+Math.sin(a)*rz));}poly(vertices,color);}
+// Same prop positions in Lite or temporary recovery view. Static silhouettes
+// are painted into the cached court backdrop; no extra per-frame work.
+function drawLiteCourtside(){
+ for(const [kind,x,z,yaw,index] of originalCourtsideLayout){
+  const c=Math.cos(yaw),s=Math.sin(yaw),at=(a,b,d)=>[x+c*a+s*d,b,z-s*a+c*d],sz=scaleAt(x,.5,z),w=Math.max(1,sz*.025);
+  const rect=(a,b,d,dx,dy,dz,color,top=color)=>{
+   const q=(i,j,k)=>at(a+i*dx,b+j*dy,d+k*dz);
+   poly([q(-.5,0,.5),q(.5,0,.5),q(.5,1,.5),q(-.5,1,.5)].map(P),color);
+   poly([q(-.5,0,-.5),q(-.5,0,.5),q(-.5,1,.5),q(-.5,1,-.5)].map(P),color);
+   poly([q(-.5,1,-.5),q(.5,1,-.5),q(.5,1,.5),q(-.5,1,.5)].map(P),top);
+  };
+  ellipseAt(x,z,.35,.30,'#09212b55');
+  if(kind==='judge'){
+   rect(0,.44,0,.45,.07,.42,'#173449','#294b60');rect(0,.51,-.19,.44,.44,.06,'#253b4d');
+   for(const k of [-1,1]){line(at(k*.19,.04,.16),at(k*.19,.46,.16),'#91a7b0',w);line(at(k*.19,.04,-.16),at(k*.19,.86,-.16),'#91a7b0',w);line(at(k*.10,.51,.02),at(k*.10,.47,.31),'#172837',sz*.14);line(at(k*.10,.47,.31),at(k*.10,.07,.35),'#172837',sz*.11);}
+   line(at(0,.53,0),at(0,.92,0),'#263e52',sz*.33);circle(P(at(0,1.07,0)),sz*.105,index===1?'#825b44':'#c99274');circle(P(at(0,1.14,-.01)),sz*.089,'#382b28');
+   for(const k of [-1,1]){line(at(k*.16,.88,0),at(k*.19,.64,.12),'#263e52',sz*.10);line(at(k*.19,.64,.12),at(k*.12,.53,.29),'#263e52',sz*.085);}
+  }else if(kind==='desk'){
+   for(const a of [-.32,.32])for(const d of [-.17,.17])line(at(a,.03,d),at(a,.69,d),'#8395a3',w);
+   rect(0,.66,0,.76,.06,.46,'#1a2836','#3f5968');rect(-.09,.73,.01,.30,.025,.23,'#344450');rect(-.09,.75,-.09,.30,.23,.025,'#5d9cad','#90bdcb');
+   rect(0,.43,.50,.45,.075,.41,'#233a4e');rect(0,.51,.69,.45,.43,.06,'#293d51');for(const a of [-.19,.19])line(at(a,.03,.50),at(a,.46,.50),'#91a7b0',w);
+  }else if(kind==='crate'){
+   rect(0,.03,0,.52,.23,.38,'#315d78','#142e42');
+   for(const a of [-.15,0,.15])for(const d of [-.075,.075]){line(at(a,.23,d),at(a,.36,d),'#b1d9e3',Math.max(2,sz*.079));circle(P(at(a,.37,d)),sz*.032,'#ecf4eb');}
+  }else if(kind==='cooler'){
+   rect(0,.04,0,.54,.39,.39,'#3a789a','#76b3c6');rect(0,.43,0,.57,.065,.42,'#d5e4e5');
+  }else if(kind==='kit'){
+   line(at(-.34,.19,0),at(.34,.19,0),'#314752',sz*.31);line(at(-.22,.30,0),at(.22,.30,0),'#152733',sz*.045);
+   for(const k of [-1,1])line(at(.32,.16,k*.07),at(.65,.19,k*.07),'#192c34',sz*.045);
+  }
+ }
+}
 function drawSoftware(){
  const w=canvas.width,h=canvas.height;if(!w||!h)return;
  const cacheKey=w+'x'+h+'|'+cameraMode+'|'+camera.position.x.toFixed(2)+'|'+camera.position.y.toFixed(2)+'|'+camera.position.z.toFixed(2)+'|'+cameraLook.x.toFixed(2)+'|'+cameraLook.z.toFixed(2);
@@ -2040,7 +2072,7 @@ function drawSoftware(){
   for(let z of [-6.7,-5.94,-1.98,1.98,5.94,6.7])line([-3.05,.038,z],[3.05,.038,z],'#effaf2',2);
   line([0,.038,-1.98],[0,.038,-6.7],'#effaf2',2);line([0,.038,1.98],[0,.038,6.7],'#effaf2',2);
   // Court number on surround (not playing lines).
-  let courtTag=project(-3.65,.04,5.75);ctx.fillStyle='#83d2d7';ctx.font='900 '+Math.max(8,scaleAt(-3.65,0,5.75)*.26)+'px system-ui';ctx.fillText('01',courtTag[0],courtTag[1]);
+  let courtTag=project(-3.65,.04,5.75);ctx.fillStyle='#83d2d7';ctx.font='900 '+Math.max(8,scaleAt(-3.65,0,5.75)*.26)+'px system-ui';ctx.fillText('01',courtTag[0],courtTag[1]);drawLiteCourtside();
   }finally{ctx=targetCtx;}
  }
  ctx.drawImage(backgroundCanvas,0,0);
@@ -2228,7 +2260,7 @@ function resize(){
  const native=readDeviceScale();
  if(native!==deviceScale){
   deviceScale=native;
-  qualityFrames=qualitySeconds=severeWindows=recoveryWindows=fastWindows=0;
+  qualityFrames=qualitySeconds=severeWindows=recoveryWindows=fastWindows=0;pendingRenderScale=null;
   const next=qualityMode==='low'?Math.min(.70,native):qualityMode==='high'?native:autoInitialScale();
   if(renderer&&next!==renderScale){renderScale=next;renderer.setPixelRatio(next);}
  }
@@ -2268,8 +2300,8 @@ function advanceSimulation(dt){
  let steps=0;while(simulationAccumulator+1e-8>=1/60&&!paused){const slowBefore=slowRemaining,phaseBefore=phase;update(1/60);if(phase==='flight')recordReplayFrame();else if(mode!=='practice'&&(phaseBefore!==phase||simulationTick%6===0))recordReplayFrame(false,phaseBefore!==phase,null,simulationTick,true);simulationAccumulator-=1/60;steps++;if(decisiveHighlight||slowRemaining>slowBefore+1e-7){simulationAccumulator=0;break;}}
  return steps;
 }
-function setSceneDetail(){const low=qualityMode==='low'||(qualityMode==='auto'&&autoLowDetail);
- for(const o of crowdFull)o.visible=!crowdAtlasReady&&!low;for(const o of crowdPerformance)o.visible=!crowdAtlasReady&&low;for(const o of crowdPhoto)o.visible=crowdAtlasReady;for(const o of premiumDetail)o.visible=!low;
+function setSceneDetail(){const low=qualityMode==='low'||(qualityMode==='auto'&&autoLowDetail),photo=crowdPhotoLocked??crowdAtlasReady;
+ for(const o of crowdFull)o.visible=!photo&&!low;for(const o of crowdPerformance)o.visible=!photo&&low;for(const o of crowdPhoto)o.visible=photo;for(const o of premiumDetail)o.visible=!low;
  if(renderer&&premiumMaps){
   const detailed=!low;if(detailed&&!stadiumReflection&&stadiumReflectionFactory)stadiumReflection=stadiumReflectionFactory();
   const map=(m,key,value)=>{if(m[key]!==value){m[key]=value;m.needsUpdate=true;}};
@@ -2282,37 +2314,43 @@ setSceneDetail();
 function setGraphicsQuality(value,{persist=true}={}){
  if(!['auto','high','low'].includes(value))return false;
  qualityMode=value;if(persist)try{localStorage.setItem('arena.graphics',value);}catch{}
- qualityFrames=qualitySeconds=severeWindows=recoveryWindows=fastWindows=0;autoLowDetail=value==='auto'&&deviceScale>1.25;
+ qualityFrames=qualitySeconds=severeWindows=recoveryWindows=fastWindows=0;pendingRenderScale=null;autoLowDetail=value==='auto'&&deviceScale>1.25;
  const next=value==='low'?Math.min(.70,deviceScale):value==='auto'?autoInitialScale():deviceScale;
  if(renderer&&next!==renderScale){renderScale=next;renderer.setPixelRatio(next);}
  setSceneDetail();return true;
 }
+// Keep stadium materials, props and crowd geometry fixed for the match.
+// Only backing resolution adapts, and buffer reallocations wait until the
+// shuttle is no longer in flight. Manual settings remain immediate.
 function adaptGraphics(raw){
  if(!renderer||qualityMode!=='auto'||document.hidden||paused||!['flight','ready','point'].includes(phase)){qualityFrames=qualitySeconds=severeWindows=recoveryWindows=fastWindows=0;return;}
+ if(phase!=='flight'&&pendingRenderScale!==null){
+  const next=pendingRenderScale;pendingRenderScale=null;
+  if(Math.abs(next-renderScale)>.001){renderScale=next;renderer.setPixelRatio(next);}
+ }
  if(raw<=0||!Number.isFinite(raw))return;
- // Severe visible-frame stalls count instead of silently disappearing. Cap
- // the contribution from a single callback; the hidden/paused gate resets.
  qualityFrames++;qualitySeconds+=Math.min(raw,1);
  if(qualitySeconds<2.5)return;
  const fps=qualityFrames/qualitySeconds;qualityFrames=qualitySeconds=0;
  severeWindows=fps<18?severeWindows+1:0;
  recoveryWindows=fps>35?recoveryWindows+1:0;
  fastWindows=fps>48?fastWindows+1:0;
- const preferred=autoPreferredFloor(),emergency=autoClarityFloor();let next=renderScale,detailChanged=false;
+ const preferred=autoPreferredFloor(),emergency=autoClarityFloor();
+ const current=pendingRenderScale??renderScale;let next=current;
  if(fps<27){
-  if(!autoLowDetail){autoLowDetail=true;detailChanged=true;}
-  if(severeWindows>=2){next=Math.min(renderScale,emergency);severeWindows=0;}
-  else if(renderScale>preferred+.001)next=Math.max(preferred,renderScale*.89);
- }else if(recoveryWindows>=3&&renderScale<preferred-.001){
+  if(severeWindows>=2){next=Math.min(current,emergency);severeWindows=0;}
+  else if(current>preferred+.001)next=Math.max(preferred,current*.89);
+ }else if(recoveryWindows>=3&&current<preferred-.001){
   next=preferred;recoveryWindows=fastWindows=0;
- }else if(fastWindows>=3){
-  if(renderScale<deviceScale-.001)next=Math.min(deviceScale,renderScale*1.12);
-  else if(autoLowDetail){autoLowDetail=false;detailChanged=true;}
-  fastWindows=0;
+ }else if(fastWindows>=3&&current<deviceScale-.001){
+  next=Math.min(deviceScale,current*1.12);fastWindows=0;
  }
- if(next!==renderScale){renderScale=next;renderer.setPixelRatio(next);}
- if(detailChanged)setSceneDetail();
+ if(Math.abs(next-current)>.001){
+  if(phase==='flight')pendingRenderScale=next;
+  else{pendingRenderScale=null;renderScale=next;renderer.setPixelRatio(next);}
+ }
 }
+
 const profileEnabled=new URLSearchParams(location.search).has("profile");const frameProfiles=[];
 // Read-only gait QA: one sample after EVERY fixed simulation pose update,
 // plus one after each actually rendered frame. No normal-mode allocation.
@@ -2340,7 +2378,7 @@ function paintAthleteShadows(now=performance.now(),force=false){updatePhysicalSh
  // Dynamic textures cost fill/bandwidth on software or weak GPUs. Keep the
  // original soft blob on Performance mode; Adaptive opts in only after
  // sustained headroom, with hysteresis so shadows never flicker on rallies.
- const enable=qualityMode==='high'||(qualityMode==='auto'&&!autoLowDetail&&renderScale>=.88&&(activeProjectedShadows?smoothed>=34:smoothed>=48));
+ const enable=qualityMode==='high'; // Stable lightweight contact shadows in Auto/Low.
  if(!enable){if(activeProjectedShadows)for(const p of players)if(p.groundShadow)p.groundShadow.plane.visible=false;activeProjectedShadows=false;shadowMat.opacity=.85;return;}
  if(!activeProjectedShadows){activeProjectedShadows=true;force=true;}shadowMat.opacity=activePhysicalShadows?.12:.32;for(const p of players)if(p.groundShadow){p.groundShadow.material.opacity=activePhysicalShadows?.43:1;groundShadowModule.paintGroundShadow(p.groundShadow,p,now,force);}}
 // A failed optional render must never terminate the single animation
@@ -2403,7 +2441,7 @@ function renderFrame(now,raw){
   // Back off repeated renderer failures. A reduced session quality
   // disables the costliest shaders without changing the saved preference.
   runtimeStatus.retryAt=now+Math.min(8000,250*2**Math.min(5,runtimeStatus.renderFailures));
-  if(qualityMode!=='low')try{setGraphicsQuality('low',{persist:false});}catch(error){reportRuntimeFailure('graphics recovery',error);}
+  if(qualityMode==='auto')pendingRenderScale=Math.min(pendingRenderScale??renderScale,autoClarityFloor());
   showRuntimeFallback();
  }
 }
@@ -2767,7 +2805,7 @@ function applySnapshot(s){if(network?.role!=='guest'||!s||!Number.isFinite(s.seq
  const nextReadyReceiver=Number.isInteger(s.readyReceiverSlot)&&s.readyReceiverSlot>=0&&s.readyReceiverSlot<4?s.readyReceiverSlot:null;
  const readyChange=s.phase==='ready'&&(newMatch||phase!=='ready'||guestServerSlot!==s.serverSlot||guestReadyReceiverSlot!==nextReadyReceiver||points[server]!==s.points[s.server]||gameNumber!==s.gameNumber||courtEnd!==(s.courtEnd??courtEnd));
  if(!newMatch&&broadcastLock?.kind==='replay'&&phase==='result'){guestLastSeq=s.seq;return true;}
- if(newMatch){clearContactFeedback();guestContactSequence=0;broadcastLock=null;guestReplayPoint=0;guestReplayLastTick=null;lastRecordedPoint=null;setOnlineOptions(false);clearMovement();resetCinematics();$('setup').classList.add('hidden');$('result').classList.add('hidden');$('onlineResultStatus').hidden=true;for(const p of players){p.footTargets=null;p.lastPose=null;clearRacketRibbon(p.whipRibbon);}guestShuttleTarget=null;guestFlightSide=null;completedPoints=0;matchStartedAt=Date.now();}
+ if(newMatch){if(crowdPhotoLocked===null){crowdPhotoLocked=crowdAtlasReady;setSceneDetail();}clearContactFeedback();guestContactSequence=0;broadcastLock=null;guestReplayPoint=0;guestReplayLastTick=null;lastRecordedPoint=null;setOnlineOptions(false);clearMovement();resetCinematics();$('setup').classList.add('hidden');$('result').classList.add('hidden');$('onlineResultStatus').hidden=true;for(const p of players){p.footTargets=null;p.lastPose=null;clearRacketRibbon(p.whipRibbon);}guestShuttleTarget=null;guestFlightSide=null;completedPoints=0;matchStartedAt=Date.now();}
  guestLastSeq=s.seq;const map=guestMapping(network.localSlot),turn=network.localSlot%2===0?1:-1,prevPhase=phase;setMode(s.mode==='doubles'?'doubles':'singles');if(newMatch)applyMatchNames();setFormation(s.formation||'READY');phase=s.phase;paused=false;guestServerSlot=s.serverSlot;guestReadyReceiverSlot=nextReadyReceiver;guestServiceCountdown=Number.isInteger(s.serviceCountdown)&&s.serviceCountdown>=0&&s.serviceCountdown<=SERVICE_COUNTDOWN_SECONDS?s.serviceCountdown:null;server=turn===1?s.server:1-s.server;points=turn===1?s.points.slice():s.points.slice().reverse();gamesWon=turn===1?s.gamesWon.slice():s.gamesWon.slice().reverse();gameNumber=s.gameNumber;target=s.target;difficulty=s.difficulty;if(typeof s.matchId==='string')matchId=s.matchId;if(s.gamesMax===1||s.gamesMax===3)gamesMax=s.gamesMax;gameScores=Array.isArray(s.gameScores)?s.gameScores.map(x=>turn===1?[...x]:[...x].reverse()):gameScores;courtEnd=s.courtEnd??courtEnd;longest=s.longest??longest;elapsedGame=s.elapsedGame??elapsedGame;const own=s.actors[map[0]],ally=s.actors[map[2]];stamina=own.energy??s.stamina;totalHits=own.hits??0;partnerHits=ally.hits??0;rally=s.rally;best=own.topSmash??s.best;flight=null;paintShuttleTelemetry(phase==='ready'?null:s.liveShuttleMetrics);
  for(let i=0;i<4;i++){const p=players[i],a=s.actors[map[i]];if(!a)continue;p.x=a.x*turn;p.z=a.z*turn;if(readyChange){p.footTargets=null;p.splitVisual=null;p.backhandPivot=null;p.lastPose=null;p.gaze=undefined;p.visualAutomaticFootwork=null;}if(readyChange||newMatch||s.phase!==prevPhase||!Number.isFinite(p.visualX)||Math.hypot(p.x-p.visualX,p.z-p.visualZ)>2.1||(a.swingMode==='contact'&&a.swingAge<.10)){p.visualX=p.x;p.visualZ=p.z;}p.vx=a.vx*turn;p.vz=a.vz*turn;p.stroke=Object.hasOwn(STROKES,a.stroke)?a.stroke:'ready';p.swing=a.swing;p.swingAge=a.swingAge;p.strokeDuration=a.strokeDuration;p.swingMode=a.swingMode;p.netMotion=a.motion||null;p.netPreview=a.preview&&Object.hasOwn(STROKES,a.preview.stroke)?a.preview:null;p.contactPos=Array.isArray(a.contact)&&a.contact.length===3?v(a.contact[0]*turn,a.contact[1],a.contact[2]*turn):null;p.root.visible=p.shadow.visible=a.visible;animatePlayer(p,0);}
  guestShuttleTarget=v().fromArray(s.shuttle.position);guestShuttleTarget.x*=turn;guestShuttleTarget.z*=turn;guestRotationTarget=new THREE.Quaternion().fromArray(s.shuttle.quaternion);if(turn===-1)guestRotationTarget.premultiply(new THREE.Quaternion().setFromAxisAngle(v(0,1,0),Math.PI));

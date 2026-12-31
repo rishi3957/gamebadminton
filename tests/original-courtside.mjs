@@ -3,7 +3,7 @@ import * as THREE from '../three.module.min.js';
 import {createOriginalCourtside} from '../assets/original-courtside.mjs';
 const scene=new THREE.Scene(),p=createOriginalCourtside(scene);
 assert(scene.children.includes(p.root));
-assert.equal(p.footprints.length,7);
+assert.equal(p.footprints.length,9);
 for(const b of p.footprints){
  assert(b.min[0]>3.05||b.max[0]<-3.05||b.min[2]>6.7||b.max[2]<-6.7,b.name+': on marked court');
  assert(b.min[1]>-.03,b.name+': below floor');

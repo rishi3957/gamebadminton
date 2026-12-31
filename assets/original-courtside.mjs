@@ -4,6 +4,12 @@
 import * as THREE from '../three.module.min.js';
 const Y=new THREE.Vector3(0,1,0), V=(...a)=>new THREE.Vector3(...a), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const standard=(color,roughness=.78,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+// Shared layout for native meshes and the compatibility renderer.
+export const ORIGINAL_COURTSIDE_LAYOUT=Object.freeze([
+ ['judge',-2.97,-7.47,0,0],['judge',2.97,7.47,Math.PI,1],['judge',-3.87,0,Math.PI/2,2],
+ ['desk',3.76,-7.45,-Math.PI/2],['crate',-3.71,7.05,Math.PI/2],['cooler',-3.72,7.65,Math.PI/2],
+ ['kit',1.90,-7.50,0],['crate',-3.71,-7.05,Math.PI/2],['cooler',-3.72,-7.65,Math.PI/2]
+].map(Object.freeze));
 export function createOriginalCourtside(scene){
  const root=new THREE.Group();root.name='ArenaOriginalCourtside';scene.add(root);
  const props=[],judges=[],m={
@@ -74,11 +80,8 @@ export function createOriginalCourtside(scene){
  // End-court corners, outside the 6.1 x 13.4 m doubles rectangle. Do not
  // occupy the walkout portal, seated coaches, hydration actors' temporary
  // side stations, or the existing high umpire stand on +X at net centre.
- judge(-2.97,-7.47,0,0);judge(2.97,7.47,Math.PI,1);
- judge(-3.87,0,Math.PI/2,2);
- table(3.76,-7.45,-Math.PI/2);
- crate(-3.71,7.05,Math.PI/2);cooler(-3.72,7.65,Math.PI/2);
- kit(1.90,-7.50,0);
+ const builders={judge,desk:table,crate,cooler,kit};
+ for(const [kind,...args] of ORIGINAL_COURTSIDE_LAYOUT)builders[kind](...args);
  // Combine static pieces by material into one compact mesh each, excluding
  // movable head groups. Preserve named anchor positions + tested footprints.
  root.updateMatrixWorld(true);
