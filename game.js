@@ -3,7 +3,7 @@ import('./assets/model-cache.mjs?v=103').then(m=>m.pruneRetiredModels()).catch((
 let createRacketRibbon=null,clearRacketRibbon=()=>{},updateRacketRibbon=()=>{},proxyWhipClock=null;
 // The lightweight proxy uses the same clock when its animation module is
 // available; native rigs keep their exact IK/stroke path below.
-import('./assets/badminton-kinetics.js?v=86').then(m=>{proxyWhipClock=m.kineticWhipClock;}).catch(()=>{});
+import('./assets/badminton-kinetics.js?v=109').then(m=>{proxyWhipClock=m.kineticWhipClock;}).catch(()=>{});
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
@@ -1477,10 +1477,11 @@ function launch(from,shot,serve=false,hitter=null,quality=1,power=.58,tactical=n
  if(!serve&&flight&&flight.from!==from&&wrongServiceReceiver(flight,p)){finishPoint(flight.from,'WRONG SERVICE RECEIVER');return;}
  if(serve)enforceServiceDeliveryPartners(true);
  let start=serve?v(p.x+.12,1.15,p.z-side*.37):shuttle.position.clone();start.y=Math.max(start.y,.45);
- if(!serve&&!network){const defensive=localExhaustedShot(shot,technique,start.y,start.z,exhausted(p));if(defensive){shot=defensive.shot;technique=defensive.stroke;power=defensive.power;tactical=null;}}
+ if(!serve&&!network){const defensive=localExhaustedShot(shot,technique,start.y,start.z,exhausted(p));if(defensive){if(trickOnly)return false;shot=defensive.shot;technique=defensive.stroke;power=defensive.power;tactical=null;}}
 
  const selected=technique||(shot==='smash'&&p===human&&jumpLeft>0?'jumpSmash':shot==='drop'&&Math.abs(start.z)<2.5?'net':shot);
  let stroke=serve?(shot==='drop'?'shortServe':'flickServe'):localContactTechnique(p,shot,selected,start);
+ if(trickOnly&&(!isTrickStroke(stroke)||stroke!==technique))return false;
 
  let aim=(gameRandom()>.5?1:-1);
  if(remote){const directed=remote.x*side;aim=directed<-.24?-1:directed>.24?1:technique==='backhand'?-side:technique==='forehand'?side:opponent.x>0?-1:1;}
@@ -1543,7 +1544,7 @@ function launch(from,shot,serve=false,hitter=null,quality=1,power=.58,tactical=n
 // same named trick can be performed as a dry swing, but never launches a
 // shuttle, emits a shot event, grants a drill return or displays a success cue.
 function requestedDryTrick(intent){
- if(network||!intent?.trickRequested||!isTrickStroke(intent.requestedTrickType)||!trickInputAvailable()||contextSwipe(intent)?.backhandPriority)return null;
+ if(network||!intent?.trickRequested||!isTrickStroke(intent.requestedTrickType))return null;
  return intent.requestedTrickType;
 }
 function finishBufferedTrickAttempt(){
@@ -1551,8 +1552,8 @@ function finishBufferedTrickAttempt(){
  if(!type)return false;
  queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;queuedSmartIntent=null;
  document.querySelectorAll('.shot,.touch-shot').forEach(b=>b.classList.remove('chosen'));
- if(flight)flight.trickAutoDenied=true;
- freeSwing(human,type,shotPower);
+ if(flight){flight.trickAutoDenied=true;flight.manualTrickAttempt=type;}
+ cancelAutoReach();freeSwing(human,type,shotPower);
  message(strokeNames[type]+' • no contact');
  return true;
 }
@@ -1575,15 +1576,18 @@ function hit(shot,power=.58,technique=null,swipeAim=null,swipeIntent=null,smartI
  if(!serving&&['backhand','backhandSmash','backhandDrop'].includes(technique))strokeAim=-1;
  if(network?.role==='guest'){if(!networkConnected||!['ready','flight'].includes(phase))return;network.sendInput?.({action:'shot',shot,power,technique:technique||undefined});return;}
  const requestedAttempt=requestedDryTrick(swipeIntent),dryType=requestedAttempt||technique||(shot==='smash'&&jumpLeft>0?'jumpSmash':shot);
- if((phase==='flight'||requestedAttempt)&&!strokeReady(human)){message('RECOVER • racket cooldown');return;}
+ if(phase==='flight'&&flight?.from===1){if(requestedAttempt){flight.manualTrickAttempt=requestedAttempt;flight.trickAutoDenied=false;cancelAutoReach();}else if(flight.manualTrickAttempt){flight.manualTrickAttempt=null;flight.trickAutoDenied=false;}}
+ if((phase==='flight'||requestedAttempt)&&!strokeReady(human)){if(requestedAttempt&&flight?.from===1){flight.trickAutoDenied=true;queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;queuedSmartIntent=null;}message('RECOVER • racket cooldown');return;}
+ if(requestedAttempt&&(phase!=='flight'||flight.from!==1)){freeSwing(human,dryType,power);message(strokeNames[dryType]+' • no contact');return;}
  if(phase==='ready'&&humanServing()){const servePower=network? .58 : clamp(Number.isFinite(power)?power:.58,.05,1);const short=shot==='drop'||shot==='net';shotPower=servePower;launch(0,short?'drop':'clear',true,null,1,servePower);meter('SERVE',servePower,1.15,short?'Short serve • watch the tape and service line':'Flick serve • watch the back service line',!network?(short?'short':'flick'):null);return;}
  if(phase!=='flight'||flight.from!==1){freeSwing(human,dryType,power);message(strokeNames[dryType]+' • no contact');return;}
  if(wrongServiceReceiver(flight,human)){
+  if(requestedAttempt){flight.trickAutoDenied=true;freeSwing(human,dryType,power);message('PARTNER RECEIVES SERVE • avoid contact');return;}
   if(legalLanding(flight)&&inContactWindow(human,flight,shuttle.position,flight.t/flight.duration))launch(0,shot,false,human,1,power,null,technique,swipeAim);
   else{freeSwing(human,dryType,power);message('PARTNER RECEIVES SERVE • avoid contact');}
   return;
  }
- if(!claimShot(flight)){freeSwing(human,dryType,power);message(strokeNames[dryType]+' • partner covering');return;}queued=shot;queuedTechnique=technique||shot;queuedSwipeAim=Number.isFinite(swipeAim)?clamp(swipeAim,-1,1):null;queuedSwipeIntent=swipeIntent;queuedSmartIntent=smartIntent?{action:smartIntent,flight}:null;queueTime=clock;shotPower=clamp(power,.05,1);shotInputT=flight.t/flight.duration;document.querySelectorAll('.shot,.touch-shot').forEach(b=>b.classList.toggle('chosen',smartIntent?b.dataset.smartButton===smartIntent||smartIntent==='auto'&&b.dataset.smartButton==='attack':b.dataset.shot===shot||b.dataset.mobileShot===shot||b.dataset.mobileShot===selectedInput||(shot==='clear'&&b.dataset.mobileShot==='forehand'&&selectedInput!=='backhand')));
+ if(!claimShot(flight)){if(requestedAttempt)flight.trickAutoDenied=true;freeSwing(human,dryType,power);message(strokeNames[dryType]+' • partner covering');return;}queued=shot;queuedTechnique=technique||shot;queuedSwipeAim=Number.isFinite(swipeAim)?clamp(swipeAim,-1,1):null;queuedSwipeIntent=swipeIntent;queuedSmartIntent=smartIntent?{action:smartIntent,flight}:null;queueTime=clock;shotPower=clamp(power,.05,1);shotInputT=flight.t/flight.duration;document.querySelectorAll('.shot,.touch-shot').forEach(b=>b.classList.toggle('chosen',smartIntent?b.dataset.smartButton===smartIntent||smartIntent==='auto'&&b.dataset.smartButton==='attack':b.dataset.shot===shot||b.dataset.mobileShot===shot||b.dataset.mobileShot===selectedInput||(shot==='clear'&&b.dataset.mobileShot==='forehand'&&selectedInput!=='backhand')));
  const t=flight.t/flight.duration;
  if(!tryHumanHit()){
   const remaining=flight.plan.t*flight.duration-flight.t;
@@ -1591,35 +1595,41 @@ function hit(shot,power=.58,technique=null,swipeAim=null,swipeIntent=null,smartI
    // A valid early input prepares the stroke and waits for actual contact.
    // No phantom dry swing followed by a second snap at impact.
    human.swing=0;human.swingAge=0;human.stroke=dryType;human.swingMode='windup';human.contactPos=null;
-   message((strokeNames[queuedTechnique]||strokeNames[shot])+' READY • reach the ring');
-  }else{queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;queuedSmartIntent=null;freeSwing(human,dryType,power);message(legalLanding(flight)?remaining>0?'TOO EARLY • release closer to contact':'MISSED CONTACT • recover':'OUT • leave the shuttle');}
+   message((strokeNames[requestedAttempt||queuedTechnique]||strokeNames[shot])+' READY • reach the ring');
+  }else{if(requestedAttempt){finishBufferedTrickAttempt();return;}queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;queuedSmartIntent=null;freeSwing(human,dryType,power);message(legalLanding(flight)?remaining>0?'TOO EARLY • release closer to contact':'MISSED CONTACT • recover':'OUT • leave the shuttle');}
  }
 }
 function tryHumanHit(){if(!flight||flight.from!==1||!queued||!strokeReady(human))return false;
  const t=flight.t/flight.duration,ball=shuttle.position;
  // Hit only once the bird has crossed the net, then within a reachable contact window.
  if(!legalLanding(flight)||!inContactWindow(human,flight,ball,t))return false;
- const highBackhandAttack=!network&&highBackhandContact((ball.x-human.x)*human.side,ball.y)&&contextSwipe(queuedSwipeIntent,true)?.technique==='backhandSmash';
- const request=queuedSwipeIntent?.trickRequested?queuedSwipeIntent.requestedTrickType||null:null;
+ const request=requestedDryTrick(queuedSwipeIntent);
+ if(swipeMode?.isTrickArmed?.())return false;
+ const highBackhandAttack=!request&&!network&&highBackhandContact((ball.x-human.x)*human.side,ball.y)&&contextSwipe(queuedSwipeIntent,true)?.technique==='backhandSmash';
  if(!highBackhandAttack&&awaitingTrick(human,flight,!!queuedSwipeIntent?.trickRequested,request))return false;
- if(!highBackhandAttack&&trainingTrick()&&queuedSwipeIntent?.trickRequested&&(!request||request===trainingTrick())){
-  // In a guided special drill, prepare for the calibrated safe contact,
-  // not the early edge of the generic racket window. Shuttle still flies
-  // in real time and must satisfy the same physical return constraints.
+ let exact=null;
+ if(request){
   const remaining=flight.plan.t*flight.duration-flight.t;
-  if(remaining>.005||!trickReturn(human,flight,ball,true,null,request||trainingTrick())&&remaining>=-.15)return false;
+  if(trainingTrick()===request&&remaining>.005)return false;
+  exact=trickReturn(human,flight,ball,true,null,request);
+  if(!exact||exact.type!==request)return false;
  }
  const dist=Math.hypot(human.x-ball.x,human.z-ball.z);
  if(dist>1.24)return false;
- let intended=contextSwipe(queuedSwipeIntent,true)||(queuedSmartIntent?.flight===flight?contextSmart(queuedSmartIntent.action,true):null);const defensive=!network&&localExhaustedShot(intended?.shot||queued,intended?.technique||queuedTechnique,ball.y,ball.z,exhausted(human));if(defensive)intended={shot:defensive.shot,technique:defensive.stroke,label:'TIRED '+defensive.shot.toUpperCase(),fatigued:true,power:defensive.power};if(intended?.fatigued)shotPower=intended.power;let type=intended?.shot||queued,q=qualityFor(shotInputT,dist);const height=ball.y,releaseDelta=(shotInputT-flight.plan.t)*flight.duration,contactDelta=(t-flight.plan.t)*flight.duration,markerDistance=Math.hypot(human.x-flight.plan.zone.x,human.z-flight.plan.zone.z),grade=contactTimingGrade({releaseDelta,contactDelta,markerDistance});
- if(timingQAEnabled)timingQALast={seq:++timingQASequence,grade,releaseDelta,contactDelta,markerDistance,quality:q,shot:type,smartIntent:queuedSmartIntent?.action??null,smartTechnique:queuedSmartIntent?intended?.technique??null:null,smartLabel:queuedSmartIntent?intended?.label??null:null,swipeIntent:queuedSwipeIntent,swipeTechnique:queuedSmartIntent?null:intended?.technique??null,swipeLabel:queuedSmartIntent?null:intended?.label??null,swipePower:Number.isFinite(queuedSwipeAim)?shotPower:null,contactHeight:height,flightDuration:flight.duration,planT:flight.plan.t,releaseT:shotInputT};
+ let intended=request?{shot:exact.shot,technique:request,label:strokeNames[request]}:contextSwipe(queuedSwipeIntent,true)||(queuedSmartIntent?.flight===flight?contextSmart(queuedSmartIntent.action,true):null);const defensive=!request&&!network&&localExhaustedShot(intended?.shot||queued,intended?.technique||queuedTechnique,ball.y,ball.z,exhausted(human));if(defensive)intended={shot:defensive.shot,technique:defensive.stroke,label:'TIRED '+defensive.shot.toUpperCase(),fatigued:true,power:defensive.power};if(intended?.fatigued)shotPower=intended.power;let type=intended?.shot||queued,q=qualityFor(shotInputT,dist);const height=ball.y,releaseDelta=(shotInputT-flight.plan.t)*flight.duration,contactDelta=(t-flight.plan.t)*flight.duration,markerDistance=Math.hypot(human.x-flight.plan.zone.x,human.z-flight.plan.zone.z),grade=contactTimingGrade({releaseDelta,contactDelta,markerDistance});
+ const timingResult=timingQAEnabled?{seq:timingQASequence+1,grade,releaseDelta,contactDelta,markerDistance,quality:q,shot:type,smartIntent:queuedSmartIntent?.action??null,smartTechnique:queuedSmartIntent?intended?.technique??null:null,smartLabel:queuedSmartIntent?intended?.label??null:null,swipeIntent:queuedSwipeIntent,swipeTechnique:queuedSmartIntent?null:intended?.technique??null,swipeLabel:queuedSmartIntent?null:intended?.label??null,swipePower:Number.isFinite(queuedSwipeAim)?shotPower:null,contactHeight:height,flightDuration:flight.duration,planT:flight.plan.t,releaseT:shotInputT}:null;
  document.querySelectorAll('.shot,.touch-shot').forEach(b=>b.classList.remove('chosen'));
- meter(grade,shotPower,height,type==='smash'&&height<2?'Low contact • smash risks the net':({PERFECT:'Release timed to the contact window',GOOD:'In reach • aim for the centre of the window',EARLY:'Released before the best contact time',LATE:'Released after the best contact time',STRETCH:'Near the edge of the reachable zone'}[grade]));
+ const paintContactGrade=()=>meter(grade,shotPower,height,type==='smash'&&height<2?'Low contact • smash risks the net':({PERFECT:'Release timed to the contact window',GOOD:'In reach • aim for the centre of the window',EARLY:'Released before the best contact time',LATE:'Released after the best contact time',STRETCH:'Near the edge of the reachable zone'}[grade]));
+ if(!request){paintContactGrade();if(timingResult){timingQASequence++;timingQALast=timingResult;}}
  let action=intended?.technique||queuedTechnique||type;
- if(type==='net'&&autoReachFlight===flight&&lungeLeft>0)action=autoReachKind==='dive'?'diveNet':'lungeNet';
- if(type==='smash'&&!network&&highBackhandContact((ball.x-human.x)*human.side,ball.y))action='backhandSmash';else if(action==='smash'&&jumpLeft>0)action='jumpSmash';if(!intended&&action==='drop'&&Math.abs(ball.z)<2.3)action='net';
- const rescue=highBackhandAttack?null:trickReturn(human,flight,ball,!!queuedSwipeIntent?.trickRequested,type,request);if(rescue){type=rescue.shot;action=rescue.type;if(timingQAEnabled){timingQALast.shot=type;timingQALast.swipeTechnique=action;timingQALast.swipeLabel=strokeNames[action];timingQALast.trick=true;}}
- launch(0,type,false,null,q,shotPower,null,action,queuedSwipeAim,false,grade);if(rescue&&timingQAEnabled){timingQALast.swipeTechnique=human.stroke;timingQALast.swipeLabel=strokeNames[human.stroke];timingQALast.trick=isTrickStroke(human.stroke);}if(intended&&!rescue&&human.stroke!=='backhandSmash')message(intended.label+'!');return true;}
+ if(!request&&type==='net'&&autoReachFlight===flight&&lungeLeft>0)action=autoReachKind==='dive'?'diveNet':'lungeNet';
+ if(!request&&type==='smash'&&!network&&highBackhandContact((ball.x-human.x)*human.side,ball.y))action='backhandSmash';else if(action==='smash'&&jumpLeft>0)action='jumpSmash';if(!intended&&action==='drop'&&Math.abs(ball.z)<2.3)action='net';
+ const rescue=request?exact:highBackhandAttack?null:trickReturn(human,flight,ball,!!queuedSwipeIntent?.trickRequested,type,null);if(rescue){type=rescue.shot;action=rescue.type;if(timingResult){timingResult.shot=type;timingResult.swipeTechnique=action;timingResult.swipeLabel=strokeNames[action];timingResult.trick=true;}}
+ const accepted=launch(0,type,false,null,q,shotPower,null,action,queuedSwipeAim,!!request,grade);
+ if(accepted===false){if(request){finishBufferedTrickAttempt();return true;}return false;}
+ if(request)paintContactGrade();
+ if(timingResult){if(rescue){timingResult.swipeTechnique=human.stroke;timingResult.swipeLabel=strokeNames[human.stroke];timingResult.trick=isTrickStroke(human.stroke);}if(request){timingQASequence++;timingQALast=timingResult;}}
+ if(intended&&!rescue&&human.stroke!=='backhandSmash')message(intended.label+'!');return true;}
 function drive(p,x,z,dt,speed,freeDirection=false){const beforeX=p.x,beforeZ=p.z;
  const manualPlayer=p===human&&freeDirection;
  if(!network&&(mode!=='practice'||manualPlayer)){
@@ -1723,7 +1733,7 @@ function strokePreview(p){if(network?.role==='guest')return p.netPreview?.stroke
  return 'shortServe';}
  if(phase!=='flight'||!flight||flight.receiver!==p)return null;
  if(isRemoteActor(p)){const q=remoteControls.get(players.indexOf(p))?.shot;return q?(q.technique||q.shot):null;}
- if(p===human){const intent=queuedSwipeIntent||activeCharge?.swipeIntent?.();const special=trickPreparation(p,flight),preview=contextSwipe(intent);if(preview?.technique==='backhandSmash'&&preview.backhandPriority)return preview.technique;if(special)return special.type;if(preview)return preview.technique; const smart=queuedSmartIntent?.flight===flight?queuedSmartIntent.action:smartButtonFor(activeCharge?.owner)||(keyboardCharge?.type==='auto'?'auto':null);const smartPreview=contextSmart(smart);if(smartPreview)return smartPreview.technique;if(queuedTechnique)return localContactTechnique(p,queued,queuedTechnique==='smash'&&jumpLeft>0?'jumpSmash':queuedTechnique,flight.plan.c);
+ if(p===human){const intent=queuedSwipeIntent||activeCharge?.swipeIntent?.();const special=trickPreparation(p,flight),preview=contextSwipe(intent);const requested=requestedDryTrick(intent);if(requested)return requested;if(special)return special.type;if(preview)return preview.technique; const smart=queuedSmartIntent?.flight===flight?queuedSmartIntent.action:smartButtonFor(activeCharge?.owner)||(keyboardCharge?.type==='auto'?'auto':null);const smartPreview=contextSmart(smart);if(smartPreview)return smartPreview.technique;if(queuedTechnique)return localContactTechnique(p,queued,queuedTechnique==='smash'&&jumpLeft>0?'jumpSmash':queuedTechnique,flight.plan.c);
   const type=activeCharge?.owner?.dataset?.mobileShot||activeCharge?.owner?.dataset?.shot||keyboardCharge?.type||(mouseGesture&&!mouseGesture.dragged?(mouseGesture.combo|| (mouseGesture.chord?'smash':mouseGesture.button===0?'backhand':'forehand')):null);
   if(type==='backhand')return 'backhand';
   if(type==='forehand'||type==='clear')return localContactTechnique(p,'clear',backhandPreference('clear',type),flight.plan.c);
@@ -1984,7 +1994,7 @@ function update(dt){
  else if(lungeLeft>0&&flight&&flight.from===1&&(!autoReachFlight||autoReachFlight===flight)&&(network||!wrongServiceReceiver(flight,human))){const c=flight.plan.zone;drive(human,c.x,c.z,dt,(autoReachKind==='dive'?REACH_SPEED.dive:REACH_SPEED.lunge)*(network?1:fatigueSpeed(human)));}
  else moveAssisted(dt);
  if(phase==='ready'&&humanServing())positionBird();
- if(phase==='flight'&&flight.from===1){if(queued){if(!tryHumanHit()&&(!legalLanding(flight)||flight.t-flight.plan.t*flight.duration>.24))finishBufferedTrickAttempt();}else if(!flight.autoReachStarted&&!flight.trickAutoDenied&&strokeReady(human)&&legalLanding(flight)&&inContactWindow(human,flight,shuttle.position,flight.t/flight.duration)){const save=trickReturn(human,flight,shuttle.position);if(save){const h=shuttle.position.y,done=launch(0,save.shot,false,human,.80,.58,null,save.type,null,true);if(done!==false)meter('TRICK SHOT',.58,h,'Emergency return • high stamina cost');}}}
+ if(phase==='flight'&&flight.from===1){if(queued){if(!tryHumanHit()&&(!legalLanding(flight)||flight.t-flight.plan.t*flight.duration>.24))finishBufferedTrickAttempt();}else if(!flight.autoReachStarted&&!flight.trickAutoDenied&&!flight.manualTrickAttempt&&!swipeMode?.isTrickArmed?.()&&armedTrickFlight!==flight&&strokeReady(human)&&legalLanding(flight)&&inContactWindow(human,flight,shuttle.position,flight.t/flight.duration)){const save=trickReturn(human,flight,shuttle.position);if(save){const h=shuttle.position.y,done=launch(0,save.shot,false,human,.80,.58,null,save.type,null,true);if(done!==false)meter('TRICK SHOT',.58,h,'Emergency return • high stamina cost');}}}
  }
  if(mode==='doubles'&&phase==='flight'){
  for(const side of [0,1]){const [a,b]=team(side);const d=Math.hypot(a.x-b.x,a.z-b.z);if(d<.78){const p=a===human?b:flight?.receiver===b?a:b,q=p===a?b:a;if(p===flight?.receiver||isRemoteActor(p))continue;const dx=p.x-q.x,dz=p.z-q.z;
@@ -2610,6 +2620,7 @@ document.addEventListener('pointermove',e=>{if(e.pointerId===joystickPointer){if
 for(const event of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(event,e=>{if(e.pointerId===joystickPointer)clearJoystick();},{capture:true});
 window.addEventListener('resize',clearJoystick);window.addEventListener('arena-viewport-resize',clearJoystick);document.addEventListener('arena:shot-input',clearJoystick);
 function mobileShot(type,power=.58,swipeAim=null,swipeIntent=null){
+ const trick=requestedDryTrick(swipeIntent);if(trick){hit(isDeceptiveTrick(trick)?'drop':'clear',power,trick,swipeAim,swipeIntent);return;}
  if(phase==='ready'&&humanServing()){hit(type==='backhand'||type==='drop'||type==='net'?'drop':'clear',power);return;}
  const contextual=contextSwipe(swipeIntent);if(contextual){hit(contextual.shot,power,contextual.technique,swipeAim,swipeIntent);return;}
  if(type==='backhand'){strokeAim=-1;hit('clear',power,'backhand',swipeAim,swipeIntent);}
@@ -2624,7 +2635,7 @@ function cancelRemoteAutoReach(c){if(c.autoReachFlight){c.lungeUntil=c.diveUntil
 function setAutoReach(value){autoReachEnabled=!!value;if(!autoReachEnabled){cancelAutoReach();human.autoLungeUntil=human.impactHoldUntil=0;}return autoReachEnabled;}
 function maybeAutoReach(){
  const f=flight;
- if(!autoReachEnabled||!assist||onlineMenuOpen||paused||mode==='practice'||phase!=='flight'||!f||f.from!==1||f.receiver!==human||f.autoReachStarted||f.autoLungeStarted||!legalLanding(f)||clock<manualUntil||jumpLeft||lungeLeft||diveLeft||exhausted(human)||!strokeReady(human)||f.t<assistReaction()*(f.rate||1))return;
+ if(!autoReachEnabled||!assist||onlineMenuOpen||paused||mode==='practice'||phase!=='flight'||!f||f.from!==1||f.receiver!==human||f.autoReachStarted||f.autoLungeStarted||f.manualTrickAttempt||armedTrickFlight===f||swipeMode?.isTrickArmed?.()||!legalLanding(f)||clock<manualUntil||jumpLeft||lungeLeft||diveLeft||exhausted(human)||!strokeReady(human)||f.t<assistReaction()*(f.rate||1))return;
  const factor=network?1:fatigueSpeed(human),lc=network?6:localActionCost('lunge'),dc=network?12:localActionCost('dive');
  const kind=chooseAutomaticReach(human,f.plan,{remaining:(f.plan.t*f.duration-f.t)/(f.rate||1),normalSpeed:(assistSpeed()+(splitLeft>0?1.2:0))*factor,lungeSpeed:REACH_SPEED.lunge*factor,diveSpeed:REACH_SPEED.dive*factor,acceleration:network?Infinity:58*fatigueAccel(human),currentVX:human.previousVX,currentVZ:human.previousVZ,reachScale:fatigueReach(human),lungeAvailable:lungeCooldown<=0&&stamina>=lc+2,diveAvailable:diveCooldown<=0&&stamina>=dc+5});
  if(!kind)return;
@@ -2708,7 +2719,7 @@ const trickInputAvailable=()=>!network&&!!renderer&&!webglContextLost&&proModelS
 const swipeAvailable=typeof document.querySelector('.touch-shots')?.append==='function';
 if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=89')).resolveSwipeStroke;
 document.addEventListener('arena:shot-input',e=>{if(e.detail?.mode==='swipe'&&queuedSmartIntent){queued=null;queuedTechnique=null;queuedSmartIntent=null;}syncTouchLabels();});
-const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=98')).installSwipeShotMode({
+const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=109')).installSwipeShotMode({
  canSwitch:()=>phase==='menu'||phase==='result'||!broadcastLock&&(paused||mode==='practice'&&!network&&!guidedLesson),
  tricksAvailable:trickInputAvailable,
  begin:()=>canControl()&&!broadcastLock&&!activeCharge&&(phase==='flight'||phase==='ready'&&(humanServing()||trickInputAvailable()))?{matchId,phase,flight,point:completedPoints,feed:practiceFeeds,serving:phase==='ready'&&humanServing(),fixedServe:!!network,localFatigue:!network,trickEligible:trickInputAvailable()&&(phase==='flight'||!humanServing())}:null,
@@ -2716,10 +2727,9 @@ const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=98')).in
   g.phase===phase&&(phase==='flight'?g.flight===flight:g.serving?humanServing():!humanServing()&&trickInputAvailable())||
   g.trickEligible&&!g.serving&&phase==='flight'&&flight?.from===1&&g.point===completedPoints&&g.feed===practiceFeeds&&(g.phase==='ready'||g.flight?.from===0)),
 
- armTrick:(armed,state,type=null)=>{if(armed&&state?.flight===flight&&trickInputAvailable()&&state.trickEligible){armedTrickFlight=flight;armedTrickType=isTrickStroke(type)?type:null;}else if(!armed&&armedTrickFlight===state?.flight){armedTrickFlight=null;armedTrickType=null;}},
+ armTrick:(armed,state,type=null)=>{if(armed&&state?.flight===flight&&trickInputAvailable()&&state.trickEligible){armedTrickFlight=flight;armedTrickType=isTrickStroke(type)?type:null;if(type){if(flight?.manualTrickAttempt)flight.trickAutoDenied=false;cancelAutoReach();if(queued){queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;queuedSmartIntent=null;}}}else if(!armed&&armedTrickFlight===state?.flight){armedTrickFlight=null;armedTrickType=null;}},
  isServing:()=>phase==='ready'&&humanServing()&&!paused,
  stamina:()=>stamina,backhand:()=>bhMode,
- backhandPriority:(type,g)=>!!contextSwipe(g?{type,soft:g.soft,fastAttack:g.fastAttack,downward:!!g.downward,backhand:bhMode,trickRequested:!!g.trickRequested}:null)?.backhandPriority,
  guideLabel:(type,normal)=>bhMode&&['forehand','drop','smash'].includes(type)?'BH '+normal:normal,
  label:(type,g)=>contextSwipe(g?{type,soft:g.soft,fastAttack:g.fastAttack,downward:!!g.downward,backhand:bhMode,trickRequested:!!g.trickRequested,requestedTrickType:g.requestedTrickType||null}:null)?.label||(type==='forehand'&&bhMode?'BH CLEAR':type==='forehand'?'CLEAR':type==='backhand'?'BACKHAND':type==='smash'&&bhMode?'BH SMASH':type==='drop'&&bhMode?'BH DROP':type==='smash'&&jumpLeft>0?'JUMP SMASH':type.toUpperCase()),
  select:(type,started,g)=>{swipeOwner.dataset.mobileShot=type;activeCharge={started,owner:swipeOwner,powerAt:g.powerAt,onPower:g.paintPower,swipeIntent:()=>({type:g.type,soft:g.soft,fastAttack:g.fastAttack,downward:!!g.downward,backhand:bhMode,trickRequested:!!g.trickRequested,requestedTrickType:g.requestedTrickType||null})};const power=g.powerAt(started);paintPower(power);paintChargeGauge(power)},
@@ -3265,7 +3275,7 @@ async function switchAthleteModel(model,{initial=false}={}){
   if(!humanVariants[model]){
    const style=model==='procedural'?'procedural':courtStyleFor(model);
    if(model==='mixamo'){
-    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=107');
+    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=109');
     const template=await mixamoModule.loadMixamoAthlete();
     configureAthleteTemplate(template);
     const viz=mixamoModule.makeMixamoAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');
@@ -3351,7 +3361,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 // Full skinned athlete and its motion library must load before WebGL play.
 async function prepareProAthletes(){
  if(!renderer)return;
- try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=103'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
+ try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=109'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;
   let requestedAthlete;
