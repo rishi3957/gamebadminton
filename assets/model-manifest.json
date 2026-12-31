@@ -1,10 +1,6 @@
 {
   "version": 1,
   "files": {
-    "baked-player-male.glb": {
-      "sha256": "5fb4e21156d17d00375d58d75791d68243461c55c6042c4208ada6c03f40b86a",
-      "bytes": 13611124
-    },
     "court-athlete-female-original.glb": {
       "sha256": "676fd4e4140f3abb3c9a79916a567c1c912d23f4bedb505057211aced7182742",
       "bytes": 6629132

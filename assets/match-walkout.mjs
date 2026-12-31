@@ -73,15 +73,42 @@ function limb(pro,upper,lower,last,target,hint){const a=pro.bones[upper],b=pro.b
 // remain at the current heading and feet continue to obey planted targets.
 function turnLead(b,s){const chest=s.shoulderLead||0,head=(s.headLead||0)-chest;if(Math.abs(chest)>.0001){b.Spine.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,chest*.38,0)));b.Chest.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,chest*.62,0)));}if(Math.abs(head)>.0001){b.Neck.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,head*.42,0)));b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,head*.58,0)));}}
 function setWorldQ(o,q){o.quaternion.copy(o.parent.getWorldQuaternion(Q()).invert().multiply(q));o.updateMatrixWorld(true);}
-function footGuide(s,left){
+export const isUprightEntrance=s=>['entry','bench','approach','salute'].includes(s.stage);
+export function footGuide(s,left,ankle=.13){
  const dir=V(-Math.sin(s.gaitYaw),0,-Math.cos(s.gaitYaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw));
  const root=V(s.position[0],0,s.position[1]),forward=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw));
- const base=root.clone().addScaledVector(right,left?-.15:.15).addScaledVector(forward,left?.035:-.035);base.y=.13;
- if(s.move<=.001){base.y+=.045*(s.warmBounce||0);return {target:base,pitch:.23*(s.warmBounce||0)};}
- const running=s.jog>s.walk,cycle=running?1.62:1.22,support=running?.47:.59,lift=running?.15:.09;
+ const base=root.clone().addScaledVector(right,left?-.15:.15).addScaledVector(forward,left?.035:-.035);base.y=ankle;
+ if(s.move<=.001){base.y+=.045*(s.warmBounce||0);return {target:base,pitch:.23*(s.warmBounce||0),support:true};}
+ const running=s.jog>s.walk,cycle=running?1.62:isUprightEntrance(s)?1.06:1.22,support=running?.47:.59,lift=running?.15:isUprightEntrance(s)?.075:.09;
  const offset=left?0:.5,phase=s.gaitDistance/cycle+offset,k=Math.floor(phase),f=phase-k,contact=(k-offset+.5*support)*cycle;
  const u=clamp((f-support)/(1-support)),d=contact+cycle*smooth(u)-s.gaitDistance,step=base.clone().addScaledVector(dir,d);step.y+=lift*Math.sin(Math.PI*u);
- return {target:base.lerp(step,s.move),pitch:-.18*Math.sin(Math.PI*u)*s.move};
+ return {target:base.lerp(step,s.move),pitch:-.18*Math.sin(Math.PI*u)*s.move,support:f<=support||s.move<.05};
+}
+// Raise the visible pelvis to the longest safely reachable support leg.
+// The foot targets remain fixed in world space; the swing ankle alone lifts.
+// A 12° soft knee avoids hyperextension, rather than a defensive squat.
+export function uprightWalkoutHeight(pro,guides){
+ const caps=[],supports=[];
+ for(const [i,side] of ['Left','Right'].entries()){
+  const b=pro.bones,h=world(b[side+'UpperLeg']),k=world(b[side+'LowerLeg']),a=world(b[side+'Foot']),f=guides[i],l1=h.distanceTo(k),l2=k.distanceTo(a);
+  const flex=(f.support?12:5)*Math.PI/180,max=Math.sqrt(l1*l1+l2*l2+2*l1*l2*Math.cos(flex)),xz=Math.hypot(f.target.x-h.x,f.target.z-h.z);
+  const delta=f.target.y+Math.sqrt(Math.max(0,max*max-xz*xz))-h.y;
+  caps.push(delta);if(f.support)supports.push(delta);
+ }
+ const delta=Math.min(...(supports.length?supports:caps));
+ for(const [i,side] of ['Left','Right'].entries()){
+  const f=guides[i];if(f.support)continue;
+  const b=pro.bones,h=world(b[side+'UpperLeg']),k=world(b[side+'LowerLeg']),a=world(b[side+'Foot']),max=h.distanceTo(k)+k.distanceTo(a)-.006;
+  const xz=Math.hypot(f.target.x-h.x,f.target.z-h.z);
+  f.target.y=Math.max(f.target.y,h.y+delta-Math.sqrt(Math.max(0,max*max-xz*xz)));
+ }
+ return delta;
+}
+export function walkoutLegMetrics(pro,s){
+ return ['Left','Right'].map((side,i)=>{
+  const b=pro.bones,h=world(b[side+'UpperLeg']),k=world(b[side+'LowerLeg']),a=world(b[side+'Foot']);
+  return {side,support:footGuide(s,i===0).support,knee:180-k.clone().sub(h).angleTo(k.clone().sub(a))*180/Math.PI,ankle:a.y};
+ });
 }
 // Entrance-only gait guide. Both wrists hang from their own shoulder rather
 // than from a fixed waist coordinate. Swing opposite the advancing leg,
@@ -115,7 +142,7 @@ export function poseWalkout(actor,s,saved){
  root.position.set(s.position[0],0,s.position[1]);root.rotation.set(0,s.yaw,0);actor.shadow.position.x=s.position[0];actor.shadow.position.z=s.position[1];
  pro.group.rotation.set(0,Math.PI,0);
  const walk=pro.motions.walk??pro.motions['idle-subtle'],jog=pro.motions.jog??walk,clip=s.jog>s.walk?jog:walk;
- const cycle=s.jog>s.walk?1.62:1.22,clipTime=clip?.duration?((s.gaitDistance/cycle)%1)*clip.duration:0;
+ const cycle=s.jog>s.walk?1.62:1.06,clipTime=clip?.duration?((s.gaitDistance/cycle)%1)*clip.duration:0;
  // Actual locomotion clip supplies counter-rotation of torso and shoulders.
  // The world-space foot guides below keep the stance foot planted.
  for(const [name,rest] of Object.entries(pro.rest)){const joint=b[name],track=clip?.tracks?.[name];joint.position.copy(rest.position);const q=track?Q().fromArray(track.evaluate(clipTime)):rest.rotation;joint.quaternion.copy(rest.rotation).slerp(q,s.move);}
@@ -123,9 +150,11 @@ export function poseWalkout(actor,s,saved){
  b.Hips.position.y=(.89-.035*s.move+bob+.025*s.warmBounce)/pro.scale;turnLead(b,s);
  const forward=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw));
  root.updateMatrixWorld(true);
+ const guides=[footGuide(s,true),footGuide(s,false)];
+ if(isUprightEntrance(s)){b.Hips.position.y+=uprightWalkoutHeight(pro,guides)/pro.scale;root.updateMatrixWorld(true);}
  // The stationary salute uses both flat shoes; approach and departure use
  // the same deterministic walking/jogging stance steps, even after seek.
- for(const left of [true,false]){const side=left?'Left':'Right',f=footGuide(s,left),foot=limb(pro,side+'UpperLeg',side+'LowerLeg',side+'Foot',f.target,forward.clone().addScaledVector(right,left?-.12:.12));setWorldQ(foot,Q().setFromAxisAngle(Y,s.yaw+Math.PI).multiply(Q().setFromEuler(new THREE.Euler(f.pitch,0,left?.035:-.035))));}
+ for(const left of [true,false]){const side=left?'Left':'Right',f=guides[left?0:1],foot=limb(pro,side+'UpperLeg',side+'LowerLeg',side+'Foot',f.target,forward.clone().addScaledVector(right,left?-.12:.12));setWorldQ(foot,Q().setFromAxisAngle(Y,s.yaw+Math.PI).multiply(Q().setFromEuler(new THREE.Euler(f.pitch,0,left?.035:-.035))));}
  const origin=root.position,at=(x,y,z)=>origin.clone().addScaledVector(right,x).add(V(0,y,0)).addScaledVector(forward,z);
  // The planted foot guide starts with the left foot forward; the right
  // arm advances in opposition. The gestures temporarily layer over the
@@ -151,7 +180,7 @@ export function poseWalkout(actor,s,saved){
  if(s.settle>0){for(const [name,pose] of Object.entries(ready)){b[name].position.lerp(pose.p,s.settle);b[name].quaternion.slerp(pose.q,s.settle);}}
  if(pro.handMorph?.morphTargetInfluences){pro.handMorph.morphTargetInfluences[0]=lerp(.70,saved.handShape?.[0]??.70,s.settle);pro.handMorph.morphTargetInfluences[1]=lerp(1-.9*s.wave,saved.handShape?.[1]??1,s.settle);}
  root.updateMatrixWorld(true);
- return {root:root.position.toArray(),yaw:s.yaw,head:world(b.Head).toArray(),facing:V(0,0,1).applyQuaternion(pro.group.getWorldQuaternion(Q())).toArray(),leftHand:world(b.LeftHand).toArray(),rightHand:world(b.RightHand).toArray(),feet:[world(b.LeftFoot).toArray(),world(b.RightFoot).toArray()],racketTip:pro.racket.localToWorld(V(0,.81,0)).toArray()};
+ return {legs:walkoutLegMetrics(pro,s),root:root.position.toArray(),yaw:s.yaw,head:world(b.Head).toArray(),facing:V(0,0,1).applyQuaternion(pro.group.getWorldQuaternion(Q())).toArray(),leftHand:world(b.LeftHand).toArray(),rightHand:world(b.RightHand).toArray(),feet:[world(b.LeftFoot).toArray(),world(b.RightFoot).toArray()],racketTip:pro.racket.localToWorld(V(0,.81,0)).toArray()};
 }
 
 // Native courtside entourage, original kit props, entry portals and subtle
