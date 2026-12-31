@@ -7,6 +7,7 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {loadCachedModel} from './model-cache.mjs?v=103';
 import {clone} from './vendor/SkeletonUtils.js';
 import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=122';
+import {serveRacketGuide,sourceServePinch} from './serve-stance.mjs';
 import {readyPelvisCorrection} from './body-balance.js?v=122';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
 import {poseWalkout,rememberWalkout,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,fitWalkoutLeg,walkoutSolePelvisAdjustment} from './match-walkout.mjs?v=122';
@@ -38,12 +39,12 @@ function installGrip(viz){
 }
 function reset(v){for(const [k,b] of Object.entries(v.bones))b.quaternion.copy(v.rest[k].rotation);}
 function rot(b,pitch=0,yaw=0,roll=0){b.quaternion.multiply(Q().setFromEuler(new THREE.Euler(pitch,yaw,roll,'YXZ')));}
-function orientRacket(viz,wrist,target,F,impulse,roll=0,exact=false){
+function orientRacket(viz,wrist,target,F,impulse,roll=0,exact=false,serving=false){
  const b=viz.bones.RightHand,r=viz.racket,s=viz.playerNewState,axis=target.clone().sub(wrist).normalize();if(axis.lengthSq()<.5)return;
  const gripTip=r.position.clone().add(V(0,.63,0).multiplyScalar(r.scale.x).applyQuaternion(r.quaternion)).normalize(),normal=V(0,0,1).applyQuaternion(r.quaternion),q0=b.getWorldQuaternion(Q());
  const base=Q().setFromUnitVectors(gripTip.clone().applyQuaternion(q0),axis).multiply(q0),goal=(impulse?.lengthSq()>1e-8?impulse:F.forward).clone().normalize(),fore=wrist.clone().sub(W(viz.bones.RightLowerArm)).normalize();
  goal.addScaledVector(axis,-goal.dot(axis)).normalize();if(goal.lengthSq()<.5)goal.copy(F.right);
- let best=base,cost=Infinity;for(let i=-12;i<=12;i++){const q=Q().setFromAxisAngle(axis,i*Math.PI/12+roll*.28).multiply(base),n=normal.clone().applyQuaternion(q),finger=V(0,1,0).applyQuaternion(q),bend=fore.angleTo(finger),score=(1-Math.abs(n.dot(goal)))*(exact?2.8:.64)+Math.max(0,bend-1.15)**2*3+bend*.16+(s.handQ?.angleTo(q)??q0.angleTo(q))*(exact?.18:.62);if(score<cost){best=q;cost=score;}}
+ let best=base,cost=Infinity;for(let i=-12;i<=12;i++){const q=Q().setFromAxisAngle(axis,i*Math.PI/12+roll*.28).multiply(base),n=normal.clone().applyQuaternion(q),finger=V(0,1,0).applyQuaternion(q),bend=fore.angleTo(finger),score=(1-Math.abs(n.dot(goal)))*(exact?2.8:.64)+Math.max(0,bend-1.15)**2*3+bend*.16+(s.handQ?.angleTo(q)??q0.angleTo(q))*(exact?.18:serving?.15:.62)+(serving?1.1*bend+8*Math.max(0,bend-.72)**2:0);if(score<cost){best=q;cost=score;}}
  s.handQ=best.clone();worldQ(b,best);
 }
 // Fresh constrained arm-chain contact fit. Project the target onto a
@@ -136,10 +137,10 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  // The uploaded sources have longer legs than the canonical driver.
  // Its hip height alone produces a deep near-squat in receive. Fit the
  // source's own anatomical knee flexion while keeping its locked ankles.
- const readyGain=!walkout&&!impact&&actor.swing<=0&&!info.serving?d.readyGain||0:0;
- if(readyGain>0&&actor.footTargets?.every(f=>f&&!f.swing)){
+ const readyGain=!walkout&&!impact&&actor.swing<=0&&!info.serving?d.readyGain||0:0,serving=!walkout&&!impact&&actor.swing<=0&&!!info.serving&&!!info.shuttle,serveRelease=!walkout&&actor.swing>0&&['shortServe','flickServe'].includes(actor.stroke)?1-THREE.MathUtils.smoothstep(actor.swingAge,.04,.24):0;
+ if((serving||serveRelease>0||readyGain>0)&&actor.footTargets?.every(f=>f&&!f.swing)){
   const legs=['Left','Right'].map(side=>({hip:W(b[side+'UpperLeg']),ankle:footGoals[side],upper:viz.lengths[side+'LowerLeg'],lower:viz.lengths[side+'Foot']}));
-  const dy=readyPelvisCorrection(legs,{maxRaise:.20,maxLower:.15})*readyGain;
+  const dy=readyPelvisCorrection(legs,{flexDegrees:serving||serveRelease>0?23:36,maxRaise:.20,maxLower:.15})*(serving?1:serveRelease||readyGain);
   shiftGroup(viz,V(0,dy,0));lower=0;
   for(const side of ['Left','Right']){const h=W(b[side+'UpperLeg']),p=footGoals[side],l=viz.lengths[side+'LowerLeg']+viz.lengths[side+'Foot']-.004,xz=Math.hypot(p.x-h.x,p.z-h.z);if(xz<l)lower=Math.min(lower,p.y+Math.sqrt(l*l-xz*xz)-h.y);}
  }
@@ -155,6 +156,7 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  const offTarget=W(db.LeftHand),offPole=armPole('Left');if(readyGain>0)offTarget.lerp(W(b.LeftUpperArm).addScaledVector(F.right,-.145).addScaledVector(F.forward,.30).add(V(0,-.245,0)),readyGain);limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',offTarget,offPole);worldQ(b.LeftHand,transformFromDriver(viz,'LeftHand'));
  const handTarget=W(db.RightHand),tipTarget=d.racket.localToWorld(V(0,.63,0)),pole=armPole('Right'),stroke=d.visualStroke||actor.stroke;
  if(readyGain>0){const guide=W(b.RightUpperArm).addScaledVector(F.right,.105).addScaledVector(F.forward,.36).add(V(0,-.23,0));handTarget.lerp(guide,readyGain);tipTarget.lerp(guide.clone().addScaledVector(F.right,-.10).addScaledVector(F.forward,.37).add(V(0,.29,0)),readyGain);}
+ if(serving){const g=serveRacketGuide(info.shuttle,W(b.RightUpperArm),F.right,F.forward,W(b.RightHand).distanceTo(viz.racket.localToWorld(V(0,.63,0))),viz.lengths.RightLowerArm+viz.lengths.RightHand,info.serveCharge,stroke==='flickServe');handTarget.copy(g.hand);tipTarget.copy(g.tip);pole.copy(g.pole);}
  let wrist=limb(viz,'RightUpperArm','RightLowerArm','RightHand',handTarget,pole),tip=tipTarget,solved=null;
  if(impact&&actor.contactPos){
   const point=actor.contactPos,range=viz.lengths.RightLowerArm+viz.lengths.RightHand+wrist.distanceTo(viz.racket.localToWorld(V(0,.63,0))),dist=point.distanceTo(W(b.RightUpperArm));
@@ -165,8 +167,9 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
   if(clearance([W(b.RightUpperArm),W(b.RightLowerArm),wrist,actualTip],obs)<.003){for(const k of [0,.28,.60,1]){const t=actualTip.clone().lerp(F.at([.66,.87,.14]),k),r=contactSolve(viz,t,wrist,tip,pole,F,stroke,false);if(Number.isFinite(r.clearance)&&r.clearance>=0){aim(b.RightUpperArm,b.RightLowerArm,r.e);aim(b.RightLowerArm,b.RightHand,r.w);wrist=W(b.RightHand);tip=r.tip;break;}}}
  }
  // Match the existing driver's string plane as well as its trajectory.
- const normal=V(0,0,1).applyQuaternion(d.racket.getWorldQuaternion(Q()));orientRacket(viz,wrist,tip,F,normal,0,impact);
+ const normal=V(0,0,1).applyQuaternion(d.racket.getWorldQuaternion(Q()));orientRacket(viz,wrist,tip,F,normal,0,impact,serving);
  fingers(viz,d.gripPressure??.8);
+ if(serving)s.servePinch=sourceServePinch(s.raw,b.LeftHand,info.shuttle.clone().add(V(0,.034,0)),F.right,F.forward,target=>limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',target,F.right.clone().multiplyScalar(-.38).add(V(0,-.92,0)).addScaledVector(F.forward,.16)));else s.servePinch=null;
  if(impact&&actor.contactPos){const point=actor.contactPos,actual=viz.racket.localToWorld(V(0,.63,0));viz.trickSafe=rescueType(stroke)?Number.isFinite(solved?.clearance)&&solved.clearance>=0&&actual.distanceTo(point)<.006:null;viz.trickClearance=solved?.clearance??null;viz.impact={seq:++s.impactSequence,stroke:actor.stroke,visualStroke:stroke,error:actual.distanceTo(point),target:point.toArray(),racket:actual.toArray(),age:actor.swingAge,uploadedFemale:viz.uploadedFemale,retargetedModel:viz.retargetedModel};viz.contactQARows.push(viz.impact);if(viz.contactQARows.length>512)viz.contactQARows.shift();s.lastContact=point;}
  viz.visualStroke=stroke;viz.whip=d.whip;viz.reachVisual=d.reachVisual;actor.root.updateMatrixWorld(true);for(const sk of viz.skeletons)sk.update();
 }

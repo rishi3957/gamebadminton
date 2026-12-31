@@ -1810,7 +1810,7 @@ function poseFor(p,dt){let mph=Math.hypot(p.vx,p.vz);p.walk+=dt*(3.8+mph*2.7);le
  p.visualAutomaticFootwork=auto.state;
  const prep=trickPreparation(p,flight),split=Math.max(manualSplit,auto.split),lunge=prep?.type==='tweener'&&prep.at-flight.t<.21?0:Math.max(manualLunge,auto.lunge);
  p.motion={jump,split,dive,lunge,autoReach:network?.role==='guest'?p.netMotion?.autoReach||null:p===human&&(diveLeft>0||lungeLeft>0)?autoReachKind:remote&&remote.lungeUntil>clock?remote.autoReachKind:null,fatigue:network?0:localFatigueSeverity(energyOf(p)),exhausted:exhausted(p),breathPhase:clock+players.indexOf(p)*.41,...(p.recovery?{recovery:{elapsed:p.recovery.elapsed,side:p.recovery.side,walking:p.recovery.walking,station:p.recovery.station,stationYaw:p.recovery.stationYaw}}:{})};
- const intended=(phase==='ready'&&serverActor()===p)? .28*Math.sign(p.x||1): -localX*.16-localZ*.05;
+ const intended=(phase==='ready'&&serverActor()===p)? .15: -localX*.16-localZ*.05;
  p.relativeYaw=network?.role==='guest'?(p.netMotion?.yaw??0):p.swing>0?(p.relativeYaw||0):THREE.MathUtils.lerp(p.relativeYaw||0,intended,1-Math.exp(-Math.max(dt,.001)*12));
  const airborne=jump>0?Math.sin((1-jump/.62)*Math.PI)*.57:0;
  p.root.position.set(network?.role==='guest'?(p.visualX??p.x):p.x,airborne,network?.role==='guest'?(p.visualZ??p.z):p.z);p.root.rotation.set(0,p.recovery?.yaw??p.face+p.relativeYaw,0);

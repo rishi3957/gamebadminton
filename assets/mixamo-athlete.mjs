@@ -6,6 +6,7 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {loadCachedModel} from './model-cache.mjs?v=103';
 import {clone} from './vendor/SkeletonUtils.js';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
+import {serveRacketGuide,sourceServePinch} from './serve-stance.mjs';
 import {sampleKineticWhipStroke,strokePreparationWindow,strokeBasePose,blendStrokePose,visualStrokeType,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock} from './badminton-kinetics.js?v=110';
 import {solveVisualContactChain} from './contact-chain.js?v=86';
 import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=86';
@@ -14,7 +15,7 @@ const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),W=o
 const strip=n=>n.replace(/^mixamorig[:_]?/i,'');
 const canonical={Hips:'Hips',Spine:'Spine',Chest:'Spine2',Neck:'Neck',Head:'Head',RightUpperArm:'RightArm',RightLowerArm:'RightForeArm',RightHand:'RightHand',LeftUpperArm:'LeftArm',LeftLowerArm:'LeftForeArm',LeftHand:'LeftHand',RightUpperLeg:'RightUpLeg',RightLowerLeg:'RightLeg',RightFoot:'RightFoot',LeftUpperLeg:'LeftUpLeg',LeftLowerLeg:'LeftLeg',LeftFoot:'LeftFoot'};
 const IDLE={hand:[.36,1.10,-.31],tip:[-.09,1.27,-.60],off:[-.28,1.10,-.25],elbow:[.85,.02,-.06],twist:0,lean:.17};
-const SERVE={hand:[.25,.83,.02],tip:[.16,1.10,-.44],off:[-.1,1.25,-.29],twist:.18,lean:.08};
+const SERVE={hand:[.40,.98,-.18],tip:[.02,1.08,-.48],off:[-.1,1.25,-.29],twist:-.08,lean:.09};
 const CONTACT_QA=typeof location!=='undefined'&&new URLSearchParams(location.search).has('contactqa');
 function boneMap(rig){const raw={},bones={},used=new Set();rig.traverse(o=>{if(o.isBone)raw[strip(o.name)]=o;});for(const [key,name] of Object.entries(canonical)){const b=raw[name];if(!b)throw Error('Missing Mixamo bone '+name);bones[key]=b;used.add(b);}for(const [name,b] of Object.entries(raw))if(!used.has(b))bones['mixamorig:'+name]=b;return {bones,raw};}
 let templatePromise;
@@ -166,14 +167,14 @@ function poseGuide(viz,actor,info){
  if(phase&&isKineticWhipStroke(type))pose=sampleKineticWhipStroke({type,phase,t,base,duration,impact:phase==='post'?viz.contactPose:null});
  return {pose,type:type||'ready',phase,t,duration};
 }
-function handFrame(viz,wrist,goal,forearm,forward,right,{impulse=null,contact=false,dt=1/60,roll=0}={}){
+function handFrame(viz,wrist,goal,forearm,forward,right,{impulse=null,contact=false,dt=1/60,roll=0,serving=false}={}){
  const hand=viz.bones.RightHand,axis=goal.clone().sub(wrist).normalize();if(axis.lengthSq()<.5)return;
  const tipLocal=V(0,.63,0).applyQuaternion(viz.racket.quaternion).multiplyScalar(viz.racket.scale.x).add(viz.racket.position).normalize(),localNormal=V(0,0,1).applyQuaternion(viz.racket.quaternion);
  const current=hand.getWorldQuaternion(Q()),old=tipLocal.clone().applyQuaternion(current),base=Q().setFromUnitVectors(old,axis).multiply(current),f=forearm.clone().normalize(),wanted=(impulse?.lengthSq()>1e-7?impulse:forward).clone();wanted.addScaledVector(axis,-wanted.dot(axis));if(wanted.lengthSq()<1e-7)wanted.copy(right).addScaledVector(axis,-right.dot(axis));wanted.normalize();
  let best=base,cost=Infinity;
  // Roll about the wrist-to-stringbed axis (not the shaft alone): even a
  // cross-palm grip offset then keeps the exact shuttle target unchanged.
- for(let i=-12;i<=12;i++){const a=i*Math.PI/12+roll,q=Q().setFromAxisAngle(axis,a).multiply(base),normal=localNormal.clone().applyQuaternion(q),plane=Math.acos(clamp(Math.abs(normal.dot(wanted)),0,1)),bend=f.angleTo(V(0,1,0).applyQuaternion(q)),continuity=viz.mixamo.previousHand?.angleTo(q)??current.angleTo(q),score=plane*(contact?2.4:.85)+Math.max(0,bend-1.18)*3.5+bend*.16+continuity*(contact?.22:.45);if(score<cost){best=q;cost=score;}}
+ for(let i=-12;i<=12;i++){const a=i*Math.PI/12+roll,q=Q().setFromAxisAngle(axis,a).multiply(base),normal=localNormal.clone().applyQuaternion(q),plane=Math.acos(clamp(Math.abs(normal.dot(wanted)),0,1)),bend=f.angleTo(V(0,1,0).applyQuaternion(q)),continuity=viz.mixamo.previousHand?.angleTo(q)??current.angleTo(q),score=plane*(contact?2.4:.85)+Math.max(0,bend-1.18)*3.5+bend*.16+continuity*(contact?.22:serving?.14:.45)+(serving?1.1*bend+8*Math.max(0,bend-.72)**2:0);if(score<cost){best=q;cost=score;}}
  viz.mixamo.previousHand=best.clone();worldQ(hand,best);
 }
 function armGuides(viz,actor,info,pose,type,hit,dt,forward,right){
@@ -181,10 +182,14 @@ function armGuides(viz,actor,info,pose,type,hit,dt,forward,right){
  const hint=right.clone().multiplyScalar(pose.elbow[0]||.5).add(V(0,pose.elbow[1]||-.15,0)).addScaledVector(forward,-(pose.elbow[2]||0));
  const free=actor.swing<=0&&!info.preview&&!info.serving,guide=local(actor,pose.hand),ready=free?viz.mixamo.readyGain||0:0;
  if(ready){guide.lerp(W(shoulder).addScaledVector(right,.105).addScaledVector(forward,.36).add(V(0,-.23,0)),ready);hint.lerp(right.clone().multiplyScalar(.42).add(V(0,-.91,0)).addScaledVector(forward,.07),ready);}
- let wrist=limb(viz,'RightUpperArm','RightLowerArm','RightHand',guide,hint),tip=local(actor,pose.tip);
+ const serving=info.serving&&actor.swing<=0&&info.shuttle;
+ let tip=local(actor,pose.tip);
+ if(serving){const g=serveRacketGuide(info.shuttle,W(shoulder),right,forward,W(hand).distanceTo(viz.racket.localToWorld(V(0,.63,0))),viz.lengths.RightLowerArm+viz.lengths.RightHand,info.serveCharge,type==='flickServe');guide.copy(g.hand);tip.copy(g.tip);hint.copy(g.pole);viz.mixamo.lastServiceGuide=g;}
+ if(hit&&['shortServe','flickServe'].includes(type)&&viz.mixamo.lastServiceGuide&&viz.mixamo.lastServiceGuide.tip.distanceTo(actor.contactPos)<.40){guide.copy(viz.mixamo.lastServiceGuide.hand);tip.copy(viz.mixamo.lastServiceGuide.tip);hint.copy(viz.mixamo.lastServiceGuide.pole);}
+ let wrist=limb(viz,'RightUpperArm','RightLowerArm','RightHand',guide,hint);
  if(info.previewContact&&info.preview&&!info.serving&&!hit&&actor.swing<=0){const k=smooth(clamp((.15-(info.remaining??1))/.12));tip.lerp(info.previewContact,k*.85);}
  if(ready)tip.lerp(W(shoulder).addScaledVector(right,.005).addScaledVector(forward,.73).add(V(0,.06,0)),ready);
- handFrame(viz,wrist,tip,wrist.clone().sub(W(elbow)),forward,right,{dt,roll:pose.roll});
+ handFrame(viz,wrist,tip,wrist.clone().sub(W(elbow)),forward,right,{dt,roll:pose.roll,serving:!!serving});
  const off=info.serving&&info.shuttle?info.shuttle.clone().add(V(0,.028,0)).addScaledVector(right,-.035):local(actor,pose.off);
  if(ready)off.lerp(W(viz.bones.LeftUpperArm).addScaledVector(right,-.145).addScaledVector(forward,.30).add(V(0,-.245,0)),ready);
  limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',off,right.clone().multiplyScalar(free?-.35:-1).add(V(0,free?-.80:-.22,0)).addScaledVector(forward,.18));
@@ -213,7 +218,9 @@ export function updateMixamoAthlete(viz,actor,dt,info){
  const layerGoal=active?1:1-m.move;
  m.layer=hit||reset?layerGoal:damp(m.layer,layerGoal,dt,24);
  const layer=hit?1:clamp(m.layer),readyWeight=active?1:layer;
- const finish=(nativeOnly=false)=>{fingers(viz,hit?1:.88,nativeOnly?null:info.serving?.10:.20+Math.sin((actor.motion?.breathPhase||0)*1.35)*.025);actor.root.updateMatrixWorld(true);for(const s of viz.skeletons)s.update();paintSkeleton(viz);};
+ const finish=(nativeOnly=false)=>{fingers(viz,hit?1:.88,nativeOnly?null:info.serving?.10:.20+Math.sin((actor.motion?.breathPhase||0)*1.35)*.025);
+ if(!nativeOnly&&info.serving&&actor.swing<=0&&info.shuttle){const cork=info.shuttle.clone().add(V(0,.034,0));m.servePinch=sourceServePinch(m.raw,b.LeftHand,cork,right,forward,target=>limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',target,right.clone().multiplyScalar(-.38).add(V(0,-.92,0)).addScaledVector(forward,.16)));}else m.servePinch=null;
+ actor.root.updateMatrixWorld(true);for(const s of viz.skeletons)s.update();paintSkeleton(viz);};
  // The uploaded Walking/Running clips own every body joint when moving
  // freely. No old Arena stride, arm carry, torso or foot lock is overlaid.
  if(!active&&readyWeight<.035&&m.move>.965){
@@ -241,9 +248,9 @@ export function updateMixamoAthlete(viz,actor,dt,info){
  b.Spine.quaternion.multiply(Q().setFromEuler(new THREE.Euler(lean*.25,twist.spine*strength,pose.tilt*.25)));
  b.Chest.quaternion.multiply(Q().setFromEuler(new THREE.Euler(lean*.12,twist.chest*strength,pose.tilt*.45)));
  actor.root.updateMatrixWorld(true);
- const targets=readyFootTargets(viz,actor,forward,right,info.serving);
+ const targets=info.serving&&actor.footTargets?.every(f=>f&&!f.swing)?actor.footTargets.map((f,i)=>V(f.position.x,actor.root.position.y+m.feet[i?'Right':'Left'].ankle,f.position.z)):readyFootTargets(viz,actor,forward,right,info.serving);
  if(grounded&&(settled||!active)){
-  const wanted=standHeight(viz,actor,targets,info.serving?16:actor.swing>0?18:36);
+  const wanted=standHeight(viz,actor,targets,info.serving?23:actor.swing>0?18:36);
   m.footGroupY=hit||reset?wanted:damp(m.footGroupY,wanted,dt,20);viz.group.position.y=m.footGroupY;actor.root.updateMatrixWorld(true);fitLegs(viz,actor,targets,forward,right);
  }else if(grounded){viz.group.position.copy(native.hip);actor.root.updateMatrixWorld(true);}else m.footGroupY=0;
  armGuides(viz,actor,poseInfo,pose,g.type,hit,dt,forward,right);if(hit&&settled)fitLegs(viz,actor,targets,forward,right);
