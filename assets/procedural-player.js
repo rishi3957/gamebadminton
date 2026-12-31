@@ -4,6 +4,7 @@
  * live in vertex geometry; every joint and mesh keeps unit scale. */
 import * as THREE from '../three.module.min.js';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
+import {createArticulatedHand,setArticulatedHandPose} from './articulated-hands.mjs?v=118';
 import {makeProceduralSurface} from './athlete-premium.mjs?v=88';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const Q=()=>new THREE.Quaternion(), Y=V(0,1,0), PI=Math.PI;
@@ -146,39 +147,7 @@ function addShoe(foot,materials){
  for(let i=0;i<6;i++){const z=.022+i*.018,y=-.013-i*.0037,w=.028+i*.0015;line(foot,'Crossed laces',[[-w,y,z],[0,y+.004,z+.005],[w,y,z+.011]],.0028,white);}
  line(foot,'Heel tab',[[-.018,.015,-.044],[0,.025,-.046],[.018,.015,-.044]],.004,trim);return outsole;
 }
-function addHand(hand,materials,right){
- const skin=materials.skin,shade=materials.skinShade;
- if(right){
-  // This is the same local grip basis and handle origin used by the
-  // court's wrist solver. Fingers embrace the grip on its true +Y axis.
-  const g=group(hand,'Right grasp frame',V(),PROCEDURAL_GRIP_REST);
-  oval(g,'Right wrist', [.026,.023,.024],skin,[.008,.023,.005]);
-  oval(g,'Palm thenar muscle',[.026,.044,.017],skin,[.033,.068,.001],Q().setFromAxisAngle(V(0,0,1),-.15));
-  const flex=[];
-  for(let i=0;i<4;i++){
-   const y=.046+i*.018,r=.0093-i*.0005;const digit=group(g,'Right finger '+(i+1),V(.027,y,.012));flex.push(digit);
-   line(digit,'Curved finger',[[0,0,0],[-.009,.001,.018],[-.027,.001,.018],[-.048,.001,.002],[-.044,.001,-.012]],r,skin);
-   oval(digit,'Digit knuckle',[r*1.12,r*1.05,r*1.10],skin,[.001,0,.006],null,16);
-  }
-  line(g,'Opposed thumb',[[.036,.083,-.005],[.032,.102,-.017],[.012,.115,-.023],[-.005,.104,-.022]],.0105,skin);
-  const socket=group(hand,'racketSocket');return {socket,flex,frame:g};
- }
- // Open non-racket hand and independent curved digits. Its natural axis
- // follows the canonical forearm; two fingers can form the service pinch.
- const q=Q().setFromUnitVectors(Y,V(-.010780,-.919853,.392115).normalize()),g=group(hand,'Left free palm',V(),q);
- oval(g,'Left wrist',[.024,.023,.024],skin,[0,.011,0]);oval(g,'Left palm',[.035,.046,.016],skin,[0,.047,0]);
- const flex=[];
- for(let i=0;i<4;i++){const x=-.024+i*.016,y=.074,length=[.059,.046,.044,.035][i];const digit=group(g,'Left finger '+(i+1),V(x,y,0));flex.push(digit);
-  line(digit,'Relaxed finger',[[0,0,0],[0,length*.48,.004],[0,length*.81,.008],[0,length,.016]],.0075,skin);
-  oval(digit,'Knuckle',[.008,.010,.008],skin,[0,.005,.002],null,14);
- }
- const thumb=group(g,'Left thumb base',V(-.027,.035,0));
-  line(thumb,'Opposed thumb',[[0,0,0],[-.022,.018,.003],[-.033,.043,.014],[-.040,.057,.015]],.010,skin);
-  const target=V(-.08161722545,.09347693327,-.01464589293),index=flex[0];
-  const pinchIndex=Q().setFromUnitVectors(V(0,.059,.016).normalize(),target.clone().sub(index.position).normalize());
-  const pinchThumb=Q().setFromUnitVectors(V(-.040,.057,.015).normalize(),target.clone().sub(thumb.position).normalize());
-  return {flex,frame:g,thumb,pinchIndex,pinchThumb};
-}
+const addHand=(hand,materials,right)=>createArticulatedHand(hand,materials,right);
 function batchRigidSurfaces(root){
  root.traverse(o=>{
   if(!o.isGroup)return;
@@ -199,11 +168,7 @@ function batchRigidSurfaces(root){
 }
 export function setProceduralHandShape(player,pressure=.5,relax=1){
  pressure=clamp(pressure);relax=clamp(relax);
- player.rightFingers?.forEach((d,i)=>{d.rotation.y=-(pressure-.5)*.14;d.rotation.z=(pressure-.5)*.06*(i-1.5);});
- player.leftFingers?.forEach((d,i)=>{const relaxed=Q().setFromEuler(new THREE.Euler(.07+.30*relax,(i-1.5)*.02,(i-1.5)*(.03+.03*relax)));
-  if(i===0&&player.pinchIndex)d.quaternion.copy(player.pinchIndex).slerp(relaxed,relax);else d.quaternion.copy(relaxed);
- });
- if(player.leftThumb)player.leftThumb.quaternion.copy(player.pinchThumb).slerp(Q(),relax);
+ setArticulatedHandPose(player.rightHandRig,pressure);setArticulatedHandPose(player.leftHandRig,relax);
  player.gripState[0]=.74+.26*pressure;player.gripState[1]=relax;
 }
 /** Builder, standalone faces -Z. The court requests arenaRig:true to
@@ -268,7 +233,7 @@ export function createBadmintonPlayer({shirtColor=0x28a4c8,skinColor=0xbc865f,ha
  if(!arenaRig){racketSocket.quaternion.copy(PROCEDURAL_GRIP_REST);racketSocket.position.copy(Y.clone().multiplyScalar(gripOrigin).applyQuaternion(PROCEDURAL_GRIP_REST));}
  // Anatomically coincident pivots share aliases rather than nested zero-length
  // pseudo-limbs: elbow is the forearm joint, wrist the hand, knee the shin.
- const player={root,bones,materials,racketSocket,pelvis:b.Hips,torso:b.Chest,spine:b.Spine,chest:b.Chest,neck:b.Neck,head:b.Head,rightFingers:right.flex,leftFingers:left.flex,arenaRig,soleMeshes,leftThumb:left.thumb,pinchIndex:left.pinchIndex,pinchThumb:left.pinchThumb,gripState:[1,1],anim:{clock:0,gait:0,speed:0,stroke:null,time:0},rest:Object.fromEntries(Object.entries(b).map(([k,g])=>[k,{position:g.position.clone(),quaternion:g.quaternion.clone()}]))};
+ const player={root,bones,materials,racketSocket,pelvis:b.Hips,torso:b.Chest,spine:b.Spine,chest:b.Chest,neck:b.Neck,head:b.Head,rightFingers:right.flex,leftFingers:left.flex,rightHandRig:right,leftHandRig:left,arenaRig,soleMeshes,leftThumb:left.thumb,pinchIndex:left.pinchIndex,pinchThumb:left.pinchThumb,gripState:[1,1],anim:{clock:0,gait:0,speed:0,stroke:null,time:0},rest:Object.fromEntries(Object.entries(b).map(([k,g])=>[k,{position:g.position.clone(),quaternion:g.quaternion.clone()}]))};
  for(const side of ['left','right']){const S=side[0].toUpperCase()+side.slice(1),assign=(names,g)=>names.forEach(n=>player[side+n]=g);
   assign(['Shoulder','UpperArm'],b[S+'UpperArm']);assign(['Elbow','Forearm','LowerArm'],b[S+'LowerArm']);assign(['Wrist','Hand'],b[S+'Hand']);assign(['Hip','Thigh','UpperLeg'],b[S+'UpperLeg']);assign(['Knee','Shin','LowerLeg'],b[S+'LowerLeg']);assign(['Ankle','Foot','Shoe'],b[S+'Foot']);
  }

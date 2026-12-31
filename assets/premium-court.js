@@ -25,9 +25,12 @@ export function createPremiumCourt(anisotropy=4){
  // up specular light without making it glossy or wet.
  const {canvas:c,ctx}=mapCanvas(1024,2048,(x,y,w,h,r)=>{
   const u=(x+.5)/w,v=(y+.5)/h,fall=(Math.abs(u-.5)*2)**3*.11+(Math.abs(v-.5)*2)**3*.085;
-  const broad=.050*Math.exp(-((u-.5)**2*6+(v-.5)**2*5))+pools(u,v),rolled=Math.sin(v*164+u*9)*.008+Math.cos(u*93+v*5)*.004,grain=(r-.5)*.085;
-  const join=Math.min(Math.abs(u-.333),Math.abs(u-.666)),seam=join<.0008?-.033:join<.0015?.011:0;
-  const speck=(x%3===0&&y%3===0)?.018:0,gain=1+broad-fall+rolled+grain+seam+speck;return [23*gain,100*gain,75*gain];
+  const broad=.064*Math.exp(-((u-.5)**2*6+(v-.5)**2*5))+pools(u,v),rolled=Math.sin(v*164+u*9)*.005+Math.cos(u*93+v*5)*.005,grain=(r-.5)*.042;
+  // Broad diffuse overhead pools, and minute non-periodic mottling, baked
+  // into the existing map. This is not a highlight pass or added texture.
+  const mottling=.010*Math.sin(u*47+Math.cos(v*38)*1.7)+.013*Math.sin(v*65+Math.sin(u*31)*2)+.006*Math.cos(u*137-v*91);
+  const join=Math.min(Math.abs(u-.333),Math.abs(u-.666)),seam=join<.0008?-.038:join<.0015?.013:0;
+  const speck=(x%3===0&&y%3===0)?.018:0,gain=1+broad-fall+rolled+grain+mottling+seam+speck;return [22*gain,101*gain,77*gain];
  });
  let seed=601;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  // Faint court wear follows recovery zones, with two scales of shoe scuff.
@@ -36,7 +39,7 @@ export function createPremiumCourt(anisotropy=4){
  const {canvas:rough}=mapCanvas(512,1024,(x,y,w,h,r)=>{const u=x/w,v=y/h,wear=.04*Math.exp(-((u-.5)**2*10+(v-.5)**2*6));const k=195+(r-.5)*32+5*Math.sin(v*72+u*3)-wear*255;return [k,k,k];});
  const court=texture(c,ani),courtNormal=textureNormal(ani,22,46),courtRoughness=texture(rough,ani,false);
  // Deep navy shock-absorbing surround, with a subdued woven crossgrain.
- const {canvas:surround}=mapCanvas(256,256,(x,y,w,h,r)=>{const cross=.018*Math.cos(x*Math.PI/2)*Math.cos(y*Math.PI/2),g=.96+(r-.5)*.069+cross+.012*Math.sin(y*Math.PI/16);return [224*g,231*g,237*g]});
+ const {canvas:surround}=mapCanvas(256,256,(x,y,w,h,r)=>{const cross=.021*Math.cos(x*Math.PI/2)*Math.cos(y*Math.PI/2),g=.96+(r-.5)*.045+cross+.016*Math.sin(y*Math.PI/16);return [224*g,231*g,237*g]});
  // Engineered sports maple under the mat. Planks use staggered dark join
  // lines and individually shaded grain, with no high-contrast pattern near
  // the playable surface. World-space UVs in game.js join separate apron slabs.
@@ -46,7 +49,7 @@ export function createPremiumCourt(anisotropy=4){
   const edge=u<.023||u>.983?-.125:v<.009?-.09:0,bevel=u<.055&&u>.023?.045:0,g=.93+(key-.5)*.14+grain+(r-.5)*.037+edge+bevel;
   return [183*g,151*g,116*g];
  });
- const {canvas:line}=mapCanvas(64,64,(x,y,w,h,r)=>{const k=232+Math.sin(x*Math.PI/4)*1.5+(r-.5)*9;return [k+4,k+6,k];});
+ const {canvas:line}=mapCanvas(64,64,(x,y,w,h,r)=>{const k=242+Math.sin(x*Math.PI/4)*1.1+(r-.5)*5;return [k+4,k+6,k];});
  return {court,courtNormal,courtRoughness,outer:texture(surround,ani,true,[1,1]),outerNormal:textureNormal(ani,9,9,'apron'),walk:texture(wood,ani,true,[1,1]),walkNormal:textureNormal(ani,6,6,'wood'),line:texture(line,ani,true)};
 }
 // Small procedural equirectangular light rig for physical reflections only.

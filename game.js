@@ -7,7 +7,7 @@ import('./assets/badminton-kinetics.js?v=110').then(m=>{proxyWhipClock=m.kinetic
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
-import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=94';
+import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=118';
 import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,landscapeSinglesFraming} from './assets/action-camera.js?v=86';
 import {cameraRetreat,winningOpportunity,provablyUnreachable,eligibleImpactSlowMotion,slowClockStep} from './assets/cinematic-camera.mjs?v=86';
 import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=86';
@@ -38,7 +38,7 @@ const compatBadge=$('compatBadge');if(compatBadge&&!renderer){compatBadge.hidden
 if(renderer){proModelStatus='loading';renderer.setPixelRatio(renderScale);
 renderer.setClearColor(0x111c27);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.045;renderer.shadowMap.enabled=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;}
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.035;renderer.shadowMap.enabled=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;}
 const crispAnisotropy=renderer?Math.max(1,Math.min(8,renderer.capabilities.getMaxAnisotropy())):1;
 const scene=new THREE.Scene();const crowdFull=[],crowdPerformance=[],crowdPhoto=[];scene.fog=new THREE.Fog(0x142432,24,60);
 const camera=new THREE.PerspectiveCamera(45,window.innerWidth/Math.max(1,window.innerHeight),0.20,80);let viewYaw=0,viewTilt=0,cameraZoom=1,actualYaw=0,actionOrbit=0,cameraLook=new THREE.Vector3(0,.35,-.65),camAccumulator=0;
@@ -51,11 +51,11 @@ const sphere=(x,y,z,r,m,p=scene)=>mesh(new THREE.SphereGeometry(r,16,12),m,x,y,z
 const cyl=(x,y,z,r1,r2,h,m,p=scene,n=12)=>mesh(new THREE.CylinderGeometry(r1,r2,h,n),m,x,y,z,p);
 // Neutral tournament-grade overhead wash; the oblique key provides
 // form-defining light without crushing the stands or tinting skin orange.
-const arenaHemisphere=new THREE.HemisphereLight(0xe7f2ff,0x64727a,.76);scene.add(arenaHemisphere);
-const key=new THREE.DirectionalLight(0xfffaf3,3.08);key.position.set(-3.8,13,5.8);scene.add(key);
+const arenaHemisphere=new THREE.HemisphereLight(0xe8f3ff,0x697780,.87);scene.add(arenaHemisphere);
+const key=new THREE.DirectionalLight(0xfffcf6,2.93);key.position.set(-3.8,13,5.8);scene.add(key);
 key.castShadow=true;key.shadow.mapSize.set(mobileUI?768:1024,mobileUI?768:1024);Object.assign(key.shadow.camera,{left:-8.8,right:8.8,top:9.5,bottom:-9.5,near:1,far:26});key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00012;key.shadow.normalBias=.012;
-const fill=new THREE.DirectionalLight(0xd6e9ff,.66);fill.position.set(8,6,-4);scene.add(fill);
-const rimLight=new THREE.DirectionalLight(0xe8f6ff,1.02);rimLight.position.set(4,8,-10);scene.add(rimLight);
+const fill=new THREE.DirectionalLight(0xd9ecff,.83);fill.position.set(8,6,-4);scene.add(fill);
+const rimLight=new THREE.DirectionalLight(0xe8f6ff,1.12);rimLight.position.set(4,8,-10);scene.add(rimLight);
 const led=new THREE.MeshBasicMaterial({color:0xb8ff72}),blueLED=new THREE.MeshBasicMaterial({color:0x249bb3}),lightLED=new THREE.MeshBasicMaterial({color:0xe9fbff});
 const seatColors=[mat(0x243d53),mat(0x304e65),mat(0x243f48),mat(0x1c3048)];
 const concrete=mat(0x374756,.95), railMat=mat(0x687f90,.64), trimMat=mat(0x233643,.72), acoustic=mat(0x2b4051,.95), plaster=mat(0x455a6b,.96), doorMat=mat(0x253644,.86);
@@ -64,13 +64,13 @@ const concrete=mat(0x374756,.95), railMat=mat(0x687f90,.64), trimMat=mat(0x23364
 // lower-cost diffuse path; this is not a global shader-cost increase.
 const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor,M.line]);
 let premiumMaps=null,stadiumReflection=null,stadiumReflectionFactory=null;const premiumDetail=[];
-let walkoutModule=null;if(renderer)try{walkoutModule=await import('./assets/match-walkout.mjs?v=117');}catch(e){console.warn('Walk-out animation unavailable',e);}
+let walkoutModule=null;if(renderer)try{walkoutModule=await import('./assets/match-walkout.mjs?v=118');}catch(e){console.warn('Walk-out animation unavailable',e);}
 if(renderer){
- const {createPremiumCourt,createStadiumReflection}=await import('./assets/premium-court.js?v=88');const maps=premiumMaps=createPremiumCourt(crispAnisotropy);stadiumReflectionFactory=createStadiumReflection;
+ const {createPremiumCourt,createStadiumReflection}=await import('./assets/premium-court.js?v=118');const maps=premiumMaps=createPremiumCourt(crispAnisotropy);stadiumReflectionFactory=createStadiumReflection;
  M.court.name='ArenaSportMatPVC';M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.30,.30);M.court.roughness=.78;M.court.metalness=.005;
- M.outer.name='ArenaSafetyApron';M.outer.color.setHex(0x234c78);M.outer.map=maps.outer;M.outer.roughness=.72;M.outer.metalness=.005;
+ M.outer.name='ArenaSafetyApron';M.outer.color.setHex(0x25466d);M.outer.map=maps.outer;M.outer.roughness=.72;M.outer.metalness=.005;
  M.floor.name='ArenaEngineeredMaple';M.floor.color.setHex(0xdacdc0);M.floor.map=maps.walk;M.floor.roughness=.76;M.floor.metalness=0;
- M.line.name='ArenaPaintedCourtLines';M.line.map=maps.line;M.line.roughness=.78;M.line.metalness=0;
+ M.line.name='ArenaPaintedCourtLines';M.line.color.setHex(0xf0f3ed);M.line.map=maps.line;M.line.roughness=.78;M.line.metalness=0;
 
 }
 
@@ -104,9 +104,9 @@ const crowdHairs=[0x2c2727,0x4b352b,0x352c23,0x66605a,0x191b22];
 // geometric chairs. One batched draw per section, with offline 3D fallback.
 let crowdAtlasReady=false,crowdAtlasMaterial=null,crowdPhotoLocked=null;
 if(renderer){
- const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.png?v=86',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
+ const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.webp?v=118',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
  atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=crispAnisotropy;
- crowdAtlasMaterial=new THREE.MeshBasicMaterial({map:atlas,color:0xd3dce5,side:THREE.DoubleSide,alphaTest:.40,toneMapped:false,vertexColors:true});
+ crowdAtlasMaterial=new THREE.MeshBasicMaterial({map:atlas,color:0xe0e5e9,side:THREE.DoubleSide,alphaTest:.40,toneMapped:false,vertexColors:true});
  crowdAtlasMaterial.name='ArenaSpectatorAtlas';
 }
 function addCrowdPortraits(g,people,yaw,worldX,worldZ,seed){
@@ -119,7 +119,7 @@ function addCrowdPortraits(g,people,yaw,worldX,worldZ,seed){
   let hash=Math.imul(e.id+1,0x9e3779b1)^Math.imul(seed,0x85ebca6b);hash=Math.imul(hash^(hash>>>16),0x7feb352d);hash=Math.imul(hash^(hash>>>15),0x846ca68b);hash^=hash>>>16;const k=hash&15,col=k%4,row=Math.floor(k/4),u0=col/4+.002,u1=(col+1)/4-.002,v0=1-(row+1)/4+.002,v1=1-row/4-.002;
   for(const [x,y] of [[-w/2,0],[w/2,0],[w/2,h],[-w/2,h]])p.push(e.u+x*c,base+y,centerZ-x*s);
   if(hash&16)uv.push(u1,v0,u0,v0,u0,v1,u1,v1);else uv.push(u0,v0,u1,v0,u1,v1,u0,v1);
-  const shade=Math.max(.53,.93-e.r*.067)*(.91+.09*(e.q%5)/4);for(let j=0;j<4;j++){const lower=j<2?.86:1;colors.push(shade*lower,shade*lower,Math.min(1,shade*lower*1.04));}
+  const shade=Math.max(.55,.94-e.r*.061)*(.92+.08*(e.q%5)/4);for(let j=0;j<4;j++){const lower=j<2?.82:1;colors.push(shade*lower,shade*lower,Math.min(1,shade*lower*1.04));}
   ix.push(n,n+1,n+2,n,n+2,n+3);
  }
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setIndex(ix);geometry.computeBoundingSphere();
@@ -3276,20 +3276,20 @@ async function switchAthleteModel(model,{initial=false}={}){
   if(!humanVariants[model]){
    const style=model==='procedural'?'procedural':courtStyleFor(model);
    if(model==='uploaded-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=117');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=118');
     uploadedFemaleAppearance??=await import('./assets/uploaded-female-appearance.mjs?v=115');
     const template=await uploadedFemaleModule.loadUploadedFemale();configureAthleteTemplate(template);
     const viz=uploadedFemaleModule.makeUploadedFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
    }else if(model==='uploaded-male'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=117');
-    uploadedMaleModule??=await import('./assets/uploaded-male.mjs?v=117');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=118');
+    uploadedMaleModule??=await import('./assets/uploaded-male.mjs?v=118');
     const template=await uploadedMaleModule.loadUploadedMale();configureAthleteTemplate(template);
     const viz=uploadedMaleModule.makeUploadedMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{uploadedMaleModule.applyUploadedMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='mixamo'){
-    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=117');
+    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=118');
     const template=await mixamoModule.loadMixamoAthlete();
     configureAthleteTemplate(template);
     const viz=mixamoModule.makeMixamoAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');
@@ -3381,7 +3381,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 // Full skinned athlete and its motion library must load before WebGL play.
 async function prepareProAthletes(){
  if(!renderer)return;
- try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=114'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
+ try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=118'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;
   let requestedAthlete;

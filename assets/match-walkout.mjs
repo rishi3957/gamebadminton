@@ -74,40 +74,69 @@ function limb(pro,upper,lower,last,target,hint){const a=pro.bones[upper],b=pro.b
 function turnLead(b,s){const chest=s.shoulderLead||0,head=(s.headLead||0)-chest;if(Math.abs(chest)>.0001){b.Spine.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,chest*.38,0)));b.Chest.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,chest*.62,0)));}if(Math.abs(head)>.0001){b.Neck.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,head*.42,0)));b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(0,head*.58,0)));}}
 function setWorldQ(o,q){o.quaternion.copy(o.parent.getWorldQuaternion(Q()).invert().multiply(q));o.updateMatrixWorld(true);}
 export const isUprightEntrance=s=>['entry','bench','approach','salute'].includes(s.stage);
+const WALK_CYCLE=1.06;
+export function walkoutBodyMotion(s){
+ if(!isUprightEntrance(s)||s.move<=.001)return {sway:0,yaw:0,roll:0};
+ const phase=s.gaitDistance/WALK_CYCLE*Math.PI*2,move=s.move;
+ return {sway:-.024*Math.sin(phase)*move,yaw:.055*Math.cos(phase)*move,roll:.028*Math.sin(phase)*move};
+}
 export function footGuide(s,left,ankle=.13){
  const dir=V(-Math.sin(s.gaitYaw),0,-Math.cos(s.gaitYaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw));
- const root=V(s.position[0],0,s.position[1]),forward=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw));
+ const root=V(s.position[0],0,s.position[1]),forward=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),upright=isUprightEntrance(s);
  const base=root.clone().addScaledVector(right,left?-.15:.15).addScaledVector(forward,left?.035:-.035);base.y=ankle;
- if(s.move<=.001){base.y+=.045*(s.warmBounce||0);return {target:base,pitch:.23*(s.warmBounce||0),support:true};}
- const running=s.jog>s.walk,cycle=running?1.62:isUprightEntrance(s)?1.06:1.22,support=running?.47:.59,lift=running?.15:isUprightEntrance(s)?.075:.09;
+ if(s.move<=.001){base.y+=.045*(s.warmBounce||0);return {target:base,pitch:.23*(s.warmBounce||0),support:true,flex:14,load:1,swing:0};}
+ const running=s.jog>s.walk,cycle=running?1.62:upright?WALK_CYCLE:1.22,support=running?.47:upright?.62:.59,lift=running?.15:upright?.057:.09;
  const offset=left?0:.5,phase=s.gaitDistance/cycle+offset,k=Math.floor(phase),f=phase-k,contact=(k-offset+.5*support)*cycle;
  const u=clamp((f-support)/(1-support)),d=contact+cycle*smooth(u)-s.gaitDistance,step=base.clone().addScaledVector(dir,d);step.y+=lift*Math.sin(Math.PI*u);
- return {target:base.lerp(step,s.move),pitch:-.18*Math.sin(Math.PI*u)*s.move,support:f<=support||s.move<.05};
+ if(!upright)return {target:base.lerp(step,s.move),pitch:-.18*Math.sin(Math.PI*u)*s.move,support:f<=support||s.move<.05};
+ const stance=f<=support,progress=clamp(f/support),swing=u;
+ // Heel strike -> loading response -> mid-stance extension -> toe-off.
+ // The airborne knee bends during the early swing, then extends for landing.
+ const stanceFlex=18+7*Math.sin(Math.PI*clamp(progress/.42))**2*(1-ramp(progress,.32,.47))+7*ramp(progress,.65,1)-4*Math.sin(Math.PI*progress);
+ const swingFlex=25+19*Math.sin(Math.PI*swing)**1.3-7*ramp(swing,.62,1);
+ const flex=lerp(14,stance?stanceFlex:swingFlex,s.move);
+ let pitch=stance?-.17*(1-ramp(progress,0,.25))+.30*ramp(progress,.65,1):.30*(1-ramp(swing,0,.34))-.17*ramp(swing,.52,1);
+ pitch*=s.move;
+ // Offset the ankle around the heel/toe pivot to keep shoe soles from
+ // cutting through the floor while the supporting foot rolls.
+ if(stance)step.y+=Math.max(0,pitch)*.11+Math.max(0,-pitch)*.045;
+ const load=stance?ramp(progress,0,.20)*(1-ramp(progress,.78,1)) : 0;
+ return {target:base.lerp(step,s.move),pitch,support:stance||s.move<.05,flex,load,swing};
 }
-// Raise the visible pelvis to the longest safely reachable support leg.
-// The foot targets remain fixed in world space; the swing ankle alone lifts.
-// A 12° soft knee avoids hyperextension, rather than a defensive squat.
+// The pelvis follows a varying extension target on the loaded leg, not a
+// constant geometric reach limit. Smoothly admit the arriving support foot
+// (double-support transfer), then shape swing ankle height from its own
+// flexion profile. Supporting shoes stay anchored, native lengths never stretch.
 export function uprightWalkoutHeight(pro,guides){
- const caps=[],supports=[];
- for(const [i,side] of ['Left','Right'].entries()){
-  const b=pro.bones,h=world(b[side+'UpperLeg']),k=world(b[side+'LowerLeg']),a=world(b[side+'Foot']),f=guides[i],l1=h.distanceTo(k),l2=k.distanceTo(a);
-  const flex=(f.support?12:5)*Math.PI/180,max=Math.sqrt(l1*l1+l2*l2+2*l1*l2*Math.cos(flex)),xz=Math.hypot(f.target.x-h.x,f.target.z-h.z);
-  const delta=f.target.y+Math.sqrt(Math.max(0,max*max-xz*xz))-h.y;
-  caps.push(delta);if(f.support)supports.push(delta);
+ const rows=['Left','Right'].map((side,i)=>{
+  const b=pro.bones,h=world(b[side+'UpperLeg']),k=world(b[side+'LowerLeg']),a=world(b[side+'Foot']),f=guides[i],l1=h.distanceTo(k),l2=k.distanceTo(a),xz=Math.hypot(f.target.x-h.x,f.target.z-h.z);
+  const length=flex=>Math.sqrt(l1*l1+l2*l2+2*l1*l2*Math.cos(flex*Math.PI/180));
+  const drop=d=>Math.sqrt(Math.max(0,d*d-xz*xz));
+  return {f,h,xz,length,drop,wanted:f.target.y+drop(length(f.flex??14))-h.y,limit:f.target.y+drop(length(8))-h.y};
+ });
+ const support=rows.filter(r=>r.f.support),loads=support.length?support:rows,total=loads.reduce((n,r)=>n+(r.f.load??1),0);
+ let delta=total>.00001?loads.reduce((n,r)=>n+r.wanted*(r.f.load??1),0)/total:loads.reduce((n,r)=>n+r.wanted,0)/loads.length;
+ delta=Math.min(delta,...loads.map(r=>r.limit));
+ for(const r of rows){
+  if(r.f.support)continue;
+  // Anticipate the next heel contact near the end of airborne swing.
+  const anticipation=ramp(r.f.swing,.91,1);
+  delta=Math.max(delta-.012,Math.min(delta,lerp(delta,r.limit,anticipation)));
  }
- const delta=Math.min(...(supports.length?supports:caps));
- for(const [i,side] of ['Left','Right'].entries()){
-  const f=guides[i];if(f.support)continue;
-  const b=pro.bones,h=world(b[side+'UpperLeg']),k=world(b[side+'LowerLeg']),a=world(b[side+'Foot']),max=h.distanceTo(k)+k.distanceTo(a)-.006;
-  const xz=Math.hypot(f.target.x-h.x,f.target.z-h.z);
-  f.target.y=Math.max(f.target.y,h.y+delta-Math.sqrt(Math.max(0,max*max-xz*xz)));
+ for(const r of rows){
+  if(r.f.support)continue;
+  const current=r.f.target.y,wanted=r.h.y+delta-r.drop(r.length(r.f.flex)),envelope=Math.sin(Math.PI*r.f.swing)**.70;
+  // Leg flex follows lift: after toe-off the knee bends, near touchdown
+  // the ankle lowers again. The minimum reachable height avoids stretching.
+  const minimum=r.h.y+delta-r.drop(r.length(8));
+  r.f.target.y=Math.max(wanted*envelope+current*(1-envelope),minimum);
  }
  return delta;
 }
 export function walkoutLegMetrics(pro,s){
  return ['Left','Right'].map((side,i)=>{
   const b=pro.bones,h=world(b[side+'UpperLeg']),k=world(b[side+'LowerLeg']),a=world(b[side+'Foot']);
-  return {side,support:footGuide(s,i===0).support,knee:180-k.clone().sub(h).angleTo(k.clone().sub(a))*180/Math.PI,ankle:a.y};
+  const guide=footGuide(s,i===0);return {side,support:guide.support,pitch:guide.pitch,load:guide.load,knee:180-k.clone().sub(h).angleTo(k.clone().sub(a))*180/Math.PI,ankle:a.y};
  });
 }
 // Entrance-only gait guide. Both wrists hang from their own shoulder rather
@@ -151,7 +180,13 @@ export function poseWalkout(actor,s,saved){
  const forward=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw));
  root.updateMatrixWorld(true);
  const guides=[footGuide(s,true),footGuide(s,false)];
- if(isUprightEntrance(s)){b.Hips.position.y+=uprightWalkoutHeight(pro,guides)/pro.scale;root.updateMatrixWorld(true);}
+ if(isUprightEntrance(s)){
+  const body=walkoutBodyMotion(s),hip=world(b.Hips),shift=right.clone().multiplyScalar(body.sway);
+  b.Hips.position.copy(b.Hips.parent.worldToLocal(hip.add(shift)));
+  setWorldQ(b.Hips,Q().setFromAxisAngle(Y,body.yaw).multiply(b.Hips.getWorldQuaternion(Q())));
+  const chestQ=b.Chest.getWorldQuaternion(Q());setWorldQ(b.Chest,Q().setFromAxisAngle(Y,-body.yaw*.70).multiply(chestQ));
+  root.updateMatrixWorld(true);b.Hips.position.y+=uprightWalkoutHeight(pro,guides)/pro.scale;root.updateMatrixWorld(true);
+ }
  // The stationary salute uses both flat shoes; approach and departure use
  // the same deterministic walking/jogging stance steps, even after seek.
  for(const left of [true,false]){const side=left?'Left':'Right',f=guides[left?0:1],foot=limb(pro,side+'UpperLeg',side+'LowerLeg',side+'Foot',f.target,forward.clone().addScaledVector(right,left?-.12:.12));setWorldQ(foot,Q().setFromAxisAngle(Y,s.yaw+Math.PI).multiply(Q().setFromEuler(new THREE.Euler(f.pitch,0,left?.035:-.035))));}

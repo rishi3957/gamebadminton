@@ -16,7 +16,8 @@ assert.equal(arena.torso,arena.bones.Chest);assert.equal(arena.racketSocket.pare
 const solo=createBadmintonPlayer({visor:true});close(solo.root.rotation.y,Math.PI);assert.ok(PROCEDURAL_GRIP_REST.angleTo(GRIP_REST)<1e-5);assert.ok(solo.racketSocket.quaternion.angleTo(PROCEDURAL_GRIP_REST)<1e-7);close(solo.racketSocket.position.length(),.04/.98,1e-7);
 assert.ok(arena.materials.shirt.isMeshStandardMaterial);assert.equal(arena.materials.shirt.color.getHex(),0x156fce);
 let meshes=0,vertices=0;
-arena.root.traverse(o=>{assert.deepEqual(o.scale.toArray(),[1,1,1]);assert.ok(!o.isSkinnedMesh,'rigid meshes, never skin stretching');if(o.isMesh){meshes++;assert.ok(o.castShadow);const g=o.geometry;vertices+=g.attributes.position.count;assert.ok(g.attributes.position.array.every(Number.isFinite));assert.ok(g.attributes.normal.array.every(Number.isFinite));}});
+arena.root.traverse(o=>{assert.deepEqual(o.scale.toArray(),[1,1,1]);if(o.isSkinnedMesh){assert.ok(o.userData.articulatedHandMesh,'only independently jointed hands use a skin batch');const w=o.geometry.attributes.skinWeight;for(let i=0;i<w.count;i++)assert.deepEqual([w.getX(i),w.getY(i),w.getZ(i),w.getW(i)],[1,0,0,0]);}if(o.isMesh){meshes++;assert.ok(o.castShadow);const g=o.geometry;vertices+=g.attributes.position.count;assert.ok(g.attributes.position.array.every(Number.isFinite));assert.ok(g.attributes.normal.array.every(Number.isFinite));}});
+// Independent phalanges retain rigid weights in exactly two hand draws.
 assert.ok(meshes<=75&&meshes>=30);assert.ok(vertices>10000&&vertices<50000);
 const box=new THREE.Box3().setFromObject(arena.root);assert.ok(box.max.y>1.73&&box.max.y<1.79);assert.ok(box.max.x-box.min.x>.65);assert.ok(Math.abs(box.min.y)<.012);
 for(const side of ['Left','Right']){const g=arena.soleMeshes[side].geometry;g.computeBoundingBox();close(g.boundingBox.min.y,-.125,2e-8);assert.equal(arena.soleMeshes[side].parent,arena.bones[side+'Foot']);}

@@ -2,7 +2,8 @@
  * original badminton-specific world-space contact/pose choreography.
  * Renderer only: the established game engine remains authoritative. */
 import * as THREE from '../three.module.min.js';
-import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=114';
+import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=118';
+import {installBuiltInArticulatedHands} from './articulated-hands.mjs?v=118';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
 import {makeArenaMaterial} from './athlete-materials.js?v=88';
 import {refineOrganicGeometry,sampleLivingMotion} from './athlete-organic.mjs?v=86';
@@ -104,7 +105,7 @@ export function makeProceduralArenaAthlete(actor,color,scale=.98,number='07',spo
  const rigidSoles={Left:[],Right:[]};for(const side of ['Left','Right'])bones[side+'Foot'].traverse(o=>{if(o.isMesh&&o.material===materials.rubber)rigidSoles[side].push(o);});
  const soleProbe=rigidSoles.Left.length&&rigidSoles.Right.length?{rigid:rigidSoles}:null;
  actor.root.add(group);actor.body.visible=false;group.updateMatrixWorld(true);
- return {group,rig,bones,rest,skeletons:new Set(),soleProbe,skort:null,ponytail:null,handMorph,recoveryFemale:false,motions:{},sportsMotion,locomotionPhase:0,gaitPhase:0,gaitName:'ready',gaitSample:null,baseRotations:{},racket,scale,tints:[materials.shirt.color],appearanceTints:[],pose:null,lastStroke:'ready',procedural:{model,materials,defaults,frame:visual.userData.materials.frame}};
+ return {group,rig,bones,rest,skeletons:new Set([model.rightHandRig.mesh?.skeleton,model.leftHandRig.mesh?.skeleton].filter(Boolean)),soleProbe,skort:null,ponytail:null,handMorph,recoveryFemale:false,motions:{},sportsMotion,locomotionPhase:0,gaitPhase:0,gaitName:'ready',gaitSample:null,baseRotations:{},racket,scale,tints:[materials.shirt.color],appearanceTints:[],pose:null,lastStroke:'ready',procedural:{model,materials,defaults,frame:visual.userData.materials.frame}};
 }
 export function makeProAthlete(template,actor,color,scale=.98,number='07',style=null){
  if(style==='procedural')return makeProceduralArenaAthlete(actor,color,scale,number,template?.sportsMotion??null);
@@ -113,8 +114,9 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07',style=
  const rig=clone(template.scene);group.add(rig);const bones={},tints=[],appearanceTints=[];let recoveryFemale=false;
  rig.traverse(o=>{if(o.isBone)bones[o.name]=o;});
  if(tags.some(n=>!bones[n]))throw Error('Complete athlete rig required');
+ const articulatedHands=installBuiltInArticulatedHands(rig,bones);if(articulatedHands)appearanceTints.push(articulatedHands.appearance);
  rig.traverse(o=>{
-  if(!o.isSkinnedMesh)return;
+  if(!o.isSkinnedMesh||o.userData.articulatedHandMesh)return;
   if(o.material?.name==='ArenaGrabBody')recoveryFemale=true;
   o.frustumCulled=false;
   const kit=recolor(o.material,color,number,style);
@@ -123,10 +125,10 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07',style=
   appearanceTints.push(kit.appearance);
   o.castShadow=false;o.receiveShadow=false;
  });
- const handMorph=installNativeHandMorphs(rig);
+ const handMorph=articulatedHands?.channels??installNativeHandMorphs(rig);
  let shorts;
  rig.traverse(o=>{
-  if(!o.isSkinnedMesh)return;
+  if(!o.isSkinnedMesh||o.userData.articulatedHandMesh)return;
   refineOrganicGeometry(o);refineRelaxedShoulders(o);
   shapeCourtHair(o,style);
   if(o.material.name==='ArenaShorts')shorts=o;
@@ -147,7 +149,7 @@ export function makeProAthlete(template,actor,color,scale=.98,number='07',style=
  group.updateMatrixWorld(true);
  for(const skeleton of skeletons)skeleton.update();
  actor.body.visible=false; // hide the old procedural body, keep its physics/canonical transforms.
- return {group,rig,bones,rest,skeletons,soleProbe,skort,ponytail,handMorph,recoveryFemale,motions,sportsMotion:template.sportsMotion,locomotionPhase:0,gaitPhase:0,gaitName:'ready',gaitSample:null,baseRotations:{},racket,scale,tints,appearanceTints,pose:null,lastStroke:'ready'};
+ return {group,rig,bones,rest,skeletons,soleProbe,skort,ponytail,handMorph,articulatedHands,recoveryFemale,motions,sportsMotion:template.sportsMotion,locomotionPhase:0,gaitPhase:0,gaitName:'ready',gaitSample:null,baseRotations:{},racket,scale,tints,appearanceTints,pose:null,lastStroke:'ready'};
 }
 const world=(o)=>o.getWorldPosition(V());
 export function attachSolvedRacket(racket,hand,root,origin,worldQ){
