@@ -9,7 +9,7 @@ import {createBadmintonRacket} from './procedural-racket.js?v=86';
 import {sampleKineticWhipStroke,strokePreparationWindow,strokeBasePose,blendStrokePose,visualStrokeType,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock} from './badminton-kinetics.js?v=110';
 import {solveVisualContactChain} from './contact-chain.js?v=86';
 import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=86';
-import {walkoutArmGuide} from './match-walkout.mjs?v=116';
+import {walkoutArmGuide,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics} from './match-walkout.mjs?v=116';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),W=o=>o.getWorldPosition(V()),clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=n=>{n=clamp(n);return n*n*(3-2*n);},damp=(a,b,dt,k=18)=>a+(b-a)*(1-Math.exp(-Math.max(0,dt)*k));
 const strip=n=>n.replace(/^mixamorig[:_]?/i,'');
 const canonical={Hips:'Hips',Spine:'Spine',Chest:'Spine2',Neck:'Neck',Head:'Head',RightUpperArm:'RightArm',RightLowerArm:'RightForeArm',RightHand:'RightHand',LeftUpperArm:'LeftArm',LeftLowerArm:'LeftForeArm',LeftHand:'LeftHand',RightUpperLeg:'RightUpLeg',RightLowerLeg:'RightLeg',RightFoot:'RightFoot',LeftUpperLeg:'LeftUpLeg',LeftLowerLeg:'LeftLeg',LeftFoot:'LeftFoot'};
@@ -260,10 +260,20 @@ export function updateMixamoAthlete(viz,actor,dt,info){
 export function poseMixamoWalkout(actor,s,saved){
  const viz=actor.pro,m=viz.mixamo,b=viz.bones,root=actor.root;
  root.position.set(s.position[0],0,s.position[1]);root.rotation.set(0,s.yaw,0);actor.shadow.position.x=s.position[0];actor.shadow.position.z=s.position[1];viz.group.position.set(0,0,0);viz.group.rotation.set(0,Math.PI,0);
- const name=s.jog>s.walk?'Running':'Walking',clip=m.clips[name],track=m.tracks[name],cycle=s.jog>s.walk?1.62:1.22,time=clip?.duration?((s.gaitDistance/cycle)%1)*clip.duration:0;
+ const name=s.jog>s.walk?'Running':'Walking',clip=m.clips[name],track=m.tracks[name],cycle=s.jog>s.walk?1.62:1.06,time=clip?.duration?((s.gaitDistance/cycle)%1)*clip.duration:0;
  for(const [k,rest] of Object.entries(viz.rest)){const joint=b[k],t=track?.[strip(joint.name)],q=t?Q().fromArray(t.evaluate(time)):rest.rotation;joint.quaternion.copy(rest.rotation).slerp(q,s.move);}
  viz.group.position.copy(nativeHipOffset(viz,name,time).applyAxisAngle(V(0,1,0),Math.PI).multiplyScalar(s.move));root.updateMatrixWorld(true);
  const forward=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw)),at=(x,y,z)=>root.position.clone().addScaledVector(right,x).add(V(0,y,0)).addScaledVector(forward,z);
+ if(isUprightEntrance(s)){
+  const guides=['Left','Right'].map((side,i)=>footGuide(s,i===0,m.feet[side].ankle));
+  viz.group.position.y+=uprightWalkoutHeight(viz,guides);root.updateMatrixWorld(true);
+  for(const [i,side] of ['Left','Right'].entries()){
+   const g=guides[i],foot=b[side+'Foot'];
+   limb(viz,side+'UpperLeg',side+'LowerLeg',side+'Foot',g.target,forward.clone().addScaledVector(right,i?.10:-.10));
+   worldQ(foot,restWorld(viz,foot).premultiply(Q().setFromAxisAngle(right,g.pitch)));
+   const toe=m.raw[side+'ToeBase'];if(toe)toe.quaternion.copy(viz.rest['mixamorig:'+side+'ToeBase'].rotation);
+  }
+ }
  // The source walk was captured empty-handed. Use its genuine feet and
  // torso, but guide both arms into a relaxed, counter-swinging racket carry.
  // Derive the phase from the actual native stride, not a second clip clock.
@@ -278,5 +288,5 @@ export function poseMixamoWalkout(actor,s,saved){
  m.previousHand=null;handFrame(viz,wrist,tip,wrist.clone().sub(W(b.RightLowerArm)),forward,right);m.previousHand=prior;fingers(viz,.87,.12*(1-s.wave));
  b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.24*s.nod-.03*s.wave,.40*s.official*s.side-.18*s.wave,0)));
  if(s.settle>0){for(const [k,pose] of Object.entries(saved.ready))if(b[k])b[k].quaternion.slerp(pose.q,s.settle);}
- root.updateMatrixWorld(true);paintSkeleton(viz);return {root:root.position.toArray(),yaw:s.yaw,head:W(b.Head).toArray(),facing:V(0,0,1).applyQuaternion(viz.group.getWorldQuaternion(Q())).toArray(),leftHand:W(b.LeftHand).toArray(),rightHand:W(b.RightHand).toArray(),feet:[W(b.LeftFoot).toArray(),W(b.RightFoot).toArray()],racketTip:viz.racket.localToWorld(V(0,.81,0)).toArray()};
+ root.updateMatrixWorld(true);paintSkeleton(viz);return {legs:walkoutLegMetrics(viz,s),root:root.position.toArray(),yaw:s.yaw,head:W(b.Head).toArray(),facing:V(0,0,1).applyQuaternion(viz.group.getWorldQuaternion(Q())).toArray(),leftHand:W(b.LeftHand).toArray(),rightHand:W(b.RightHand).toArray(),feet:[W(b.LeftFoot).toArray(),W(b.RightFoot).toArray()],racketTip:viz.racket.localToWorld(V(0,.81,0)).toArray()};
 }
