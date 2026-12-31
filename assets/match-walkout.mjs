@@ -165,7 +165,7 @@ export function uprightWalkoutHeight(pro,guides,s){
     const g=plannedFoot({...s,gaitDistance:q,position:pos,yaw},i===0,row.f.datum??.13);
     if(!g.support)continue;
     const h=row.h.clone().sub(center).applyAxisAngle(Y,relAngle).add(V(pos[0],0,pos[1])),xz=Math.hypot(g.target.x-h.x,g.target.z-h.z),cap=g.target.y+Math.sqrt(Math.max(.001,row.length(10)**2-xz*xz))-h.y;
-    delta=Math.min(delta,cap+dist*.14);
+    delta=Math.min(delta,lerp(delta,cap+dist*.14,moving));
    }
   }
  }
