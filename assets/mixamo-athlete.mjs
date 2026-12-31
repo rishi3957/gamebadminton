@@ -9,7 +9,7 @@ import {createBadmintonRacket} from './procedural-racket.js?v=86';
 import {sampleKineticWhipStroke,strokePreparationWindow,strokeBasePose,blendStrokePose,visualStrokeType,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock} from './badminton-kinetics.js?v=110';
 import {solveVisualContactChain} from './contact-chain.js?v=86';
 import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=86';
-import {walkoutArmGuide,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,walkoutBodyMotion,fitWalkoutLeg,walkoutSolePelvisAdjustment} from './match-walkout.mjs?v=121';
+import {walkoutArmGuide,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,walkoutBodyMotion,fitWalkoutLeg,walkoutSolePelvisAdjustment,walkoutCycle} from './match-walkout.mjs?v=121';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),W=o=>o.getWorldPosition(V()),clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=n=>{n=clamp(n);return n*n*(3-2*n);},damp=(a,b,dt,k=18)=>a+(b-a)*(1-Math.exp(-Math.max(0,dt)*k));
 const strip=n=>n.replace(/^mixamorig[:_]?/i,'');
 const canonical={Hips:'Hips',Spine:'Spine',Chest:'Spine2',Neck:'Neck',Head:'Head',RightUpperArm:'RightArm',RightLowerArm:'RightForeArm',RightHand:'RightHand',LeftUpperArm:'LeftArm',LeftLowerArm:'LeftForeArm',LeftHand:'LeftHand',RightUpperLeg:'RightUpLeg',RightLowerLeg:'RightLeg',RightFoot:'RightFoot',LeftUpperLeg:'LeftUpLeg',LeftLowerLeg:'LeftLeg',LeftFoot:'LeftFoot'};
@@ -269,7 +269,7 @@ export function updateMixamoAthlete(viz,actor,dt,info){
 export function poseMixamoWalkout(actor,s,saved){
  const viz=actor.pro,m=viz.mixamo,b=viz.bones,root=actor.root;
  root.position.set(s.position[0],0,s.position[1]);root.rotation.set(0,s.yaw,0);actor.shadow.position.x=s.position[0];actor.shadow.position.z=s.position[1];viz.group.position.set(0,0,0);viz.group.rotation.set(0,Math.PI,0);
- const name=s.jog>s.walk?'Running':'Walking',clip=m.clips[name],track=m.tracks[name],cycle=s.jog>s.walk?1.62:1.06,time=clip?.duration?((s.gaitDistance/cycle)%1)*clip.duration:0;
+ const name=s.jog>s.walk?'Running':'Walking',clip=m.clips[name],track=m.tracks[name],cycle=s.jog>s.walk?1.62:walkoutCycle(s),time=clip?.duration?((s.gaitDistance/cycle)%1)*clip.duration:0;
  for(const [k,rest] of Object.entries(viz.rest)){const joint=b[k],t=track?.[strip(joint.name)],q=t?Q().fromArray(t.evaluate(time)):rest.rotation;joint.quaternion.copy(rest.rotation).slerp(q,s.move);}
  viz.group.position.copy(nativeHipOffset(viz,name,time).applyAxisAngle(V(0,1,0),Math.PI).multiplyScalar(s.move));root.updateMatrixWorld(true);
  const forward=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw)),at=(x,y,z)=>root.position.clone().addScaledVector(right,x).add(V(0,y,0)).addScaledVector(forward,z);
@@ -278,13 +278,13 @@ export function poseMixamoWalkout(actor,s,saved){
   const shift=right.clone().multiplyScalar(body.sway).applyQuaternion(root.getWorldQuaternion(Q()).invert());viz.group.position.add(shift);
   worldQ(b.Hips,Q().setFromAxisAngle(V(0,1,0),body.yaw).multiply(b.Hips.getWorldQuaternion(Q())));
   worldQ(b.Chest,Q().setFromAxisAngle(V(0,1,0),-body.yaw*.70).multiply(b.Chest.getWorldQuaternion(Q())));
-  root.updateMatrixWorld(true);viz.group.position.y+=uprightWalkoutHeight(viz,guides);root.updateMatrixWorld(true);
+  root.updateMatrixWorld(true);viz.group.position.y+=uprightWalkoutHeight(viz,guides,s);root.updateMatrixWorld(true);
   for(const [i,side] of ['Left','Right'].entries()){
    const g=guides[i];
    fitWalkoutLeg(viz,side,g,s);
    const toe=m.raw[side+'ToeBase'];if(toe)toe.quaternion.copy(viz.rest['mixamorig:'+side+'ToeBase'].rotation);
   }
-  const adjustment=walkoutSolePelvisAdjustment(viz,guides);if(adjustment>.001){viz.group.position.y+=adjustment;root.updateMatrixWorld(true);for(const [i,side] of ['Left','Right'].entries())fitWalkoutLeg(viz,side,guides[i],s);}
+  const adjustment=walkoutSolePelvisAdjustment(viz,guides,s);if(Math.abs(adjustment)>.0001){viz.group.position.y+=adjustment;root.updateMatrixWorld(true);for(const [i,side] of ['Left','Right'].entries())fitWalkoutLeg(viz,side,guides[i],s);}
  }
  // The source walk was captured empty-handed. Use its genuine feet and
  // torso, but guide both arms into a relaxed, counter-swinging racket carry.

@@ -146,11 +146,11 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  let entranceGuides=null;
  if(walkout&&info.walkoutSample&&isUprightEntrance(info.walkoutSample)){
   const guides=entranceGuides=['Left','Right'].map((side,i)=>{const g=footGuide(info.walkoutSample,i===0,s.datum[side]);footGoals[side]=g.target;return g;});
-  shiftGroup(viz,V(0,uprightWalkoutHeight(viz,guides),0));
+  shiftGroup(viz,V(0,uprightWalkoutHeight(viz,guides,info.walkoutSample),0));
  }else if(lower<-.001)shiftGroup(viz,V(0,Math.max(-.20,lower),0));
  const fit=()=>{for(const side of ['Left','Right']){if(entranceGuides){fitWalkoutLeg(viz,side,entranceGuides[side==='Left'?0:1],info.walkoutSample);continue;}const a=side+'UpperLeg',l=side+'LowerLeg',f=side+'Foot',pole=driverPole(db[a],db[l],db[f]);limb(viz,a,l,f,footGoals[side],pole.lengthSq()>.1?pole:F.forward);worldQ(b[f],transformFromDriver(viz,f));}};
  fit();
- if(entranceGuides){const adjustment=walkoutSolePelvisAdjustment(viz,entranceGuides);if(adjustment>.001){shiftGroup(viz,V(0,adjustment,0));fit();}}
+ if(entranceGuides){const adjustment=walkoutSolePelvisAdjustment(viz,entranceGuides,info.walkoutSample);if(Math.abs(adjustment)>.0001){shiftGroup(viz,V(0,adjustment,0));fit();}}
  const armPole=side=>{const a=side+'UpperArm',l=side+'LowerArm',h=side+'Hand',p=driverPole(db[a],db[l],db[h]);return p.lengthSq()>.1?p:F.right.clone().multiplyScalar(side==='Right'?1:-1).add(V(0,-.5,0));};
  const offTarget=W(db.LeftHand),offPole=armPole('Left');if(readyGain>0)offTarget.lerp(W(b.LeftUpperArm).addScaledVector(F.right,-.145).addScaledVector(F.forward,.30).add(V(0,-.245,0)),readyGain);limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',offTarget,offPole);worldQ(b.LeftHand,transformFromDriver(viz,'LeftHand'));
  const handTarget=W(db.RightHand),tipTarget=d.racket.localToWorld(V(0,.63,0)),pole=armPole('Right'),stroke=d.visualStroke||actor.stroke;
