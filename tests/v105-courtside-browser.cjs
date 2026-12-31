@@ -9,7 +9,7 @@ const root=path.resolve(__dirname,'..');
  const p=await browser.newPage({viewport:{width:1000,height:690},deviceScaleFactor:2});p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>requests.push(r.url()));await p.goto('http://127.0.0.1:'+server.address().port+'/?quality=auto&contactqa=1');await p.waitForFunction(()=>window.ArenaCareer&&window.Arena?.getGraphics().modelStatus==='ready'&&window.v103Step,null,{timeout:90000});
  assert.match(await p.locator('.badge').textContent(),/V107/);
  await p.locator('[data-view=locker]').click();
- assert.deepEqual(await p.locator('[data-athlete-model]').evaluateAll(e=>e.map(x=>x.dataset.athleteModel)),['male','female','court-male','court-female','procedural','mixamo','playernew-fbx']);
+ assert.deepEqual(await p.locator('[data-athlete-model]').evaluateAll(e=>e.map(x=>x.dataset.athleteModel)),['male','female','court-male','court-female','procedural','mixamo']);
  assert.equal(await p.evaluate(()=>Arena.setAthleteModel('playernew')),false);
  await p.evaluate(()=>{Arena.startMatch({mode:'singles',target:7,difficulty:0,seed:42,broadcastIntro:'off',broadcastReplay:'off',footwork:'manual',graphics:'auto'});ArenaCareer.hide();v103Render();});
  const props=await p.evaluate(()=>v103Props());assert.equal(props.names.length,16);assert.equal(props.visible,true);assert.equal(props.old,false);
