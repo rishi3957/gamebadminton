@@ -40,12 +40,33 @@ body.arena-swipe-mode #cameraToggle{opacity:.42;cursor:not-allowed}
 #arena-swipe-feedback{left:8px;top:8px;max-width:min(160px,44%);white-space:normal;text-align:left;line-height:1.2;justify-content:flex-start}
 #arena-swipe-feedback .swipe-aim{display:none}
 
-/* Finger path overlay: accurate CSS-pixel coordinates, no touch interception. */
-#arena-swipe-trail{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;opacity:0;transition:none}
-#arena-swipe-trail[data-visible=true]{opacity:1}
-#arena-swipe-trail[data-fade=true]{opacity:0;transition:opacity 220ms ease-out}
-#arena-swipe-trail svg{display:block;overflow:hidden;pointer-events:none}
-#arena-swipe-trail .swipe-trail-glow{stroke:#54edff;stroke-opacity:.37;stroke-linecap:round;stroke-linejoin:round}
-#arena-swipe-trail .swipe-trail-core{stroke:#efffff;stroke-linecap:round;stroke-linejoin:round}
-#arena-swipe-trail .swipe-trail-tip{fill:#f2ffff;stroke:#76eaff;stroke-width:1.3}
+/* Feather-light, screen-space finger trace; no touch interception. */
+#arena-swipe-trail{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;opacity:0;transition:none;--swipe-trail-power:1}
+#arena-swipe-trail[data-visible=true][data-trail-enabled=true]{opacity:var(--swipe-trail-opacity,.42)}
+#arena-swipe-trail[data-fade=true]{opacity:0!important;transition:opacity 190ms ease-out}
+#arena-swipe-trail svg,.arena-trail-preview svg{display:block;overflow:hidden;pointer-events:none}
+:is(#arena-swipe-trail,.arena-trail-preview) path{fill:none;stroke:var(--swipe-trail-color,#a6eaff);stroke-linecap:round;stroke-linejoin:round}
+:is(#arena-swipe-trail,.arena-trail-preview) .swipe-trail-glow{stroke-width:calc(var(--swipe-trail-width,2.3)*2.8px);stroke-opacity:.14}
+:is(#arena-swipe-trail,.arena-trail-preview) .swipe-trail-core{stroke-width:calc(var(--swipe-trail-width,2.3)*var(--swipe-trail-power,1)*1px);stroke-opacity:.63}
+:is(#arena-swipe-trail,.arena-trail-preview) .swipe-trail-head{stroke-width:calc(var(--swipe-trail-width,2.3)*var(--swipe-trail-power,1)*1px);stroke-opacity:.82}
+:is(#arena-swipe-trail,.arena-trail-preview) .swipe-trail-tip{fill:var(--swipe-trail-color,#a6eaff);fill-opacity:.8}
 body:not(.arena-swipe-mode) #arena-swipe-trail{display:none}
+body:not([data-desktop-bh-visible=true]) #desktopBhToggle{display:none!important}
+.arena-desktop-bh-pref{display:flex;align-items:center;gap:8px;padding:8px;margin-top:7px;font-size:12px;color:#d5ebe5}
+body.mobile-ui .arena-desktop-bh-pref{display:none!important}
+.arena-trail-settings{margin-top:7px;padding:7px 9px;border:1px solid #5a7b8290;border-radius:9px;background:#102b354d;color:#d5ebe5;font-size:12px;text-align:left}
+.arena-trail-settings summary{cursor:pointer;font-weight:800;touch-action:manipulation}
+.arena-trail-preview{margin-top:6px;background:#102e34;border-radius:7px;overflow:hidden;height:32px}
+.arena-trail-preview svg{width:100%;height:100%;opacity:var(--swipe-trail-opacity,.42)}
+.arena-trail-preview[data-trail-enabled=false] svg{opacity:0}
+.arena-trail-options{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:5px 9px;margin-top:6px}
+.arena-trail-options label{display:flex;gap:5px;align-items:center;min-width:0;font-size:11px;white-space:nowrap}
+.arena-trail-options label:has(input[type=range]){grid-column:1/-1}
+.arena-trail-options output{min-width:34px;color:#befa68;font-variant-numeric:tabular-nums}
+.arena-trail-options input[type=range]{flex:1;min-width:30px;accent-color:#a6eaff;touch-action:none}
+.arena-trail-options input[type=color]{width:36px;height:26px;padding:1px;border:1px solid #557b82;background:transparent;border-radius:4px;touch-action:manipulation}
+.arena-trail-options input[type=checkbox]{accent-color:#befa68}
+.arena-trail-options button{grid-column:1/-1;justify-self:end;padding:4px 9px;min-height:27px;font-size:11px}
+#arena-layout-editor .arena-trail-settings{margin-top:5px;padding:5px 7px}
+#arena-layout-editor .arena-trail-settings[open] .arena-trail-options{grid-template-columns:1fr 1fr}
+@media(orientation:landscape){#arena-layout-editor .arena-trail-preview{height:24px}#arena-layout-editor .arena-trail-options label:has(input[type=range]){grid-column:auto}#arena-layout-editor .arena-trail-options button{grid-column:auto}}

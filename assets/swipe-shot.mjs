@@ -1,4 +1,5 @@
 import {swipeVelocity,swipeTempo} from './swipe-intent.mjs?v=119';
+import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=120';
 // A new device (including sites that block storage) starts in Swipe.
 // A valid explicit legacy choice is never overwritten on an upgrade.
 export const DEFAULT_SHOT_INPUT='swipe';
@@ -87,16 +88,22 @@ export function installSwipeShotMode(actions){
  let meterTimer=null;
  // Screen-space gesture path, never part of the 3D shuttle or pointer hit area.
  const trail=doc.createElement('div');trail.id='arena-swipe-trail';trail.setAttribute('aria-hidden','true');
- trail.innerHTML='<svg width="100%" height="100%"><polyline class="swipe-trail-glow" fill="none"/><polyline class="swipe-trail-core" fill="none"/><circle class="swipe-trail-tip" r="3.3"/></svg>';stage.append(trail);
- let trailTimer=null,trailRect=null,trailPoints=[];
- const trailCore=trail.querySelector('.swipe-trail-core'),trailGlow=trail.querySelector('.swipe-trail-glow'),trailTip=trail.querySelector('.swipe-trail-tip');
- function clearTrail(){clearTimeout(trailTimer);trailTimer=null;trail.dataset.visible='false';trail.dataset.fade='false';trailPoints=[];trailRect=null;trailCore.setAttribute('points','');trailGlow.setAttribute('points','');}
+ trail.innerHTML='<svg width="100%" height="100%"><path class="swipe-trail-glow"/><path class="swipe-trail-core"/><path class="swipe-trail-head"/><circle class="swipe-trail-tip" r="2.3"/></svg>';stage.append(trail);
+ let trailTimer=null,trailRect=null,trailPoints=[],trailSettings=loadTrail(),desktopBh=false;
+ const trailPanels=new Map(),BH_STORE='arena.desktop-backhand-visible.v1';
+ try{desktopBh=localStorage.getItem(BH_STORE)==='true';}catch{}
+ function paintDesktopBH(){body.dataset.desktopBhVisible=String(desktopBh);const el=doc.querySelector('#desktopBhToggle');if(el){el.inert=!desktopBh;el.tabIndex=desktopBh?0:-1;el.setAttribute('aria-hidden',String(!desktopBh));}}
+ paintDesktopBH();applyTrailStyle(trail,trailSettings);
+ function setDesktopBH(value){desktopBh=value===true;try{localStorage.setItem(BH_STORE,String(desktopBh));}catch{}paintDesktopBH();for(const e of doc.querySelectorAll('[data-desktop-bh-visible]'))if(e.tagName==='INPUT')e.checked=desktopBh;if(!desktopBh)doc.dispatchEvent(new CustomEvent('arena:manual-backhand-hidden'));}
+ function setTrailSettings(value){trailSettings=saveTrail(value);applyTrailStyle(trail,trailSettings);for(const [root,panel] of trailPanels){if(!root.isConnected){trailPanels.delete(root);continue;}panel.set(trailSettings);}return {...trailSettings};}
+ const trailCore=trail.querySelector('.swipe-trail-core'),trailGlow=trail.querySelector('.swipe-trail-glow'),trailHead=trail.querySelector('.swipe-trail-head'),trailTip=trail.querySelector('.swipe-trail-tip');
+ function clearTrail(){clearTimeout(trailTimer);trailTimer=null;trail.dataset.visible='false';trail.dataset.fade='false';trail.dataset.points='';trailPoints=[];trailRect=null;for(const el of [trailCore,trailGlow,trailHead])el.setAttribute('d','');}
  function startTrail(x,y){clearTrail();trailRect=stage.getBoundingClientRect();trailPoints=[[x-trailRect.left,y-trailRect.top]];}
  function paintTrail(x,y,power,active){if(!trailRect)return;const point=[x-trailRect.left,y-trailRect.top],last=trailPoints.at(-1);if(!last||Math.hypot(point[0]-last[0],point[1]-last[1])>=1.5){trailPoints.push(point);if(trailPoints.length>72)trailPoints.splice(1,1);}
-  if(!active)return;
-  const points=trailPoints.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ');trailCore.setAttribute('points',points);trailGlow.setAttribute('points',points);trailCore.setAttribute('stroke-width',String(1.6+power*1.8));trailGlow.setAttribute('stroke-width',String(5+power*4));trailTip.setAttribute('cx',String(point[0]));trailTip.setAttribute('cy',String(point[1]));trail.dataset.visible='true';
+  if(!active||!trailSettings.visible)return;
+  const points=trailPoints.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' '),d=smoothTrailPath(trailPoints);trail.dataset.points=points;trailGlow.setAttribute('d',d);trailCore.setAttribute('d',d);trailHead.setAttribute('d',smoothTrailPath(trailPoints.slice(-Math.max(2,Math.ceil(trailPoints.length*.38)))));trail.style.setProperty('--swipe-trail-power',String(.85+power*.3));trailTip.setAttribute('r',String(Math.min(3,trailSettings.width*.85)));trailTip.setAttribute('cx',String(point[0]));trailTip.setAttribute('cy',String(point[1]));trail.dataset.visible='true';
  }
- function finishTrail(){trail.dataset.fade='true';clearTimeout(trailTimer);trailTimer=setTimeout(clearTrail,240);}
+ function finishTrail(){trail.dataset.fade='true';clearTimeout(trailTimer);trailTimer=setTimeout(clearTrail,215);}
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
  function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing(),caption=serving?'SERVE POWER':'SWIPE POWER';meter.querySelector('.swipe-power-caption').textContent='POWER';meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));meter.dataset.zone=serving?'serve':power<.27?'net-risk':power>.86?'out-risk':'normal';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';const fill=meter.querySelector('i');fill.style.width=n+'%';fill.style.height=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
@@ -298,8 +305,11 @@ export function installSwipeShotMode(actions){
   const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref';
   wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Free swipe gestures (default)</option><option value="buttons">Buttons</option></select><small>Swipe anywhere on the free court. Slow touch: drop/net; fast ↑ clear/lift, → drive, ↓ smash when high, ← backhand clear/drive. Fast diagonals clear/lift or drive; slow diagonals drop/net. Aim by angling the swipe. Length and active swipe speed combine for power; holding still does not charge. Shot technique adapts to shuttle height and side. For serve, ↑ flick and ← short. Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
   const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
+  const panel=createTrailSettingsPanel(doc,trailSettings,setTrailSettings);trailPanels.set(panel.root,panel);root.append(panel.root);
+  const desktop=doc.createElement('label');desktop.className='arena-desktop-bh-pref';desktop.innerHTML='<input type="checkbox" data-desktop-bh-visible> Show manual BH button';desktop.querySelector('input').checked=desktopBh;desktop.querySelector('input').addEventListener('change',e=>setDesktopBH(e.target.checked));root.append(desktop);
  }
  function menus(){
+  for(const root of trailPanels.keys())if(!root.isConnected)trailPanels.delete(root);
   const career=doc.querySelector('#arena-career');if(career){const card=[...career.querySelectorAll('.ac-card')].find(e=>e.querySelector('h2')?.textContent==='Controls');if(card)addEntry(card)}
   addEntry(doc.querySelector('#pauseOverlay .panel'));
  }
@@ -308,5 +318,5 @@ export function installSwipeShotMode(actions){
  const obs=new MutationObserver(()=>{if(!gesture)display(null);else display(gesture.type)});
  obs.observe(shots,{attributes:true,attributeFilter:['class']});
  const bh=doc.querySelector('#bhToggle');if(bh)obs.observe(bh,{attributes:true,attributeFilter:['aria-pressed']});
- const api={get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel,resetSelection,commitStroke,isReleasing:()=>releasing,isTrickArmed:()=>!!(gesture?.eligible&&actions.valid(gesture.state)&&(gesture.trickRequested||gesture.trickMotionAt===null&&performance.now()-gesture.downAt>=TRICK_GESTURE.holdMs))};window.ArenaSwipeMode=api;sync();return api;
+ const api={getTrailSettings:()=>({...trailSettings}),setTrailSettings,defaultTrailSettings:()=>({...DEFAULT_TRAIL}),createTrailSettingsPanel:(initial,onChange)=>createTrailSettingsPanel(doc,initial,onChange),get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel,resetSelection,commitStroke,isReleasing:()=>releasing,isTrickArmed:()=>!!(gesture?.eligible&&actions.valid(gesture.state)&&(gesture.trickRequested||gesture.trickMotionAt===null&&performance.now()-gesture.downAt>=TRICK_GESTURE.holdMs))};window.ArenaSwipeMode=api;sync();return api;
 }
