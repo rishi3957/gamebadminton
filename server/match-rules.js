@@ -179,7 +179,7 @@ export function chooseAutomaticReach(actor,plan,{remaining,normalSpeed,lungeSpee
  return null;
 }
 // Arena house service clock (not a BWF mandated duration).
-export const SERVICE_GRACE_SECONDS=5,SERVICE_COUNTDOWN_SECONDS=10;
+export const SERVICE_GRACE_SECONDS=7,SERVICE_COUNTDOWN_SECONDS=5;
 export const SERVICE_LIMIT_SECONDS=SERVICE_GRACE_SECONDS+SERVICE_COUNTDOWN_SECONDS;
 export function serviceCountdown(elapsed){
  return elapsed+1e-7<SERVICE_GRACE_SECONDS?null:Math.max(0,Math.ceil(SERVICE_LIMIT_SECONDS-elapsed-1e-7));

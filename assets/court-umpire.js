@@ -3,7 +3,7 @@
  * Visual-only gaze and small acknowledgement nod, never reads/changes scores. */
 import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
-import {loadCachedModel} from './model-cache.mjs';
+import {loadCachedModel} from './model-cache.mjs?v=103';
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export async function loadCourtOfficial(official,{scene,camera,getState,version='54'}){

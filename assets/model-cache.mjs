@@ -89,3 +89,15 @@ export async function loadCachedModel(loader,source){
  const bytes=await bytesPromise;
  return loader.parseAsync(bytes,new URL('./',url).href);
 }
+
+// Remove retired public model keys (for example, a deleted optional athlete).
+// A successfully revalidated nonempty manifest is required, never guess in
+// offline/private mode. Unchanged current models and other caches survive.
+export async function pruneRetiredModels(){
+ const files=await manifest();if(!files||!Object.keys(files).length)return;
+ const disk=await cache();if(!disk)return;
+ try{for(const request of await disk.keys()){
+  const url=new URL(request.url),relative=url.pathname.slice(base.pathname.length);
+  if(withinAssets(url)&&url.searchParams.has('model-sha')&&!Object.hasOwn(files,relative))await disk.delete(request);
+ }}catch{/* best-effort only */}
+}
