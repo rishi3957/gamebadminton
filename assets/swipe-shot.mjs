@@ -1,4 +1,4 @@
-import {swipeSoftTouch,swipeFastAttack} from './swipe-intent.mjs?v=86';
+import {swipeVelocity,swipeTempo} from './swipe-intent.mjs?v=119';
 // A new device (including sites that block storage) starts in Swipe.
 // A valid explicit legacy choice is never overwritten on an upgrade.
 export const DEFAULT_SHOT_INPUT='swipe';
@@ -40,7 +40,7 @@ export function trickHoldQualifies(downAt,firstMotionAt){return Number.isFinite(
 // or where the finger starts. A tap or tiny tremor remains non-actionable.
 const viewportSize=(width,height)=>{const size=Math.min(width,height);return Number.isFinite(size)&&size>0?size:360;};
 export function swipeDeadZone(width,height){return clamp(viewportSize(width,height)*.028,10,18);}
-export function swipePower(distance,{width=360,height=640,stamina=100,serving=false,fixedServe=false,localFatigue=false}={}){
+export function swipePower(distance,{width=360,height=640,stamina=100,serving=false,fixedServe=false,localFatigue=false,velocity=null}={}){
  // Local serves use the same distance scale, independent of stamina.
  // Keep the legacy online referee/guest serve contract fixed.
  if(serving&&fixedServe)return .58;
@@ -48,7 +48,12 @@ export function swipePower(distance,{width=360,height=640,stamina=100,serving=fa
  stamina=clamp(Number.isFinite(stamina)?stamina:100,0,100);
  const ceiling=serving||localFatigue||stamina>=60?1:.56+.44*stamina/60;
  const t=clamp(((Number.isFinite(distance)?distance:0)-dead)/(Math.max(160,size*.55)-dead),0,1);
- return .18+(ceiling-.18)*t;
+ // Active velocity boosts impulse without making tiny flicks full power.
+ // Long but slowly brushed swipes remain controlled; deliberate full-speed
+ // long strokes can still overhit. No time passes while holding still.
+ const speed=Number.isFinite(velocity)?clamp((velocity-.20)/2.10,0,1):null;
+ const effort=speed===null?t:clamp(t*(.78+.22*speed)+.28*speed*(1-t)*Math.min(1,t*4),0,1);
+ return .18+(ceiling-.18)*effort;
 }
 // Lateral aim is independent of stroke family and distance-based power.
 // A near-vertical stroke remains straight down the current court lane.
@@ -80,10 +85,22 @@ export function installSwipeShotMode(actions){
  feedback.innerHTML='<span class="swipe-name"></span><small class="swipe-aim"></small>';stage.append(feedback);
  const meter=doc.createElement('div');meter.id='arena-swipe-power-meter';meter.hidden=true;meter.setAttribute('role','meter');meter.setAttribute('aria-label','Swipe power');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax','100');meter.innerHTML='<span class="swipe-meter-label"><span class="swipe-power-caption">POWER</span> <strong>0%</strong></span><span class="swipe-meter-track"><i></i></span>';const powerDock=doc.querySelector('#powerDock');(powerDock||stage).append(meter);
  let meterTimer=null;
+ // Screen-space gesture path, never part of the 3D shuttle or pointer hit area.
+ const trail=doc.createElement('div');trail.id='arena-swipe-trail';trail.setAttribute('aria-hidden','true');
+ trail.innerHTML='<svg width="100%" height="100%"><polyline class="swipe-trail-glow" fill="none"/><polyline class="swipe-trail-core" fill="none"/><circle class="swipe-trail-tip" r="3.3"/></svg>';stage.append(trail);
+ let trailTimer=null,trailRect=null,trailPoints=[];
+ const trailCore=trail.querySelector('.swipe-trail-core'),trailGlow=trail.querySelector('.swipe-trail-glow'),trailTip=trail.querySelector('.swipe-trail-tip');
+ function clearTrail(){clearTimeout(trailTimer);trailTimer=null;trail.dataset.visible='false';trail.dataset.fade='false';trailPoints=[];trailRect=null;trailCore.setAttribute('points','');trailGlow.setAttribute('points','');}
+ function startTrail(x,y){clearTrail();trailRect=stage.getBoundingClientRect();trailPoints=[[x-trailRect.left,y-trailRect.top]];}
+ function paintTrail(x,y,power,active){if(!trailRect)return;const point=[x-trailRect.left,y-trailRect.top],last=trailPoints.at(-1);if(!last||Math.hypot(point[0]-last[0],point[1]-last[1])>=1.5){trailPoints.push(point);if(trailPoints.length>72)trailPoints.splice(1,1);}
+  if(!active)return;
+  const points=trailPoints.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ');trailCore.setAttribute('points',points);trailGlow.setAttribute('points',points);trailCore.setAttribute('stroke-width',String(1.6+power*1.8));trailGlow.setAttribute('stroke-width',String(5+power*4));trailTip.setAttribute('cx',String(point[0]));trailTip.setAttribute('cy',String(point[1]));trail.dataset.visible='true';
+ }
+ function finishTrail(){trail.dataset.fade='true';clearTimeout(trailTimer);trailTimer=setTimeout(clearTrail,240);}
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
  function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing(),caption=serving?'SERVE POWER':'SWIPE POWER';meter.querySelector('.swipe-power-caption').textContent='POWER';meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));meter.dataset.zone=serving?'serve':power<.27?'net-risk':power>.86?'out-risk':'normal';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';const fill=meter.querySelector('i');fill.style.width=n+'%';fill.style.height=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
- const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const tricksAvailable=()=>actions.tricksAvailable?.()!==false,guideDefault=()=>('SWIPE · ↑ CLEAR / ↓ SMASH'+(tricksAvailable()?' · HOLD OR DOUBLE-TAP FOR TRICKS':'')),guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault();stage.append(guide);
+ const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const tricksAvailable=()=>actions.tricksAvailable?.()!==false,guideDefault=()=>('SWIPE · SPEED + DIRECTION'+(tricksAvailable()?' · HOLD OR DOUBLE-TAP FOR TRICKS':'')),guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault();stage.append(guide);
  let mode=preferredShotInput();
  let preferredMode=mode;
  let gesture=null,menuObserver=null,lastTap=null,holdTimer=null,tapTimer=null,retained=null,pendingCommit=false,releasing=false;const courtTouches=new Set();
@@ -187,7 +204,7 @@ export function installSwipeShotMode(actions){
   if(wasHidden!==feedback.hidden||oldLabel!==label.textContent)positionFeedback();
  }
  function cancel(resetTouches=true,preserveTap=false){
-  clearHold();if(!preserveTap)clearTap();clearMeter();if(resetTouches) courtTouches.clear();
+  clearHold();if(!preserveTap)clearTap();clearMeter();clearTrail();if(resetTouches) courtTouches.clear();
   if(gesture){const old=gesture;gesture=null;actions.armTrick?.(false,old.state);actions.cancel(old);try{if(surface.hasPointerCapture(old.id))surface.releasePointerCapture(old.id)}catch{}}
   display(null);
  }
@@ -195,13 +212,13 @@ export function installSwipeShotMode(actions){
   if(!gesture||!type)return;
   const g=gesture,changed=g.type!==type;g.type=type;if(!g.started)g.started=now;
   if(changed){
-   g.powerAt=()=>swipePower(g.distance,{width:g.width,height:g.height,type:g.type,stamina:actions.stamina(),backhand:actions.backhand(),serving:g.state.serving,fixedServe:g.state.fixedServe,localFatigue:g.state.localFatigue});
+   g.powerAt=()=>swipePower(g.distance,{width:g.width,height:g.height,type:g.type,stamina:actions.stamina(),backhand:actions.backhand(),serving:g.state.serving,fixedServe:g.state.fixedServe,localFatigue:g.state.localFatigue,velocity:g.velocity});
    g.paintPower=power=>{feedback.dataset.power=String(Math.round(power*100));paintMeter(power)};
    display(type);actions.select(type,g.started,g);
   }
   // Refresh predicted technique as the shuttle descends or slow motion becomes evident.
   if(!changed)display(type);
-  g.paintPower(g.powerAt(now));
+  g.paintPower(g.powerAt(now));feedback.dataset.velocity=g.velocity.toFixed(3);feedback.dataset.tempo=swipeTempo(g.velocity);
   const aim=g.state.serving?null:g.aim,trick=g.requestedTrickType;feedback.dataset.aim=aim===null?'':String(aim);feedback.querySelector('.swipe-aim').textContent=trick==='reverseSlice'?'CROSS-COURT DROP':trick==='fakeSmashDrop'?'SOFT DROP':trick?'TRICK INTENT':aim===null?'':aim<-.01?'← LEFT':aim>.01?'RIGHT →':'↑ STRAIGHT';
  }
  function begin(e){
@@ -214,7 +231,7 @@ export function installSwipeShotMode(actions){
   if(e.cancelable)e.preventDefault();
   const width=stage.clientWidth||window.innerWidth,height=stage.clientHeight||window.innerHeight;
   const downAt=gestureTime(e),eligible=tricksAvailable()&&(state.trickEligible??state.localFatigue)&&!state.serving&&['touch','mouse'].includes(e.pointerType),tapArmed=!!(eligible&&lastTap&&actions.valid(lastTap.state)&&trickTapMatches(lastTap,{time:downAt,x:e.clientX,y:e.clientY},{width,height}));
-  clearTap();clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,moves:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,requestedTrickType:null,trickMotionAt:null,peakDistance:0};feedback.dataset.deadZone=String(gesture.deadZone);display(null);
+  clearTap();clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,travelMs:0,moves:0,velocity:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,requestedTrickType:null,trickMotionAt:null,peakDistance:0};feedback.dataset.deadZone=String(gesture.deadZone);startTrail(e.clientX,e.clientY);display(null);
   if(tapArmed){guide.textContent=guideArmed;actions.armTrick?.(true,state,null);}
   else if(eligible){const g=gesture;holdTimer=setTimeout(()=>{if(gesture===g&&g.trickMotionAt===null&&actions.valid(g.state)){guide.textContent=guideArmed;actions.armTrick?.(true,g.state,null);}},TRICK_GESTURE.holdMs)}
   try{surface.setPointerCapture(e.pointerId)}catch{}
@@ -225,9 +242,15 @@ export function installSwipeShotMode(actions){
   if(g.trickMotionAt===null&&g.peakDistance>=Math.min(TRICK_GESTURE.maxTapTravel,g.deadZone*.65)){g.trickMotionAt=now;clearHold();g.trickRequested=!!(g.eligible&&(g.tapArmed||trickHoldQualifies(g.downAt,now)));if(!g.trickRequested){actions.armTrick?.(false,g.state,null);guide.textContent=guideDefault()}}
   const requested=g.trickRequested?trickDirection(dx,dy,g.deadZone,g.requestedTrickType):null;if(g.requestedTrickType!==requested){g.requestedTrickType=requested;actions.armTrick?.(!!requested,g.state,requested);}
   if(Math.hypot(e.clientX-g.lastX,e.clientY-g.lastY)>=2){
+   // Measure actual movement intervals only. Exclude a held finger or
+   // release dwell, but include the first moving segment. Native event
+   // timestamps avoid tying velocity to the WebGL frame rate.
+   const prior=g.lastMove??g.downAt,elapsed=now-prior;
+   g.travelMs+=g.moves===0?clamp(elapsed,16,85):clamp(elapsed,8,140);
    g.firstMove??=now;g.lastMove=now;g.moves++;g.lastX=e.clientX;g.lastY=e.clientY;
   }
-  const motion={distance:g.distance,travelMs:(g.lastMove??now)-(g.firstMove??now),moves:g.moves,width:g.width,height:g.height};g.soft=swipeSoftTouch(motion);g.fastAttack=swipeFastAttack(motion);
+  g.velocity=swipeVelocity(g.distance,g.travelMs,g.width,g.height);
+  const tempo=swipeTempo(g.velocity);g.soft=tempo==='soft';g.fastAttack=tempo==='fast';
  }
  function move(e){
   if(!gesture||gesture.id!==e.pointerId)return;
@@ -235,17 +258,16 @@ export function installSwipeShotMode(actions){
   if(!actions.valid(gesture.state)){cancel();return}
   const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y;updateMotion(g,e,gestureTime(e));
   const type=swipeDirection(dx,dy,g.deadZone,g.type);
-  if(type)select(type,gestureTime(e));
-  else if(g.type){actions.cancel(g);g.type=null;g.started=0;clearMeter();display(null)}
+  if(type){select(type,gestureTime(e));paintTrail(e.clientX,e.clientY,g.powerAt(),true);}else if(g.type){actions.cancel(g);g.type=null;g.started=0;clearMeter();trail.dataset.visible='false';display(null)}else paintTrail(e.clientX,e.clientY,0,false);
  }
  function release(e){
   if(!gesture||gesture.id!==e.pointerId)return;
   if(e.cancelable)e.preventDefault();
-  // Final displacement (not holding time) determines intensity. Returning
+  // Final displacement and active movement velocity determine intensity. Returning
   // inside the dead zone or cancelling never strikes.
   const current=gesture,now=gestureTime(e),dx=e.clientX-current.x,dy=e.clientY-current.y;updateMotion(current,e,now);
   const type=swipeDirection(dx,dy,current.deadZone,current.type);
-  if(type&&actions.valid(current.state)){clearTap();clearHold();select(type,now);current.releasedAt=now;const power=current.powerAt(now);current.paintPower(power);retained={label:feedback.querySelector('.swipe-name').textContent};pendingCommit=true;gesture=null;releasing=true;try{actions.release(type,current.started,current,power)}finally{releasing=false}actions.armTrick?.(false,current.state);display(null);finishMeter()}
+  if(type&&actions.valid(current.state)){clearTap();clearHold();select(type,now);current.releasedAt=now;const power=current.powerAt(now);current.paintPower(power);paintTrail(e.clientX,e.clientY,power,true);finishTrail();retained={label:feedback.querySelector('.swipe-name').textContent};pendingCommit=true;gesture=null;releasing=true;try{actions.release(type,current.started,current,power)}finally{releasing=false}actions.armTrick?.(false,current.state);display(null);finishMeter()}
   else if(current.eligible&&actions.valid(current.state)&&current.peakDistance<TRICK_GESTURE.maxTapTravel&&current.trickMotionAt===null&&now-current.downAt<=TRICK_GESTURE.tapMs){rememberTap(current,now);cancel(true,true)}
   else cancel();
  }
@@ -274,7 +296,7 @@ export function installSwipeShotMode(actions){
  function addEntry(root){
   if(!root||root.querySelector('[data-arena-shot-input]'))return;
   const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref';
-  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Free swipe gestures (default)</option><option value="buttons">Buttons</option></select><small>Swipe anywhere on the free court: ↑ Clear · ↗ Drop · → Drive · ↓ fast Smash / slow short Drop · ← Backhand · ↖ Net. Aim left or right by angling the swipe; a vertical swipe stays in the same court lane. Length controls shot and serve power. Short stays low, flick stays high. Contact height chooses overhead or low-arm technique. Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
+  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Free swipe gestures (default)</option><option value="buttons">Buttons</option></select><small>Swipe anywhere on the free court. Slow touch: drop/net; fast ↑ clear/lift, → drive, ↓ smash when high, ← backhand clear/drive. Fast diagonals clear/lift or drive; slow diagonals drop/net. Aim by angling the swipe. Length and active swipe speed combine for power; holding still does not charge. Shot technique adapts to shuttle height and side. For serve, ↑ flick and ← short. Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
   const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
  }
  function menus(){
