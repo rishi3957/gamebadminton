@@ -378,7 +378,7 @@ if(renderer){
  segment(scene,v(chairX+.10,2.12,.36),v(chairX+.21,2.31,.36),.014,.014,railMat);
  segment(scene,v(chairX+.20,2.38,-.34),v(chairX+.28,2.60,-.27),.011,.010,screenShell);
  segment(scene,v(chairX+.28,2.60,-.27),v(chairX+.19,2.66,-.23),.010,.013,screenShell);
- 
+
  if(!new URLSearchParams(location.search).has('legacyUmpire')){
   import('./assets/court-umpire.js?v=121').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
  }
