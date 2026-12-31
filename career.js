@@ -179,7 +179,7 @@ function previewControls(cap){
  const {yawDegrees,zoom}=previewOptions(prefs);
  return '<div class="ac-preview-controls"><label>Rotate <output data-preview-value="previewYaw">'+yawDegrees+'°</output><input type="range" min="-180" max="180" step="5" data-preview="previewYaw" value="'+yawDegrees+'"></label><label>Zoom <output data-preview-value="previewZoom">'+Math.round(zoom*100)+'%</output><input type="range" min=".8" max="1.4" step=".05" data-preview="previewZoom" value="'+zoom+'"></label><button class="ac-secondary" data-action="preview-reset">RESET VIEW</button></div>';
 }
-const athleteModels=[['male','Male athlete'],['female','Female athlete'],['court-male','Court Blue · Male'],['court-female','Court Navy · Female'],['procedural','Aero · Procedural Athlete'],['mixamo','Mixamo · Badminton Pro']];
+const athleteModels=[['male','Male athlete'],['female','Female athlete'],['court-male','Court Blue · Male'],['court-female','Court Navy · Female'],['procedural','Aero · Procedural Athlete'],['mixamo','Mixamo · Badminton Pro'],['playernew-fbx','PlayerNew · Fresh Motion']];
 function athleteModelSection(cap){
  if(!cap.has('athleteModel'))return '';
  const selected=arena.getAthleteModel?.()||'male';

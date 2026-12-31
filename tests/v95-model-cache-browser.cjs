@@ -36,7 +36,7 @@ const srv=http.createServer((req,res)=>{
   async function allModels(p){
    return p.evaluate(async()=>{
     const rendered=[];
-    for(const model of ['male','female','court-male','court-female','procedural','mixamo']){
+    for(const model of ['male','female','court-male','court-female','procedural','mixamo','playernew-fbx']){
      if(!await Arena.setAthleteModel(model)||Arena.getAthleteModel()!==model)throw Error('Model failed: '+model);
      const canvas=document.createElement('canvas');canvas.width=160;canvas.height=210;
      if(!Arena.drawAvatarPreview(canvas))throw Error('Locker failed: '+model);
