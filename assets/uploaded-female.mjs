@@ -8,13 +8,17 @@ import {loadCachedModel} from './model-cache.mjs?v=103';
 import {clone} from './vendor/SkeletonUtils.js';
 import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=114';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
-import {poseWalkout,rememberWalkout} from './match-walkout.mjs?v=115';
+import {poseWalkout,rememberWalkout} from './match-walkout.mjs?v=116';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),Y=V(0,1,0),W=o=>o.getWorldPosition(V()),clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),ease=x=>{x=clamp(x);return x*x*(3-2*x)},damp=(a,b,dt,k)=>a+(b-a)*(1-Math.exp(-Math.max(0,dt)*k));
 const names={Hips:'Hips',Spine:'Spine',MidSpine:'Spine1',Chest:'Spine2',Neck:'Neck',Head:'Head',RightShoulder:'RightShoulder',RightUpperArm:'RightArm',RightLowerArm:'RightForeArm',RightHand:'RightHand',LeftShoulder:'LeftShoulder',LeftUpperArm:'LeftArm',LeftLowerArm:'LeftForeArm',LeftHand:'LeftHand',RightUpperLeg:'RightUpLeg',RightLowerLeg:'RightLeg',RightFoot:'RightFoot',LeftUpperLeg:'LeftUpLeg',LeftLowerLeg:'LeftLeg',LeftFoot:'LeftFoot'};
 const boneName=s=>s.replace(/^mixamorig[:_]?/i,'');
 function bindMap(rig){const raw={},bones={},used=new Set();rig.traverse(o=>{if(o.isBone)raw[boneName(o.name)]=o;});for(const [k,n] of Object.entries(names)){if(!raw[n])throw Error('PlayerNew missing '+n);bones[k]=raw[n];used.add(raw[n]);}for(const [k,b] of Object.entries(raw))if(!used.has(b))bones['source:'+k]=b;return{raw,bones};}
 let pending;
 export function loadUploadedFemale(){return pending??=(async()=>{const t=await loadCachedModel(new GLTFLoader(),new URL('./uploaded-female.glb',import.meta.url));t.scene.updateMatrixWorld(true);const {raw}=bindMap(t.scene);if(Object.keys(raw).length<37)throw Error('PlayerNew source skeleton incomplete');const box=new THREE.Box3().setFromObject(t.scene);t.playerNewHeight=box.max.y-box.min.y;t.playerNewFloor=box.min.y;return t;})().catch(e=>{pending=null;throw e;});}
+const retargetedTemplates=new Map();
+export function loadRetargetedTemplate(url,expectedBones=52){
+ const key=String(url);if(!retargetedTemplates.has(key))retargetedTemplates.set(key,(async()=>{const t=await loadCachedModel(new GLTFLoader(),url);t.scene.updateMatrixWorld(true);const {raw}=bindMap(t.scene);if(Object.keys(raw).length!==expectedBones)throw Error('Uploaded source skeleton expected '+expectedBones+' joints');const box=new THREE.Box3().setFromObject(t.scene);t.playerNewHeight=box.max.y-box.min.y;t.playerNewFloor=box.min.y;return t;})().catch(e=>{retargetedTemplates.delete(key);throw e;}));return retargetedTemplates.get(key);
+}
 function worldQ(b,q){b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(q));b.updateMatrixWorld(true);}
 function aim(b,c,target){const origin=W(b),a=W(c).sub(origin),d=target.clone().sub(origin);if(a.lengthSq()<1e-10||d.lengthSq()<1e-10)return;worldQ(b,Q().setFromUnitVectors(a.normalize(),d.normalize()).multiply(b.getWorldQuaternion(Q())));}
 function solveTwo(start,target,a,b,pole){const dir=target.clone().sub(start),raw=dir.length();if(raw<1e-6)dir.set(0,-1,0);else dir.multiplyScalar(1/raw);const d=clamp(raw,Math.abs(a-b)+.002,a+b-.002),p=pole.clone().addScaledVector(dir,-pole.dot(dir));if(p.lengthSq()<1e-9)p.set(0,0,1).addScaledVector(dir,-dir.z);if(p.lengthSq()<1e-9)p.set(1,0,0).addScaledVector(dir,-dir.x);p.normalize();const x=(a*a-b*b+d*d)/(2*d);return[start.clone().addScaledVector(dir,x).addScaledVector(p,Math.sqrt(Math.max(0,a*a-x*x))),start.clone().addScaledVector(dir,d)];}
@@ -25,9 +29,10 @@ function installGrip(viz){
  // Fit the handle across the actual palm from the source finger/ thumb
  // bases in hand-local centimeters; use the original wrist and rigid mount.
  const index=hand.worldToLocal(W(raw.RightHandIndex1)),thumb=hand.worldToLocal(W(raw.RightHandThumb1));
- const shaft=V(.92,.37,.12).normalize(),normal=V(0,0,1).addScaledVector(shaft,-shaft.z).normalize(),across=shaft.clone().cross(normal).normalize();
+ const full=viz.playerNewState.config?.fingerMode==='full';
+ const shaft=(full?V(.05,.40,.915):V(.92,.37,.12)).normalize(),normal=(full?V(1,0,0):V(0,0,1)).addScaledVector(shaft,full?-shaft.x:-shaft.z).normalize(),across=shaft.clone().cross(normal).normalize();
  viz.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across,shaft,normal));
- const palm=index.clone().lerp(thumb,.34);palm.z+=.018/scale;viz.racket.position.copy(palm).addScaledVector(shaft,-.065/scale);
+ const palm=full?V(-.003,.087,.003):index.clone().lerp(thumb,.34);if(full)palm.x-=.017/scale;else palm.z+=.018/scale;viz.racket.position.copy(palm).addScaledVector(shaft,-.065/scale);
  viz.racket.scale.setScalar(.86/scale);viz.racket.updateMatrixWorld(true);
 }
 function reset(v){for(const [k,b] of Object.entries(v.bones))b.quaternion.copy(v.rest[k].rotation);}
@@ -49,7 +54,7 @@ function obstacleSet(viz){const b=viz.bones,P=n=>W(b[n]),h=P('Head'),c=P('Chest'
 function clearance(j,obs){let min=Infinity;for(let i=0;i<3;i++)for(let k=i===0?5:0;k<=12;k++){const p=j[i].clone().lerp(j[i+1],k/12),radius=i===2?(k>9?.068:.012):.03;for(const o of obs)min=Math.min(min,segmentDistance(p,o.a,o.b)-o.r-radius);}return min;}
 export function canAnimateUploadedFemaleTrick(type,x,height,z,viz,preview=true,actor=null,ball=null){
  const gate=type==='behindBack'?height>=.60&&height<=1.35&&z>=.24&&z<=.72&&Math.abs(x)<=.48:type==='tweener'?height>=.48&&height<=.78&&z>=.43&&z<=.60&&Math.abs(x)<=.16:false;
- if(!gate||!viz?.uploadedFemale)return false;if(preview)return true;
+ if(!gate||!(viz?.uploadedFemale||viz?.retargetedModel))return false;if(preview)return true;
  // Contact after the newly independent full-body load is validated again
  // by this rig's exact fit; preliminary gate only rejects impossible reach.
  if(!actor||!ball)return gate;
@@ -65,28 +70,31 @@ function contactSolve(viz,target,wristHint,tipHint,pole,F,type=null,corridor=tru
  if(best)return best;
  const d=target.clone().sub(root).normalize(),w=root.clone().addScaledVector(d,a+c-.003),[e,end]=solveTwo(root,w,a,c,pole);return{e,w:end,tip:end.clone().addScaledVector(d,racketLength),cost:Infinity};
 }
-function fingers(viz,pressure){const raw=viz.playerNewState.raw;for(const side of ['Right','Left'])for(const digit of ['Index','Thumb'])for(let i=1;i<=3;i++){const b=raw[side+'Hand'+digit+i];if(!b)continue;const a=side==='Right'?pressure:.15;rot(b,(digit==='Thumb'?.34:1.05)*a,0,0);}}
+function fullFingerAxes(raw){const list=[];for(const side of ['Right','Left']){const hand=raw[side+'Hand'],q=hand.getWorldQuaternion(Q()),sign=side==='Right'?1:-1;for(const digit of ['Index','Middle','Ring','Pinky','Thumb'])for(let i=1;i<=3;i++){const b=raw[side+'Hand'+digit+i];if(!b)continue;const axis=(digit==='Thumb'?V(.35*sign,.1,sign):V(0,0,sign)).normalize().applyQuaternion(q).applyQuaternion(b.getWorldQuaternion(Q()).invert());list.push({b,side,digit,i,axis});}}return list;}
+function fingers(viz,pressure){const s=viz.playerNewState,raw=s.raw;if(s.fingerAxes){for(const f of s.fingerAxes){const gain=f.side==='Right'?pressure:.18,angle=(f.digit==='Thumb'?[.38,.49,.23]:[.82,1.10,.72])[f.i-1]*gain;f.b.quaternion.multiply(Q().setFromAxisAngle(f.axis,angle));}return;}for(const side of ['Right','Left'])for(const digit of ['Index','Thumb'])for(let i=1;i<=3;i++){const b=raw[side+'Hand'+digit+i];if(!b)continue;const a=side==='Right'?pressure:.15;rot(b,(digit==='Thumb'?.34:1.05)*a,0,0);}}
 // A canonical geometry-only pose source runs the existing V113 athlete
 // updater. It is invisible, never a second match actor or an extra draw.
-export function makeUploadedFemale(template,actor,driverTemplate,color,scale=.98,number='07'){
- const driver=makeProAthlete(driverTemplate,actor,color,scale,number,'procedural');driver.group.visible=false;driver.group.name='UploadedFemale.PoseDriver';
- const group=new THREE.Group();group.name='UploadedFemale.SourceRig';group.rotation.y=Math.PI;const factor=1.82*scale/(template.playerNewHeight||1.8995);group.scale.setScalar(factor);actor.root.add(group);
+export function makeUploadedFemale(template,actor,driverTemplate,color,scale=.98,number='07'){return makeRetargetedAthlete(template,actor,driverTemplate,color,scale,number,{modelId:'uploaded-female',boneScale:.01});}
+export function makeRetargetedAthlete(template,actor,driverTemplate,color,scale=.98,number='07',config={}){
+ const modelId=config.modelId||'uploaded-female',sourceYaw=config.sourceYaw??Math.PI,displayName=modelId==='uploaded-female'?'UploadedFemale':modelId;
+ const driver=makeProAthlete(driverTemplate,actor,color,scale,number,'procedural');driver.group.visible=false;driver.group.name=displayName+'.PoseDriver';
+ const group=new THREE.Group();group.name=displayName+'.SourceRig';group.rotation.y=sourceYaw;const factor=1.82*scale/(template.playerNewHeight||1.8995);group.scale.setScalar(factor);actor.root.add(group);
  const rig=clone(template.scene);group.add(rig);rig.position.y-=template.playerNewFloor??-.95164;const {raw,bones}=bindMap(rig);
  const skeletons=new Set(),meshes=[];rig.traverse(o=>{if(o.isSkinnedMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;skeletons.add(o.skeleton);meshes.push(o);}});
  actor.root.updateMatrixWorld(true);const rest=Object.fromEntries(Object.entries(bones).map(([k,b])=>[k,{position:b.position.clone(),rotation:b.quaternion.clone(),scale:b.scale.clone()}])),lengths=Object.fromEntries(Object.entries(bones).map(([k,b])=>[k,b.parent?.isBone?W(b).distanceTo(W(b.parent)):0]));
  const aliases=Object.keys(driver.bones).filter(k=>bones[k]),offsets={};for(const k of aliases)offsets[k]=driver.bones[k].getWorldQuaternion(Q()).invert().multiply(bones[k].getWorldQuaternion(Q()));
  const datum={},driverDatum={};for(const side of ['Left','Right']){datum[side]=W(bones[side+'Foot']).y-actor.root.position.y;driverDatum[side]=W(driver.bones[side+'Foot']).y-actor.root.position.y;}
- const racket=createBadmintonRacket({frameColor:color,gripColor:'#f5f4ec'});racket.name='UploadedFemale.Racket';racket.userData.frameMaterial=racket.userData.materials.frame;bones.RightHand.add(racket);
- const playerNewState={raw,meshes,driver,offsets,datum,driverDatum,handQ:null,lastContact:null,impactSequence:0};
- const viz={uploadedFemale:true,playerNewState,driver,group,rig,model:rig,bones,rest,lengths,racket,racketMaterial:racket.userData.frameMaterial,skeletons,scale:factor*.01,contactQARows:[],motions:{},sportsMotion:null,soleProbe:null,handMorph:null,tints:[],appearanceTints:[],visualStroke:'ready'};
- installGrip(viz);actor.body.visible=false;return viz;
+ const racket=createBadmintonRacket({frameColor:color,gripColor:'#f5f4ec'});racket.name=displayName+'.Racket';racket.userData.frameMaterial=racket.userData.materials.frame;bones.RightHand.add(racket);
+ const playerNewState={raw,meshes,driver,offsets,datum,driverDatum,handQ:null,lastContact:null,impactSequence:0,config:{...config,modelId,sourceYaw}};
+ const viz={uploadedFemale:modelId==='uploaded-female',retargetedModel:modelId,playerNewState,driver,group,rig,model:rig,bones,rest,lengths,racket,racketMaterial:racket.userData.frameMaterial,skeletons,scale:factor*(config.boneScale??.01),contactQARows:[],motions:{},sportsMotion:null,soleProbe:null,handMorph:null,tints:[],appearanceTints:[],visualStroke:'ready'};
+ if(config.fingerMode==='full')playerNewState.fingerAxes=fullFingerAxes(raw);installGrip(viz);actor.body.visible=false;return viz;
 }
 function transformFromDriver(viz,k){const {driver,offsets}=viz.playerNewState;return driver.bones[k].getWorldQuaternion(Q()).multiply(offsets[k]);}
 function shiftGroup(viz,worldShift){viz.group.position.add(worldShift.clone().applyQuaternion(viz.group.parent.getWorldQuaternion(Q()).invert()));viz.group.updateMatrixWorld(true);}
 function driverPole(a,b,c){const base=W(a),dir=W(c).sub(base).normalize(),el=W(b).sub(base);return el.addScaledVector(dir,-el.dot(dir)).normalize();}
 function retarget(viz,actor,info={},impact=false,walkout=false){
  const s=viz.playerNewState,d=s.driver,b=viz.bones,db=d.bones,F=frame(actor.root);
- reset(viz);viz.group.position.set(0,0,0);viz.group.rotation.set(0,Math.PI,0);actor.root.updateMatrixWorld(true);
+ reset(viz);viz.group.position.set(0,0,0);viz.group.rotation.set(0,s.config?.sourceYaw??Math.PI,0);actor.root.updateMatrixWorld(true);
  for(const k of ['Hips','Spine','Chest','Neck','Head'])worldQ(b[k],transformFromDriver(viz,k));
  // Match the driver centre of mass using a visual group translation;
  // rest/bind positions and the authoritative actor root never change.
@@ -114,7 +122,7 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  // Match the existing driver's string plane as well as its trajectory.
  const normal=V(0,0,1).applyQuaternion(d.racket.getWorldQuaternion(Q()));orientRacket(viz,wrist,tip,F,normal,0,impact);
  fingers(viz,d.gripPressure??.8);
- if(impact&&actor.contactPos){const point=actor.contactPos,actual=viz.racket.localToWorld(V(0,.63,0));viz.trickSafe=rescueType(stroke)?Number.isFinite(solved?.clearance)&&solved.clearance>=0&&actual.distanceTo(point)<.006:null;viz.trickClearance=solved?.clearance??null;viz.impact={seq:++s.impactSequence,stroke:actor.stroke,visualStroke:stroke,error:actual.distanceTo(point),target:point.toArray(),racket:actual.toArray(),age:actor.swingAge,uploadedFemale:true};viz.contactQARows.push(viz.impact);if(viz.contactQARows.length>512)viz.contactQARows.shift();s.lastContact=point;}
+ if(impact&&actor.contactPos){const point=actor.contactPos,actual=viz.racket.localToWorld(V(0,.63,0));viz.trickSafe=rescueType(stroke)?Number.isFinite(solved?.clearance)&&solved.clearance>=0&&actual.distanceTo(point)<.006:null;viz.trickClearance=solved?.clearance??null;viz.impact={seq:++s.impactSequence,stroke:actor.stroke,visualStroke:stroke,error:actual.distanceTo(point),target:point.toArray(),racket:actual.toArray(),age:actor.swingAge,uploadedFemale:viz.uploadedFemale,retargetedModel:viz.retargetedModel};viz.contactQARows.push(viz.impact);if(viz.contactQARows.length>512)viz.contactQARows.shift();s.lastContact=point;}
  viz.visualStroke=stroke;viz.whip=d.whip;viz.reachVisual=d.reachVisual;actor.root.updateMatrixWorld(true);for(const sk of viz.skeletons)sk.update();
 }
 // Existing V113 recovery choreography runs on the hidden driver too.
@@ -133,7 +141,7 @@ export function updateUploadedFemale(viz,actor,dt,info){
  if(d.group.parent!==actor.root)actor.root.add(d.group);d.group.visible=false;
  updateProAthlete(d,actor,dt,info);retarget(viz,actor,info,impact,false);mirrorRecoveryProps(viz);
 }
-export function getUploadedFemaleQA(viz){if(!viz?.uploadedFemale)return null;return{boneCount:Object.keys(viz.bones).length,bindInvariant:Object.entries(viz.bones).every(([k,b])=>b.position.equals(viz.rest[k].position)&&b.scale.equals(viz.rest[k].scale)),driver:'V113 canonical procedural athlete',impact:viz.impact??null,racketParent:viz.racket.parent?.name,visualStroke:viz.visualStroke};}
+export function getUploadedFemaleQA(viz){if(!(viz?.uploadedFemale||viz?.retargetedModel))return null;return{boneCount:Object.keys(viz.bones).length,bindInvariant:Object.entries(viz.bones).every(([k,b])=>b.position.equals(viz.rest[k].position)&&b.scale.equals(viz.rest[k].scale)),driver:viz.uploadedFemale?'V113 canonical procedural athlete':'current canonical procedural athlete',model:viz.retargetedModel??'uploaded-female',impact:viz.impact??null,racketParent:viz.racket.parent?.name,visualStroke:viz.visualStroke};}
 export function poseUploadedFemaleWalkout(actor,s){
  const viz=actor.pro,d=viz.driver,proxy={...actor,pro:d},saved=rememberWalkout(proxy),handQ=viz.playerNewState.handQ;
  // V113's actual walk-out choreography is sampled on the canonical
@@ -141,3 +149,6 @@ export function poseUploadedFemaleWalkout(actor,s){
  try{poseWalkout(proxy,s,saved);viz.playerNewState.handQ=null;retarget(viz,actor,{},false,true);return{root:actor.root.position.toArray(),yaw:s.yaw,head:W(viz.bones.Head).toArray(),facing:frame(actor.root).forward.toArray(),leftHand:W(viz.bones.LeftHand).toArray(),rightHand:W(viz.bones.RightHand).toArray(),feet:[W(viz.bones.LeftFoot).toArray(),W(viz.bones.RightFoot).toArray()],racketTip:viz.racket.localToWorld(V(0,.81,0)).toArray()};}
  finally{viz.playerNewState.handQ=handQ;for(const {o,p,q,s:scale,e} of saved.transforms)if(o!==actor.root&&o!==actor.shadow){o.position.copy(p);if(e)o.rotation.copy(e);else o.quaternion.copy(q);o.scale.copy(scale);}if(saved.handShape&&d.handMorph)for(let i=0;i<saved.handShape.length;i++)d.handMorph.morphTargetInfluences[i]=saved.handShape[i];}
 }
+
+// Shared retarget family API. Female names remain compatibility aliases.
+export const updateRetargetedAthlete=updateUploadedFemale,poseRetargetedWalkout=poseUploadedFemaleWalkout,canAnimateRetargetedTrick=canAnimateUploadedFemaleTrick,getRetargetedQA=getUploadedFemaleQA;
