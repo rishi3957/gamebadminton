@@ -9,6 +9,7 @@ import {createBadmintonRacket} from './procedural-racket.js?v=86';
 import {sampleKineticWhipStroke,strokePreparationWindow,strokeBasePose,blendStrokePose,visualStrokeType,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock} from './badminton-kinetics.js?v=110';
 import {solveVisualContactChain} from './contact-chain.js?v=86';
 import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=86';
+import {walkoutArmGuide} from './match-walkout.mjs?v=113';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),W=o=>o.getWorldPosition(V()),clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=n=>{n=clamp(n);return n*n*(3-2*n);},damp=(a,b,dt,k=18)=>a+(b-a)*(1-Math.exp(-Math.max(0,dt)*k));
 const strip=n=>n.replace(/^mixamorig[:_]?/i,'');
 const canonical={Hips:'Hips',Spine:'Spine',Chest:'Spine2',Neck:'Neck',Head:'Head',RightUpperArm:'RightArm',RightLowerArm:'RightForeArm',RightHand:'RightHand',LeftUpperArm:'LeftArm',LeftLowerArm:'LeftForeArm',LeftHand:'LeftHand',RightUpperLeg:'RightUpLeg',RightLowerLeg:'RightLeg',RightFoot:'RightFoot',LeftUpperLeg:'LeftUpLeg',LeftLowerLeg:'LeftLeg',LeftFoot:'LeftFoot'};
@@ -263,11 +264,18 @@ export function poseMixamoWalkout(actor,s,saved){
  for(const [k,rest] of Object.entries(viz.rest)){const joint=b[k],t=track?.[strip(joint.name)],q=t?Q().fromArray(t.evaluate(time)):rest.rotation;joint.quaternion.copy(rest.rotation).slerp(q,s.move);}
  viz.group.position.copy(nativeHipOffset(viz,name,time).applyAxisAngle(V(0,1,0),Math.PI).multiplyScalar(s.move));root.updateMatrixWorld(true);
  const forward=V(-Math.sin(s.yaw),0,-Math.cos(s.yaw)),right=V(Math.cos(s.yaw),0,-Math.sin(s.yaw)),at=(x,y,z)=>root.position.clone().addScaledVector(right,x).add(V(0,y,0)).addScaledVector(forward,z);
- const wave=Math.sin(s.t*Math.PI*7)*s.wave,off=at(-.30,1.07,.13).lerp(at(-.51,1.69+.05*wave,.12),s.wave).lerp(at(-.13,1.27,.23),s.adjust);
- if(s.fist>0)off.lerp(V(-s.side*3.54,1.23,s.side*4.36),s.fist);const leftGesture=Math.max(1-s.move,s.wave,s.adjust,s.fist);if(leftGesture>.015)limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',W(b.LeftHand).lerp(off,leftGesture),right.clone().negate().addScaledVector(forward,.28));
- const carry=at(.30+.13*s.warmSwing,.99+.20*Math.abs(s.warmSwing),.17),tip=at(.48+.49*s.warmSwing,1.44+.25*Math.abs(s.warmSwing),.23),contact=V(s.pairX,1.70,0);
- if(s.tap>0){const axis=contact.clone().sub(at(.20,1.19,.34)).normalize(),len=W(b.RightHand).distanceTo(viz.racket.localToWorld(V(0,.81,0)));carry.lerp(contact.clone().addScaledVector(axis,-len),s.tap);tip.lerp(contact,s.tap);}
- const rightGesture=Math.max(1-s.move,s.tap,Math.abs(s.warmSwing));if(rightGesture>.015){const wrist=limb(viz,'RightUpperArm','RightLowerArm','RightHand',W(b.RightHand).lerp(carry,rightGesture),right.clone().add(V(0,-.18,0))),prior=m.previousHand;m.previousHand=null;handFrame(viz,wrist,tip,wrist.clone().sub(W(b.RightLowerArm)),forward,right);m.previousHand=prior;}fingers(viz,.87,.12*(1-s.wave));
+ // The source walk was captured empty-handed. Use its genuine feet and
+ // torso, but guide both arms into a relaxed, counter-swinging racket carry.
+ // Derive the phase from the actual native stride, not a second clip clock.
+ const phase=clamp(W(b.LeftFoot).sub(W(b.RightFoot)).dot(forward)/(.25+.15*s.jog),-1,1),arm=side=>walkoutArmGuide(s,W(b[side+'UpperArm']),viz.lengths[side+'LowerArm']+viz.lengths[side+'Hand'],side,forward,right,phase),left=arm('Left'),rightArm=arm('Right');
+ const wave=Math.sin(s.t*Math.PI*7)*s.wave,off=left.target.lerp(at(-.51,1.69+.05*wave,.12),s.wave).lerp(at(-.13,1.27,.23),s.adjust).lerp(at(-.10,1.29,.13),s.shirt||0);
+ if(s.fist>0)off.lerp(V(-s.side*3.54,1.23,s.side*4.36),s.fist);
+ const leftGesture=Math.max(s.wave,s.adjust,s.fist,s.shirt||0);
+ limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',off,left.pole.lerp(right.clone().negate().addScaledVector(forward,.28),leftGesture));
+ const warm=Math.abs(s.warmSwing),carry=rightArm.target.lerp(at(.30+.13*s.warmSwing,.99+.20*warm,.17),warm),len=W(b.RightHand).distanceTo(viz.racket.localToWorld(V(0,.63,0))),tip=carry.clone().addScaledVector(rightArm.tipAxis,len).lerp(at(.48+.49*s.warmSwing,1.44+.25*warm,.23),warm),contact=V(s.pairX,1.70,0);
+ if(s.tap>0){const axis=contact.clone().sub(at(.20,1.19,.34)).normalize();carry.lerp(contact.clone().addScaledVector(axis,-len),s.tap);tip.lerp(contact,s.tap);}
+ const wrist=limb(viz,'RightUpperArm','RightLowerArm','RightHand',carry,rightArm.pole.lerp(right.clone().add(V(0,-.18,0)),Math.max(s.tap,warm))),prior=m.previousHand;
+ m.previousHand=null;handFrame(viz,wrist,tip,wrist.clone().sub(W(b.RightLowerArm)),forward,right);m.previousHand=prior;fingers(viz,.87,.12*(1-s.wave));
  b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.24*s.nod-.03*s.wave,.40*s.official*s.side-.18*s.wave,0)));
  if(s.settle>0){for(const [k,pose] of Object.entries(saved.ready))if(b[k])b[k].quaternion.slerp(pose.q,s.settle);}
  root.updateMatrixWorld(true);paintSkeleton(viz);return {root:root.position.toArray(),yaw:s.yaw,head:W(b.Head).toArray(),facing:V(0,0,1).applyQuaternion(viz.group.getWorldQuaternion(Q())).toArray(),leftHand:W(b.LeftHand).toArray(),rightHand:W(b.RightHand).toArray(),feet:[W(b.LeftFoot).toArray(),W(b.RightFoot).toArray()],racketTip:viz.racket.localToWorld(V(0,.81,0)).toArray()};

@@ -28,8 +28,8 @@ export function sampleWalkout(seconds,slot,service,doubles=false,predict=true){
  // Player turns towards the bench coach (outward) for the brief fist bump.
  if(t>=arrival&&t<depart&&!mate){const turn=ramp(t,arrival,arrival+.16)*(1-ramp(t,2.23,2.51));yaw=yawBetween(yaw,side*Math.PI/2,turn);}
  const position=t>=jogEnd?end.slice():[lerp(path[0][0],path[1][0],path[2]),lerp(path[0][1],path[1][1],path[2])];
- const wave=ramp(t,.13+wait,.45+wait)*(1-ramp(t,.88+wait,1.23+wait)),fist=mate?0:ramp(t,1.91,2.08)*(1-ramp(t,2.20,2.39));
- const adjust=ramp(t,3.07,3.33)*(1-ramp(t,3.66,3.92)),shirt=ramp(t,4.03,4.26)*(1-ramp(t,4.44,4.70));
+ const wave=ramp(t,.30+wait,.53+wait)*(1-ramp(t,.81+wait,1.08+wait)),fist=mate?0:ramp(t,1.91,2.08)*(1-ramp(t,2.20,2.39));
+ const adjust=ramp(t,3.22,3.38)*(1-ramp(t,3.48,3.67)),shirt=ramp(t,4.28,4.43)*(1-ramp(t,4.49,4.67));
  const nod=ramp(t,5.39,5.60)*(1-ramp(t,5.78,5.99)),tap=ramp(t,5.37,5.66)*(1-ramp(t,5.83,6.05)),official=ramp(t,5.91,6.03)*(1-ramp(t,6.08,6.23));
  const warmT=clamp((t-8.65)/1.13),warmGain=ramp(t,8.65,8.76)*(1-ramp(t,9.64,9.78)),warmSwing=Math.sin(warmT*4*Math.PI)*warmGain,warmBounce=Math.sin(warmT*4*Math.PI)**2*warmGain;
  const settle=ramp(t,9.75,WALKOUT_SECONDS),lead=delta=>Math.atan2(Math.sin(delta-yaw),Math.cos(delta-yaw));
@@ -83,6 +83,24 @@ function footGuide(s,left){
  const u=clamp((f-support)/(1-support)),d=contact+cycle*smooth(u)-s.gaitDistance,step=base.clone().addScaledVector(dir,d);step.y+=lift*Math.sin(Math.PI*u);
  return {target:base.lerp(step,s.move),pitch:-.18*Math.sin(Math.PI*u)*s.move};
 }
+// Entrance-only gait guide. Both wrists hang from their own shoulder rather
+// than from a fixed waist coordinate. Swing opposite the advancing leg,
+// with the elbow behind the wrist, and shorten the arm naturally for a jog.
+// Scaling by the actual arm length keeps all six Locker rigs proportionate.
+export function walkoutArmGuide(s,shoulder,length,side,forward,right,phase){
+ const move=clamp(s.move||0),jog=clamp(s.jog||0),sign=side==='Right'?1:-1;
+ const swing=clamp(phase,-1,1)*sign*move;
+ const angle=swing*(.48+.16*jog)+.035+.21*jog;
+ const reach=length*(.965-.18*jog),target=shoulder.clone()
+  .addScaledVector(right,sign*length*(.09+.025*jog))
+  .add(V(0,-reach*Math.cos(angle),0)).addScaledVector(forward,reach*Math.sin(angle));
+ const pole=forward.clone().negate().addScaledVector(right,sign*.12);
+ // Carry the racket low and ahead/outside the thigh, not up against the
+ // hip. It follows the wrist's pendulum, with a small delayed tip motion.
+ const tipAxis=forward.clone().multiplyScalar(.70+.16*swing)
+  .addScaledVector(right,.40).add(V(0,-.47+.79*jog+.08*swing,0)).normalize();
+ return {target,pole,tipAxis};
+}
 function orientRacket(pro,target){const hand=pro.bones.RightHand,r=pro.racket,start=world(hand),tip=r.localToWorld(V(0,.81,0));const old=tip.sub(start).normalize(),d=target.clone().sub(start).normalize();if(old.lengthSq()<.5||d.lengthSq()<.5)return;setWorldQ(hand,Q().setFromUnitVectors(old,d).multiply(hand.getWorldQuaternion(Q())));}
 // Store exact runtime visual rotations before taking over; no updateProAthlete,
 // gameplay IK counters, locomotion state, RNG, or foot locks are touched.
@@ -109,19 +127,22 @@ export function poseWalkout(actor,s,saved){
  // the same deterministic walking/jogging stance steps, even after seek.
  for(const left of [true,false]){const side=left?'Left':'Right',f=footGuide(s,left),foot=limb(pro,side+'UpperLeg',side+'LowerLeg',side+'Foot',f.target,forward.clone().addScaledVector(right,left?-.12:.12));setWorldQ(foot,Q().setFromAxisAngle(Y,s.yaw+Math.PI).multiply(Q().setFromEuler(new THREE.Euler(f.pitch,0,left?.035:-.035))));}
  const origin=root.position,at=(x,y,z)=>origin.clone().addScaledVector(right,x).add(V(0,y,0)).addScaledVector(forward,z);
- const oscillation=Math.sin(s.gaitDistance/cycle*2*Math.PI)*s.move;
- // The lead hand retains the actual model's racket grip. The other hand
- // lifts in an open-palmed crowd acknowledgment whilst the walk continues.
+ // The planted foot guide starts with the left foot forward; the right
+ // arm advances in opposition. The gestures temporarily layer over the
+ // pendulum, then release back into it without a waist-holding pose.
+ const phase=Math.cos(s.gaitDistance/cycle*2*Math.PI),arm=side=>walkoutArmGuide(s,world(b[side+'UpperArm']),pro.scale*(pro.rest[side+'LowerArm'].position.length()+pro.rest[side+'Hand'].position.length()),side,forward,right,phase),left=arm('Left'),rightArm=arm('Right');
  const waveOsc=Math.sin(s.t*Math.PI*7)*s.wave;
- let leftTarget=at(-.26,.96,.08-oscillation*.14).lerp(at(-.52-s.wave*.04,1.68+.064*waveOsc,.12),s.wave);
+ const leftTarget=left.target.lerp(at(-.52-s.wave*.04,1.68+.064*waveOsc,.12),s.wave);
  leftTarget.lerp(at(.18,1.12,.23),s.adjust).lerp(at(-.10,1.29,.13),s.shirt);
  if(s.fist>0)leftTarget.lerp(V(-s.side*3.54,1.23,s.side*4.36),s.fist);
- const leftHand=limb(pro,'LeftUpperArm','LeftLowerArm','LeftHand',leftTarget,right.clone().negate().addScaledVector(forward,.35));
+ const leftGesture=Math.max(s.wave,s.adjust,s.shirt,s.fist),leftPole=left.pole.lerp(right.clone().negate().addScaledVector(forward,.35),leftGesture);
+ const leftHand=limb(pro,'LeftUpperArm','LeftLowerArm','LeftHand',leftTarget,leftPole);
  if(s.wave>.001){leftHand.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.12*s.wave,.10*waveOsc,.26*waveOsc)));leftHand.updateMatrixWorld(true);}
- const carryWrist=at(.26+.15*s.warmSwing, .93+.19*Math.abs(s.warmSwing), .08+oscillation*.095+.18*Math.abs(s.warmSwing)),carryTip=at(.44+.55*s.warmSwing,1.52+.22*Math.abs(s.warmSwing),.17+oscillation*.11+.27*Math.abs(s.warmSwing)),contact=V(s.pairX,1.70,0);
- const shaftLength=world(b.RightHand).distanceTo(pro.racket.localToWorld(V(0,.81,0))),guide=at(.20,1.19,.34),axis=contact.clone().sub(guide).normalize();
+ const warm=Math.abs(s.warmSwing),carryWrist=rightArm.target.lerp(at(.26+.15*s.warmSwing,.93+.19*warm,.08+.18*warm),warm),shaftLength=world(b.RightHand).distanceTo(pro.racket.localToWorld(V(0,.81,0))),carryTip=carryWrist.clone().addScaledVector(rightArm.tipAxis,shaftLength).lerp(at(.44+.55*s.warmSwing,1.52+.22*warm,.17+.27*warm),warm),contact=V(s.pairX,1.70,0);
+ const guide=at(.20,1.19,.34),axis=contact.clone().sub(guide).normalize();
  const tapWrist=contact.clone().addScaledVector(axis,-shaftLength),wristTarget=carryWrist.lerp(tapWrist,s.tap),tipTarget=carryTip.lerp(contact,s.tap);
- limb(pro,'RightUpperArm','RightLowerArm','RightHand',wristTarget,right.clone().addScaledVector(forward,-.16));orientRacket(pro,tipTarget);
+ const rightPole=rightArm.pole.lerp(right.clone().addScaledVector(forward,-.16),Math.max(s.tap,warm));
+ limb(pro,'RightUpperArm','RightLowerArm','RightHand',wristTarget,rightPole);orientRacket(pro,tipTarget);
  // Brief polite glance / nod towards opponent; head returns gently when
  // changing directions. No fabricated collision with the umpire or net.
  if(s.nod>.001)b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.25*s.nod,.08*s.nod*s.side,0)));

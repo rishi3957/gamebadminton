@@ -15,3 +15,18 @@ console.log('V84 WALKOUT TIMELINE PASS: gates, coach kit/seat, wave, bench fist 
 // frame throughout the entry, crane tracking and warmup. The deliberate
 // bench closeup is focused on the near player/coach instead.
 for(const t of [.72,3.8,5.7,7.3,9.05]){const camState=walkoutCamera(t,[1.27,2.65,7.17],[.6,.45,-.68],49,2.13),camera=new THREE.PerspectiveCamera(camState.fov,2.13,.1,80);camera.position.fromArray(camState.position);camera.lookAt(new THREE.Vector3(...camState.look));camera.updateMatrixWorld(true);for(let slot=0;slot<2;slot++){const a=sampleWalkout(t,slot,service[slot]);for(const y of [.035,1.78]){const q=new THREE.Vector3(a.position[0],y,a.position[1]).project(camera);assert.ok(Math.abs(q.x)<1.03&&Math.abs(q.y)<1.03,`cinematic framing t=${t} slot=${slot}: ${q.toArray()}`);}}}
+
+// Relaxed walking hands: opposite phase, independently moving from their
+// shoulder, inside anatomical reach, lowered racket carried clear of legs.
+const {walkoutArmGuide}=await import('../assets/match-walkout.mjs');
+for(const yaw of [0,Math.PI,1.4])for(const length of [.45,.57,.70]){
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),shoulder=new THREE.Vector3(0,1.4,0);
+ for(const jog of [0,1]){
+  const state={move:1,jog},arms=side=>[-1,0,1].map(phase=>walkoutArmGuide(state,shoulder,length,side,forward,right,phase));
+  const l=arms('Left'),r=arms('Right'),depth=a=>a.target.clone().sub(shoulder).dot(forward);
+  assert.ok(depth(l[0])-depth(l[2])>length*.65&&depth(r[2])-depth(r[0])>length*.65,'both wrists counter-swing');
+  for(const a of [...l,...r]){assert.ok(a.target.distanceTo(shoulder)<length);assert.ok(a.target.y<shoulder.y-length*.48);assert.ok(a.pole.dot(forward)<-.95);assert.ok(a.tipAxis.dot(right)>.25);}
+  const still=walkoutArmGuide({move:0,jog:0},shoulder,length,'Right',forward,right,1);assert.ok(still.target.y<shoulder.y-length*.94);assert.ok(still.tipAxis.y<-.3);
+ }
+}
+console.log('V113 entrance arm guide PASS: relaxed two-arm counter-swing, jogging flex, mirrored headings, scaled anatomical reach');
