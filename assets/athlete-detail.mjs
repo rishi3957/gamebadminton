@@ -85,24 +85,24 @@ export function applyAthleteDetail(material,{kind='cloth',rest='position',attrib
     // Original ventilated athletic pattern: curved side panel,
     // shoulder seams, embossed staggered holes and a tonal chest slash.
     float detailFront=smoothstep(.010,.055,detailP.z);
-    float panelEdge=.135+.031*(detailP.y-1.12);
-    detailPanel=detailTrunk*smoothstep(panelEdge-.010,panelEdge+.012,abs(detailP.x));
-    float shoulderLine=1.432-abs(detailP.x)*.40;
-    float yoke=smoothstep(shoulderLine-.012,shoulderLine+.010,detailP.y)*detailTrunk*smoothstep(.038,.095,abs(detailP.x));
-    float diagonal=detailP.y-detailP.x*.38+detailP.z*.15;
-    float sweep=smoothstep(1.12,1.132,diagonal)*(1.-smoothstep(1.234,1.246,diagonal))*detailTrunk*detailFront*(1.-detailPanel);
-    float sweepBorder=(arenaDetailEdge(diagonal-1.122,.0021)+arenaDetailEdge(diagonal-1.242,.0027))*detailTrunk*detailFront;
-    vec2 vent=vec2(detailP.x+detailP.z*.62,detailP.y)*vec2(82.,68.);
-    vent.x+=.5*floor(vent.y);
-    float punch=length(fract(vent)-.5);
-    float ventDot=(1.-smoothstep(.14,.31,punch))*(1.-smoothstep(.34,.92,max(fwidth(detailP.x*82.),fwidth(detailP.y*68.))));
-    float stitchA=arenaDetailEdge(abs(detailP.x)-panelEdge,.0018)*detailTrunk;
-    float stitchB=arenaDetailEdge(detailP.y-shoulderLine,.0021)*detailTrunk*smoothstep(.045,.10,abs(detailP.x));
-    float hem=arenaDetailEdge(detailP.y-.990,.0035)*detailTrunk;
-    detailStitch=clamp(stitchA*.74+stitchB*.65+hem*.50+sweepBorder*.45,0.,1.);
-    diffuseColor.rgb*=1.-.16*detailPanel-.08*yoke-.12*sweep-.10*ventDot*max(detailPanel,sweep);
+    float v126PanelEdge=.135+.031*(detailP.y-1.12);
+    detailPanel=detailTrunk*smoothstep(v126PanelEdge-.010,v126PanelEdge+.012,abs(detailP.x));
+    float v126ShoulderLine=1.432-abs(detailP.x)*.40;
+    float v126Yoke=smoothstep(v126ShoulderLine-.012,v126ShoulderLine+.010,detailP.y)*detailTrunk*smoothstep(.038,.095,abs(detailP.x));
+    float v126Diagonal=detailP.y-detailP.x*.38+detailP.z*.15;
+    float v126Sweep=smoothstep(1.12,1.132,v126Diagonal)*(1.-smoothstep(1.234,1.246,v126Diagonal))*detailTrunk*detailFront*(1.-detailPanel);
+    float v126SweepBorder=(arenaDetailEdge(v126Diagonal-1.122,.0021)+arenaDetailEdge(v126Diagonal-1.242,.0027))*detailTrunk*detailFront;
+    vec2 v126Vent=vec2(detailP.x+detailP.z*.62,detailP.y)*vec2(82.,68.);
+    v126Vent.x+=.5*floor(v126Vent.y);
+    float v126Punch=length(fract(v126Vent)-.5);
+    float v126VentDot=(1.-smoothstep(.14,.31,v126Punch))*(1.-smoothstep(.34,.92,max(fwidth(detailP.x*82.),fwidth(detailP.y*68.))));
+    float v126StitchA=arenaDetailEdge(abs(detailP.x)-v126PanelEdge,.0018)*detailTrunk;
+    float v126StitchB=arenaDetailEdge(detailP.y-v126ShoulderLine,.0021)*detailTrunk*smoothstep(.045,.10,abs(detailP.x));
+    float v126Hem=arenaDetailEdge(detailP.y-.990,.0035)*detailTrunk;
+    detailStitch=clamp(v126StitchA*.74+v126StitchB*.65+v126Hem*.50+v126SweepBorder*.45,0.,1.);
+    diffuseColor.rgb*=1.-.16*detailPanel-.08*v126Yoke-.12*v126Sweep-.10*v126VentDot*max(detailPanel,v126Sweep);
     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.56+vec3(.020,.025,.025),detailStitch*.69);
-    diffuseColor.rgb+=diffuseColor.rgb*sweepBorder*.05;` :''}
+    diffuseColor.rgb+=diffuseColor.rgb*v126SweepBorder*.05;` :''}
     ${skinTone?`// Tonal pigmentation over the original palette, not a replacement.
     float detailFace=smoothstep(1.50,1.59,detailP.y)*smoothstep(.035,.100,detailP.z);
     float detailCheek=exp(-pow((abs(detailP.x)-.045)/.027,2.)-pow((detailP.y-1.634)/.054,2.))*detailFace;
