@@ -63,7 +63,7 @@ const concrete=mat(0x374756,.95), railMat=mat(0x687f90,.64), trimMat=mat(0x23364
 // lower-cost diffuse path; this is not a global shader-cost increase.
 const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor,M.line]);
 let premiumMaps=null,stadiumReflection=null,stadiumReflectionFactory=null;const premiumDetail=[];
-let walkoutModule=null;if(renderer)try{walkoutModule=await import('./assets/match-walkout.mjs?v=113');}catch(e){console.warn('Walk-out animation unavailable',e);}
+let walkoutModule=null;if(renderer)try{walkoutModule=await import('./assets/match-walkout.mjs?v=115');}catch(e){console.warn('Walk-out animation unavailable',e);}
 if(renderer){
  const {createPremiumCourt,createStadiumReflection}=await import('./assets/premium-court.js?v=88');const maps=premiumMaps=createPremiumCourt(crispAnisotropy);stadiumReflectionFactory=createStadiumReflection;
  M.court.name='ArenaSportMatPVC';M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.30,.30);M.court.roughness=.78;M.court.metalness=.005;
@@ -3275,14 +3275,14 @@ async function switchAthleteModel(model,{initial=false}={}){
   if(!humanVariants[model]){
    const style=model==='procedural'?'procedural':courtStyleFor(model);
    if(model==='uploaded-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=114');
-    uploadedFemaleAppearance??=await import('./assets/uploaded-female-appearance.mjs?v=114');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=115');
+    uploadedFemaleAppearance??=await import('./assets/uploaded-female-appearance.mjs?v=115');
     const template=await uploadedFemaleModule.loadUploadedFemale();configureAthleteTemplate(template);
     const viz=uploadedFemaleModule.makeUploadedFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
    }else if(model==='mixamo'){
-    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=113');
+    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=115');
     const template=await mixamoModule.loadMixamoAthlete();
     configureAthleteTemplate(template);
     const viz=mixamoModule.makeMixamoAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');
