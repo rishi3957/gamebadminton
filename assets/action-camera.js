@@ -38,5 +38,3 @@ export function contactBeaconHeight({remaining=0,height=1.1,state='move'}={}){
 // Closer default in wide thumb-controlled singles; reserve the central lane
 // for the actual contact ring. Manual camera overrides are still respected.
 export function landscapeSinglesFraming(){return {radius:10.05,height:2.96,look:.66,markerSafeX:.60,markerBias:.19,markerBiasMax:.78};}
-
-export {proCourtCameraTarget} from './pro-court-camera.mjs?v=101';

@@ -1,4 +1,4 @@
-/* Camera switch WebGL screenshot regression (all six camera presets).
+/* Camera switch WebGL screenshot regression (all five camera presets).
  * Requires locally installed playwright and sharp; optional ARENA_CHROMIUM
  * and ARENA_ARTIFACTS. This is not human reaction-time or device QA. */
 const {chromium}=require('playwright');
@@ -12,7 +12,7 @@ const launch={headless:true,args:['--enable-unsafe-swiftshader','--ignore-gpu-bl
 try{const page=await browser.newPage({viewport:{width:960,height:640},deviceScaleFactor:1});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.log('ERR',m.text())});await page.goto('http://127.0.0.1:'+server.address().port);
 await page.locator('.ac-primary[data-action="start"]').waitFor({state:'visible',timeout:60000});await page.waitForFunction(()=>!document.querySelector('.ac-primary[data-action="start"]').disabled,null,{timeout:60000});
 await page.locator('[data-pref="camera"]').selectOption('behind');await page.locator('[data-pref="graphics"]').selectOption('low');await page.locator('.ac-primary[data-action="start"]').click();
-for(const [i,name] of ['behind','action','pro-court','tv','high','free'].entries()){
+for(const [i,name] of ['behind','action','tv','high','free'].entries()){
  if(i){await page.locator('#pause').click();await page.locator('#cameraToggle').click();await page.locator('#resume').click();}
  await page.waitForTimeout(200);
  const buf=await capture(page,name),{data,info}=await require('sharp')(buf).removeAlpha().raw().toBuffer({resolveWithObject:true});let green=0;

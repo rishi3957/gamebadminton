@@ -21,49 +21,9 @@
       "sha256": "d2c6499bb16d55cf04705caf0756242392d7a40c1ec718a5f3df0caf2cdc26cd",
       "bytes": 702916
     },
-    "playernew-source.glb": {
-      "sha256": "76920344e22ae406f9a4ed572d05b2c7c0ded2baca69fadf8230943f9f6adfb9",
-      "bytes": 2080520
-    },
-    "playernew.glb": {
-      "sha256": "eafd05d6f525dde88adf3bf2c7c38acc54928f12eaff271a290a5f88d8e05b6e",
-      "bytes": 3511848
-    },
     "pro-athlete.glb": {
       "sha256": "2a75035e39ba219a8d782c82dda75236950584d376a033e493db4f1a5bddeb0e",
       "bytes": 1809220
-    },
-    "stadium-reference/camp_cooler.glb": {
-      "sha256": "c0bb12a99e8186837f18e06ee290b80e2319d589fd811055a26360b8aae7d7be",
-      "bytes": 78636
-    },
-    "stadium-reference/hoarding.glb": {
-      "sha256": "855e740a3b0f90fb600f2c03c7db8f850a5e6e12230735add05ecbf3507abef7",
-      "bytes": 26720
-    },
-    "stadium-reference/kit_bag.glb": {
-      "sha256": "adfb643d43cbdfe840f84b0be720898ea26c0077015656b292ba29469abf56c5",
-      "bytes": 91584
-    },
-    "stadium-reference/laptop.glb": {
-      "sha256": "02403e39fee9e5572a881da3ddca32991dc6d899cf047a159f675f51004f66ac",
-      "bytes": 73628
-    },
-    "stadium-reference/meeting_chair.glb": {
-      "sha256": "856db1813794fb654c2af2c65694f003c18904853f6a18a7e90d949d2a9e0e43",
-      "bytes": 55372
-    },
-    "stadium-reference/official_judge_f.glb": {
-      "sha256": "ceea8c33c1362c217c8540e5055d970f487851785cfed55bd381d4467f3bef89",
-      "bytes": 400384
-    },
-    "stadium-reference/official_service.glb": {
-      "sha256": "7e53c6061ba72952c6bc6ddb80918c755af4d61ef90e4dfa27401de69960f124",
-      "bytes": 398388
-    },
-    "stadium-reference/water_crate.glb": {
-      "sha256": "926bc7428f76ae3585e6e7cc84fd70d50f1d583e39e74a6455ef1a124789129a",
-      "bytes": 72652
     }
   }
 }

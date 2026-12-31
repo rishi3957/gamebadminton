@@ -36,7 +36,7 @@ const srv=http.createServer((req,res)=>{
   async function allModels(p){
    return p.evaluate(async()=>{
     const rendered=[];
-    for(const model of ['male','female','court-male','court-female','procedural','playernew','playernew-pro','playernew-exact']){
+    for(const model of ['male','female','court-male','court-female','procedural']){
      if(!await Arena.setAthleteModel(model)||Arena.getAthleteModel()!==model)throw Error('Model failed: '+model);
      const canvas=document.createElement('canvas');canvas.width=160;canvas.height=210;
      if(!Arena.drawAvatarPreview(canvas))throw Error('Locker failed: '+model);
@@ -48,7 +48,7 @@ const srv=http.createServer((req,res)=>{
     await Arena.setAthleteModel('male');
     // Legacy GLB is not requested by the current locker but its public cache
     // entry is equally supported. Simultaneous loaders must share one fetch.
-    const [{loadCachedModel},{GLTFLoader}]=await Promise.all([import('/assets/model-cache.mjs'),import('/assets/vendor/GLTFLoader.js')]);
+    const [{loadCachedModel},{GLTFLoader}]=await Promise.all([import('/assets/model-cache.mjs?v=103'),import('/assets/vendor/GLTFLoader.js')]);
     const loaded=await Promise.all([loadCachedModel(new GLTFLoader(),'/assets/pro-athlete.glb'),loadCachedModel(new GLTFLoader(),'/assets/pro-athlete.glb')]);
     if(!loaded.every(m=>m.scene.children.length)||loaded[0].scene===loaded[1].scene)throw Error('Legacy parse/dedupe failed');
     return rendered;
@@ -62,7 +62,18 @@ const srv=http.createServer((req,res)=>{
   assert.equal(manifestRequests,1,'one small manifest per document');
   const keys=await page.evaluate(async()=>{const disk=await caches.open('onlybadminton-public-models-v1');return (await disk.keys()).map(r=>r.url);});
   assert.equal(keys.length,all.length);assert.ok(keys.every(x=>x.includes('/assets/')&&x.includes('model-sha=')));
-  hits=[];await page.reload();await ready(page);await allModels(page);
+  await page.evaluate(async()=>{
+   const disk=await caches.open('onlybadminton-public-models-v1');
+   for(const path of ['playernew.glb','playernew-source.glb','stadium-reference/kit_bag.glb']){
+    await disk.put('/assets/'+path+'?model-sha='+'0'.repeat(64),new Response('retired'));
+   }
+   localStorage.setItem('arena.athleteModel','playernew-exact');
+  });
+  hits=[];await page.reload();await ready(page);
+  await page.waitForFunction(async()=>!(await (await caches.open('onlybadminton-public-models-v1')).keys()).some(k=>/playernew|stadium-reference/.test(k.url)));
+  assert.equal(await page.evaluate(()=>Arena.getAthleteModel()),'male');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('arena.athleteModel')),null);
+  await allModels(page);
   assert.deepEqual(hits,[],'real reload downloads zero unchanged models');assert.equal(manifestRequests,2);
   mutate=true;hits=[];await page.reload();await ready(page);await allModels(page);
   assert.deepEqual(hits,[{path:target,hash:changedSHA}],'changing one model downloads only that model');
