@@ -109,7 +109,7 @@ export function rememberWalkout(actor){const pro=actor.pro;return {
  ready:Object.fromEntries(Object.entries(pro.bones).map(([n,o])=>[n,{p:o.position.clone(),q:o.quaternion.clone()}])),
  handShape:pro.handMorph?.morphTargetInfluences?.slice()??null
 };}
-export function restoreWalkout(actor,saved){for(const {o,p,q,s,e} of saved.transforms){const rigid=(actor.pro.mixamo||actor.pro.uploadedFemale)&&o.isBone;if(!rigid)o.position.copy(p);if(e)o.rotation.copy(e);else o.quaternion.copy(q);if(!rigid)o.scale.copy(s);}if(saved.handShape&&actor.pro.handMorph?.morphTargetInfluences)for(let i=0;i<saved.handShape.length;i++)actor.pro.handMorph.morphTargetInfluences[i]=saved.handShape[i];actor.root.updateMatrixWorld(true);}
+export function restoreWalkout(actor,saved){for(const {o,p,q,s,e} of saved.transforms){const rigid=(actor.pro.mixamo||actor.pro.uploadedFemale||actor.pro.retargetedModel)&&o.isBone;if(!rigid)o.position.copy(p);if(e)o.rotation.copy(e);else o.quaternion.copy(q);if(!rigid)o.scale.copy(s);}if(saved.handShape&&actor.pro.handMorph?.morphTargetInfluences)for(let i=0;i<saved.handShape.length;i++)actor.pro.handMorph.morphTargetInfluences[i]=saved.handShape[i];actor.root.updateMatrixWorld(true);}
 export function poseWalkout(actor,s,saved){
  const pro=actor.pro,b=pro.bones,root=actor.root,ready=saved.ready;
  root.position.set(s.position[0],0,s.position[1]);root.rotation.set(0,s.yaw,0);actor.shadow.position.x=s.position[0];actor.shadow.position.z=s.position[1];

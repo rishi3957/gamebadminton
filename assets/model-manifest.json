@@ -1,6 +1,10 @@
 {
   "version": 1,
   "files": {
+    "baked-player-male.glb": {
+      "sha256": "5fb4e21156d17d00375d58d75791d68243461c55c6042c4208ada6c03f40b86a",
+      "bytes": 13611124
+    },
     "court-athlete-female-original.glb": {
       "sha256": "676fd4e4140f3abb3c9a79916a567c1c912d23f4bedb505057211aced7182742",
       "bytes": 6629132
@@ -32,6 +36,10 @@
     "uploaded-female.glb": {
       "sha256": "5fdee4d7fd12dbc13fdc2952dbb447229b7d7857a492aead7a414d12cf4b34eb",
       "bytes": 6856684
+    },
+    "uploaded-male.glb": {
+      "sha256": "385a248b7bc2ee56bccf6372c0f056a87f029131aa84e766dd9c2941102547c5",
+      "bytes": 13610640
     }
   }
 }
