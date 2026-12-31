@@ -102,6 +102,29 @@ const diveNet=record(
  pose(V(.55,.47,1.00),V(.28,.13,.95),V(-.39,.48,.66),V(.52,-.23,.82),3,70,14,V(.16,-.55,.67),5,24,20,38),
  pose(V(.50,.54,.85),V(.10,.60,.79),V(-.34,.54,.56),V(.67,-.08,.72),8,55,10,V(.13,-.43,.57),8,35,19,52),
  pose(V(.33,.84,.45),V(.12,.76,.64),V(-.30,.90,.16),V(.76,-.37,.46),4,25,3,V(.04,-.26,.25),2,12,6,48),.32);
+// Low-arm lifts are distinct from overhead clears. Lower the hips and
+// racket hand, present an open face below the shuttle, then extend the
+// knees and forearm with upward wrist acceleration. A low drop instead
+// cushions with a much smaller forward follow-through.
+const forehandLift=record(
+ pose(V(.43,.79,.12),V(.30,-.82,-.49),V(-.42,1.06,-.18),V(.80,-.56,.22),-32,21,5,V(.064,-.13,.065),-19,-28,34,42),
+ pose(V(.48,.88,.30),V(.34,-.70,.63),V(-.46,1.08,-.30),V(.79,-.47,.39),-16,24,3,V(.07,-.16,.14),-8,-17,39,45),
+ pose(V(.49,.92,.52),V(.34,-.05,.94),V(-.46,1.16,-.26),V(.73,-.33,.60),1,19,-2,V(.045,-.10,.21),4,32,49,31),
+ pose(V(.39,1.46,.54),V(.11,.95,.29),V(-.36,1.24,.01),V(.64,.39,.65),18,5,-4,V(.018,.025,.19),12,59,37,11),
+ pose(V(.31,1.21,.39),V(.02,.82,.57),V(-.32,1.16,.17),V(.76,-.22,.52),6,5,-1,V(0,-.025,.07),3,14,13,16),.26);
+const backhandLift=record(
+ pose(V(-.13,.82,.06),V(-.43,-.80,-.41),V(-.48,1.05,-.22),V(-.69,-.45,.56),70,19,-7,V(-.095,-.13,.07),46,-44,28,40),
+ pose(V(-.23,.86,.27),V(-.62,-.60,.50),V(-.41,1.06,-.35),V(-.75,-.34,.56),54,22,-6,V(-.11,-.16,.15),30,-29,34,44),
+ pose(V(-.33,.96,.49),V(-.47,.04,.88),V(-.40,1.13,-.32),V(-.71,-.22,.67),31,18,-4,V(-.105,-.10,.20),16,45,49,30),
+ pose(V(.04,1.44,.50),V(.21,.95,.23),V(-.42,1.18,-.05),V(-.21,.43,.88),8,6,1,V(-.04,.022,.19),-2,74,32,12),
+ pose(V(.30,1.20,.37),V(.15,.83,.54),V(-.33,1.16,.18),V(.69,-.25,.60),2,5,0,V(-.015,-.025,.07),0,19,10,16),.27);
+const lowDrop=record(
+ pose(V(.37,.78,.23),V(.24,-.72,.65),V(-.39,1.08,-.17),V(.76,-.47,.44),-22,22,2,V(.04,-.13,.09),-13,-17,27,42),
+ pose(V(.39,.87,.35),V(.22,-.48,.85),V(-.43,1.07,-.28),V(.72,-.39,.58),-11,24,2,V(.047,-.16,.14),-6,-8,30,45),
+ pose(V(.40,.94,.52),V(.15,.08,.98),V(-.42,1.12,-.19),V(.69,-.28,.67),2,21,-1,V(.025,-.13,.20),2,13,26,38),
+ pose(V(.35,1.02,.55),V(.06,.40,.91),V(-.36,1.12,.04),V(.70,-.18,.69),8,15,-2,V(.02,-.08,.16),6,20,18,28),
+ pose(V(.32,1.11,.37),V(.03,.79,.61),V(-.31,1.15,.16),V(.76,-.40,.45),3,6,0,V(0,-.028,.06),2,6,6,17),.24);
+
 // Short and flick serves share compact low setup, deliberate release of
 // shuttle by opposite hand, then differentiated wrist/follow-through.
 const serveCock=pose(V(.12,.96,.28),V(-.35,-.35,.87),V(-.13,1.13,.57),V(.88,-.35,.30),23,10,0,V(-.025,-.048,0),12,-27,14,23);
@@ -139,7 +162,7 @@ const fakeSmashDrop=record(overheadCock,alter(overheadLead,{dir:V(.24,-.08,-.96)
  pose(V(.14,1.58,.47),V(-.24,.57,.79),V(-.33,1.20,.15),V(.53,.24,.80),24,8,-4,V(-.025,-.01,.10),15,17,-10,16),
  pose(V(.29,1.21,.37),V(-.02,.81,.58),V(-.31,1.16,.21),V(.75,-.35,.43),8,5,-1,V(0,-.023,.04),4,7,-2,15),.38);
 
-const profiles=Object.freeze({clear,forehand,smash,jumpSmash,drop,backhand,backhandSmash,backhandDrop,drive,backhandDrive,net,lungeNet,diveNet,shortServe,flickServe,behindBack,tweener,reverseSlice,fakeSmashDrop});
+const profiles=Object.freeze({clear,forehand,smash,jumpSmash,drop,backhand,backhandSmash,backhandDrop,drive,backhandDrive,net,lungeNet,diveNet,forehandLift,backhandLift,lowDrop,shortServe,flickServe,behindBack,tweener,reverseSlice,fakeSmashDrop});
 export const PLAYERNEW_STROKES=Object.freeze(Object.keys(profiles));
 export const playerNewPrepDuration=type=>profiles[type]?.prep??.30;
 // Normalized 3-phase timeline; separate landmarks give a proximal-to-
