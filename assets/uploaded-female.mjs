@@ -71,7 +71,35 @@ function contactSolve(viz,target,wristHint,tipHint,pole,F,type=null,corridor=tru
  const d=target.clone().sub(root).normalize(),w=root.clone().addScaledVector(d,a+c-.003),[e,end]=solveTwo(root,w,a,c,pole);return{e,w:end,tip:end.clone().addScaledVector(d,racketLength),cost:Infinity};
 }
 function fullFingerAxes(raw){const list=[];for(const side of ['Right','Left']){const hand=raw[side+'Hand'],q=hand.getWorldQuaternion(Q()),sign=side==='Right'?1:-1;for(const digit of ['Index','Middle','Ring','Pinky','Thumb'])for(let i=1;i<=3;i++){const b=raw[side+'Hand'+digit+i];if(!b)continue;const axis=(digit==='Thumb'?V(.35*sign,.1,sign):V(0,0,sign)).normalize().applyQuaternion(q).applyQuaternion(b.getWorldQuaternion(Q()).invert());list.push({b,side,digit,i,axis});}}return list;}
-function fingers(viz,pressure){const s=viz.playerNewState,raw=s.raw;if(s.fingerAxes){for(const f of s.fingerAxes){const gain=f.side==='Right'?pressure:.18,angle=(f.digit==='Thumb'?[.38,.49,.23]:[.82,1.10,.72])[f.i-1]*gain;f.b.quaternion.multiply(Q().setFromAxisAngle(f.axis,angle));}return;}for(const side of ['Right','Left'])for(const digit of ['Index','Thumb'])for(let i=1;i<=3;i++){const b=raw[side+'Hand'+digit+i];if(!b)continue;const a=side==='Right'?pressure:.15;rot(b,(digit==='Thumb'?.34:1.05)*a,0,0);}}
+// Driver's pressure is an expressive stroke value (ready may be .43),
+// not a literal open/close command. A player never releases the handle.
+// Full-finger source rigs keep a secure relaxed base grasp, then tighten
+// slightly on impact. Thumb opposition is fitted to the actual palm socket.
+function fullGripThumb(viz){
+ const raw=viz.playerNewState.raw,h=viz.bones.RightHand,a=raw.RightHandThumb1,b=raw.RightHandThumb2,c=raw.RightHandThumb3;
+ if(!a||!b||!c)return;
+ const target=h.localToWorld(V(-.035,.084,.052)),tip=h.localToWorld(V(-.039,.108,.042)),pole=V(.12,.20,.96).applyQuaternion(h.getWorldQuaternion(Q()));
+ const [e,w]=solveTwo(W(a),target,W(a).distanceTo(W(b)),W(b).distanceTo(W(c)),pole);aim(a,b,e);aim(b,c,w);
+ // The distal thumb has no terminal joint; use its actual longitudinal
+ // +Y direction. Keep the final pad opposed against the index/handle.
+ const q=c.getWorldQuaternion(Q()),current=V(0,1,0).applyQuaternion(q),dir=tip.sub(W(c)).normalize();if(dir.lengthSq()>.5)worldQ(c,Q().setFromUnitVectors(current,dir).multiply(q));
+}
+function fingers(viz,pressure){
+ const s=viz.playerNewState,raw=s.raw;
+ if(s.fingerAxes){
+  const grip=.97+.06*clamp(Number.isFinite(pressure)?pressure:.5);
+  // Source index sits on the bevel as a trigger finger; its proximal
+  // segment is longer and the handle crosses much higher at this digit.
+  // Using the same curl for all four drives its distal joint THROUGH
+  // the grip. Individual flex values fit the actual hand/racket radius.
+  const grasp={Index:[.73,.28,.39],Middle:[1.02,.91,.76],Ring:[1.16,.92,.62],Pinky:[1.06,.91,.52]};
+  for(const f of s.fingerAxes){
+   if(f.side==='Right'&&f.digit==='Thumb')continue;
+   const gain=f.side==='Right'?grip:.18,angle=(f.side==='Right'?grasp[f.digit]:f.digit==='Thumb'?[.38,.49,.23]:[.82,1.10,.72])[f.i-1]*gain;f.b.quaternion.multiply(Q().setFromAxisAngle(f.axis,angle));
+  }
+  viz.bones.RightHand.updateMatrixWorld(true);fullGripThumb(viz);return;
+ }
+ for(const side of ['Right','Left'])for(const digit of ['Index','Thumb'])for(let i=1;i<=3;i++){const b=raw[side+'Hand'+digit+i];if(!b)continue;const a=side==='Right'?pressure:.15;rot(b,(digit==='Thumb'?.34:1.05)*a,0,0);}}
 // A canonical geometry-only pose source runs the existing V113 athlete
 // updater. It is invisible, never a second match actor or an extra draw.
 export function makeUploadedFemale(template,actor,driverTemplate,color,scale=.98,number='07'){return makeRetargetedAthlete(template,actor,driverTemplate,color,scale,number,{modelId:'uploaded-female',boneScale:.01});}
