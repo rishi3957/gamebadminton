@@ -2,8 +2,8 @@
  * original badminton-specific world-space contact/pose choreography.
  * Renderer only: the established game engine remains authoritative. */
 import * as THREE from '../three.module.min.js';
-import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=117';
-import {installBuiltInArticulatedHands} from './articulated-hands.mjs?v=117';
+import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=118';
+import {installBuiltInArticulatedHands} from './articulated-hands.mjs?v=118';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
 import {makeArenaMaterial} from './athlete-materials.js?v=88';
 import {refineOrganicGeometry,sampleLivingMotion} from './athlete-organic.mjs?v=86';
