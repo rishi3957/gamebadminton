@@ -182,9 +182,7 @@ export function installSwipeShotMode(actions){
   const label=feedback.querySelector('.swipe-name'),aimLabel=feedback.querySelector('.swipe-aim'),serving=actions.isServing(),oldLabel=label.textContent,wasHidden=feedback.hidden;
   feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.dataset.trickRequested=String(!!type&&!!gesture?.requestedTrickType);feedback.dataset.requestedTrickType=type?gesture?.requestedTrickType||'':'';feedback.hidden=mode!=='swipe'||!type&&!retained;guide.hidden=mode!=='swipe'||!!type;feedback.dataset.retained=String(!type&&!!retained);
   const normal=type?(serving?(type==='backhand'||type==='drop'||type==='net'?'SHORT SERVE':'FLICK SERVE'):actions.label(type,gesture)):'';
-  const suppressed=type&&gesture?.requestedTrickType&&actions.backhandPriority?.(type,gesture);
-  if(suppressed){feedback.dataset.trickRequested='false';feedback.dataset.requestedTrickType='';}
-  label.textContent=type&&gesture?.requestedTrickType&&!suppressed?trickName(gesture.requestedTrickType):type?normal:retained?.label||'';
+  label.textContent=type&&gesture?.requestedTrickType?trickName(gesture.requestedTrickType):type?normal:retained?.label||'';
   if(!type){refreshCapabilities();feedback.dataset.power='';feedback.dataset.aim='';aimLabel.textContent='';}
   if(wasHidden!==feedback.hidden||oldLabel!==label.textContent)positionFeedback();
  }
@@ -204,7 +202,7 @@ export function installSwipeShotMode(actions){
   // Refresh predicted technique as the shuttle descends or slow motion becomes evident.
   if(!changed)display(type);
   g.paintPower(g.powerAt(now));
-  const aim=g.state.serving?null:g.aim,trick=actions.backhandPriority?.(type,g)?null:g.requestedTrickType;feedback.dataset.aim=aim===null?'':String(aim);feedback.querySelector('.swipe-aim').textContent=trick==='reverseSlice'?'CROSS-COURT DROP':trick==='fakeSmashDrop'?'SOFT DROP':trick?'TRICK INTENT':aim===null?'':aim<-.01?'← LEFT':aim>.01?'RIGHT →':'↑ STRAIGHT';
+  const aim=g.state.serving?null:g.aim,trick=g.requestedTrickType;feedback.dataset.aim=aim===null?'':String(aim);feedback.querySelector('.swipe-aim').textContent=trick==='reverseSlice'?'CROSS-COURT DROP':trick==='fakeSmashDrop'?'SOFT DROP':trick?'TRICK INTENT':aim===null?'':aim<-.01?'← LEFT':aim>.01?'RIGHT →':'↑ STRAIGHT';
  }
  function begin(e){
   if(mode!=='swipe'||e.button!==0&&e.pointerType!=='touch')return;
@@ -288,5 +286,5 @@ export function installSwipeShotMode(actions){
  const obs=new MutationObserver(()=>{if(!gesture)display(null);else display(gesture.type)});
  obs.observe(shots,{attributes:true,attributeFilter:['class']});
  const bh=doc.querySelector('#bhToggle');if(bh)obs.observe(bh,{attributes:true,attributeFilter:['aria-pressed']});
- const api={get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel,resetSelection,commitStroke,isReleasing:()=>releasing};window.ArenaSwipeMode=api;sync();return api;
+ const api={get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel,resetSelection,commitStroke,isReleasing:()=>releasing,isTrickArmed:()=>!!(gesture?.eligible&&actions.valid(gesture.state)&&(gesture.trickRequested||gesture.trickMotionAt===null&&performance.now()-gesture.downAt>=TRICK_GESTURE.holdMs))};window.ArenaSwipeMode=api;sync();return api;
 }
