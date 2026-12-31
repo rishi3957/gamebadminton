@@ -10,7 +10,7 @@ import {athleteLimbGeometry} from './assets/athlete-limbs.js';
 import {equipmentDimensions,featherBladeData,corkDomeProfile,racketStringLayout,featherFabric,corkFabric,wovenNetFabric,stitchedTapeFabric} from './assets/equipment-detail.js?v=118';
 import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,landscapeSinglesFraming} from './assets/action-camera.js?v=86';
 import {cameraRetreat,winningOpportunity,provablyUnreachable,eligibleImpactSlowMotion,slowClockStep} from './assets/cinematic-camera.mjs?v=86';
-import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement} from './assets/court-presentation.js?v=86';
+import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement,ARENA_LIGHTING as lightRig,lightGroundSlope,createCourtOcclusion} from './assets/court-presentation.js?v=126';
 import {solveTrajectory,solveBackhandSmash,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason,tryTapeGraze,velocityAtPosition,TAPE_GRAZE_HEIGHT} from './server/shuttle-physics.js?v=86';
 import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm,visualSplitTargets,sampleBackhandPivotFoot,automaticVisualFootwork} from './server/footwork-visual.js?v=86';
 import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,serviceStancePosition,constrainServiceStance,servicePartnerObstructs,servicePartnerClearPosition,serviceCountdown,SERVICE_LIMIT_SECONDS,SERVICE_COUNTDOWN_SECONDS,doublesServiceCourtActor,isGameWon,planShot,swipeServeShot,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer,localFatigueSpeed,localFatigueReach,localMovementCost,localStrokeCost,localFatigueSeverity,localFormatMultiplier,localFatigueAcceleration,localFatigueRecovery,localActionCost,localExhaustedShot,localBoosterAllocation,localBoosterCooldown,localBoosterAvailable,localBoosterEnergy,localShouldUseBooster,isTrickStroke,isRescueTrick,isDeceptiveTrick,deceptiveTrickEligible,trickChance,emergencyTrick,highBackhandContact,chooseSmartButton,isSmartButton,chooseAutomaticReach,REACH_SPEED,incomingFlightRate} from './server/match-rules.js?v=125';
@@ -52,7 +52,6 @@ const cyl=(x,y,z,r1,r2,h,m,p=scene,n=12)=>mesh(new THREE.CylinderGeometry(r1,r2,
 // Broadcast lighting: a stronger neutral overhead key separates the
 // silhouette, with balanced fill and a cool rim. Keep one shadow-casting
 // light; lower ambient wash restores form and material contrast.
-const {ARENA_LIGHTING:lightRig,lightGroundSlope,createCourtOcclusion}=await import('./assets/arena-lighting.mjs?v=126');
 if(renderer)renderer.toneMappingExposure=lightRig.exposure;
 const arenaHemisphere=new THREE.HemisphereLight(lightRig.sky,lightRig.ground,lightRig.ambient);scene.add(arenaHemisphere);
 const key=new THREE.DirectionalLight(lightRig.keyColor,lightRig.keyIntensity);key.position.set(...lightRig.keyPosition);scene.add(key);
@@ -70,7 +69,7 @@ const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor,M.line]);
 let premiumMaps=null,stadiumReflection=null,stadiumReflectionFactory=null;const premiumDetail=[];
 let walkoutModule=null;if(renderer)try{walkoutModule=await import('./assets/match-walkout.mjs?v=123');}catch(e){console.warn('Walk-out animation unavailable',e);}
 if(renderer){
- const {createPremiumCourt,createStadiumReflection}=await import('./assets/premium-court.js?v=118');const maps=premiumMaps=createPremiumCourt(crispAnisotropy);stadiumReflectionFactory=createStadiumReflection;
+ const {createPremiumCourt,createStadiumReflection}=await import('./assets/premium-court.js?v=126');const maps=premiumMaps=createPremiumCourt(crispAnisotropy);stadiumReflectionFactory=createStadiumReflection;
  M.court.name='ArenaSportMatPVC';M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.30,.30);M.court.roughness=.78;M.court.metalness=.005;
  M.outer.name='ArenaSafetyApron';M.outer.color.setHex(0x25466d);M.outer.map=maps.outer;M.outer.roughness=.72;M.outer.metalness=.005;
  M.floor.name='ArenaEngineeredMaple';M.floor.color.setHex(0xdacdc0);M.floor.map=maps.walk;M.floor.roughness=.76;M.floor.metalness=0;

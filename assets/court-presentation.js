@@ -32,3 +32,6 @@ export function chipPlacement({x,y,w,h,width,height,obstacles=[]}){
  }
  return null;
 }
+
+// Original lighting helpers are part of the render-only presentation layer.
+export {ARENA_LIGHTING,lightGroundSlope,createCourtOcclusion} from './arena-lighting.mjs?v=126';
