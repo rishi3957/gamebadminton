@@ -1604,7 +1604,7 @@ function tryHumanHit(){if(!flight||flight.from!==1||!queued||!strokeReady(human)
  // Hit only once the bird has crossed the net, then within a reachable contact window.
  if(!legalLanding(flight)||!inContactWindow(human,flight,ball,t))return false;
  const request=requestedDryTrick(queuedSwipeIntent);
- if(!request&&swipeMode?.isTrickArmed?.())return false;
+ if(swipeMode?.isTrickArmed?.())return false;
  const highBackhandAttack=!request&&!network&&highBackhandContact((ball.x-human.x)*human.side,ball.y)&&contextSwipe(queuedSwipeIntent,true)?.technique==='backhandSmash';
  if(!highBackhandAttack&&awaitingTrick(human,flight,!!queuedSwipeIntent?.trickRequested,request))return false;
  let exact=null;
@@ -2727,7 +2727,7 @@ const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=109')).i
   g.phase===phase&&(phase==='flight'?g.flight===flight:g.serving?humanServing():!humanServing()&&trickInputAvailable())||
   g.trickEligible&&!g.serving&&phase==='flight'&&flight?.from===1&&g.point===completedPoints&&g.feed===practiceFeeds&&(g.phase==='ready'||g.flight?.from===0)),
 
- armTrick:(armed,state,type=null)=>{if(armed&&state?.flight===flight&&trickInputAvailable()&&state.trickEligible){armedTrickFlight=flight;armedTrickType=isTrickStroke(type)?type:null;if(type){if(flight?.manualTrickAttempt)flight.trickAutoDenied=false;cancelAutoReach();if(queued&&!requestedDryTrick(queuedSwipeIntent)){queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;queuedSmartIntent=null;}}}else if(!armed&&armedTrickFlight===state?.flight){armedTrickFlight=null;armedTrickType=null;}},
+ armTrick:(armed,state,type=null)=>{if(armed&&state?.flight===flight&&trickInputAvailable()&&state.trickEligible){armedTrickFlight=flight;armedTrickType=isTrickStroke(type)?type:null;if(type){if(flight?.manualTrickAttempt)flight.trickAutoDenied=false;cancelAutoReach();if(queued){queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;queuedSmartIntent=null;}}}else if(!armed&&armedTrickFlight===state?.flight){armedTrickFlight=null;armedTrickType=null;}},
  isServing:()=>phase==='ready'&&humanServing()&&!paused,
  stamina:()=>stamina,backhand:()=>bhMode,
  guideLabel:(type,normal)=>bhMode&&['forehand','drop','smash'].includes(type)?'BH '+normal:normal,
