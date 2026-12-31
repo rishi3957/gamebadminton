@@ -3,7 +3,7 @@ import('./assets/model-cache.mjs?v=103').then(m=>m.pruneRetiredModels()).catch((
 let createRacketRibbon=null,clearRacketRibbon=()=>{},updateRacketRibbon=()=>{},proxyWhipClock=null;
 // The lightweight proxy uses the same clock when its animation module is
 // available; native rigs keep their exact IK/stroke path below.
-import('./assets/badminton-kinetics.js?v=86').then(m=>{proxyWhipClock=m.kineticWhipClock;}).catch(()=>{});
+import('./assets/badminton-kinetics.js?v=109').then(m=>{proxyWhipClock=m.kineticWhipClock;}).catch(()=>{});
 import {athleteHeadGeometry} from './assets/athlete-head.js';
 import {athleteHandGeometry} from './assets/athlete-hand.js';
 import {athleteLimbGeometry} from './assets/athlete-limbs.js';
@@ -2719,7 +2719,7 @@ const trickInputAvailable=()=>!network&&!!renderer&&!webglContextLost&&proModelS
 const swipeAvailable=typeof document.querySelector('.touch-shots')?.append==='function';
 if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=89')).resolveSwipeStroke;
 document.addEventListener('arena:shot-input',e=>{if(e.detail?.mode==='swipe'&&queuedSmartIntent){queued=null;queuedTechnique=null;queuedSmartIntent=null;}syncTouchLabels();});
-const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=98')).installSwipeShotMode({
+const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=109')).installSwipeShotMode({
  canSwitch:()=>phase==='menu'||phase==='result'||!broadcastLock&&(paused||mode==='practice'&&!network&&!guidedLesson),
  tricksAvailable:trickInputAvailable,
  begin:()=>canControl()&&!broadcastLock&&!activeCharge&&(phase==='flight'||phase==='ready'&&(humanServing()||trickInputAvailable()))?{matchId,phase,flight,point:completedPoints,feed:practiceFeeds,serving:phase==='ready'&&humanServing(),fixedServe:!!network,localFatigue:!network,trickEligible:trickInputAvailable()&&(phase==='flight'||!humanServing())}:null,
@@ -3275,7 +3275,7 @@ async function switchAthleteModel(model,{initial=false}={}){
   if(!humanVariants[model]){
    const style=model==='procedural'?'procedural':courtStyleFor(model);
    if(model==='mixamo'){
-    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=107');
+    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=109');
     const template=await mixamoModule.loadMixamoAthlete();
     configureAthleteTemplate(template);
     const viz=mixamoModule.makeMixamoAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');
@@ -3361,7 +3361,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 // Full skinned athlete and its motion library must load before WebGL play.
 async function prepareProAthletes(){
  if(!renderer)return;
- try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=103'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
+ try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=109'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;
   let requestedAthlete;

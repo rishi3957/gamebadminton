@@ -21,7 +21,7 @@ import {sampleBodyBalance,chestGazeAngles,sampleLocomotionArms,sampleNeutralCarr
 import {sampleRecoveryAnimation,recoveryHandTarget,recoveryPropOrientation,updateRecoveryProps} from './recovery-animation.js?v=86';
 import {sampleFatiguePosture} from './fatigue-posture.js?v=86';
 import {sampleGaitDynamics,sampleCourtTravel,easeSupportDynamics} from './gait-dynamics.js?v=86';
-import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance,sampleJumpLandingBlend,sampleJumpSmashBody,sampleBackhandSmashDrive,isBackhandVisualStroke,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock,sampleKineticWhipStroke,sampleServiceLoad} from './badminton-kinetics.js?v=86';
+import {badmintonStrokeNames,strokeBasePose,strokePreparationWindow,blendStrokePose,sampleBadmintonStroke,isForehandOverhead,recordedOverheadNames,blendRecordedOverhead,visualStrokeType,overheadPreparationRise,sampleJumpSmashFeet,jumpSmashCounterbalance,sampleJumpLandingBlend,sampleJumpSmashBody,sampleBackhandSmashDrive,isBackhandVisualStroke,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock,sampleKineticWhipStroke,sampleServiceLoad} from './badminton-kinetics.js?v=109';
 import {addCourtPonytail,fitCourtSkort,shapeCourtHair} from './court-athlete-style.js?v=88';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Query-only impact instrumentation. No normal-play allocations or solver changes.

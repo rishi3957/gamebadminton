@@ -6,7 +6,7 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {loadCachedModel} from './model-cache.mjs?v=103';
 import {clone} from './vendor/SkeletonUtils.js';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
-import {sampleKineticWhipStroke,strokePreparationWindow,strokeBasePose,blendStrokePose,visualStrokeType,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock} from './badminton-kinetics.js?v=86';
+import {sampleKineticWhipStroke,strokePreparationWindow,strokeBasePose,blendStrokePose,visualStrokeType,strokeTorsoYaw,isKineticWhipStroke,kineticWhipClock} from './badminton-kinetics.js?v=109';
 import {solveVisualContactChain} from './contact-chain.js?v=86';
 import {torsoReachTurn,torsoReachLimits} from './contact-torso.js?v=86';
 import {isTrickShot,solveTrickShotChain,trickChainClearance} from './trick-shot-chain.js?v=86';
