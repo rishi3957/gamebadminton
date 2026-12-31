@@ -30,14 +30,14 @@ const profiles={
   make([.39,1.07,.21],[.72,.95,.68],[-.45,1.27,-.17],.45,.18,-.55,[.028,-.02,.027],.08,-.08,[.78,-.38,.45]),
   make([.24,.91,.30],[.02,.77,.82],[-.49,1.18,-.18],.60,.22,-.68,[.018,-.025,.032],.12,-.09,[.79,-.43,.54]),
   make([.18,.89,.30],[-.19,.78,.728],[-.50,1.10,-.20],.52,.23,-.24,[.012,-.025,.025],.08,-.07,[.72,-.39,.50]),
-  make([.25,1.04,.34],[-.22,1.32,.56],[-.48,1.23,-.27],.43,.22,.49,[.01,-.018,.014],-.03,-.055,[.76,-.30,.51]),
-  make([.45,1.13,.12],[.88,1.43,.37],[-.41,1.13,-.23],.12,.13,.15,[0,-.003,0],-.04,0,[.74,-.25,.24])),
+  make([.18,.99,.29],[-.33,1.23,.34],[-.47,1.23,-.23],.58,.23,.30,[.008,-.018,.014],.06,-.055,[.72,-.38,.48]),
+  make([.38,1.03,.20],[.72,1.38,.55],[-.42,1.08,-.20],.25,.20,.08,[0,-.01,0],0,0,[.67,-.32,.33])),
  tweener:P(.34,
   make([.35,.94,.12],[.52,.57,.53],[-.48,1.27,-.13],.22,.32,-.22,[.018,-.043,.020],.02,-.06,[.78,-.64,.14]),
   make([.18,.72,-.13],[.05,.43,.36],[-.51,1.22,-.20],.14,.37,-.32,[.005,-.050,.012],-.04,-.04,[.64,-.78,.19]),
   make([.08,.61,-.12],[.00,.45,.44],[-.48,1.12,-.25],.09,.39,.12,[0,-.052,.012],-.02,-.03,[.51,-.82,.13]),
-  make([.13,.70,-.06],[.04,.84,.50],[-.53,1.21,-.24],.10,.37,.43,[.004,-.038,.009],0,-.025,[.59,-.72,.17]),
-  make([.40,.97,-.08],[.82,1.18,.28],[-.44,1.13,-.19],.03,.21,.16,[.008,-.018,0],-.03,0,[.70,-.44,.06])),
+  make([.12,.68,-.04],[.04,.78,.53],[-.51,1.16,-.23],.08,.38,.34,[.004,-.038,.009],0,-.025,[.58,-.76,.13]),
+  make([.36,.91,-.18],[.56,1.09,.34],[-.44,1.10,-.18],0,.27,.10,[0,-.018,0],0,0,[.62,-.48,.02])),
 
  clear:P(.35,ohLoad,ohLag,ohImpact,
   make([.19,1.66,-.48],[-.10,2.04,-.88],[-.40,1.05,.04],-.38,.12,1.02,[-.02,.015,-.045],-.035,.12,[.45,.05,-.42]),
@@ -59,14 +59,14 @@ const profiles={
  reverseSlice:P(.35,ohLoad,
   make([.43,1.75,-.055],[.76,1.62,.43],[-.22,1.78,-.32],.42,-.025,-.63,[.025,.016,.01],-.19,-.10,[.82,.55,.08]),
   make([.43,1.78,-.27],[.70,2.27,-.47],[-.47,1.13,.06],-.10,.06,-.82,[.018,.038,-.035],-.10,.05,[.76,.29,.08]),
-  make([.52,1.60,-.36],[1.02,1.78,-.63],[-.46,1.11,.01],-.07,.12,-1.04,[.023,.012,-.036],.02,.04,[.80,.13,-.12]),
-  make([.46,1.33,-.31],[.99,1.41,-.55],[-.40,1.08,.03],-.08,.17,-.58,[.006,-.006,-.024],.04,.05,[.72,-.18,-.08])),
+  make([.52,1.61,-.35],[.96,1.80,-.70],[-.46,1.10,.01],-.06,.12,-1.15,[.023,.012,-.036],.02,.04,[.80,.13,-.12]),
+  make([.43,1.34,-.36],[.94,1.42,-.65],[-.40,1.07,.03],-.12,.18,-.64,[.006,-.006,-.024],.04,.05,[.72,-.18,-.08])),
  // Fake smash: retain the full smash loading and impact seed, brake the
  // shoulder and elbow after the deceptive contact instead of a full whip.
  fakeSmashDrop:P(.35,ohLoad,ohLag,
   make([.41,1.78,-.34],[.40,2.22,-.75],[-.45,1.01,.16],-.25,.15,.49,[.015,.046,-.065],-.16,.13,[.56,.30,-.24]),
-  make([.37,1.64,-.43],[.28,1.94,-.92],[-.42,1.10,.01],-.28,.16,.72,[.008,.019,-.046],-.03,.11,[.61,.18,-.17]),
-  make([.31,1.39,-.44],[.20,1.56,-.98],[-.39,1.08,.02],-.22,.18,.56,[.001,.003,-.033],.03,.07,[.49,-.12,-.24])),
+  make([.36,1.67,-.40],[.29,2.02,-.85],[-.41,1.08,.01],-.28,.16,.64,[.008,.019,-.046],-.03,.11,[.61,.18,-.17]),
+  make([.28,1.45,-.42],[.14,1.66,-.95],[-.39,1.07,.02],-.25,.18,.68,[.001,.003,-.033],.03,.07,[.49,-.12,-.24])),
  backhandSmash:P(.35,bhLoad,bhLag,
   make([-.27,1.69,-.27],[-.57,2.12,-.53],[-.38,1.10,.05],-.30,.04,-.52,[-.02,.035,-.035],.14,-.10,[-.31,.34,-.16]),
   make([.15,1.45,-.49],[.47,1.50,-.98],[-.42,1.02,.07],-.18,.23,-1.04,[.017,.0,-.04],-.02,-.13,[.27,.01,-.35]),
@@ -285,7 +285,7 @@ const compact=new Set(['drive','backhandDrive','net','lungeNet','diveNet','short
 // rapid downward sweep; clear extends upward longer; drop and net check
 // quickly; lift/flick accelerate upward. Contact and recovery endpoints
 // remain exact. The keys preserve the original shot-specific pose guides.
-const RELEASE_KEYS={behindBack:[0,.25,.57,.82,1],tweener:[0,.26,.61,.84,1],clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.26,.50,.78,1],reverseSlice:[0,.20,.46,.78,1],fakeSmashDrop:[0,.23,.51,.81,1],drive:[0,.11,.29,.61,1],backhandDrive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.25,.49,.77,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.18,.38,.73,1],rearBackhandDrop:[0,.25,.49,.77,1]};
+const RELEASE_KEYS={behindBack:[0,.31,.57,.83,1],tweener:[0,.33,.59,.85,1],clear:[0,.22,.43,.76,1],smash:[0,.13,.32,.72,1],jumpSmash:[0,.13,.32,.72,1],drop:[0,.26,.50,.78,1],reverseSlice:[0,.18,.44,.76,1],fakeSmashDrop:[0,.29,.55,.80,1],drive:[0,.11,.29,.61,1],backhandDrive:[0,.11,.29,.61,1],net:[0,.13,.33,.67,1],lungeNet:[0,.15,.33,.69,1],diveNet:[0,.15,.33,.69,1],forehandLift:[0,.18,.33,.75,1],backhandLift:[0,.18,.33,.75,1],shortServe:[0,.13,.32,.69,1],flickServe:[0,.12,.33,.68,1],forehand:[0,.17,.38,.72,1],backhand:[0,.16,.37,.71,1],backhandSmash:[0,.13,.32,.71,1],backhandDrop:[0,.25,.49,.77,1],rearBackhand:[0,.20,.42,.75,1],rearBackhandSmash:[0,.18,.38,.73,1],rearBackhandDrop:[0,.25,.49,.77,1]};
 export function strokeReleaseKeys(type){return [...(RELEASE_KEYS[type]??RELEASE_KEYS.clear)];}
 // Keep the distinctive first release vector attached to the exact captured
 // contact rather than snapping immediately back to the generic authoring
@@ -300,10 +300,10 @@ function releasePoses(type,s,neutral,hit,impact){
   // still decides whether each visual frame is anatomically possible.
   const actualTrick=impact&&hit.tip[2]>.16&&hit.hand[1]<1.35&&['behindBack','tweener'].includes(type);
   if(actualTrick){
-   carry=copy(hit);const rear=type==='behindBack',dh=rear?[.035,.075,.035]:[.015,.035,-.02],dt=rear?[-.03,.26,.055]:[.018,.17,.04];
+   carry=copy(hit);const rear=type==='behindBack',dh=rear?[.025,.055,.025]:[0,.014,-.013],dt=rear?[-.025,.21,.025]:[0,.115,.035];
    carry.hand=hit.hand.map((n,i)=>n+dh[i]);
    const shaft=unit(hit.tip.map((n,i)=>n+dt[i]-carry.hand[i])),len=length(racketDir(hit));carry.tip=carry.hand.map((n,i)=>n+shaft[i]*len);
-   carry.twist=rear?hit.twist-.07:hit.twist+.025;carry.lean=hit.lean;carry.roll=hit.roll+.32;
+   carry.twist=rear?hit.twist+.10:hit.twist;carry.lean=hit.lean;carry.roll=hit.roll+.23;
    carry.off=rear?[-.47,1.22,-.24]:[-.51,1.18,-.25];
   }
   const finish=impact?anchoredRelease(s.finish,s.impact,hit,.08):s.finish;
@@ -387,13 +387,6 @@ export function kineticWhipClock(type,phase,t,duration=strokePreparationWindow(t
   const v=clamp((progress-.42)/.10,0,1),start=.35,p=.52,at42=(.42-start)/(p-start),from=.79+.21*(.55*easeInExpo(at42)+.45*easeInCubic(at42));
   const checked=from+(1-from)*easeOutQuad(v);
   joints.wrist+=(checked-joints.wrist)*smoothstep(v);
- }
- if(before&&['behindBack','tweener'].includes(type)){
-  // Compact rescue motion must not hold a static elbow until the final
-  // frame. A continuous load→lag→snap clock staggers proximal links while
-  // preserving the corridor and exact impact knot. No ordinary shot changes.
-  const x=clamp(progress/.52,0,1),bias={hips:.15,trunk:.115,shoulder:.065,elbow:.018,wrist:-.075};
-  for(const k in joints){const q=clamp(x+bias[k]*Math.sin(Math.PI*x)**2,0,1);joints[k]=cubic([0,.27,.62,.83,1],[0,.37,.70,.86,1],q);}
  }
  if(progress===.52&&(prep||phase==='dry'))for(const k in joints)joints[k]=1;
  return {progress,phase:progress<.35?'windup':progress<.55?'whip':'follow-through',joints,peaks,delaySeconds:delay,type,soft:softStroke(type)};
