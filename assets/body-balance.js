@@ -80,14 +80,14 @@ export function sampleNeutralCarriage({active=true,preparing=0,speed=0}={}){
 
 // The settled ready pose is calibrated against the actual two-link legs
 // and the immutable planted ankle positions, not a fixed arbitrary hip Y.
-// It yields a modest 22.5-degree knee flexion without moving either shoe.
+// It yields a athletic 36-degree knee flexion without moving either shoe.
 export function readyStanceGain({speed=0,preparing=0,active=true,fatigue=0}={}){
  if(!active)return 0;
  const smooth=t=>t*t*(3-2*t);
  return (1-smooth(clamp(speed/.72,0,1)))*(1-smooth(clamp(preparing/.42,0,1)))*(1-smooth(clamp(fatigue/.42,0,1)));
 }
-export function readyPelvisCorrection(legs,{flexDegrees=22.5,maxRaise=.14,maxLower=.085}={}){
- const target=clamp(flexDegrees,16,32)*Math.PI/180,offsets=[];
+export function readyPelvisCorrection(legs,{flexDegrees=36,maxRaise=.14,maxLower=.13}={}){
+ const target=clamp(flexDegrees,16,46)*Math.PI/180,offsets=[];
  for(const {hip,ankle,upper,lower} of legs||[]){
   if(!hip||!ankle||!(upper>0&&lower>0))continue;
   const planar=Math.hypot(hip.x-ankle.x,hip.z-ankle.z),reach=Math.sqrt(upper*upper+lower*lower+2*upper*lower*Math.cos(target));
@@ -99,7 +99,8 @@ export function readyPelvisCorrection(legs,{flexDegrees=22.5,maxRaise=.14,maxLow
 }
 export function readyArmGuides({gain=0,hand,tip,off}){
  const g=clamp(gain,0,1),blend=(a,b)=>a.map((n,i)=>n+(b[i]-n)*g);
- // Keep the dominant wrist out by the shoulder and incline the shaft
- // inward. The stringbed remains in front of and above the head.
- return {hand:blend(hand,[.40,1.30,-.33]),tip:blend(tip,[.07,1.75,-.46]),off:blend(off,[-.32,1.20,-.33])};
+ // Receive with the elbow bent below the shoulder and the hand forward
+ // at lower-chest level. The racket head sits ahead, diagonally up and
+ // in toward centre court, without obscuring the athlete's eyes.
+ return {hand:blend(hand,[.34,1.20,-.40]),tip:blend(tip,[.24,1.51,-.77]),off:blend(off,[-.31,1.12,-.31])};
 }

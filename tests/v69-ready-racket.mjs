@@ -8,14 +8,14 @@ const upper=.39097,lower=.39055;
 for(let i=0;i<101;i++){
  const h=.77+i*.0008,legs=[{hip:{x:-.10,y:h,z:0},ankle:{x:-.238,y:.13,z:.065},upper,lower},{hip:{x:.10,y:h,z:0},ankle:{x:.238,y:.13,z:-.065},upper,lower}];
  const correction=readyPelvisCorrection(legs);
- for(const l of legs){const d=Math.hypot(l.hip.x-l.ankle.x,l.hip.y+correction-l.ankle.y,l.hip.z-l.ankle.z),flex=Math.acos(THREE.MathUtils.clamp((d*d-upper*upper-lower*lower)/(2*upper*lower),-1,1))*180/Math.PI;assert.ok(Math.abs(flex-22.5)<1e-7);}
+ for(const l of legs){const d=Math.hypot(l.hip.x-l.ankle.x,l.hip.y+correction-l.ankle.y,l.hip.z-l.ankle.z),flex=Math.acos(THREE.MathUtils.clamp((d*d-upper*upper-lower*lower)/(2*upper*lower),-1,1))*180/Math.PI;assert.ok(Math.abs(flex-36)<1e-7);}
 }
 assert.equal(readyStanceGain({speed:0}),1);
 for(const change of [{active:false},{speed:.72},{preparing:.42},{fatigue:.42}])assert.equal(readyStanceGain(change),0);
 const guides=readyArmGuides({gain:1,hand:[0,0,0],tip:[0,0,0],off:[0,0,0]});
-assert.ok(guides.hand[1]>1.2&&guides.hand[2]<-.3&&guides.tip[1]>1.7&&guides.off[1]>1.1);
+assert.ok(guides.hand[1]>=1.2&&guides.hand[2]<-.3&&guides.tip[1]>1.45&&guides.off[1]>1.1);
 const readyShaft=V(...guides.tip).sub(V(...guides.hand));
-assert.ok(guides.hand[0]>.35&&readyShaft.x<-.27&&readyShaft.y>.4&&readyShaft.z<-.08,'receiving wrist stays outside with the racket pointing up and in');
+assert.ok(guides.hand[0]>.30&&readyShaft.x<-.08&&readyShaft.y>.25&&readyShaft.z<-.30,'receiving wrist stays outside with the racket pointing forward, up and in');
 const root=new THREE.Group(),model=new THREE.Group(),hand=new THREE.Bone(),racket=new THREE.Group();root.add(model);model.add(hand);hand.add(racket);model.scale.setScalar(.98);
 let maxOrigin=0,maxTip=0,maxQ=0;
 for(let i=0;i<240;i++){

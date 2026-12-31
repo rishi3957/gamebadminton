@@ -179,11 +179,14 @@ function handFrame(viz,wrist,goal,forearm,forward,right,{impulse=null,contact=fa
 function armGuides(viz,actor,info,pose,type,hit,dt,forward,right){
  const shoulder=viz.bones.RightUpperArm,elbow=viz.bones.RightLowerArm,hand=viz.bones.RightHand;
  const hint=right.clone().multiplyScalar(pose.elbow[0]||.5).add(V(0,pose.elbow[1]||-.15,0)).addScaledVector(forward,-(pose.elbow[2]||0));
- const free=actor.swing<=0&&!info.preview&&!info.serving,guide=local(actor,pose.hand);
+ const free=actor.swing<=0&&!info.preview&&!info.serving,guide=local(actor,pose.hand),ready=free?viz.mixamo.readyGain||0:0;
+ if(ready){guide.lerp(W(shoulder).addScaledVector(right,.105).addScaledVector(forward,.36).add(V(0,-.23,0)),ready);hint.lerp(right.clone().multiplyScalar(.42).add(V(0,-.91,0)).addScaledVector(forward,.07),ready);}
  let wrist=limb(viz,'RightUpperArm','RightLowerArm','RightHand',guide,hint),tip=local(actor,pose.tip);
  if(info.previewContact&&info.preview&&!info.serving&&!hit&&actor.swing<=0){const k=smooth(clamp((.15-(info.remaining??1))/.12));tip.lerp(info.previewContact,k*.85);}
+ if(ready)tip.lerp(W(shoulder).addScaledVector(right,.005).addScaledVector(forward,.73).add(V(0,.06,0)),ready);
  handFrame(viz,wrist,tip,wrist.clone().sub(W(elbow)),forward,right,{dt,roll:pose.roll});
  const off=info.serving&&info.shuttle?info.shuttle.clone().add(V(0,.028,0)).addScaledVector(right,-.035):local(actor,pose.off);
+ if(ready)off.lerp(W(viz.bones.LeftUpperArm).addScaledVector(right,-.145).addScaledVector(forward,.30).add(V(0,-.245,0)),ready);
  limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',off,right.clone().multiplyScalar(free?-.35:-1).add(V(0,free?-.80:-.22,0)).addScaledVector(forward,.18));
  if(!hit)return;
  const target=actor.contactPos,tipWorld=viz.racket.localToWorld(V(0,.63,0)),lens=[viz.lengths.RightLowerArm,viz.lengths.RightHand,W(hand).distanceTo(tipWorld)],max=lens.reduce((n,l)=>n+l,0)-.007;
@@ -231,18 +234,24 @@ export function updateMixamoAthlete(viz,actor,dt,info){
  const grounded=!(actor.motion?.jump>0),settled=grounded&&(speed<.38||hit&&speed<.80)&&!actor.motion?.dive&&!actor.motion?.lunge;
  if(active&&!settled)for(const [k,q] of Object.entries(m.nativePose))if(/Leg|Foot|Toe|Hips/.test(k))b[k].quaternion.slerp(q,m.move);
  viz.group.position.set(0,0,0);viz.group.rotation.set(0,Math.PI,0);
- const twist=strokeTorsoYaw(g.type,pose),lean=pose.lean*(1-.55*m.move),strength=active?1:.75;
- b.Hips.quaternion.multiply(Q().setFromEuler(new THREE.Euler(lean*.45,twist.hip*strength,pose.tilt*.18)));
+ const twist=strokeTorsoYaw(g.type,pose),ready=!active&&['ready','flight'].includes(info.phase)&&!(actor.motion?.jump||actor.motion?.split||actor.motion?.dive||actor.motion?.lunge||actor.motion?.exhausted),readyGoal=ready?1:0;
+ m.readyGain=hit||active?0:reset?readyGoal:damp(m.readyGain??readyGoal,readyGoal,dt,18);
+ const lean=(pose.lean+(.25-pose.lean)*m.readyGain)*(1-.55*m.move),strength=active?1:.75;
+ b.Hips.quaternion.multiply(Q().setFromEuler(new THREE.Euler(lean*.45+(.13*m.readyGain),twist.hip*strength,pose.tilt*.18)));
  b.Spine.quaternion.multiply(Q().setFromEuler(new THREE.Euler(lean*.25,twist.spine*strength,pose.tilt*.25)));
  b.Chest.quaternion.multiply(Q().setFromEuler(new THREE.Euler(lean*.12,twist.chest*strength,pose.tilt*.45)));
  actor.root.updateMatrixWorld(true);
  const targets=readyFootTargets(viz,actor,forward,right,info.serving);
  if(grounded&&(settled||!active)){
-  const wanted=standHeight(viz,actor,targets,info.serving?16:actor.swing>0?18:37);
+  const wanted=standHeight(viz,actor,targets,info.serving?16:actor.swing>0?18:36);
   m.footGroupY=hit||reset?wanted:damp(m.footGroupY,wanted,dt,20);viz.group.position.y=m.footGroupY;actor.root.updateMatrixWorld(true);fitLegs(viz,actor,targets,forward,right);
  }else if(grounded){viz.group.position.copy(native.hip);actor.root.updateMatrixWorld(true);}else m.footGroupY=0;
  armGuides(viz,actor,poseInfo,pose,g.type,hit,dt,forward,right);if(hit&&settled)fitLegs(viz,actor,targets,forward,right);
  const gaze=info.shuttle||info.opponent;if(gaze&&!hit&&b.Head){const dir=gaze.clone().sub(W(b.Head)).normalize(),wantedYaw=clamp(Math.atan2(dir.dot(right),Math.max(.18,dir.dot(forward))),-.65,.65),pitch=clamp(-Math.asin(clamp(dir.y,-1,1)),-.55,.24);b.Neck.quaternion.multiply(Q().setFromEuler(new THREE.Euler(pitch*.4,-wantedYaw*.45,0)));b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(pitch*.55,-wantedYaw*.55,0)));}
+ // The FBX neck's bind pitch plus forward hip hinge previously pointed
+ // the eyes into the floor. Counterbalance the hinge in world space;
+ // keep the real shuttle gaze and the authored movement clips.
+ if(m.readyGain>0&&!hit&&b.Head){worldQ(b.Head,Q().setFromAxisAngle(right,.27*m.readyGain).multiply(b.Head.getWorldQuaternion(Q())));}
  if(!hit&&!active){
   const nativeWeight=1-readyWeight;
   for(const [k,q] of Object.entries(m.nativePose))b[k].quaternion.slerp(q,nativeWeight);
@@ -290,6 +299,6 @@ export function poseMixamoWalkout(actor,s,saved){
  const wrist=limb(viz,'RightUpperArm','RightLowerArm','RightHand',carry,rightArm.pole.lerp(right.clone().add(V(0,-.18,0)),Math.max(s.tap,warm))),prior=m.previousHand;
  m.previousHand=null;handFrame(viz,wrist,tip,wrist.clone().sub(W(b.RightLowerArm)),forward,right);m.previousHand=prior;fingers(viz,.87,.12*(1-s.wave));
  b.Head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.24*s.nod-.03*s.wave,.40*s.official*s.side-.18*s.wave,0)));
- if(s.settle>0){for(const [k,pose] of Object.entries(saved.ready))if(b[k])b[k].quaternion.slerp(pose.q,s.settle);}
+ if(s.settle>0){for(const [k,pose] of Object.entries(saved.ready))if(b[k])b[k].quaternion.slerp(pose.q,s.settle);const group=saved.transforms.find(t=>t.o===viz.group);if(group){viz.group.position.lerp(group.p,s.settle);viz.group.quaternion.slerp(group.q,s.settle);}}
  root.updateMatrixWorld(true);paintSkeleton(viz);return {legs:walkoutLegMetrics(viz,s),root:root.position.toArray(),yaw:s.yaw,head:W(b.Head).toArray(),facing:V(0,0,1).applyQuaternion(viz.group.getWorldQuaternion(Q())).toArray(),leftHand:W(b.LeftHand).toArray(),rightHand:W(b.RightHand).toArray(),feet:[W(b.LeftFoot).toArray(),W(b.RightFoot).toArray()],racketTip:viz.racket.localToWorld(V(0,.81,0)).toArray()};
 }

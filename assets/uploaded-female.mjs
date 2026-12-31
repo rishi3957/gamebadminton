@@ -7,6 +7,7 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {loadCachedModel} from './model-cache.mjs?v=103';
 import {clone} from './vendor/SkeletonUtils.js';
 import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=118';
+import {readyPelvisCorrection} from './body-balance.js?v=86';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
 import {poseWalkout,rememberWalkout,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,fitWalkoutLeg,walkoutSolePelvisAdjustment} from './match-walkout.mjs?v=121';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),Y=V(0,1,0),W=o=>o.getWorldPosition(V()),clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),ease=x=>{x=clamp(x);return x*x*(3-2*x)},damp=(a,b,dt,k)=>a+(b-a)*(1-Math.exp(-Math.max(0,dt)*k));
@@ -132,6 +133,16 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  // Keep both target ankles reachable: proportions can differ slightly
  // from the canonical driver, but no source segment is stretched.
  let lower=0;for(const side of ['Left','Right']){const h=W(b[side+'UpperLeg']),p=footGoals[side],l=viz.lengths[side+'LowerLeg']+viz.lengths[side+'Foot']-.004,xz=Math.hypot(p.x-h.x,p.z-h.z);if(xz<l)lower=Math.min(lower,p.y+Math.sqrt(l*l-xz*xz)-h.y);}
+ // The uploaded sources have longer legs than the canonical driver.
+ // Its hip height alone produces a deep near-squat in receive. Fit the
+ // source's own anatomical knee flexion while keeping its locked ankles.
+ const readyGain=!walkout&&!impact&&actor.swing<=0&&!info.serving?d.readyGain||0:0;
+ if(readyGain>0&&actor.footTargets?.every(f=>f&&!f.swing)){
+  const legs=['Left','Right'].map(side=>({hip:W(b[side+'UpperLeg']),ankle:footGoals[side],upper:viz.lengths[side+'LowerLeg'],lower:viz.lengths[side+'Foot']}));
+  const dy=readyPelvisCorrection(legs,{maxRaise:.20,maxLower:.15})*readyGain;
+  shiftGroup(viz,V(0,dy,0));lower=0;
+  for(const side of ['Left','Right']){const h=W(b[side+'UpperLeg']),p=footGoals[side],l=viz.lengths[side+'LowerLeg']+viz.lengths[side+'Foot']-.004,xz=Math.hypot(p.x-h.x,p.z-h.z);if(xz<l)lower=Math.min(lower,p.y+Math.sqrt(l*l-xz*xz)-h.y);}
+ }
  let entranceGuides=null;
  if(walkout&&info.walkoutSample&&isUprightEntrance(info.walkoutSample)){
   const guides=entranceGuides=['Left','Right'].map((side,i)=>{const g=footGuide(info.walkoutSample,i===0,s.datum[side]);footGoals[side]=g.target;return g;});
@@ -141,8 +152,9 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  fit();
  if(entranceGuides){const adjustment=walkoutSolePelvisAdjustment(viz,entranceGuides);if(adjustment>.001){shiftGroup(viz,V(0,adjustment,0));fit();}}
  const armPole=side=>{const a=side+'UpperArm',l=side+'LowerArm',h=side+'Hand',p=driverPole(db[a],db[l],db[h]);return p.lengthSq()>.1?p:F.right.clone().multiplyScalar(side==='Right'?1:-1).add(V(0,-.5,0));};
- const offTarget=W(db.LeftHand),offPole=armPole('Left');limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',offTarget,offPole);worldQ(b.LeftHand,transformFromDriver(viz,'LeftHand'));
+ const offTarget=W(db.LeftHand),offPole=armPole('Left');if(readyGain>0)offTarget.lerp(W(b.LeftUpperArm).addScaledVector(F.right,-.145).addScaledVector(F.forward,.30).add(V(0,-.245,0)),readyGain);limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',offTarget,offPole);worldQ(b.LeftHand,transformFromDriver(viz,'LeftHand'));
  const handTarget=W(db.RightHand),tipTarget=d.racket.localToWorld(V(0,.63,0)),pole=armPole('Right'),stroke=d.visualStroke||actor.stroke;
+ if(readyGain>0){const guide=W(b.RightUpperArm).addScaledVector(F.right,.105).addScaledVector(F.forward,.36).add(V(0,-.23,0));handTarget.lerp(guide,readyGain);tipTarget.lerp(guide.clone().addScaledVector(F.right,-.10).addScaledVector(F.forward,.37).add(V(0,.29,0)),readyGain);}
  let wrist=limb(viz,'RightUpperArm','RightLowerArm','RightHand',handTarget,pole),tip=tipTarget,solved=null;
  if(impact&&actor.contactPos){
   const point=actor.contactPos,range=viz.lengths.RightLowerArm+viz.lengths.RightHand+wrist.distanceTo(viz.racket.localToWorld(V(0,.63,0))),dist=point.distanceTo(W(b.RightUpperArm));
@@ -175,11 +187,13 @@ export function updateUploadedFemale(viz,actor,dt,info){
  updateProAthlete(d,actor,dt,info);retarget(viz,actor,info,impact,false);mirrorRecoveryProps(viz);
 }
 export function getUploadedFemaleQA(viz){if(!(viz?.uploadedFemale||viz?.retargetedModel))return null;return{boneCount:Object.keys(viz.bones).length,bindInvariant:Object.entries(viz.bones).every(([k,b])=>b.position.equals(viz.rest[k].position)&&b.scale.equals(viz.rest[k].scale)),driver:viz.uploadedFemale?'V113 canonical procedural athlete':'current canonical procedural athlete',model:viz.retargetedModel??'uploaded-female',impact:viz.impact??null,racketParent:viz.racket.parent?.name,visualStroke:viz.visualStroke};}
-export function poseUploadedFemaleWalkout(actor,s){
+export function poseUploadedFemaleWalkout(actor,s,visibleSaved=rememberWalkout(actor)){
  const viz=actor.pro,d=viz.driver,proxy={...actor,pro:d},saved=rememberWalkout(proxy),handQ=viz.playerNewState.handQ;
  // V113's actual walk-out choreography is sampled on the canonical
  // driver, then mapped to the uploaded mesh's exact original bone lengths.
- try{poseWalkout(proxy,s,saved);viz.playerNewState.handQ=null;retarget(viz,actor,{walkoutSample:s},false,true);return{legs:walkoutLegMetrics(viz,s),root:actor.root.position.toArray(),yaw:s.yaw,head:W(viz.bones.Head).toArray(),facing:frame(actor.root).forward.toArray(),leftHand:W(viz.bones.LeftHand).toArray(),rightHand:W(viz.bones.RightHand).toArray(),feet:[W(viz.bones.LeftFoot).toArray(),W(viz.bones.RightFoot).toArray()],racketTip:viz.racket.localToWorld(V(0,.81,0)).toArray()};}
+ try{poseWalkout(proxy,s,saved);viz.playerNewState.handQ=null;retarget(viz,actor,{walkoutSample:s},false,true);
+ if(s.settle>0){for(const t of visibleSaved.transforms){if(t.o===viz.group||t.o===viz.racket)t.o.position.lerp(t.p,s.settle);if(t.o===viz.group||t.o===viz.racket||t.o.isBone)t.o.quaternion.slerp(t.q,s.settle);}actor.root.updateMatrixWorld(true);}
+ return{legs:walkoutLegMetrics(viz,s),root:actor.root.position.toArray(),yaw:s.yaw,head:W(viz.bones.Head).toArray(),facing:frame(actor.root).forward.toArray(),leftHand:W(viz.bones.LeftHand).toArray(),rightHand:W(viz.bones.RightHand).toArray(),feet:[W(viz.bones.LeftFoot).toArray(),W(viz.bones.RightFoot).toArray()],racketTip:viz.racket.localToWorld(V(0,.81,0)).toArray()};}
  finally{viz.playerNewState.handQ=handQ;for(const {o,p,q,s:scale,e} of saved.transforms)if(o!==actor.root&&o!==actor.shadow){o.position.copy(p);if(e)o.rotation.copy(e);else o.quaternion.copy(q);o.scale.copy(scale);}if(saved.handShape&&d.handMorph)for(let i=0;i<saved.handShape.length;i++)d.handMorph.morphTargetInfluences[i]=saved.handShape[i];}
 }
 
