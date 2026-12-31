@@ -23,10 +23,12 @@ export function styleOfficialBody(material,role,skin=0xffffff){
   shader.uniforms.staffTrousers={value:new THREE.Color(style.trousers)};
   shader.uniforms.staffTie={value:new THREE.Color(style.tie)};
   shader.uniforms.staffSkin={value:new THREE.Color(skin)};
+  shader.uniforms.staffSportCollar={value:role==='line'?1:0};
   shader.fragmentShader=shader.fragmentShader.replace('void main() {',`uniform vec3 staffCoat;
 uniform vec3 staffTrousers;
 uniform vec3 staffTie;
 uniform vec3 staffSkin;
+uniform float staffSportCollar;
 void main() {`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
 #ifdef USE_MAP
@@ -46,6 +48,11 @@ void main() {`);
   float cloth = clamp(trousers+sleeves+jacket,0.0,1.0)*fabric;
   diffuseColor.rgb = mix(diffuseColor.rgb,target*shade,cloth);
   diffuseColor.rgb = mix(diffuseColor.rgb,staffTie*clamp(pow(max(lum,.001)/.044,.5),.38,1.5),tie*fabric);
+  // Line officials wear a sports-style navy collar/inner placket with
+  // the pale blue jacket rather than the ceremonial white shirt/tie.
+  float collar = smoothstep(.432,.447,a.x)*(1.0-smoothstep(.558,.573,a.x))*smoothstep(.420,.438,a.y)*(1.0-smoothstep(.575,.596,a.y))*smoothstep(.085,.17,lum);
+  vec3 inner = staffTie*clamp(pow(max(lum,.001)/.115,.32),.64,1.38);
+  diffuseColor.rgb = mix(diffuseColor.rgb,inner,staffSportCollar*max(collar,tie*fabric));
   // Source hands retain their texture and match the independently tinted head.
   float skinWarm = smoothstep(.025,.10,diffuseColor.r-diffuseColor.b);
   diffuseColor.rgb *= mix(vec3(1.0),staffSkin,handArea*skinWarm);
