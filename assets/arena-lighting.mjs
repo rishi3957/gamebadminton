@@ -2,11 +2,11 @@
  * All coordinates are decorative, not simulation geometry. The shadow
  * quad shader costs one draw, rather than another light or full-screen pass. */
 export const ARENA_LIGHTING=Object.freeze({
- sky:0xeaf4ff,ground:0x586b69,ambient:.56,
- keyColor:0xfff7ec,keyIntensity:3.25,keyPosition:Object.freeze([-4.7,13,5.25]),
- fillColor:0xd9ecff,fillIntensity:.63,fillPosition:Object.freeze([8,6,-3.6]),
- rimColor:0xe9f7ff,rimIntensity:.98,rimPosition:Object.freeze([3.8,8.5,-10]),
- exposure:1.02
+ sky:0xdff0ff,ground:0x2b3942,ambient:.42,
+ keyColor:0xfff6e8,keyIntensity:2.20,keyPosition:Object.freeze([-4.7,13,5.25]),
+ fillColor:0xbcdfff,fillIntensity:.40,fillPosition:Object.freeze([8,6,-3.6]),
+ rimColor:0xbceeff,rimIntensity:.95,rimPosition:Object.freeze([3.8,8.5,-10]),
+ exposure:.88
 });
 export const lightGroundSlope=position=>({x:position[0]/position[1],z:position[2]/position[1]});
 const profiles=Object.freeze({
