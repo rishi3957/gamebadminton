@@ -437,11 +437,8 @@ export function installSwipeShotMode(actions){
  // control preference, even if the tab closes/reloads without a menu event.
  function setTemporary(next){return set(next,{persist:false})}
  function restorePreferred(){return setTemporary(preferredMode)}
- function addEntry(root,{compact=false}={}){
-  if(!root||root.querySelector('[data-arena-shot-input]'))return;
-  const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref arena-shot-input-compact';
-  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Swipe</option><option value="buttons">Buttons</option></select>';
-  const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
+ function mountSensitivity(root,{compact=false}={}){
+  if(!root||root.querySelector('[data-sensitivity-kind]'))return;
   const sensitivityPanel=createSwipeSensitivityPanel(doc,swipeSensitivity,setSwipeSensitivity);sensitivityPanels.set(sensitivityPanel.root,sensitivityPanel);
   const velocityPanel=createSwipeSensitivityPanel(doc,swipeVelocitySensitivity,setSwipeVelocitySensitivity,'velocity');velocitySensitivityPanels.set(velocityPanel.root,velocityPanel);
   const velocityPowerPanel=createSwipeSensitivityPanel(doc,swipeVelocityPowerSensitivity,setSwipeVelocityPowerSensitivity,'velocity-power');velocityPowerSensitivityPanels.set(velocityPowerPanel.root,velocityPowerPanel);
@@ -451,6 +448,13 @@ export function installSwipeShotMode(actions){
    const details=doc.createElement('details');details.className='arena-pause-sensitivity';const summary=doc.createElement('summary');summary.dataset.pauseSwipeSensitivity='';summary.textContent=summaryText();details.append(summary,sensitivityPanel.root,velocityPanel.root,velocityPowerPanel.root,powerPanel.root,multiplierPanel.root);root.append(details);return;
   }
   root.append(sensitivityPanel.root,velocityPanel.root,velocityPowerPanel.root,powerPanel.root,multiplierPanel.root);
+ }
+ function addEntry(root,{compact=false}={}){
+  if(!root||root.querySelector('[data-arena-shot-input]'))return;
+  const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref arena-shot-input-compact';
+  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Swipe</option><option value="buttons">Buttons</option></select>';
+  const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
+  if(compact){mountSensitivity(root,{compact:true});return;}
   const panel=createTrailSettingsPanel(doc,trailSettings,setTrailSettings);trailPanels.set(panel.root,panel);root.append(panel.root);
   const desktop=doc.createElement('label');desktop.className='arena-desktop-bh-pref';desktop.innerHTML='<input type="checkbox" data-desktop-bh-visible> Show manual BH button';desktop.querySelector('input').checked=desktopBh;desktop.querySelector('input').addEventListener('change',e=>setDesktopBH(e.target.checked));root.append(desktop);
  }
@@ -461,7 +465,7 @@ export function installSwipeShotMode(actions){
   for(const root of velocityPowerSensitivityPanels.keys())if(!root.isConnected)velocityPowerSensitivityPanels.delete(root);
   for(const root of multiplierPanels.keys())if(!root.isConnected)multiplierPanels.delete(root);
   for(const root of powerSensitivityPanels.keys())if(!root.isConnected)powerSensitivityPanels.delete(root);
-  const career=doc.querySelector('#arena-career');if(career){const card=[...career.querySelectorAll('.ac-card')].find(e=>e.querySelector('h2')?.textContent==='Controls');if(card)addEntry(card)}
+  const career=doc.querySelector('#arena-career');if(career){const card=[...career.querySelectorAll('.ac-card')].find(e=>e.querySelector('h2')?.textContent==='Controls');if(card)addEntry(card);mountSensitivity(career.querySelector('[data-arena-sensitivity-settings]'));}
   addEntry(doc.querySelector('#pauseOverlay .panel'),{compact:true});
  }
  function observeCareer(){const career=doc.querySelector('#arena-career');if(!career||menuObserver)return false;menuObserver=new MutationObserver(menus);menuObserver.observe(career,{childList:true,subtree:true});menus();return true}
