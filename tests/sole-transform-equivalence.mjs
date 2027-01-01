@@ -1,3 +1,4 @@
+import {resolveGameStaticImports} from './game-imports.mjs';
 /* CPU-only actual GLB skin/pose test. Stub image decoding and Canvas only;
  * actual Three.js rig, weights, clips, foot scheduler and production solver.
  * No hardware FPS claim and no modification to the entry-point renderer. */
@@ -7,7 +8,7 @@ const bytes=fs.readFileSync(new URL('../assets/court-athlete.glb',import.meta.ur
 template.sportsMotion={footwork:JSON.parse(fs.readFileSync(new URL('../assets/motion/accad-footwork.json',import.meta.url))).clips,overhead:JSON.parse(fs.readFileSync(new URL('../assets/motion/nthu-badminton-motion.json',import.meta.url))).clips};
 const base=new URL('../assets/pro-athlete.js',import.meta.url),source=fs.readFileSync(base,'utf8').replace(/from '(\.\.?\/[^']+)'/g,(_,p)=>'from '+JSON.stringify(new URL(p,base).href));
 const optimized='o.getVertexPosition(i,p);p.applyMatrix4(o.matrixWorld);',previous='o.getVertexPosition(i,p);o.localToWorld(p);';assert.ok(source.includes(optimized),'optimized explicit sole matrix');
-const mods=await Promise.all([source.replace(optimized,previous),source].map(x=>import('data:text/javascript;base64,'+Buffer.from(x).toString('base64'))));
+const mods=await Promise.all([source.replace(optimized,previous),source].map(x=>import('data:text/javascript;base64,'+Buffer.from(resolveGameStaticImports(x)).toString('base64'))));
 const V=(...a)=>new THREE.Vector3(...a);
 function create(mod){const root=new THREE.Group(),body=new THREE.Group(),racket=new THREE.Group();root.add(body,racket);body.position.y=.82;const actor={root,body,racket,side:1,vx:0,vz:0,stroke:'ready',swing:0,swingAge:0,strokeDuration:.5,motion:{},legs:[{foot:new THREE.Group()},{foot:new THREE.Group()}],footTargets:[null,null]};return {actor,viz:mod.makeProAthlete(template,actor,0xabcdef),update:mod.updateProAthlete};}
 function scenario({actor:a,viz,update},i){const stage=Math.floor(i/60)%6,vx=stage===1?4.8:stage===2?-4.8:stage===3?2.1:0,vz=stage===3?-3.1:0;a.vx=vx;a.vz=vz;a.root.position.set(.4*Math.sin(i*.09),0,3.2+.2*Math.cos(i*.04));a.root.rotation.y=.12*Math.sin(i*.08);a.motion={lunge:stage===4?Math.max(0,.52-(i%60)/60):0,dive:stage===5?Math.max(0,.72-(i%60)/60):0};a.swing=0;a.swingAge=0;for(const j of athleticFootOrder({vx,vz,yaw:a.root.rotation.y,targets:a.footTargets}))a.footTargets[j]=visualFootTarget(a.footTargets[j],{x:a.root.position.x,z:a.root.position.z,yaw:a.root.rotation.y,vx,vz,dt:1/60,phase:j*.5,side:j?1:-1,ground:.13,athletic:true,otherFoot:a.footTargets[1-j]});update(viz,a,1/60,{phase:'flight',serving:false,shuttle:V(.2,2.3,2.2),actionTarget:{x:.2,z:2.2},preview:null,remaining:.2});}

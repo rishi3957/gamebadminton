@@ -1,3 +1,4 @@
+import {resolveGameStaticImports} from './game-imports.mjs';
 // Seeded actual local-normal engine regression, with read-only instrumentation of each drive call.
 // On b05ed1a use --observe-baseline to print the pre-fix evidence.
 import fs from 'node:fs';
@@ -17,7 +18,7 @@ if(!src.includes('function drive(p,x,z,dt,speed,')||!src.includes(driveAnchor))t
 src=src.replace(driveAnchor,driveAnchor+'globalThis.__drivePath[players.indexOf(p)]+=Math.hypot(p.x-beforeX,p.z-beforeZ);');
 globalThis.__drivePath=[0,0,0,0];
 src += '\nexport {update,hit,players,legalLanding,skillFor};export const liveFlight=()=>flight;';
-const m=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+const m=await import('data:text/javascript;base64,'+Buffer.from(resolveGameStaticImports(src)).toString('base64'));
 function assert(c,msg){if(!c)throw Error(msg)}
 
 
