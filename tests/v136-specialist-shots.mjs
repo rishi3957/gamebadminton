@@ -42,7 +42,7 @@ assert.equal(Object.keys(RALLY_LABELS).length,54);
 const power=(l,v)=>swipePower(px(l),{width:W,height:H,velocity:v});
 // Short fast flicks must not immediately saturate power. At fixed
 // length, speed remains monotonic; at fixed speed, length does too.
-assert.ok(power(.13,6)<.66&&power(.8,2.8)>power(.8,1.48)+.15&&power(1,6)>.99);
+assert.ok(power(.13,6)<.66&&power(.8,2.8)>power(.8,1.48)+.10&&power(1,6)>.99);
 for(const v of [.35,1.48,2.8,6]){let prior=0;for(let l=0;l<=1;l+=.01){const p=power(l,v);assert.ok(p>=prior-1e-9);prior=p;}}
 for(const l of [.13,.45,.8,1]){let prior=0;for(let v=0;v<=8;v+=.05){const p=power(l,v);assert.ok(p>=prior-1e-9);prior=p;}}
 assert.equal(rallyTargetZone(rallyTargetDepth(.15)), 'front');

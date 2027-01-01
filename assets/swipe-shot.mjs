@@ -1,4 +1,4 @@
-import {DEFAULT_SWIPE_SENSITIVITY,loadSwipeSensitivity,saveSwipeSensitivity,calibrateSwipeLength,calibrateSwipePowerEffort,createSwipeSensitivityPanel,loadSwipePowerSensitivity,saveSwipePowerSensitivity} from './swipe-sensitivity.mjs?v=155';
+import {DEFAULT_SWIPE_SENSITIVITY,loadSwipeSensitivity,saveSwipeSensitivity,calibrateSwipeLength,calibrateSwipePowerEffort,createSwipeSensitivityPanel,loadSwipePowerSensitivity,saveSwipePowerSensitivity,loadSwipeVelocitySensitivity,saveSwipeVelocitySensitivity,loadSwipeVelocityPowerSensitivity,saveSwipeVelocityPowerSensitivity,calibrateSwipeVelocity,calibrateVelocityPower} from './swipe-sensitivity.mjs?v=156';
 import {swipeVelocity,swipeTempo,swipeSpeedBand} from './swipe-intent.mjs?v=145';
 import {createSwipeDistanceMeter} from './swipe-distance-meter.mjs?v=155';
 import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,swipeTrailLift,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=136';
@@ -52,7 +52,7 @@ export function swipeLength(distance,width,height,sensitivity=DEFAULT_SWIPE_SENS
  const size=viewportSize(width,height),dead=swipeDeadZone(width,height);
  return calibrateSwipeLength(clamp(((Number.isFinite(distance)?distance:0)-dead)/(Math.max(160,size*.55)-dead),0,1.25),sensitivity);
 }
-export function swipePower(distance,{width=360,height=640,stamina=100,serving=false,fixedServe=false,localFatigue=false,velocity=null,sensitivity=DEFAULT_SWIPE_SENSITIVITY,powerSensitivity=DEFAULT_SWIPE_SENSITIVITY}={}){
+export function swipePower(distance,{width=360,height=640,stamina=100,serving=false,fixedServe=false,localFatigue=false,velocity=null,sensitivity=DEFAULT_SWIPE_SENSITIVITY,powerSensitivity=DEFAULT_SWIPE_SENSITIVITY,velocitySensitivity=DEFAULT_SWIPE_SENSITIVITY,velocityPowerSensitivity=DEFAULT_SWIPE_SENSITIVITY}={}){
  // Local serves use the same distance scale, independent of stamina.
  // Keep the legacy online referee/guest serve contract fixed.
  if(serving&&fixedServe)return .58;
@@ -60,19 +60,18 @@ export function swipePower(distance,{width=360,height=640,stamina=100,serving=fa
  stamina=clamp(Number.isFinite(stamina)?stamina:100,0,100);
  const ceiling=serving||localFatigue||stamina>=60?1:.56+.44*stamina/60;
  const raw=clamp(((Number.isFinite(distance)?distance:0)-dead)/(Math.max(160,size*.55)-dead),0,1),t=serving?Math.min(1,calibrateSwipeLength(raw,sensitivity)):raw;
- // Active velocity boosts impulse without making tiny flicks full power.
- // Long but slowly brushed swipes remain controlled; deliberate full-speed
- // long strokes can still overhit. No time passes while holding still.
- const speed=Number.isFinite(velocity)?clamp((velocity-.20)/2.10,0,1):null;
- // Retain the tested continuous service calibration. Rally impulse is
- // balanced by actual length and speed, with a small interaction bonus.
- // Short fast flicks remain controlled rather than instantly near full.
- // Long very-fast strokes can still reach maximum power; serve unchanged.
- // Apply a progressively opening rally gain: early movement cannot access
- // the full velocity multiplier, but long deliberate strokes still can.
+ // Raw velocity is calibrated once; the bonus multiplier is independent
+ // of technique selection and of the final total power slider. Compared
+ // to V155, the velocity gain is much smaller on short/mid strokes.
+ // Only the final deliberate part of a long swing unlocks full power.
+ const v=Number.isFinite(velocity)?calibrateSwipeVelocity(velocity,velocitySensitivity):null;
+ const speed=v===null?null:calibrateVelocityPower(clamp((v-.20)/2.10,0,1),velocityPowerSensitivity);
  const rallyGain=.40+.60*t;
- const forceSpeed=Number.isFinite(velocity)?clamp((velocity-.12)/3.0,0,1):0;
- const effort=speed===null?t:serving?clamp(t*(.78+.22*speed)+.28*speed*(1-t)*Math.min(1,t*4),0,1):clamp((.38*t+.47*forceSpeed+.15*t*forceSpeed)*Math.min(1,t*9)*rallyGain,0,1);
+ const forceSpeed=v===null?0:calibrateVelocityPower(clamp((v-.12)/3.0,0,1),velocityPowerSensitivity);
+ // Keep the proven serve length envelope at default, but make its
+ // velocity bonus configurable too. Full deliberate rally swipes still
+ // reach 100%; compact flicks build power substantially more slowly.
+ const effort=speed===null?t:serving?clamp(t*(.78+.22*speed)+.28*speed*(1-t)*Math.min(1,t*4),0,1):clamp((.38*t+(.24+.12*t+.26*t**4)*forceSpeed)*Math.min(1,t*9)*rallyGain,0,1);
  return .18+(ceiling-.18)*calibrateSwipePowerEffort(effort,powerSensitivity);
 }
 // Lateral aim is independent of stroke family and distance-based power.
@@ -115,11 +114,13 @@ export function installSwipeShotMode(actions){
  paintDesktopBH();applyTrailStyle(trail,trailSettings);
  function setDesktopBH(value){desktopBh=value===true;try{localStorage.setItem(BH_STORE,String(desktopBh));}catch{}paintDesktopBH();for(const e of doc.querySelectorAll('[data-desktop-bh-visible]'))if(e.tagName==='INPUT')e.checked=desktopBh;if(!desktopBh)doc.dispatchEvent(new CustomEvent('arena:manual-backhand-hidden'));}
  function setTrailSettings(value){trailSettings=saveTrail(value);applyTrailStyle(trail,trailSettings);for(const [root,panel] of trailPanels){if(!root.isConnected){trailPanels.delete(root);continue;}panel.set(trailSettings);}return {...trailSettings};}
- let swipeSensitivity=loadSwipeSensitivity(),swipePowerSensitivity=loadSwipePowerSensitivity();
- const sensitivityPanels=new Map(),powerSensitivityPanels=new Map();
- const summaryText=()=> 'Swipe sensitivity · L '+swipeSensitivity+'% / P '+swipePowerSensitivity+'%';
+ let swipeSensitivity=loadSwipeSensitivity(),swipePowerSensitivity=loadSwipePowerSensitivity(),swipeVelocitySensitivity=loadSwipeVelocitySensitivity(),swipeVelocityPowerSensitivity=loadSwipeVelocityPowerSensitivity();
+ const sensitivityPanels=new Map(),powerSensitivityPanels=new Map(),velocitySensitivityPanels=new Map(),velocityPowerSensitivityPanels=new Map();
+ const summaryText=()=> 'Swipe sensitivity · L '+swipeSensitivity+'% / V '+swipeVelocitySensitivity+'% / G '+swipeVelocityPowerSensitivity+'% / P '+swipePowerSensitivity+'%';
  function syncSensitivityPanels(panels,value){for(const [root,panel] of panels){if(!root.isConnected){panels.delete(root);continue;}panel.set(value);}for(const el of doc.querySelectorAll('[data-pause-swipe-sensitivity]'))el.textContent=summaryText();}
  function setSwipeSensitivity(value){swipeSensitivity=saveSwipeSensitivity(value);syncSensitivityPanels(sensitivityPanels,swipeSensitivity);return swipeSensitivity;}
+ function setSwipeVelocitySensitivity(value){swipeVelocitySensitivity=saveSwipeVelocitySensitivity(value);syncSensitivityPanels(velocitySensitivityPanels,swipeVelocitySensitivity);return swipeVelocitySensitivity;}
+ function setSwipeVelocityPowerSensitivity(value){swipeVelocityPowerSensitivity=saveSwipeVelocityPowerSensitivity(value);syncSensitivityPanels(velocityPowerSensitivityPanels,swipeVelocityPowerSensitivity);return swipeVelocityPowerSensitivity;}
  function setSwipePowerSensitivity(value){swipePowerSensitivity=saveSwipePowerSensitivity(value);syncSensitivityPanels(powerSensitivityPanels,swipePowerSensitivity);return swipePowerSensitivity;}
  const trailCore=trail.querySelector('.swipe-trail-core'),trailGlow=trail.querySelector('.swipe-trail-glow'),trailHead=trail.querySelector('.swipe-trail-head'),trailTip=trail.querySelector('.swipe-trail-tip');
  function clearTrail(){clearTimeout(trailTimer);trailTimer=null;trail.dataset.visible='false';trail.dataset.fade='false';trail.dataset.points='';trailPoints=[];trailRect=null;for(const el of [trailCore,trailGlow,trailHead])el.setAttribute('d','');}
@@ -253,7 +254,7 @@ export function installSwipeShotMode(actions){
   if(!gesture||!type)return;
   const g=gesture,changed=g.type!==type;g.type=type;if(!g.started)g.started=now;
   if(changed){
-   g.powerAt=()=>swipePower(g.distance,{width:g.width,height:g.height,type:g.type,stamina:actions.stamina(),backhand:actions.backhand(),serving:g.state.serving,fixedServe:g.state.fixedServe,localFatigue:g.state.localFatigue,velocity:g.velocity,sensitivity:g.sensitivity,powerSensitivity:g.powerSensitivity});
+   g.powerAt=()=>swipePower(g.distance,{width:g.width,height:g.height,type:g.type,stamina:actions.stamina(),backhand:actions.backhand(),serving:g.state.serving,fixedServe:g.state.fixedServe,localFatigue:g.state.localFatigue,velocity:g.rawVelocity,velocitySensitivity:g.velocitySensitivity,velocityPowerSensitivity:g.velocityPowerSensitivity,sensitivity:g.sensitivity,powerSensitivity:g.powerSensitivity});
    g.paintPower=power=>{feedback.dataset.power=String(Math.round(power*100));paintMeter(power)};
    display(type);actions.select(type,g.started,g);
   }
@@ -280,7 +281,7 @@ export function installSwipeShotMode(actions){
   if(e.cancelable&&!(state.serving&&e.pointerType==='mouse'))e.preventDefault();
   const width=stage.clientWidth||window.innerWidth,height=stage.clientHeight||window.innerHeight;
   const downAt=gestureTime(e),eligible=tricksAvailable()&&(state.trickEligible??state.localFatigue)&&!state.serving&&['touch','mouse'].includes(e.pointerType),tapArmed=!!(eligible&&lastTap&&actions.valid(lastTap.state)&&trickTapMatches(lastTap,{time:downAt,x:e.clientX,y:e.clientY},{width,height}));
-  clearTap();clearMeter();gesture={id:e.pointerId,pointerType:e.pointerType,touchIdentifier:null,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,sensitivity:swipeSensitivity,powerSensitivity:swipePowerSensitivity,distance:0,aim:null,firstMove:null,lastMove:null,travelMs:0,moves:0,velocity:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:state.serving?serveSwipeDeadZone(width,height):swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,requestedTrickType:null,trickMotionAt:null,peakDistance:0,servePeak:null,vectorX:0,vectorY:0};if(e.pointerType==='touch')matchNativeTouch(gesture);feedback.dataset.deadZone=String(gesture.deadZone);startTrail(e.clientX,e.clientY);display(null);
+  clearTap();clearMeter();gesture={id:e.pointerId,pointerType:e.pointerType,touchIdentifier:null,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,sensitivity:swipeSensitivity,powerSensitivity:swipePowerSensitivity,velocitySensitivity:swipeVelocitySensitivity,velocityPowerSensitivity:swipeVelocityPowerSensitivity,rawVelocity:0,distance:0,aim:null,firstMove:null,lastMove:null,travelMs:0,moves:0,velocity:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:state.serving?serveSwipeDeadZone(width,height):swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,requestedTrickType:null,trickMotionAt:null,peakDistance:0,servePeak:null,vectorX:0,vectorY:0};if(e.pointerType==='touch')matchNativeTouch(gesture);feedback.dataset.deadZone=String(gesture.deadZone);startTrail(e.clientX,e.clientY);display(null);
   if(tapArmed){guide.textContent=guideArmed;actions.armTrick?.(true,state,null);}
   else if(eligible){const g=gesture;holdTimer=setTimeout(()=>{if(gesture===g&&g.trickMotionAt===null&&actions.valid(g.state)){guide.textContent=guideArmed;actions.armTrick?.(true,g.state,null);}},TRICK_GESTURE.holdMs)}
   try{surface.setPointerCapture(e.pointerId)}catch{}
@@ -298,14 +299,14 @@ export function installSwipeShotMode(actions){
    g.travelMs+=g.moves===0?clamp(elapsed,16,85):clamp(elapsed,8,140);
    g.firstMove??=now;g.lastMove=now;g.moves++;g.lastX=e.clientX;g.lastY=e.clientY;
   }
-  g.velocity=swipeVelocity(g.distance,g.travelMs,g.width,g.height);g.length=swipeLength(g.distance,g.width,g.height,g.sensitivity);
+  g.rawVelocity=swipeVelocity(g.distance,g.travelMs,g.width,g.height);g.velocity=calibrateSwipeVelocity(g.rawVelocity,g.velocitySensitivity);g.length=swipeLength(g.distance,g.width,g.height,g.sensitivity);
   g.vectorX=dx;g.vectorY=dy;
   if(g.state.serving){
    // A genuine service stroke can curl or recoil before the finger lifts.
    // Remember its furthest deliberate excursion instead of treating the
    // small return-to-origin segment as a cancelled serve or a tiny net tap.
    if(g.distance>=g.deadZone&&(!g.servePeak||g.distance>g.servePeak.distance)){
-    g.servePeak={distance:g.distance,aim:g.aim,elevation:g.elevation,downward:g.downward,velocity:g.velocity,vectorX:dx,vectorY:dy};
+    g.servePeak={distance:g.distance,aim:g.aim,elevation:g.elevation,downward:g.downward,velocity:g.velocity,rawVelocity:g.rawVelocity,vectorX:dx,vectorY:dy};
    }
    if(g.servePeak&&g.distance<Math.max(g.deadZone,g.servePeak.distance*.50)){Object.assign(g,g.servePeak);g.length=swipeLength(g.distance,g.width,g.height,g.sensitivity);}
   }
@@ -418,17 +419,21 @@ export function installSwipeShotMode(actions){
   wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Swipe</option><option value="buttons">Buttons</option></select>';
   const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
   const sensitivityPanel=createSwipeSensitivityPanel(doc,swipeSensitivity,setSwipeSensitivity);sensitivityPanels.set(sensitivityPanel.root,sensitivityPanel);
+  const velocityPanel=createSwipeSensitivityPanel(doc,swipeVelocitySensitivity,setSwipeVelocitySensitivity,'velocity');velocitySensitivityPanels.set(velocityPanel.root,velocityPanel);
+  const velocityPowerPanel=createSwipeSensitivityPanel(doc,swipeVelocityPowerSensitivity,setSwipeVelocityPowerSensitivity,'velocity-power');velocityPowerSensitivityPanels.set(velocityPowerPanel.root,velocityPowerPanel);
   const powerPanel=createSwipeSensitivityPanel(doc,swipePowerSensitivity,setSwipePowerSensitivity,'power');powerSensitivityPanels.set(powerPanel.root,powerPanel);
   if(compact){
-   const details=doc.createElement('details');details.className='arena-pause-sensitivity';const summary=doc.createElement('summary');summary.dataset.pauseSwipeSensitivity='';summary.textContent=summaryText();details.append(summary,sensitivityPanel.root,powerPanel.root);root.append(details);return;
+   const details=doc.createElement('details');details.className='arena-pause-sensitivity';const summary=doc.createElement('summary');summary.dataset.pauseSwipeSensitivity='';summary.textContent=summaryText();details.append(summary,sensitivityPanel.root,velocityPanel.root,velocityPowerPanel.root,powerPanel.root);root.append(details);return;
   }
-  root.append(sensitivityPanel.root,powerPanel.root);
+  root.append(sensitivityPanel.root,velocityPanel.root,velocityPowerPanel.root,powerPanel.root);
   const panel=createTrailSettingsPanel(doc,trailSettings,setTrailSettings);trailPanels.set(panel.root,panel);root.append(panel.root);
   const desktop=doc.createElement('label');desktop.className='arena-desktop-bh-pref';desktop.innerHTML='<input type="checkbox" data-desktop-bh-visible> Show manual BH button';desktop.querySelector('input').checked=desktopBh;desktop.querySelector('input').addEventListener('change',e=>setDesktopBH(e.target.checked));root.append(desktop);
  }
  function menus(){
   for(const root of trailPanels.keys())if(!root.isConnected)trailPanels.delete(root);
   for(const root of sensitivityPanels.keys())if(!root.isConnected)sensitivityPanels.delete(root);
+  for(const root of velocitySensitivityPanels.keys())if(!root.isConnected)velocitySensitivityPanels.delete(root);
+  for(const root of velocityPowerSensitivityPanels.keys())if(!root.isConnected)velocityPowerSensitivityPanels.delete(root);
   for(const root of powerSensitivityPanels.keys())if(!root.isConnected)powerSensitivityPanels.delete(root);
   const career=doc.querySelector('#arena-career');if(career){const card=[...career.querySelectorAll('.ac-card')].find(e=>e.querySelector('h2')?.textContent==='Controls');if(card)addEntry(card)}
   addEntry(doc.querySelector('#pauseOverlay .panel'),{compact:true});
@@ -438,5 +443,5 @@ export function installSwipeShotMode(actions){
  const obs=new MutationObserver(()=>{if(!gesture)display(null);else display(gesture.type)});
  obs.observe(shots,{attributes:true,attributeFilter:['class']});
  const bh=doc.querySelector('#bhToggle');if(bh)obs.observe(bh,{attributes:true,attributeFilter:['aria-pressed']});
- const api={confirmDistance:(length,targetDepth)=>{distanceMeter.paint(length,{targetDepth});distanceMeter.commit();},getSwipeSensitivity:()=>swipeSensitivity,setSwipeSensitivity,defaultSwipeSensitivity:()=>DEFAULT_SWIPE_SENSITIVITY,createSwipeSensitivityPanel:(initial,onChange)=>createSwipeSensitivityPanel(doc,initial,onChange),getSwipePowerSensitivity:()=>swipePowerSensitivity,setSwipePowerSensitivity,defaultSwipePowerSensitivity:()=>DEFAULT_SWIPE_SENSITIVITY,createSwipePowerSensitivityPanel:(initial,onChange)=>createSwipeSensitivityPanel(doc,initial,onChange,'power'),getTrailSettings:()=>({...trailSettings}),setTrailSettings,defaultTrailSettings:()=>({...DEFAULT_TRAIL}),createTrailSettingsPanel:(initial,onChange)=>createTrailSettingsPanel(doc,initial,onChange),get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel,resetSelection,commitStroke,isReleasing:()=>releasing,isTrickArmed:()=>!!(gesture?.eligible&&actions.valid(gesture.state)&&(gesture.trickRequested||gesture.trickMotionAt===null&&performance.now()-gesture.downAt>=TRICK_GESTURE.holdMs))};window.ArenaSwipeMode=api;sync();return api;
+ const api={confirmDistance:(length,targetDepth)=>{distanceMeter.paint(length,{targetDepth});distanceMeter.commit();},getSwipeSensitivity:()=>swipeSensitivity,setSwipeSensitivity,defaultSwipeSensitivity:()=>DEFAULT_SWIPE_SENSITIVITY,createSwipeSensitivityPanel:(initial,onChange)=>createSwipeSensitivityPanel(doc,initial,onChange),getSwipeVelocitySensitivity:()=>swipeVelocitySensitivity,setSwipeVelocitySensitivity,defaultSwipeVelocitySensitivity:()=>DEFAULT_SWIPE_SENSITIVITY,createSwipeVelocitySensitivityPanel:(initial,onChange)=>createSwipeSensitivityPanel(doc,initial,onChange,'velocity'),getSwipeVelocityPowerSensitivity:()=>swipeVelocityPowerSensitivity,setSwipeVelocityPowerSensitivity,defaultSwipeVelocityPowerSensitivity:()=>DEFAULT_SWIPE_SENSITIVITY,createSwipeVelocityPowerSensitivityPanel:(initial,onChange)=>createSwipeSensitivityPanel(doc,initial,onChange,'velocity-power'),getSwipePowerSensitivity:()=>swipePowerSensitivity,setSwipePowerSensitivity,defaultSwipePowerSensitivity:()=>DEFAULT_SWIPE_SENSITIVITY,createSwipePowerSensitivityPanel:(initial,onChange)=>createSwipeSensitivityPanel(doc,initial,onChange,'power'),getTrailSettings:()=>({...trailSettings}),setTrailSettings,defaultTrailSettings:()=>({...DEFAULT_TRAIL}),createTrailSettingsPanel:(initial,onChange)=>createTrailSettingsPanel(doc,initial,onChange),get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel,resetSelection,commitStroke,isReleasing:()=>releasing,isTrickArmed:()=>!!(gesture?.eligible&&actions.valid(gesture.state)&&(gesture.trickRequested||gesture.trickMotionAt===null&&performance.now()-gesture.downAt>=TRICK_GESTURE.holdMs))};window.ArenaSwipeMode=api;sync();return api;
 }

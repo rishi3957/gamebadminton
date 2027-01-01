@@ -8,7 +8,7 @@ const c={width:844,height:390};
 for(const [w,h] of [[390,844],[844,390],[780,1688]]){
  const d=Math.min(w,h)*.20,slow=swipeVelocity(d,440,w,h),fast=swipeVelocity(d,65,w,h);
  assert.equal(swipeTempo(slow),'soft');assert.equal(swipeTempo(fast),'fast');
- assert.ok(swipePower(d,{width:w,height:h,velocity:fast})>swipePower(d,{width:w,height:h,velocity:slow})+.12);
+ assert.ok(swipePower(d,{width:w,height:h,velocity:fast})>swipePower(d,{width:w,height:h,velocity:slow})+.08);
 }
 for(const velocity of [.25,.5,.85,1.35,2.5,8]){
  let prior=0;for(let d=0;d<=300;d++){const power=swipePower(d,{...c,velocity});assert.ok(power>=prior-1e-10&&power<=1);prior=power;}

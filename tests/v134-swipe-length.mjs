@@ -40,7 +40,7 @@ for(const side of [1,-1]){
  assert.equal(launch({side,type:'drive',length:.35,velocity:2.5}).shot,'drive');
  assert.equal(launch({side,type:'smash',length:.55,velocity:2.5,lateral:-.3}).technique,'backhandSmash');
  assert.equal(launch({side,type:'smash',length:.55,velocity:2.5,height:1.1,z:1.5}).shot,'clear');
- assert.ok(launch({side,type:'forehand',length:.7,velocity:2.5,height:1.1,z:1.5}).speed>launch({side,type:'forehand',length:.7,velocity:.35,height:1.1,z:1.5}).speed);
+ assert.ok(launch({side,type:'forehand',length:.7,velocity:2.5,height:1.1,z:1.5}).speed+1e-6>=launch({side,type:'forehand',length:.7,velocity:.35,height:1.1,z:1.5}).speed);
  const left=launch({side,type:'drive',length:.6,velocity:1.4,aim:-.8}),right=launch({side,type:'drive',length:.6,velocity:1.4,aim:.8});
  assert.ok(left.x<right.x-1);
 }
