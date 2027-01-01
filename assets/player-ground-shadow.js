@@ -16,10 +16,11 @@ export function createGroundShadow(THREE,scene){
 export function paintGroundShadow(shadow,actor,now,force=false,{light={x:.10,z:.38},interval=85,contactOnly=false}={}){
  if(!shadow)return false;const {plane,positions,c,m,canvas,mask}=shadow;
  if(!actor.root.visible||!actor.pro?.bones){plane.visible=false;return false;}
+ if(!Number.isFinite(actor.root.position.x)||!Number.isFinite(actor.root.position.z)){plane.visible=false;return false;}
  plane.visible=true;plane.position.set(actor.root.position.x,.049,actor.root.position.z);
  if(!force&&shadow.contactOnly===contactOnly&&now-shadow.last<interval)return true;shadow.last=now;shadow.contactOnly=contactOnly;
  const scale=SHADOW_RESOLUTION/SHADOW_SPAN,cx=plane.position.x,cz=plane.position.z,pixels={};
- for(const name of contactOnly?['Head','LeftFoot','RightFoot']:bones){const bone=actor.pro.bones[name];if(!bone){plane.visible=false;return false;}bone.getWorldPosition(positions[name]);const p=projectGround(positions[name],light);pixels[name]=[(p.x-cx)*scale+SHADOW_RESOLUTION/2,(p.z-cz)*scale+SHADOW_RESOLUTION/2];}
+ for(const name of contactOnly?['Head','LeftFoot','RightFoot']:bones){const bone=actor.pro.bones[name];if(!bone){plane.visible=false;return false;}bone.getWorldPosition(positions[name]);if(!Number.isFinite(positions[name].x)||!Number.isFinite(positions[name].y)||!Number.isFinite(positions[name].z)){plane.visible=false;return false;}const p=projectGround(positions[name],light);pixels[name]=[(p.x-cx)*scale+SHADOW_RESOLUTION/2,(p.z-cz)*scale+SHADOW_RESOLUTION/2];}
  const footYs=['LeftFoot','RightFoot'].map(n=>positions[n].y),airborne=Math.max(0,Math.min(...footYs)-.085);
  c.clearRect(0,0,canvas.width,canvas.height);
  // High has an actual synchronized shadow map: just add shoe contact
@@ -29,7 +30,7 @@ export function paintGroundShadow(shadow,actor,now,force=false,{light={x:.10,z:.
   for(const [a,b,width]of segments){m.beginPath();m.moveTo(...pixels[a]);m.lineTo(...pixels[b]);m.lineWidth=width*scale;m.stroke();}
   const head=pixels.Head;m.beginPath();m.ellipse(head[0],head[1],.115*scale,.12*scale,0,0,Math.PI*2);m.fill();
   for(const name of ['LeftFoot','RightFoot']){const p=pixels[name];m.beginPath();m.ellipse(p[0],p[1],.09*scale,.14*scale,0,0,Math.PI*2);m.fill();}
-  c.save();c.globalAlpha=.35-Math.min(.13,airborne*.12);c.filter=`blur(${1.2+Math.min(1.7,airborne*3)}px)`;c.drawImage(mask,0,0);c.restore();
+  c.save();try{c.globalAlpha=.35-Math.min(.13,airborne*.12);c.filter=`blur(${1.2+Math.min(1.7,airborne*3)}px)`;c.drawImage(mask,0,0);}finally{c.restore();}
  }
  // Dense small contacts sit directly under actual grounded shoes, fading
  // continuously when the athlete leaps; not a static floating ellipse.

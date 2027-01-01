@@ -12,7 +12,7 @@ window.qaSlowFrames=n=>{for(let i=0;i<n;i++)renderFrame(performance.now(),.51);r
 window.qaRender=()=>{renderFrame(performance.now(),1/60);return lockQA()};
 window.qaStep=n=>{for(let i=0;i<n;i++)advanceSimulation(1/60);return arenaSnapshot()};
 window.qaFault=()=>{
- const old=renderer.render;renderer.render=function(s,c){if(s===scene&&c===camera){renderer.render=old;throw Error('Controlled graphics QA transient fault');}return old.apply(this,arguments)};
+ const old=renderer.render;let remaining=typeof restoreRendererState==='function'?2:1;renderer.render=function(s,c){if(s===scene&&c===camera){if(--remaining===0)renderer.render=old;throw Error('Controlled graphics QA failed primary and retry');}return old.apply(this,arguments)};
  renderFrame(performance.now(),1/60);return lockQA()
 };
 window.qaRecover=()=>{renderFrame(Math.max(performance.now(),runtimeStatus.retryAt+1),1/60);return lockQA()};

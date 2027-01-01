@@ -6,7 +6,7 @@ const funcs=src.slice(src.indexOf('function graphicsScaleFor('),src.indexOf('\nc
 assert.ok(!src.includes('function adaptGraphics('),'no FPS-driven graphics quality change');
 assert.ok(!src.includes('showRuntimeFallback('),'3D matches never render the Lite recovery view');
 for(const deviceScale of [1,1.5,2])for(const mode of ['auto','high','low']){
- const c=vm.createContext({deviceScale,qualityMode:mode,renderScale:0,matchGraphicsLock:null,nextGraphicsMode:null,autoLowDetail:false,smoothed:60,crowdAtlasReady:true,crowdPhotoLocked:null,walkoutBacking:false,phase:'menu',broadcastLock:null,changes:[],renderer:{setPixelRatio(x){c.changes.push(x)}},autoInitialScale:()=>Math.min(deviceScale,1.35),highBackingScale:()=>deviceScale,setSceneDetail(){},localStorage:{setItem(){}}});
+ const c=vm.createContext({deviceScale,qualityMode:mode,renderScale:0,matchGraphicsLock:null,nextGraphicsMode:null,autoLowDetail:false,smoothed:60,crowdAtlasReady:true,crowdPhotoLocked:null,walkoutBacking:false,phase:'menu',broadcastLock:null,changes:[],webglContextLost:false,renderer:{getContext(){return {isContextLost:()=>false}},setPixelRatio(x){c.changes.push(x)}},autoInitialScale:()=>Math.min(deviceScale,1.35),highBackingScale:()=>deviceScale,setSceneDetail(){},localStorage:{setItem(){}}});
  vm.runInContext(funcs,c);vm.runInContext('lockMatchGraphics()',c);
  const locked={mode:c.qualityMode,scale:c.renderScale,detail:c.autoLowDetail,photo:c.crowdPhotoLocked},changes=c.changes.length;
  assert.equal(locked.scale,mode==='low'?.7:mode==='high'?deviceScale:Math.min(deviceScale,1.35));

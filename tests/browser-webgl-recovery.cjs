@@ -30,14 +30,14 @@ const baseline=process.env.ARENA_BASELINE==='1';
  await page.waitForTimeout(2500);const during=await snapshot();await shot('lost');
  await page.keyboard.up('k'); // cancellation must not fire the held shot
 
- await page.evaluate(()=>qaExtension.restoreContext());await page.waitForFunction(()=>qaRestored===1,null,{timeout:30000});
- await page.waitForTimeout(700);const restored=await snapshot();await shot('restored');
+ await page.evaluate(()=>{window.qaAutoResume=null;Arena.on('pause',e=>{if(!e.paused&&qaRestored===1&&!qaAutoResume)qaAutoResume=qaSample()});qaExtension.restoreContext()});await page.waitForFunction(()=>qaRestored===1,null,{timeout:30000});
+ let restored;if(!baseline){await page.waitForFunction(()=>qaAutoResume!==null,null,{timeout:30000});restored=await page.evaluate(()=>qaAutoResume);}else{await page.waitForTimeout(700);restored=await snapshot();}await shot('restored');
  let resumedSnapshot=null;
  if(!baseline){
   assert.equal(lost.paused,true);assert.equal(lost.tick,before.tick);assert.deepEqual(lost.points,before.points);assert.equal(during.tick,lost.tick);assert.deepEqual(during.points,lost.points);assert.deepEqual(during.shuttle,lost.shuttle);assert.deepEqual(during.actors,lost.actors);assert.equal(during.charge,false);
-  assert.equal(restored.tick,lost.tick);assert.deepEqual(restored.shuttle,lost.shuttle);assert.deepEqual(restored.actors,lost.actors);assert.equal(restored.elapsed,lost.elapsed);assert.equal(restored.marker.visible,true);assert.ok(restored.projectedMarker&&restored.athlete);assert.deepEqual(restored.points,lost.points);assert.deepEqual(restored.marker,lost.marker);assert.equal(restored.paused,true);assert.equal(restored.graphics.modelStatus,'ready');assert.equal(restored.graphics.webgl,true);
+  assert.equal(restored.tick,lost.tick);assert.deepEqual(restored.shuttle,lost.shuttle);assert.deepEqual(restored.actors,lost.actors);assert.equal(restored.elapsed,lost.elapsed);assert.equal(restored.marker.visible,true);assert.ok(restored.projectedMarker&&restored.athlete);assert.deepEqual(restored.points,lost.points);assert.deepEqual(restored.marker,lost.marker);assert.equal(restored.paused,false);assert.equal(restored.graphics.modelStatus,'ready');assert.equal(restored.graphics.webgl,true);
   assert.equal(await page.locator('#resume').isEnabled(),true);
-  await page.locator('#resume').click();await page.keyboard.down('d'); // repeat from the old hold
+  assert.ok(await page.locator('#pauseOverlay').evaluate(e=>e.classList.contains('hidden')),'automatic return to the court');await page.keyboard.down('d'); // repeat from the old hold
   await page.waitForFunction(t=>Arena.getSnapshot().tick>t+10,lost.tick);
   await page.keyboard.up('d');const resumed=resumedSnapshot=await snapshot();assert.equal(resumed.paused,false);assert.equal(resumed.actors[0][2],lost.actors[0][2],'held shot must not fire');assert.ok(resumed.actors[0][4]<=lost.actors[0][4]+1e-8,'repeated old movement key must not accelerate');assert.equal(resumed.matchId,lost.matchId);assert.equal(resumed.charge,false);await shot('resumed');
  }else{await page.keyboard.up('d');

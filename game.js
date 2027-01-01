@@ -37,7 +37,7 @@ let qualityMode='auto';try{const q=new URLSearchParams(location.search).get('qua
 let renderScale=qualityMode==='low'?Math.min(.70,deviceScale):qualityMode==='auto'?Math.min(autoInitialScale(),highBackingScale()):highBackingScale(),autoLowDetail=qualityMode==='auto'&&deviceScale>1.25;
 let humanVariant='male',humanVariants={},maleAthleteTemplate=null,makeVariantAthlete=null,mixamoModule=null,mixamoAppearanceModule=null,mixamoDebug=null,uploadedFemaleModule=null,uploadedFemaleAppearance=null,uploadedMaleModule=null;
 const retargetedModelId=pro=>pro?.retargetedModel||(pro?.uploadedFemale?'uploaded-female':null);
-let renderer;let webglContextLost=false,webglRecovery=null;let proModelStatus='lite',proUpdate=null,groundShadowModule=null;
+let renderer;let webglContextLost=false,webglRecovery=null,webglResumeWhenReady=false;let proModelStatus='lite',proUpdate=null,groundShadowModule=null;
 try {if(useLite)throw new Error('Lite selected');renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});}
 catch(e){const fresh=canvas.cloneNode();canvas.replaceWith(fresh);canvas=fresh;renderer=null;}
 const compatBadge=$('compatBadge');if(compatBadge&&!renderer){compatBadge.hidden=false;compatBadge.textContent=' · LITE';compatBadge.title=useLite?'Compatibility mode selected':'3D graphics unavailable in this browser';}
@@ -891,7 +891,7 @@ function drawConfirmedImpact(){
  impactCamera.position.fromArray(a.cam.position);impactCamera.quaternion.fromArray(a.cam.quaternion);impactCamera.updateProjectionMatrix();impactCamera.updateMatrixWorld();
  const objects=[marker,markerFill,serviceZone,serviceOrigin,serverRing,landingRing,trailLine,...players.map(p=>p.groundShadow?.plane)].filter(Boolean);const visible=objects.map(o=>o.visible);
  try{applyReplayVisual(a.visual,b.visual,blend);for(const o of objects)o.visible=false;const focus=[{p:shuttle.position.clone(),r:.15},{p:human.root.position.clone().add(v(0,1.0,0)),r:.8}];const d=cameraRetreat(focus.map(({p,r})=>({...impactCamera.worldToLocal(p),radius:r})),{fov:impactCamera.fov,aspect:impactCamera.aspect,safeX:.90,safeY:.90});if(d>0){impactCamera.position.add(v(0,0,d).applyQuaternion(impactCamera.quaternion));impactCamera.updateMatrixWorld();}if(activePhysicalShadows)renderer.shadowMap.needsUpdate=true;renderer.render(scene,impactCamera);return true;}
- finally{applyReplayVisual(actual);objects.forEach((o,i)=>o.visible=visible[i]);if(activePhysicalShadows)renderer.shadowMap.needsUpdate=true;}
+ finally{try{applyReplayVisual(actual);}finally{objects.forEach((o,i)=>o.visible=visible[i]);if(activePhysicalShadows)renderer.shadowMap.needsUpdate=true;}}
 }
 function cinematicDelta(dt,wall=dt){
  if(!cinematicAllowed()||paused){resetCinematics();return dt;}
@@ -2453,10 +2453,10 @@ function resize(){
  // used to clear the drawing buffer and snap the live rally camera.
  // The intro owns its separate backing until the broadcast releases it.
  if(!walkoutBacking){
-  if(renderer){
+  if(renderer&&!webglContextLost&&!renderer.getContext().isContextLost()){
    const sz=renderer.getSize(new THREE.Vector2());
    if(ratioChanged||renderer.getPixelRatio()!==next||sz.x!==width||sz.y!==height)renderer.setDrawingBufferSize(width,height,next);
-  }else if(sizeChanged){canvas.width=width;canvas.height=height;}
+  }else if(!renderer&&sizeChanged){canvas.width=width;canvas.height=height;}
  }
  if(sizeChanged){camera.aspect=width/height;camera.updateProjectionMatrix();updateCamera(0,true);}
 }
@@ -2508,7 +2508,7 @@ function graphicsScaleFor(value){
 function applyGraphicsPreset(value,{match=false}={}){
  qualityMode=value;autoLowDetail=value==='auto'&&(deviceScale>1.25||(match&&smoothed<27));
  const next=graphicsScaleFor(value);
- if(renderer&&next!==renderScale&&!walkoutBacking)renderer.setPixelRatio(next);
+ if(renderer&&next!==renderScale&&!walkoutBacking&&!webglContextLost&&!renderer.getContext().isContextLost())renderer.setPixelRatio(next);
  renderScale=next;setSceneDetail();
 }
 function setGraphicsQuality(value,{persist=true}={}){
@@ -2567,15 +2567,68 @@ function paintAthleteShadows(now=performance.now(),force=false){updatePhysicalSh
  if(!enable){if(activeProjectedShadows)for(const p of players)if(p.groundShadow)p.groundShadow.plane.visible=false;activeProjectedShadows=false;shadowMat.opacity=.85;return;}
  if(!activeProjectedShadows){activeProjectedShadows=true;force=true;}
  shadowMat.opacity=activePhysicalShadows?.12:.34;
- for(const p of players)if(p.groundShadow){p.groundShadow.material.opacity=activePhysicalShadows?.50:1;groundShadowModule.paintGroundShadow(p.groundShadow,p,now,force,{light:courtShadowSlope,interval:activePhysicalShadows?40:125,contactOnly:activePhysicalShadows});}}
+ for(const p of players)if(p.groundShadow){p.groundShadow.material.opacity=activePhysicalShadows?.50:1;
+  visualPass('contact shadow '+players.indexOf(p),now,()=>groundShadowModule.paintGroundShadow(p.groundShadow,p,now,force,{light:courtShadowSlope,interval:activePhysicalShadows?40:125,contactOnly:activePhysicalShadows}),()=>{p.groundShadow.plane.visible=false;});}}
 // A failed optional render must never terminate the single animation
 // scheduler. Keep bounded local diagnostics, with no network reporting.
-const runtimeStatus={frames:0,lastFrameAt:0,stage:'initial',failures:0,lastError:null,failedMatch:null,renderFailures:0,retryAt:0,fallback:false,recovering:false,watchdogFrames:0,lastWatchdogAt:0};
-let runtimeRecoveryNotice=null,runtimeRecoveryBadge=null,lastRuntimeLog=-Infinity,hostHeartbeat=0;
+const runtimeStatus={frames:0,lastFrameAt:0,stage:'initial',failures:0,lastError:null,lastGraphicsError:null,visualFailures:0,presentedFrames:0,graphicsRetries:0,contextRebuilds:0,contextLosses:0,contextRestores:0,failedMatch:null,renderFailures:0,retryAt:0,fallback:false,recovering:false,watchdogFrames:0,lastWatchdogAt:0};
+let runtimeRecoveryNotice=null,runtimeRecoveryBadge=null,lastRuntimeLog=-Infinity,hostHeartbeat=0,lastContextRebuildMatch=null,requestedContextRebuild=null;
 function reportRuntimeFailure(stage,error){
  const now=performance.now();runtimeStatus.failures++;
  runtimeStatus.lastError={stage,message:String(error?.message||error).slice(0,240),phase,tick:simulationTick,at:Math.round(now)};
  if(now-lastRuntimeLog>2500||runtimeStatus.failures===1){lastRuntimeLog=now;console.warn('Arena runtime '+stage+' interrupted',error);}
+}
+// Optional visual effects must never hold an otherwise healthy court hostage.
+// Retry only the affected effect, at a bounded cadence. Track exact failure
+// stage locally (never upload diagnostics or change the chosen tier).
+const visualRetry=new Map();
+function graphicsFailure(stage,error){
+ reportRuntimeFailure(stage,error);
+ runtimeStatus.lastGraphicsError={...runtimeStatus.lastError,stack:String(error?.stack||'').slice(0,1600),quality:qualityMode,venue:activeVenue,model:humanVariant,contextLost:!!renderer?.getContext().isContextLost()};
+}
+function visualPass(name,now,draw,repair){
+ const failure=visualRetry.get(name);if(failure&&now<failure.retryAt)return false;
+ try{draw();visualRetry.delete(name);return true;}
+ catch(error){if(webglContextLost||renderer?.getContext().isContextLost())throw error;
+  runtimeStatus.visualFailures++;graphicsFailure(name,error);
+  const count=(failure?.count||0)+1;visualRetry.set(name,{count,retryAt:now+Math.min(2000,150*2**Math.min(4,count-1))});
+  try{repair?.();}catch(e){graphicsFailure(name+' cleanup',e);}
+  return false;
+ }
+}
+function restoreRendererState(){
+ // No new WebGL context, graphics mode or backing allocation. A thrown
+ // Three render can leave a shadow framebuffer/viewport/scissor bound.
+ renderer.resetState();renderer.setRenderTarget(null);
+ const size=renderer.getSize(new THREE.Vector2());
+ renderer.setViewport(0,0,size.x,size.y);renderer.setScissorTest(false);
+ if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;
+}
+function paintLiveCourt(){
+ // A winning-shot highlight is cosmetic. If its render fails, drop this
+ // one highlight (not the rally/result) and immediately retry live 3D.
+ if(decisiveHighlight){
+  try{if(drawConfirmedImpact())return;}
+  catch(error){if(webglContextLost||renderer.getContext().isContextLost())throw error;graphicsFailure('winning highlight',error);resetCinematics();restoreRendererState();}
+ }
+ renderer.render(scene,camera);
+}
+// If the main renderer repeatedly fails despite state reset, the existing
+// context may own invalid GPU resources. Rebuild it at most once per match,
+// only after five consecutive failed primary+retry frames. Never force a
+// loss for slow frames, optional effects, or an already-lost GPU.
+function requestContextRebuild(){
+ if(!['flight','ready','point','ending','nextgame','interval','recovery'].includes(phase)||lastContextRebuildMatch===matchId||requestedContextRebuild||broadcastLock||webglContextLost||renderer.getContext().isContextLost())return;
+ const extension=renderer.getContext().getExtension('WEBGL_lose_context');
+ if(!extension)return;
+ lastContextRebuildMatch=matchId;requestedContextRebuild=extension;
+ try{extension.loseContext();runtimeStatus.contextRebuilds++;}catch(error){requestedContextRebuild=null;graphicsFailure('context rebuild',error);}
+}
+function finishWebglRecovery(){
+ if(webglRecovery!=='restoring')return;
+ const resume=webglResumeWhenReady&&!runtimeSimulationBlocked()&&!broadcastLock;
+ resetWebglRecovery();
+ if(resume){paused=false;simulationAccumulator=0;last=performance.now();$('pauseOverlay').classList.add('hidden');score();arenaEmit('pause',{matchId,paused:false});}
 }
 function runtimeSimulationBlocked(){return runtimeStatus.failedMatch!==null&&runtimeStatus.failedMatch===matchId;}
 function resetRuntimeSimulationFault(){
@@ -2610,6 +2663,7 @@ function showRenderRecovery(){
   try{clearMovement();}catch(error){reportRuntimeFailure('graphics input reset',error);}
   if(compatBadge){runtimeRecoveryBadge={hidden:compatBadge.hidden,text:compatBadge.textContent,title:compatBadge.title};compatBadge.hidden=false;compatBadge.textContent=' · 3D RECOVERY';compatBadge.title='Restoring the selected graphics quality';}
  }
+ runtimeRecoveryNotice.textContent=lastContextRebuildMatch===matchId&&runtimeStatus.renderFailures>=5&&!requestedContextRebuild?'3D still unavailable • pause to restart or quit':'Restoring 3D graphics…';
  runtimeRecoveryNotice.hidden=false;
 }
 function hideRenderRecovery(){
@@ -2624,18 +2678,35 @@ function renderFrame(now,raw){
  if(webglContextLost){if(network)showRenderRecovery();return;}
  if(runtimeStatus.retryAt>now){showRenderRecovery();return;}
  try{
-  syncWalkoutTechnicalVisibility();originalCourtside?.update(clock,shuttle.position,{phase,paused,landing:landingOutcome,low:qualityMode==='low'||qualityMode==='auto'&&autoLowDetail});paintTrail();paintTrickCues();paintAthleteShadows(now);if(!drawConfirmedImpact())renderer.render(scene,camera);
-  if(!network&&webglRecovery==='restoring'&&!renderer.getContext().isContextLost()){webglRecovery='ready';paintWebglRecovery();}
+  visualPass('coach animation',now,syncWalkoutTechnicalVisibility);
+  visualPass('courtside animation',now,()=>originalCourtside?.update(clock,shuttle.position,{phase,paused,landing:landingOutcome,low:qualityMode==='low'||qualityMode==='auto'&&autoLowDetail}));
+  visualPass('shuttle trail',now,paintTrail,()=>{if(trailLine)trailLine.visible=false;});
+  visualPass('trick cues',now,paintTrickCues,()=>{for(const p of players)if(p.trickCue)p.trickCue.visible=false;});
+  visualPass('athlete shadows',now,()=>paintAthleteShadows(now));
+  try{paintLiveCourt();}
+  catch(error){
+   if(webglContextLost||renderer.getContext().isContextLost())throw error;
+   // Healthy context, interrupted render: unwind the renderer and retry
+   // the same scene immediately. Transient exceptions never enter the
+   // match-wide pause/retry loop or cancel a user's active swipe.
+   graphicsFailure('render attempt',error);runtimeStatus.graphicsRetries++;
+   resetCinematics();restoreRendererState();renderer.render(scene,camera);
+  }
+  if(renderer.getContext().isContextLost()){pauseForWebglLoss();if(network)showRenderRecovery();return;}
+  runtimeStatus.presentedFrames++;resetRenderRecovery();finishWebglRecovery();
   if(gaitQAEnabled&&!broadcastLock)recordGaitQA('render',performance.now());
-  resetRenderRecovery();
  }catch(error){
   if(webglContextLost||renderer.getContext().isContextLost()){pauseForWebglLoss();if(network)showRenderRecovery();return;}
-  reportRuntimeFailure('render',error);runtimeStatus.renderFailures++;
-  // Bounded retry without lowering resolution or swapping to Lite.
-  runtimeStatus.retryAt=now+Math.min(2000,100*2**Math.min(5,runtimeStatus.renderFailures-1));
+  graphicsFailure('render',error);runtimeStatus.renderFailures++;
+  // Actual failed primary AND retry frames still require a brief safe
+  // wait. Do not repeatedly try a failed winning-shot presentation.
+  try{restoreRendererState();}catch(e){graphicsFailure('renderer reset',e);}
+  runtimeStatus.retryAt=now+Math.min(1000,50*2**Math.min(5,runtimeStatus.renderFailures-1));
   showRenderRecovery();
+  if(runtimeStatus.renderFailures>=5)requestContextRebuild();
  }
 }
+
 function sendHostFrame(){
  if(network?.role==='host'&&!paused&&performance.now()-lastNetSent>(mode==='doubles'?100:66)){lastNetSent=performance.now();try{network.sendSnapshot?.(arenaSnapshot());}catch(error){reportRuntimeFailure('host snapshot',error);}}
 }
@@ -2655,6 +2726,16 @@ function hostRuntimeWatchdog(){
 }
 function startHostHeartbeat(){if(!hostHeartbeat)hostHeartbeat=setInterval(hostRuntimeWatchdog,100);}
 function stopHostHeartbeat(){if(hostHeartbeat){clearInterval(hostHeartbeat);hostHeartbeat=0;}}
+// High-refresh displays can submit twice as many shadow + main passes as
+// needed. Bound GPU work at 60 Hz, independent of the simulation clock and
+// independent of graphics quality. No adaptive tier or resolution switching.
+let nextPresentationAt=0;
+function presentationDue(now){
+ if(document.hidden)return false;
+ if(!renderer||runtimeStatus.recovering||webglRecovery==='restoring')return true;
+ if(now+.6<nextPresentationAt)return false;
+ const period=1000/60;nextPresentationAt=now-nextPresentationAt>period*2?now+period:nextPresentationAt+period;return true;
+}
 function tick(now){
  const profStart=profileEnabled?performance.now():0;const frameTime=Math.max(last,now);let raw=(frameTime-last)/1000;last=frameTime;const dt=Math.min(.10,Math.max(0,raw));let profSim=profStart,profCamera=profStart;
  try{
@@ -2671,7 +2752,7 @@ function tick(now){
    updateCamera(dt);paintMotionHud(now);const charge=activeCharge||keyboardCharge||(mouseGesture&&!mouseGesture.dragged?mouseGesture:null);
    if(charge&&!paused&&['flight','ready'].includes(phase)){if(phase==='ready'&&humanServing()&&!network)setText('shotGrade','SERVE READY');const power=charge.powerAt?charge.powerAt(performance.now()):chargePower(performance.now()-charge.started,false);charge.onPower?.(power);paintPower(power);paintChargeGauge(power);}else paintChargeGauge(null);
   }catch(error){reportRuntimeFailure('camera/HUD',error);}
-  profCamera=profileEnabled?performance.now():0;runtimeStatus.stage='render';renderFrame(now,raw);
+  profCamera=profileEnabled?performance.now():0;runtimeStatus.stage='render';if(presentationDue(now))renderFrame(now,raw);
  }catch(error){reportRuntimeFailure(runtimeStatus.stage,error);}
  finally{
   runtimeStatus.stage='idle';runtimeStatus.frames++;runtimeStatus.lastFrameAt=Math.round(performance.now());
@@ -2680,7 +2761,8 @@ function tick(now){
   smoothed=smoothed*.96+Math.min(120,1/Math.max(raw,.001))*.04;
  }
 }
-let fpsInterval=setInterval(()=>{$('fps').textContent=Math.round(smoothed)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
+let fpsLastAt=performance.now(),fpsLastPresented=runtimeStatus.presentedFrames;
+let fpsInterval=setInterval(()=>{const now=performance.now(),fps=renderer?(runtimeStatus.presentedFrames-fpsLastPresented)*1000/Math.max(1,now-fpsLastAt):smoothed;fpsLastAt=now;fpsLastPresented=runtimeStatus.presentedFrames;$('fps').textContent=Math.round(fps)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
 // The renderer itself reinitializes Three.js resources after a context restore.
 // Offline gameplay must not award invisible points while the GPU is unavailable.
 function paintWebglRecovery(){
@@ -2690,7 +2772,7 @@ function paintWebglRecovery(){
  $('resume').disabled=waiting;$('resume').textContent=waiting?'WAITING FOR GRAPHICS':'RESUME';$('restart').disabled=waiting;
 }
 function resetWebglRecovery(){
- if(!webglRecovery)return;
+ webglResumeWhenReady=false;if(!webglRecovery)return;
  webglRecovery=null;$('pauseHeading').textContent='Take a breath.';$('pauseTag').textContent='MATCH PAUSED';
  $('resume').disabled=false;$('resume').textContent='RESUME';$('restart').disabled=false;
 }
@@ -3047,7 +3129,7 @@ let walkoutCamera=null,walkoutDressing=null,walkoutCoachState=[];
 // the selected graphics backing on every exit (including external restart).
 function restoreWalkoutBacking(){
  if(!walkoutBacking)return;walkoutBacking=false;
- if(renderer)renderer.setDrawingBufferSize(canvas.clientWidth||stage.clientWidth,canvas.clientHeight||stage.clientHeight,renderScale);
+ if(renderer&&!webglContextLost&&!renderer.getContext().isContextLost())renderer.setDrawingBufferSize(canvas.clientWidth||stage.clientWidth,canvas.clientHeight||stage.clientHeight,renderScale);
 }
 function ensureWalkoutDressing(){
  if(walkoutDressing||!renderer||!walkoutModule||!maleAthleteTemplate||!makeVariantAthlete)return walkoutDressing;
@@ -3090,9 +3172,10 @@ function renderMatchIntro(target,seconds){
   const t=THREE.MathUtils.clamp(seconds,0,walkoutModule.WALKOUT_SECONDS),coaches=walkoutModule.poseWalkoutDressing(ensureWalkoutDressing(),t),states=actors.map(({p,i},j)=>{const sample=walkoutModule.sampleWalkout(t,i,{x:p.x,z:p.z,yaw:p.face+(p.relativeYaw||0)},mode==='doubles');return (retargetedModelId(p.pro)?uploadedFemaleModule.poseRetargetedWalkout:p.pro.mixamo?mixamoModule.poseMixamoWalkout:walkoutModule.poseWalkout)(p,sample,saved[j]);});
   styleVenueWalkout(walkoutDressing);for(const o of allHidden)o.visible=false;shadowMat.opacity=.85;
   const desired=target.width/target.height;
-  // Pixel-for-pixel copy, no magnification of a cropped low-quality gameplay frame.
-  // Backing size remains stable between intro frames.
-  if(!walkoutBacking||canvas.width!==target.width||canvas.height!==target.height||renderer.getPixelRatio()!==1){walkoutBacking=true;renderer.setPixelRatio(1);renderer.setSize(target.width,target.height,false);}
+  // Render the full frame at up to the same safe GPU pixel budget as play.
+  // Keep a single backing allocation, including on fullscreen/Retina intro.
+  const introScale=Math.min(1,Math.sqrt(HIGH_PIXEL_BUDGET/Math.max(1,target.width*target.height))),iw=Math.max(1,Math.floor(target.width*introScale)),ih=Math.max(1,Math.floor(target.height*introScale));
+  if(!walkoutBacking||canvas.width!==iw||canvas.height!==ih||renderer.getPixelRatio()!==1){walkoutBacking=true;renderer.setDrawingBufferSize(iw,ih,1);}
   const cinema=(activeVenue==='alpine'||activeVenue==='coast')?0:1-THREE.MathUtils.smoothstep(t,7.5,walkoutModule.WALKOUT_SECONDS);
   arenaHemisphere.intensity=lightState[0]*(1-.28*cinema);key.intensity=lightState[1]*(1-.12*cinema);fill.intensity=lightState[2]*(1-.20*cinema);rimLight.intensity=lightState[3]+.85*cinema;
   renderer.toneMappingExposure=oldExposure*(1-.07*cinema);scene.fog.color.lerp(new THREE.Color(0x0a1423),cinema*.72);scene.fog.near=THREE.MathUtils.lerp(oldFogNear,16,cinema);scene.fog.far=THREE.MathUtils.lerp(oldFogFar,45,cinema);
@@ -3100,8 +3183,8 @@ function renderMatchIntro(target,seconds){
   const cam=walkoutModule.walkoutCamera(t,camera.position.toArray(),cameraLook.toArray(),camera.fov,desired);walkoutCamera.aspect=desired;walkoutCamera.fov=cam.fov;walkoutCamera.position.fromArray(cam.position);walkoutCamera.lookAt(v(...cam.look));walkoutCamera.updateProjectionMatrix();walkoutCamera.updateMatrixWorld(true);
   // Crop only distant spectator shell when changing to an elevated gameplay view.
   roofShell.visible=walkoutCamera.position.y<7.8;sideShells[0].visible=walkoutCamera.position.x>-9.6;sideShells[1].visible=walkoutCamera.position.x<9.6;endShell.visible=walkoutCamera.position.z>-12.2;
-  renderer.setViewport(0,0,target.width,target.height);if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;renderer.render(scene,walkoutCamera);
-  ctx.drawImage(canvas,0,0);
+  renderer.setViewport(0,0,iw,ih);if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;renderer.render(scene,walkoutCamera);
+  ctx.drawImage(canvas,0,0,target.width,target.height);
   return {time:t,stage:walkoutModule.sampleWalkout(t,0,{x:human.x,z:human.z,yaw:human.face+(human.relativeYaw||0)},mode==='doubles').stage,actors:states,coaches,camera:cam};
  }catch(e){console.warn('Match walk-out render failed',e);return false;}finally{
   renderer.setViewport(oldViewport);lights.forEach((l,i)=>l.intensity=lightState[i]);renderer.toneMappingExposure=oldExposure;scene.fog.color.copy(oldFog);scene.fog.near=oldFogNear;scene.fog.far=oldFogFar;for(let j=0;j<actors.length;j++){const actor=actors[j].p;walkoutModule.restoreWalkout(actor,saved[j]);if(actor.pro?.mixamo&&mixamoModule.getMixamoGrip(actor.pro)?.skeleton)mixamoModule.setMixamoSkeleton(actor.pro,true);}
@@ -3163,7 +3246,7 @@ function setBroadcastLock(kind,active,id){
   if(kind==='intro')for(const p of players)if(p.root.visible)animatePlayer(p,0);
  }else{
   if(!broadcastLock||broadcastLock.kind!==kind||broadcastLock.id!==id)return false;
-  const priorPaused=broadcastLock.priorPaused;if(kind==='intro')restoreWalkoutBacking();if(kind==='replay'&&broadcastLock.liveVenue!=null&&activeVenue!==broadcastLock.liveVenue){setVenue(broadcastLock.liveVenue);styleVenueWalkout(walkoutDressing);}broadcastLock=null;clearMovement();simulationAccumulator=0;paused=priorPaused||!!webglRecovery;
+  const priorPaused=broadcastLock.priorPaused;if(kind==='intro')restoreWalkoutBacking();if(kind==='replay'&&broadcastLock.liveVenue!=null&&activeVenue!==broadcastLock.liveVenue){setVenue(broadcastLock.liveVenue);styleVenueWalkout(walkoutDressing);}broadcastLock=null;clearMovement();simulationAccumulator=0;if(webglRecovery)webglResumeWhenReady=!priorPaused&&!runtimeSimulationBlocked();paused=priorPaused||!!webglRecovery;
  }
  score();arenaEmit('presentation',{kind,active,matchId:id});return true;
 }
@@ -3527,10 +3610,10 @@ ArenaAPI.getWalkoutCoaches=()=>renderer?walkoutCoachState.map(t=>{const team=wal
 if(typeof window!=='undefined'){ArenaAPI.renderMatchIntro=renderMatchIntro;
 window.Arena=ArenaAPI;try{window.dispatchEvent(new CustomEvent('arena-ready',{detail:ArenaAPI}));}catch{}}
 
-function pauseForWebglLoss(){for(const p of players)clearRacketRibbon(p.whipRibbon);
+function pauseForWebglLoss(){if(!webglContextLost){runtimeStatus.contextLosses++;for(const p of players)clearRacketRibbon(p.whipRibbon);}
  webglContextLost=true;
  if(network||webglRecovery==='lost'||!['flight','ready','point','ending','nextgame','interval','recovery'].includes(phase))return;
- webglRecovery='lost';paused=true;resetCinematics();
+ webglResumeWhenReady=webglRecovery==='restoring'?webglResumeWhenReady:!paused&&!broadcastLock&&!runtimeSimulationBlocked();webglRecovery='lost';paused=true;resetCinematics();
  for(const source of movementSources.keys())if(source.startsWith('key:'))webglCancelledKeys.add(source.slice(4));
  clearMovement();queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;queuedSmartIntent=null;
  document.querySelectorAll('.shot,.touch-shot').forEach(b=>b.classList.remove('chosen'));
@@ -3542,9 +3625,17 @@ if(renderer){
   // continues independently while GPU work is suspended.
   e.preventDefault();
   pauseForWebglLoss();
+  // Only explicitly simulated recovery can request extension restoration.
+  // A real device loss is restored by the browser when its GPU is ready.
+  const extension=requestedContextRebuild;
+  if(extension)setTimeout(()=>{if(requestedContextRebuild!==extension||!webglContextLost)return;try{extension.restoreContext();}catch(error){graphicsFailure('context rebuild restore',error);}},200);
  });
  canvas.addEventListener('webglcontextrestored',()=>{
-  webglContextLost=false;runtimeStatus.retryAt=0;swipeMode?.refreshCapabilities();
+  webglContextLost=false;requestedContextRebuild=null;runtimeStatus.contextRestores++;runtimeStatus.retryAt=0;visualRetry.clear();
+  // A restored device owns fresh GPU state; re-apply the exact locked
+  // backing only once if viewport changed while the GPU was unavailable.
+  try{resize();restoreRendererState();}catch(error){graphicsFailure('context restore setup',error);}
+  swipeMode?.refreshCapabilities();
   if(!network&&webglRecovery==='lost')webglRecovery='restoring';
  });
 }
@@ -3563,7 +3654,7 @@ async function prepareProAthletes(){
    const restored=athleteModels.has(requestedAthlete)&&await switchAthleteModel(requestedAthlete,{initial:true});
    if(!restored){try{localStorage.removeItem(ATHLETE_MODEL_KEY);}catch{}}
   }
-  if(!new URLSearchParams(location.search).has('legacyShadow')){try{groundShadowModule=await import('./assets/player-ground-shadow.js?v=127');for(const p of players)p.groundShadow=groundShadowModule.createGroundShadow(THREE,scene);}catch{groundShadowModule=null;}}proModelStatus='ready';applyProAppearance();for(const p of players)if(p.root.visible)animatePlayer(p,0);arenaEmit('modelReady',{status:'ready'});
+  if(!new URLSearchParams(location.search).has('legacyShadow')){try{groundShadowModule=await import('./assets/player-ground-shadow.js?v=133');for(const p of players)p.groundShadow=groundShadowModule.createGroundShadow(THREE,scene);}catch{groundShadowModule=null;}}proModelStatus='ready';applyProAppearance();for(const p of players)if(p.root.visible)animatePlayer(p,0);arenaEmit('modelReady',{status:'ready'});
  }catch(e){proModelStatus='error';for(const p of players){if(p.pro){p.root.remove(p.pro.group);p.body.visible=true;p.pro=null;}}console.error('Arena athlete load failed',e);arenaEmit('modelReady',{status:'error'});}
 }
 void prepareProAthletes();
