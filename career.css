@@ -246,6 +246,3 @@
 #arena-career .ac-locker-detail .ac-eyebrow{color:#9ad6d5;letter-spacing:.14em}
 @media(max-width:560px){#arena-career .ac-locker-preview{padding:14px}#arena-career .ac-locker-avatar{width:min(72vw,250px)}}
 @media(max-height:520px) and (orientation:landscape){#arena-career .ac-locker-avatar{width:142px}}
-
-/* Visible release marker stays compact inside the main-menu brand. */
-#arena-career .ac-release-version{display:inline-block;vertical-align:baseline;margin-left:4px;padding:2px 5px;border:1px solid #50714d;border-radius:5px;background:#1a2e20;color:#d5f6a9;font-size:10px;font-weight:850;line-height:1;letter-spacing:.03em;white-space:nowrap;font-variant-numeric:tabular-nums}

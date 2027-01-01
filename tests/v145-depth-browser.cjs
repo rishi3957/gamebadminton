@@ -34,22 +34,22 @@ window.qaStageIncoming=kind=>{
  await p.evaluate(()=>{window.hits=[];Arena.on('shot',e=>{if(e.slot===0&&!e.serve)hits.push(e)})});
  const cdp=await ctx.newCDPSession(p),send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
  const rows=[];
- for(const [kind,length] of [['front',.20],['front',.035],['rear',.20],['rear',.49],['rear',.53],['rear',.57]]){
+ for(const [kind,length] of [['front',.12],['front',.19],['front',.26],['rear',.12],['rear',.19],['rear',.26],['rear',.42],['rear',.48],['rear',.54],['rear',.75],['rear',.82],['rear',.89]]){
   const c=await p.evaluate(k=>qaStageIncoming(k),kind);
-  const from=await p.evaluate(l=>{const r=document.querySelector('#court').getBoundingClientRect(),stage=document.querySelector('#stage'),edge=Math.min(stage.clientWidth,stage.clientHeight),dead=Math.max(10,Math.min(18,edge*.028)),d=dead+l*(Math.max(160,edge*.55)-dead);for(const fy of [.72,.68,.60,.55])for(const fx of [.48,.56,.42,.65]){const x=r.left+r.width*fx,y=r.top+r.height*fy;if(y-d>r.top+2&&document.elementFromPoint(x,y)===document.querySelector('#court'))return{x,y,id:2,d}}return null},length);assert.ok(from);
+  const from=await p.evaluate(l=>{const r=document.querySelector('#court').getBoundingClientRect(),stage=document.querySelector('#stage'),edge=Math.min(stage.clientWidth,stage.clientHeight),dead=Math.max(10,Math.min(18,edge*.028)),d=dead+l*(Math.max(160,edge*.55)-dead);for(const fy of [.82,.78,.72,.68,.60,.55])for(const fx of [.48,.56,.42,.65]){const x=r.left+r.width*fx,y=r.top+r.height*fy;if(y-d>r.top+2&&document.elementFromPoint(x,y)===document.querySelector('#court'))return{x,y,id:2,d}}return null},length);assert.ok(from);
   const start={x:from.x,y:from.y,id:2};
   await send('touchStart',[start]);await send('touchMove',[{...start,y:start.y-from.d}]);await send('touchEnd',[]);
   await p.evaluate(()=>{for(let i=0;i<8&&!hits.length;i++)qaStep()});
   const actual=await p.evaluate(()=>({shot:hits[0],impact:Arena.getContactQA()?.[0]?.impacts.at(-1),state:qaTravelState(),hud:{...document.querySelector('#arena-swipe-distance-meter').dataset}}));assert.ok(actual.shot,JSON.stringify({kind,c,actual}));
-  const f=actual.state,target=f.length*13.4-f.origin;assert.ok(Math.abs(f.depth-target)<.12,JSON.stringify({kind,length,actual,target}));assert.ok(Math.abs(+actual.hud.targetDepth-target)<.025,JSON.stringify(actual));
+  const f=actual.state,target=f.length*6.7;assert.ok(Math.abs(f.depth-target)<.12,JSON.stringify({kind,length,actual,target}));assert.ok(Math.abs(+actual.hud.targetDepth-target)<.025,JSON.stringify(actual));
   if(native)assert.ok(actual.impact&&actual.impact.error<.006,JSON.stringify(actual.impact));
   await p.waitForTimeout(650);const retained=await p.evaluate(()=>{const el=document.querySelector('#arena-swipe-distance-meter');return {hidden:el.hidden||getComputedStyle(el).display==='none',...el.dataset}});assert.equal(retained.hidden,false);assert.equal(retained.targetDepth,actual.hud.targetDepth);
   if(target<=0){assert.equal(f.legal,false);const score=await p.evaluate(()=>qaFinish());assert.ok(score.points[1]===1,JSON.stringify(score));}
   rows.push({kind,length,depth:f.depth,origin:f.origin,travel:f.depth+f.origin,target,net:f.net,band:retained.band});
-  console.log('V137 ACTUAL COURT TRAVEL',JSON.stringify(rows.at(-1)));
+  console.log('V145 ACTUAL TARGET DEPTH',JSON.stringify(rows.at(-1)));
  }
- assert.ok(rows[0].depth>0&&rows[1].depth<0&&rows[2].depth<0&&Math.abs(rows[0].travel-rows[2].travel)<.15);
- assert.ok(rows[3].depth<rows[4].depth&&rows[4].depth<rows[5].depth);
- assert.deepEqual(errors,[]);console.log('V137 NATIVE CONTINUOUS COURT TRAVEL AND RETAINED METER PASS',native);
+ assert.ok(Math.abs(rows[0].depth-rows[3].depth)<.15);
+ for(const start of [0,3,6,9])assert.ok(rows[start].depth<rows[start+1].depth&&rows[start+1].depth<rows[start+2].depth,JSON.stringify(rows.slice(start,start+3)));
+ assert.deepEqual(errors,[]);console.log('V145 V136 BASE CONTINUOUS TARGET DEPTH AND RETAINED METER PASS',native);
  }finally{await browser.close();srv.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

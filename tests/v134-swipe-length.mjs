@@ -7,7 +7,7 @@ import {createRequire} from 'node:module';
 const {sanitizeArenaInput}=createRequire(import.meta.url)('../multiplayer.js');
 const W=390,H=844,dead=W*.028,full=W*.55;
 const px=l=>dead+l*(full-dead),power=(l,v)=>swipePower(px(l),{width:W,height:H,velocity:v});
-assert.ok(Math.abs(swipeLength(px(.45),W,H)-(.6*.45+.4*.45**3))<1e-9);
+assert.ok(Math.abs(swipeLength(px(.45),W,H)-.45)<1e-9);
 assert.equal(swipeLength(px(.45),W,H),swipeLength(px(.45),H,W));
 assert.ok(power(.12,2.5)>power(.9,.35),'speed-led impulse distinct from length');
 const launch=({type='forehand',length=.35,velocity=1,side=1,height=2.35,z=3.4,lateral=.4,aim=0}={})=>{

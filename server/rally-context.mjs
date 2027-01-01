@@ -13,18 +13,10 @@ export const rallyStrokeEnergyScale=profile=>profile==='halfSmash'?.79:profile==
 // oscillates rapidly at contact and aligns with velocity as spin decays.
 export function spinNetWobble(seconds){const t=Math.max(0,finite(seconds)),envelope=Math.exp(-t*4.6);return {pitch:1.02*envelope*Math.sin(t*36),roll:1.15*envelope*Math.sin(t*27)};}
 
-// Physical longitudinal distance: 100% spans the full 13.40 m court.
-// A given swipe travels the same distance from contact wherever the
-// athlete stands. The signed target is measured from the opponent's
-// side of the net (negative = did not reach the net).
-export const SWIPE_COURT_DEPTH=6.70;
-export const SWIPE_LENGTH_LIMIT=1.25;
-export function rallyTravelDistance(length){
- return 2*SWIPE_COURT_DEPTH*clamp(finite(length),0,SWIPE_LENGTH_LIMIT);
-}
-export function rallyTargetDepth(length,contactDepth=0){
- return rallyTravelDistance(length)-Math.max(0,finite(contactDepth));
-}
+// One continuous opponent-court coordinate: 0 = net, 1 = rear line.
+ // A named stroke changes its technique, height and pace, not its length.
+export const SWIPE_COURT_DEPTH=6.70,SWIPE_LENGTH_LIMIT=1.25;
+export function rallyTargetDepth(length){return SWIPE_COURT_DEPTH*clamp(finite(length),0,SWIPE_LENGTH_LIMIT);}
 export function rallyTargetZone(depth){return depth<=0?'net':depth>SWIPE_COURT_DEPTH?'over':depth<2.15?'front':depth<4.45?'mid':'rear';}
 export function rallyContactContext({actor,ball,incoming={},incomingShot=null,playerVelocity={},reach=null,jump=false}={}){
  if(!actor||!ball||![actor.x,actor.z,actor.side,ball.x,ball.y,ball.z].every(Number.isFinite)||Math.abs(actor.side)!==1)return null;
@@ -67,7 +59,7 @@ export function contextualRallyStroke(base,gesture,ctx){
  const speed=finite(gesture?.velocity,.8),button=gesture?.button||null,soft=speed<=.65,fast=speed>=1.05,veryFast=button?speed>=1.43:swipeSpeedBand(speed)==='very-fast';
  const downward=gesture?.type==='smash'||gesture?.downward===true||button==='smash',sideways=['drive','backhand'].includes(gesture?.type),diagonal=['drop','net'].includes(gesture?.type),up=gesture?.type==='forehand';
  const long=length>=.60,compact=length<.27,force=fast&&length>=.25||speed>=.87&&length>=.68;
- const defend=button==='defend',targetDepth=button?null:rallyTargetDepth(length,depth);
+ const defend=button==='defend';
  const rearBH=bh&&h>=1.70&&(depth>3.55||behind);
  const clear=(lift=false,attack=false)=>{
   const punch=!lift&&attack&&veryFast&&length>=.48;
@@ -93,7 +85,7 @@ export function contextualRallyStroke(base,gesture,ctx){
  }
  // Net kill is a short, fast downward interception from a reachable
  // above-tape forecourt position, not an impossible low smash.
- if(!defend&&downward&&fast&&length>=.16&&(button||targetDepth<=3.0)&&h>=1.62&&depth<=2.05&&playerDepth<=2.7&&forward>=-.10&&!constrained){
+ if(!defend&&downward&&fast&&length>=.16&&h>=1.62&&depth<=2.05&&playerDepth<=2.7&&forward>=-.10&&!constrained){
   return result('smash',bh?'backhandDrive':'drive',withHand('NetKill'),'netKill');
  }
  // Steep/fast incoming shots at waist/chest level change the same gesture
