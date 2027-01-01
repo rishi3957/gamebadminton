@@ -26,6 +26,11 @@ window.v158FinishTick=()=>{updateCamera(.16,true);renderer.render(scene,camera);
   assert.equal(new Set(modes).size,5);
   const board=await p.evaluate(()=>Arena.getBroadcastScore());assert.deepEqual(board.points,[0,0]);assert.equal(board.venue,'JAKARTA');assert.deepEqual(board.names,['YOU','MIRA']);
   assert.equal(await p.locator('#rivalName').textContent(),'Mira');
+  // A real serve starts a physical rally. Cycle every preset after the
+  // shuttle has travelled in flight, not just a set of static menu poses.
+  await p.keyboard.press('Space');assert.equal(await p.evaluate(()=>Arena.getStats().phase),'flight');
+  await p.evaluate(()=>v158Tick(15));
+  for(const camera of modes){assert.equal(await p.evaluate(m=>Arena.setCameraMode(m),camera),true);const flightView=await p.evaluate(()=>v158View());assert.equal(flightView.mode,camera);for(const q of flightView.framed)assert.ok(Math.abs(q[0])<.98&&Math.abs(q[1])<.98&&Math.abs(q[2])<1,JSON.stringify({width,flightView}));}
   // Use normal simulation and only legal no-input actions: service timeout
   // gives the rival serve; the rival then wins real unreturned rallies.
   if(width===960){

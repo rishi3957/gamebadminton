@@ -30,7 +30,7 @@ try{for(const [width,height,types,touch] of [[320,568,['forehand','drop'],true],
  };
  // Real Quick Play via home entry and physical swipe serve.
  await page.locator('.ac-primary[data-action=start]').click();await page.waitForFunction(()=>Arena.getStats().phase==='ready');
- const inspect=await page.evaluate(()=>({pad:!!document.querySelector('#arena-swipe-pad'),guide:!document.querySelector('#arena-swipe-guide').hidden,buttons:[...document.querySelectorAll('[data-mobile-shot]')].filter(e=>getComputedStyle(e).visibility!=='hidden'&&e.offsetWidth).length,cameraLocked:document.querySelector('#centerCam').disabled}));assert.ok(!inspect.pad&&inspect.guide&&inspect.buttons===0&&inspect.cameraLocked,JSON.stringify(inspect));
+ const inspect=await page.evaluate(()=>({pad:!!document.querySelector('#arena-swipe-pad'),guide:!document.querySelector('#arena-swipe-guide').hidden,buttons:[...document.querySelectorAll('[data-mobile-shot]')].filter(e=>getComputedStyle(e).visibility!=='hidden'&&e.offsetWidth).length,cameraLocked:document.querySelector('#centerCam').disabled}));assert.ok(!inspect.pad&&inspect.guide&&inspect.buttons===0&&!inspect.cameraLocked,JSON.stringify(inspect));
  const p0=await freePoint();
  // Tap/tiny displacement and a start on actual HUD cannot strike.
  if(touch){const q={...p0,id:4};await press('touchStart',[q]);await press('touchEnd',[])}else await page.mouse.click(p0.x,p0.y);
