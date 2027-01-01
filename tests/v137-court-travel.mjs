@@ -38,4 +38,14 @@ for(const side of [1,-1])for(const hand of [.4,-.4]){
  }
 }
 for(const [l,z,band] of [[.08,1.4,'net'],[.2,1.4,'front'],[.4,1.4,'mid'],[.5,1.4,'rear'],[.7,1.4,'over']])assert.equal(rallyTargetZone(rallyTargetDepth(l,z)),band);
+// Beyond the physical reach ceiling, longer overhits remain out rather
+// than reversing back into a playable court landing.
+for(const side of [1,-1]){
+ let prior=6.7;
+ for(const length of [1,1.05,1.10,1.15,1.20,1.25]){
+  const r=flight({side,length,z:6.3,y:2.2,type:'forehand',velocity:1.4});
+  assert.ok(!r.legal&&r.depth>=prior-.025,JSON.stringify({length,r,prior}));
+  prior=r.depth;
+ }
+}
 console.log('V137 CONTINUOUS 1008 actual drag landings: distinct depth, net-relative position and both sides/hands PASS');

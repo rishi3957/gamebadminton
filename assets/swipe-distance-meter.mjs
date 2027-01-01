@@ -1,5 +1,5 @@
 // One court-distance map shared with the actual flight planner.
-import {rallyTargetDepth,rallyTargetZone,rallyTravelDistance,SWIPE_COURT_DEPTH,SWIPE_LENGTH_LIMIT} from '../server/rally-context.mjs?v=137';
+import {rallyTargetDepth,rallyTargetZone,rallyTravelDistance,SWIPE_COURT_DEPTH,SWIPE_LENGTH_LIMIT} from '../server/rally-context.mjs?v=138';
 export const SWIPE_LENGTH_MAX=SWIPE_LENGTH_LIMIT;
 const maxTravel=rallyTravelDistance(SWIPE_LENGTH_MAX),clamp=n=>Math.max(0,Math.min(100,n));
 export function swipeDistanceReadout(length,targetDepth,originDepth=0){

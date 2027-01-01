@@ -1,9 +1,9 @@
 /* Shared browser/referee numeric match rules. No DOM, renderer, or wall-clock.
    Control state and random decisions are passed by the caller. */
 import {solveTrajectory,solveBackhandSmash,launchTrajectory,samplePosition,tuneTouchDurationPure,netCrossingPosition} from './shuttle-physics.js';
-import {rallyTargetDepth} from './rally-context.mjs?v=137';
-export {rallyContactContext,contextualRallyStroke,rallyTacticBias,RALLY_LABELS,swipeSpeedBand,rallyTargetDepth,rallyTargetZone,rallyTravelDistance,rallyStrokeDurationScale,rallyStrokeEnergyScale,spinNetWobble} from './rally-context.mjs?v=137';
-export {netExchangeContext,netEscapeDuration,netExchangeBias,netTacticalPool} from './ai-net-tactics.mjs?v=137';
+import {rallyTargetDepth} from './rally-context.mjs?v=138';
+export {rallyContactContext,contextualRallyStroke,rallyTacticBias,RALLY_LABELS,swipeSpeedBand,rallyTargetDepth,rallyTargetZone,rallyTravelDistance,rallyStrokeDurationScale,rallyStrokeEnergyScale,spinNetWobble} from './rally-context.mjs?v=138';
+export {netExchangeContext,netEscapeDuration,netExchangeBias,netTacticalPool} from './ai-net-tactics.mjs?v=138';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const HIT_ZONE_RADIUS=.60;
 export const GROUND_CONTACT_HEIGHT=2.42;
@@ -348,6 +348,18 @@ function measuredRallyFlight(start,intended,reference,{shot,stroke,power,quality
   const center=exact.t,step=(maxTime-minTime)/32;
   for(let i=-5;i<=5;i++)evaluate(clamp(center+i*step/5,minTime,maxTime));
   return exact.v;
+ }
+ // An extreme over-length swipe can request more travel than the racket
+ // can physically supply. At that ceiling retain its farthest feasible
+ // forward path rather than folding a longer swipe into an in-court shot.
+ if(!beforeNet&&Math.abs(intended.z)>6.70&&quality>=.65&&power>=.30){
+  let far=safe(chosen)?chosen:null;
+  const maxImpulse=Math.max(35,cap*1.20);
+  for(let angle=-75;angle<=45;angle+=2.5){
+   const candidate=launchTrajectory(start,reference.ux,reference.uz,maxImpulse,angle);
+   if(candidate&&safe(candidate)&&(!far||error(candidate)<error(far)))far=candidate;
+  }
+  if(far)return far;
  }
  return chosen;
 }
