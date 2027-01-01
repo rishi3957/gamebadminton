@@ -422,7 +422,7 @@ function compactClearFlight(start,intended,reference,duration,limit=1.62){
  }
  return {...reference,duration};
 }
-export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,poweredServe=false,serveSwipe=null,poweredSwipe=false,swipeLength=null,rallyProfile=null,localFatigue=false,exhausted=false,random}){
+export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,stickAim=null,poweredServe=false,serveSwipe=null,poweredSwipe=false,swipeLength=null,rallyProfile=null,localFatigue=false,exhausted=false,random}){
  if(serve&&serveSwipe&&!tactical)return {...planSwipeServe(start,side,mode,power,serveSwipe),nextEnergy:energy};
  let nextEnergy=energy;
  let tx=0,tz=0,duration=0;
@@ -449,15 +449,26 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  // Swipe placement is court-relative. Preserve the lane on a vertical
  // stroke, blend toward the chosen sideline for diagonal/horizontal aim.
  // No post-trajectory clamp: timing and overcharge can still cause faults.
- const directed=!serve&&!tactical&&controlled&&Number.isFinite(swipeAim);
+ // Right analog stick targets a lane and a feasible depth within the
+ // chosen shot family; it never supplies contact, extra reach or power.
+ const stick=controlled&&!tactical&&!deceptive&&!Number.isFinite(swipeAim)&&stickAim&&Number.isFinite(stickAim.x)&&Number.isFinite(stickAim.depth)?{x:clamp(stickAim.x,-1,1),depth:clamp(stickAim.depth,-1,1)}:null;
+ const directed=!serve&&!tactical&&controlled&&(Number.isFinite(swipeAim)||!!stick);
  const shapes={lift:{arc:3.14},clear:{arc:2.95},attackClear:{arc:2.38},punchClear:{arc:2.18},halfSmash:{arc:1.88},stickSmash:{arc:1.72,span:[.65,3.85]},powerDrive:{arc:1.73},powerCounterDrive:{arc:1.70},push:{arc:1.76,span:[1.12,3.72]},spinNet:{arc:1.67,span:[.42,1.64]},slice:{arc:1.75,span:[.62,2.95]},block:{arc:1.69,span:[.46,2.45]},counterDrive:{arc:1.76},netKill:{arc:1.63,span:[.58,2.95]},lungeBlock:{arc:1.70,span:[.45,2.1]},diveBlock:{arc:1.73,span:[.40,1.9]},lungeLift:{arc:3.10},diveLift:{arc:3.18}};
  const shape=Object.hasOwn(shapes,rallyProfile)?shapes[rallyProfile]:null;
  const measuredGesture=poweredSwipe&&directed&&Number.isFinite(swipeLength);
- const measured=!serve&&!tactical&&controlled&&!isTrickStroke(stroke)&&(measuredGesture||!!shape),extent=measured?(measuredGesture?clamp(swipeLength,0,1.25):clamp(.25+.65*power,.12,1.05)):0;
- const lateral=directed?(deceptive?(stroke==='reverseSlice'?(start.x>=.10?-1:start.x<=-.10?1:-side):0):clamp(swipeAim,-1,1)):0;
+ const measured=!serve&&!tactical&&controlled&&!isTrickStroke(stroke)&&(measuredGesture||!!shape),extent=measured?(measuredGesture?clamp(swipeLength,0,1.25):clamp(.25+.65*power+(stick?.depth||0)*.22,.12,1.05)):0;
+ const lateral=directed?(deceptive?(stroke==='reverseSlice'?(start.x>=.10?-1:start.x<=-.10?1:-side):0):stick?stick.x:clamp(swipeAim,-1,1)):0;
  const width=mode==='doubles'?3.05:2.59,lane=width-.45,anchor=clamp(start.x,-width+.08,width-.08);
  const sideLane=lateral>0?Math.max(anchor,lane):Math.min(anchor,-lane);
  if(directed)tx=anchor+(sideLane-anchor)*Math.abs(lateral);
+ // Service always remains in the diagonal service court; a stick nudges
+ // within that box while the user's short/flick choice still sets depth.
+ if(serve&&stick){
+  const sign=start.x>=0?-1:1;
+  tx=sign*width*.5+stick.x*(width*.5-.23);
+  tz-=side*stick.depth*(shot==='drop'?.24:.48);
+ }
+
  // Low serve should skim the tape rather than float a metre above it.
  // Solve the real drag trajectory against the low net-clearance target.
  if(serve&&shot==='drop'&&!tactical){
@@ -470,6 +481,10 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  if(stroke==='forehand'&&power<.70&&start.y>1.2){tz*=.82;duration*=.92;}
  if(!serve&&!tactical&&stroke==='forehand'&&controlled&&power<.38){tz=-side*choose(3.4,4.0);duration=tuneTouchDurationPure(start,{x:tx,y:.035,z:tz},1.79,.65,1.42);}if(stroke==='backhand'){tz*=power<.70?.82:.94;duration*=1.04;}
 
+ if(stick&&!serve&&!measured){
+  const halfRange=shot==='net'?.34:shot==='drop'?.65:shot==='smash'?.95:1.05;
+  tz=-side*Math.max(.32,Math.abs(tz)+halfRange*stick.depth);
+ }
  if(stroke==='backhandDrop'){duration*=1.07;if(!directed)tx*=.91;}
  if(shot==='net'&&(stroke==='net'||stroke==='lungeNet'||stroke==='diveNet')){tz=-side*Math.min(Math.abs(tz),1.55);}
  // Aim for a tight touch shot when the position allows it. Mistimed or

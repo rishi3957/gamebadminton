@@ -1,7 +1,7 @@
 /* Local-device free positioning and individual scale. Original controls keep
  * their native DOM event handlers; editor previews never send game input. */
 (() => {
- const STORE='arena.touch-layout.v1', selector='#joystick,.mobile-controls button:not(#sprint),#assist,#energyDrinkPanel,.scoreboard,.telemetry,#powerDock';
+ const STORE='arena.touch-layout.v1', selector='#joystick,#aimStick,.mobile-controls button:not(#sprint),#assist,#energyDrinkPanel,.scoreboard,.telemetry,#powerDock';
  const hudKeys=['scoreboard','telemetry','powerDock'],isHud=k=>hudKeys.includes(k);
  // Keep the recovery button and its charge/count HUD together. The
  // original #energyDrink remains the actual native click target.
@@ -9,7 +9,7 @@
  const orientation=()=>document.body.classList.contains('mobile-landscape')?'landscape':'portrait';
  const mode=()=>document.body.classList.contains('arena-swipe-mode')?'swipe':'buttons';
  const allControls=()=>Array.from(document.querySelectorAll(selector));
- const controls=()=>allControls().filter(e=>mode()==='swipe'?!e.dataset.mobileShot:(!e.dataset.mobileShot||!!e.dataset.smartButton)&&e.id!=='bhToggle');
+ const controls=()=>allControls().filter(e=>e.id==='aimStick'?document.body.dataset.touchAim==='true'&&mode()==='buttons':mode()==='swipe'?!e.dataset.mobileShot:(!e.dataset.mobileShot||!!e.dataset.smartButton)&&e.id!=='bhToggle');
  const rawBox=e=>{const r=e.getBoundingClientRect();return{x:r.left,y:r.top,w:r.width,h:r.height}};
  // The dock media stack ends at Replay. Default Auto is a separate control
  // attached to the same parent and follows its scale/translation.
@@ -167,7 +167,7 @@
   return {base,legacyAssist,court,obstacles,w:visible.w,h:visible.h,left:visible.x,top:visible.y,orientation:orientation(),mode:mode()};
  }
  function limits(m,k){
-  const b=m.base[k],dimension=Math.min(b.w,b.h),minimum=isHud(k)?Math.min(38,dimension*.65):k==='joystick'?64:['backhand','forehand','drop','net','drive','smash'].includes(k)?42:32;
+  const b=m.base[k],dimension=Math.min(b.w,b.h),minimum=isHud(k)?Math.min(38,dimension*.65):(k==='joystick'||k==='aimStick')?64:['backhand','forehand','drop','net','drive','smash'].includes(k)?42:32;
   const min=Math.min(1,Math.ceil(minimum/dimension*100)/100),max=Math.max(min,Math.floor(Math.min(2.25,(m.court.w-10)/b.w,(m.court.h-10)/b.h)*100)/100);
   return {min,max};
  }
@@ -213,6 +213,18 @@
  // takes its space. Don't write the derived location to the user's slot.
  function resolvedLayout(m,source,appearance,previewOnly=false){
   const layout={...source};
+  // Optional AIM is the newcomer: leave every existing/default control
+  // where it belongs and derive the nearest free slot only for this pad.
+  if(m.base.aimStick&&!layout.aimStick&&!safeLook(appearance.aimStick,'aimStick').hidden){
+   const k='aimStick',desired=rectOf(m,k,layout);
+   if(!valid(m,k,desired,layout,appearance,false,true)){
+    const c=m.court,candidates=[];
+    for(let y=c.y+5;y+desired.h<=c.y+c.h-5;y+=8)for(let x=c.x+5;x+desired.w<=c.x+c.w-5;x+=8)candidates.push({...desired,x,y});
+    candidates.sort((a,b)=>Math.hypot(a.x-desired.x,a.y-desired.y)-Math.hypot(b.x-desired.x,b.y-desired.y));
+    const best=candidates.find(r=>valid(m,k,r,layout,appearance,false,true));
+    if(best)layout[k]=encode(m,k,best,1);
+   }
+  }
   for(const k of previewOnly?hudKeys:['scoreboard','telemetry']){
    if(!m.base[k]||layout[k]||safeLook(appearance[k],k).hidden&&k!=='powerDock')continue;
    const desired=rawRect(m,k,layout),visible=other=>other!==k&&m.base[other]&&visibleRects(m,other,layout,appearance).length>0;
@@ -313,7 +325,7 @@
   if(!document.body.classList.contains('mobile-ui')){customEnergyDockRect=null;dockAssist(false);for(const e of allControls()){paintLook(e,null);e.style.removeProperty('translate');e.style.removeProperty('scale');delete e.dataset.layoutPlaced}dockLayout();return;}
   const m=measure();if(m){measurements.set(slot(m),m);migrateSprint(m);paint(m,safeLayout(m,stored(m)))}
  }
- function labels(k){return {joystick:'MOVE',bhToggle:'BH',assist:'AUTO',energyDrink:'ENERGY DRINK',scoreboard:'SCORE BOX',telemetry:'STAMINA / STATS',powerDock:'POWER / REPLAY',backhand:'DEFEND',forehand:'ATTACK'}[k]||k.toUpperCase()}
+ function labels(k){return {joystick:'MOVE',aimStick:'AIM',bhToggle:'BH',assist:'AUTO',energyDrink:'ENERGY DRINK',scoreboard:'SCORE BOX',telemetry:'STAMINA / STATS',powerDock:'POWER / REPLAY',backhand:'DEFEND',forehand:'ATTACK'}[k]||k.toUpperCase()}
  const preview=k=>editor.querySelector('[data-key="'+k+'"]');
  function draftRect(k){return model?.draftRects?.[k]||rectOf(model,k,resolvedLayout(model,draft,draftAppearance,true));}
  function refreshPreviewRects(){
