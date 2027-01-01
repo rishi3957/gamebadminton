@@ -111,3 +111,7 @@ body.mobile-ui .arena-desktop-bh-pref{display:none!important}
 .arena-swipe-sensitivity [data-swipe-sensitivity-exact]{display:inline-block;width:58px;min-width:0;grid-column:auto;background:#173944;border:1px solid #67958a;border-radius:5px;color:#befa68;text-align:right;font:800 11px/1.15 system-ui,sans-serif;padding:3px 4px;touch-action:manipulation;appearance:textfield}
 .arena-swipe-sensitivity [data-swipe-sensitivity-exact]::-webkit-inner-spin-button,.arena-swipe-sensitivity [data-swipe-sensitivity-exact]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 #arena-layout-editor .arena-swipe-sensitivity [data-swipe-sensitivity-exact]{height:21px;padding:2px 3px;font-size:10px}
+
+/* A match pause needs a quick mode switch, not the full controls guide. */
+#pauseOverlay .arena-shot-input-compact{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;margin-top:5px}
+#pauseOverlay .arena-shot-input-compact select{min-height:34px;width:52%;flex:none;font-size:16px;padding:4px 7px}
