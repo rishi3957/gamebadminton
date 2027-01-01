@@ -1,6 +1,38 @@
 {
   "version": 1,
   "files": {
+    "blender-female.glb": {
+      "sha256": "d424b6a3c56f1b9b28eef5842f58b8e8565bd489fd3ffe684e53332423f5bd32",
+      "bytes": 8970776
+    },
+    "blender-untitled-male.glb": {
+      "sha256": "fd537f357391e87cb340fc64d91df3def3b556531e734fcdf89cf16a5d87642a",
+      "bytes": 7182000
+    },
+    "blender_alpine_arena.glb": {
+      "sha256": "71d5e2b1ae51abd192c79b6fa6915dd25645dd2864fd9e10ac716dd1b66339ab",
+      "bytes": 222532
+    },
+    "blender_coast_arena.glb": {
+      "sha256": "5b20cf8c057d8789f2c1f9ad8fe081a54a104bad1f4f13040eb2985ed312db7e",
+      "bytes": 158052
+    },
+    "blender_delhi_arena.glb": {
+      "sha256": "ce58a94072d4cfdf77c924118bb93ddd5261e5f0613e7ddfdfcde466687e0fd3",
+      "bytes": 254416
+    },
+    "blender_jakarta_arena.glb": {
+      "sha256": "bcb5b9c304e4ca6fbd38e044619665af0783b4aa0681f922951b28c51bb23ec4",
+      "bytes": 234672
+    },
+    "blender_seoul_arena.glb": {
+      "sha256": "9907bac1386c47209cb854aa188349b388ad41859f3228e6425a495e7c28a871",
+      "bytes": 237104
+    },
+    "blender_tokyo_arena.glb": {
+      "sha256": "1da68085db8373eb261e98c7e020e288592ff638d8ea75429aebf5574b598a67",
+      "bytes": 303420
+    },
     "court-athlete-female-original.glb": {
       "sha256": "676fd4e4140f3abb3c9a79916a567c1c912d23f4bedb505057211aced7182742",
       "bytes": 6629132
@@ -32,10 +64,6 @@
     "uploaded-female.glb": {
       "sha256": "5fdee4d7fd12dbc13fdc2952dbb447229b7d7857a492aead7a414d12cf4b34eb",
       "bytes": 6856684
-    },
-    "uploaded-male.glb": {
-      "sha256": "385a248b7bc2ee56bccf6372c0f056a87f029131aa84e766dd9c2941102547c5",
-      "bytes": 13610640
     }
   }
 }

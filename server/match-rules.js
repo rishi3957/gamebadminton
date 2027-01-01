@@ -291,6 +291,12 @@ function measuredRallyFlight(start,intended,reference,{shot,stroke,power,quality
  const cap=rallyProfile==='netKill'?86:rallyProfile==='halfSmash'?86:rallyProfile==='stickSmash'?76:['powerDrive','powerCounterDrive'].includes(rallyProfile)?94:rallyProfile==='push'?47:rallyProfile==='punchClear'?82:rallyProfile==='spinNet'?20:shot==='smash'?125:shot==='drive'?78:shot==='clear'?72:shot==='drop'?49:28;
  const touch=shot==='drop'||shot==='net';
  const speed=Math.min(cap*(.48+.52*force),base*(touch?.94+.19*force:.86+.48*force))*(stroke==='backhandSmash'?.875:1)*(rallyProfile==='diveLift'?.88:rallyProfile==='lungeLift'?.94:rallyProfile==='slice'?.96:rallyProfile==='halfSmash'?.86:rallyProfile==='stickSmash'?.90:['powerDrive','powerCounterDrive'].includes(rallyProfile)?1.10:rallyProfile==='punchClear'?1.10:rallyProfile==='spinNet'?.96:1);
+ // A quadratic-drag shot can reach the same depth using two radically
+ // different arcs. Prefer the shorter branch: a high clear is useful,
+ // but a 3-second, 10-metre lob makes even ordinary rallies float.
+ const maxFlight=shot==='clear'?(rallyProfile==='punchClear'?1.78:rallyProfile==='attackClear'?1.92:2.12):1.75;
+ const clearMin=rallyProfile==='punchClear'?1.98:rallyProfile==='attackClear'?2.10:2.35;
+ const hangPenalty=t=>Math.max(0,t-maxFlight)*3.5;
  const deliberate=quality>=.65&&power>=.32&&power<=.90&&Math.abs(intended.z)<=6.70;
  const span=Math.hypot(intended.x-start.x,intended.z-start.z),nominal=-Math.atan2(reference.vy,Math.hypot(reference.vx,reference.vz))*180/Math.PI;
  // A clean overhead smash is downward where geometry allows; deep
@@ -308,8 +314,8 @@ function measuredRallyFlight(start,intended,reference,{shot,stroke,power,quality
   // it is available within a small target tolerance. Never manufacture
   // power, snap a landing to the court or make extreme shots fault-free.
   const penalty=netFault?(deliberate?.45:.22):Math.abs(delta)>.45&&deliberate?.18:0;
-  const arcPenalty=shot==='clear'&&cross&&cross.p.y<(rallyProfile==='punchClear'?1.98:rallyProfile==='attackClear'?2.10:2.35)?.35:0;
-  const rank=Math.abs(delta)+Math.abs(angle-nominal)*.004+penalty+arcPenalty;
+  const arcPenalty=shot==='clear'&&cross?Math.max(0,clearMin-cross.p.y)*1.3:0;
+  const rank=Math.abs(delta)+Math.abs(angle-nominal)*.004+penalty+arcPenalty+hangPenalty(v.duration);
   if(!best||rank<best.rank)best={v,rank};
   return {angle,delta};
  };
@@ -332,23 +338,32 @@ function measuredRallyFlight(start,intended,reference,{shot,stroke,power,quality
  const error=v=>Math.hypot(v.landing.x-intended.x,v.landing.z-intended.z);
  const beforeNet=start.z*intended.z>=0;
  const safe=v=>{if(beforeNet)return start.z*v.landing.z>=0;const c=clearance(v);return c&&c.p.y>1.555;};
- if(error(chosen)<.025&&safe(chosen))return chosen;
+ if(error(chosen)<.025&&safe(chosen)&&chosen.duration<=maxFlight&&(shot!=='clear'||(clearance(chosen)?.p.y??0)>=clearMin))return chosen;
  let exact=null;
  const evaluate=t=>{
   const v=solveTrajectory(start,intended,t),actualSpeed=Math.hypot(v.vx,v.vy,v.vz);
   if(error(v)>.025||Math.abs(v.landing.y-intended.y)>.025||!safe(v)||actualSpeed>Math.max(35,cap*1.20))return;
   const angle=-Math.atan2(v.vy,Math.hypot(v.vx,v.vz))*180/Math.PI;
-  const rank=Math.abs(actualSpeed-speed)/Math.max(6,speed)+Math.abs(angle-nominal)*.002;
+  const rank=Math.abs(actualSpeed-speed)/Math.max(6,speed)+Math.abs(angle-nominal)*.002+hangPenalty(t)
+   // A clear or lift still needs visible loft. Favor the intended arc
+   // over either the extreme lob or a flat, drive-like alternative.
+   +(shot==='clear'?Math.max(0,clearMin-(clearance(v)?.p.y??0))*1.7+Math.abs(t-reference.duration)*.80:0);
   if(!exact||rank<exact.rank)exact={v:{...v,duration:t},rank,t};
  };
- const minTime=.28,maxTime=shot==='clear'?3.2:2.95;
- evaluate(reference.duration);
+ const minTime=.28,maxTime=maxFlight;
+ // Re-solve the same physical target at a bounded flight time. Never
+ // accelerate its animation independently or snap its landing point.
+ evaluate(clamp(reference.duration,minTime,maxTime));
  for(let i=0;i<=32;i++)evaluate(minTime+(maxTime-minTime)*i/32);
  if(exact){
   const center=exact.t,step=(maxTime-minTime)/32;
   for(let i=-5;i<=5;i++)evaluate(clamp(center+i*step/5,minTime,maxTime));
   return exact.v;
  }
+ // Extreme deep/cross-court contacts can require more duration at the
+ // available impulse. Retain a real trajectory rather than losing depth.
+ for(let i=1;i<=20;i++)evaluate(maxTime+((shot==='clear'?3.2:2.95)-maxTime)*i/20);
+ if(exact)return exact.v;
  // An extreme over-length swipe can request more travel than the racket
  // can physically supply. At that ceiling retain its farthest feasible
  // forward path rather than folding a longer swipe into an in-court shot.
