@@ -104,7 +104,7 @@ export function applyPlayerNewAppearance(viz,palette={}){
    const mask=computePlayerNewMask(mesh),geo=mesh.geometry.clone();
    geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(mask.count*3),3));
    addAthleteDetailRegions(geo,mask.count,i=>[PALETTE_KEYS[mask.primary[i]],PALETTE_KEYS[mask.secondary[i]],mask.weight[i]/255]);
-   mesh.geometry=geo;mesh.material=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.83,metalness:0});
+   mesh.geometry=geo;mesh.material=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.60,metalness:.04});
    applyAthleteDetail(mesh.material,{attribute:true,offset:.95164,kit:true,skinTone:true,shoeDesign:true});
    mesh.castShadow=true;mesh.receiveShadow=true;
    meshes.push({mesh,mask});

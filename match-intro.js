@@ -18,7 +18,11 @@
  function draw(t){sizePicture();const result=arena.renderMatchIntro?.(canvas,t/1000);if(result){visual=result;draws++;return true;}if(arena.renderLiteIntro?.(canvas)){intro.classList.add('bc-lite');draws++;return true;}return false;}
  function loop(now){if(!presentation)return;if(arena.getBroadcastLock?.()?.id!==presentation.id){close();return;}
   const wall=performance.now(),elapsed=Math.max(0,wall-start);if(elapsed>=duration){close();return;}
-  progress.style.transform='scaleX('+Math.max(0,1-elapsed/duration)+')';const beat=elapsed<1550?'STADIUM WALK-OUT · TEAM ENTRY':elapsed<2650?'TECHNICAL AREA · KIT & COACH':elapsed<5400?'PLAYERS APPROACH THE NET':elapsed<6250?'UMPIRE SALUTE · RACKET TAP':elapsed<8650?'TAKING SERVICE POSITIONS':'WARM-UP · READY FOR GAME 1';q('[data-bc-scene]').textContent=beat;
+  progress.style.transform='scaleX('+Math.max(0,1-elapsed/duration)+')';
+  const phase=elapsed<2800?'p1':elapsed<5600?'p2':'vs';
+  if(intro.dataset.phase!==phase)intro.dataset.phase=phase;
+  const beat=phase==='p1'?'PLAYER WALKOUT  •  HOME':phase==='p2'?'OPPONENT SPOTLIGHT  •  AWAY':'MATCH SHOWDOWN  •  GAME 1';
+  q('[data-bc-scene]').textContent=beat;
   // Up to 30 rendered poses/s at real time. If a device renders slowly the
   // timeline advances by wall time and Skip remains immediate (no queue).
   if(wall-lastDraw>=Math.max(32,Math.min(260,drawCost*1.45))){lastDraw=wall;if(!draw(elapsed)){close();return;}drawCost=performance.now()-wall;if(performance.now()-start>=duration){close();return;}}
@@ -26,7 +30,7 @@
  }
  function open(st){if(presentation||document.hidden||st.gameNumber!==1||!arena.getBroadcastOptions?.().intro||!arena.setBroadcastLock?.('intro',true,st.matchId))return false;
   try{
-   presentation={kind:'intro',id:st.matchId};draws=0;drawCost=0;visual=null;intro.classList.remove('bc-lite');
+   presentation={kind:'intro',id:st.matchId};draws=0;drawCost=0;visual=null;intro.classList.remove('bc-lite');intro.dataset.phase='p1';
    const opts=arena.getBroadcastOptions?.(),venue=arena.getVenue?.(),doubles=st.mode==='doubles';
    q('[data-bc-label]').textContent=opts?.source==='cup'?'CIRCUIT MATCH':'QUICK MATCH';q('[data-bc-meta]').textContent=(venue?.name||'Centre Court')+' · '+st.mode.toUpperCase();q('[data-bc-home]').textContent=doubles?'YOU + PARTNER':'YOU';q('[data-bc-away]').textContent=doubles?'RIVAL 1 + RIVAL 2':opts?.opponent||'RIVAL';q('[data-bc-caption]').textContent='TO '+st.target+' POINTS · '+(st.games===3?'BEST OF THREE':'ONE GAME');
    progress.style.transform='scaleX(1)';q('[data-bc-scene]').textContent='STADIUM WALK-OUT · TEAM ENTRY';broadcast.showModal();skip.focus({preventScroll:true});

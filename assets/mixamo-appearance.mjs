@@ -99,7 +99,7 @@ export function applyMixamoAppearance(rig,colors={}){
    geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(mask.count*3),3));
    addAthleteDetailRegions(geo,mask.count,i=>[names[mask.region[i*2]],names[mask.region[i*2+1]],mask.mix[i]/255]);
    mesh.geometry=geo;
-   mesh.material=new THREE.MeshStandardMaterial({vertexColors:true,color:0xffffff,roughness:.86,metalness:0});
+   mesh.material=new THREE.MeshStandardMaterial({vertexColors:true,color:0xffffff,roughness:.62,metalness:.04});
    applyAthleteDetail(mesh.material,{attribute:true,kit:true,skinTone:true,shoeDesign:true});
    parts.push({mesh,mask});
  });

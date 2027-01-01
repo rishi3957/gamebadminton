@@ -45,24 +45,41 @@ export function sampleCoach(seconds,side,predict=true){
  return {t,side,position,yaw,shoulderLead:predict?clamp(future(.08),-.22,.22):0,headLead:predict?clamp(future(.16),-.42,.42):0,walk,move:walk,jog:0,drop,fist,sit,gaitDistance:Math.hypot(bench[0]-entry[0],bench[1]-entry[1])*u,gaitYaw:entryYaw,crouch,bagPosition:[-side*3.89,.20,side*5.25]};
 }
 export function walkoutCamera(seconds,gamePosition,gameLook,gameFov,aspect=2.13){
- const t=clamp(seconds,0,WALKOUT_SECONDS),entry=[-2.74,1.76,5.92],entryEnd=[-2.08,1.85,6.05],bench=[-1.58,1.82,5.84],net=[-3.84,2.08,1.22],crane=[-5.25,5.12,4.65];
- const first=ramp(t,0,1.45),second=ramp(t,1.25,2.04),sweep=ramp(t,2.45,5.26),craneT=ramp(t,6.10,8.10),last=ramp(t,7.65,WALKOUT_SECONDS);
- const pos=entry.map((v,i)=>lerp(lerp(lerp(lerp(v,entryEnd[i],first),bench[i],second),net[i],sweep),crane[i],craneT));
- const entranceLook=[-1.7,.92,1.8],benchLook=[-3.46,1.05,4.43],netLook=[0,1.37,0],craneLook=[-.15,1.22,0];
- const look=entranceLook.map((v,i)=>lerp(lerp(lerp(v,benchLook[i],second),netLook[i],sweep),craneLook[i],craneT));
- // Lift and widen during the long side-to-net tracking move; the closer
- // athlete's planted shoes remain in shot as she/he crosses the apron.
- const arc=Math.sin(Math.PI*sweep);pos[0]-=.85*arc;pos[1]+=1.55*arc;look[1]+=.40*arc;
- const fov=lerp(lerp(aspect<1.4?72:62,aspect<1.4?65:54,second),aspect<1.4?62:48,sweep)+(craneT*5)+18*arc;
+ const t=clamp(seconds,0,WALKOUT_SECONDS);
  if(t>=WALKOUT_SECONDS)return {position:gamePosition.slice(),look:gameLook.slice(),fov:gameFov};
- // Portrait uses a tighter tracking composition: home entrance/coach
- // fills the vertical frame, then a longer axial view fits the net pair.
- const narrow=clamp((1.1-aspect)/.55),entryFocus=Math.max(.34,narrow)*(1-ramp(t,2.2,3.6)),netFocus=narrow*ramp(t,2.4,4.9)*(1-ramp(t,6.3,8.1));
- const tracked=sampleWalkout(t,0,{x:0,z:4,yaw:0}).position;look[0]=lerp(look[0],tracked[0]-.18,entryFocus);look[2]=lerp(look[2],tracked[1],entryFocus);
- pos[0]-=.25*entryFocus;pos[2]+=.55*entryFocus;
- pos[0]=lerp(pos[0],-2.1,netFocus);pos[2]=lerp(pos[2],4.1,netFocus);pos[1]+=.75*netFocus;
- const position=pos.map((v,i)=>lerp(v,gamePosition[i],last)),aim=look.map((v,i)=>lerp(v,gameLook[i],last));
- const warm=ramp(t,8.30,8.80)*(1-ramp(t,9.58,WALKOUT_SECONDS));position[2]+=.50*warm;aim[1]-=.10*warm;return {position,look:aim,fov:lerp(fov,gameFov,last)+6*warm};
+
+ // 3-Phase TV Broadcast / badmintongo.live Intro Choreography:
+ // Phase 1 (0.0 – 2.8s): Tight FRONT-FACING hero tracking shot of Player 1 walking out (frame_02.jpg!)
+ if(t<2.8){
+  const p=sampleWalkout(t,0,{x:0,z:4,yaw:0});
+  const fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);
+  // Subtle right-hand broadcast offset so player fills center-left with arena depth behind
+  const rx=Math.cos(p.yaw),rz=-Math.sin(p.yaw);
+  const dist=lerp(2.75,3.25,ramp(t,0,2.8));
+  const position=[p.position[0]+fx*dist+rx*.35,lerp(1.48,1.58,ramp(t,0,2.8)),p.position[1]+fz*dist+rz*.35];
+  const look=[p.position[0],1.26,p.position[1]];
+  return {position,look,fov:aspect<1.4?48:40};
+ }
+
+ // Phase 2 (2.8 – 5.6s): Dynamic FRONT-FACING spotlight cut on Opponent's OWN side of the net (zero net obstruction!)
+ if(t<5.6){
+  const p=sampleWalkout(t,1,{x:0,z:-4,yaw:Math.PI});
+  const fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);
+  const rx=Math.cos(p.yaw),rz=-Math.sin(p.yaw);
+  const dist=lerp(2.45,2.75,ramp(t,2.8,5.6));
+  const cz=Math.min(-0.62,p.position[1]+fz*dist+rz*.32);
+  const position=[p.position[0]+fx*dist*.85-rx*.48,lerp(1.44,1.56,ramp(t,2.8,5.6)),cz];
+  const look=[p.position[0],1.26,p.position[1]];
+  return {position,look,fov:aspect<1.4?48:42};
+ }
+
+ // Phase 3 (5.6 – 10.05s): Dramatic wide stadium crane sweep -> seamless swoop into live game camera
+ const u=ramp(t,5.6,8.0),last=ramp(t,7.6,WALKOUT_SECONDS);
+ const startPos=[-5.2,3.4,4.8],midPos=[0.0,5.2,8.6];
+ const pos=startPos.map((v,i)=>lerp(lerp(v,midPos[i],u),gamePosition[i],last));
+ const look=[lerp(0,gameLook[0],last),lerp(1.15,gameLook[1],last),lerp(0,gameLook[2],last)];
+ const fov=lerp(aspect<1.4?62:52,gameFov,last);
+ return {position:pos,look,fov};
 }
 const world=o=>o.getWorldPosition(V());
 function aim(bone,child,end){const a=world(bone),old=world(child).sub(a).normalize(),d=end.clone().sub(a).normalize();if(old.lengthSq()<.5||d.lengthSq()<.5)return;const w=Q().setFromUnitVectors(old,d).multiply(bone.getWorldQuaternion(Q()));bone.quaternion.copy(bone.parent.getWorldQuaternion(Q()).invert().multiply(w));bone.updateMatrixWorld(true);}

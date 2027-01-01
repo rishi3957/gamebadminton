@@ -101,8 +101,9 @@ export function applyAthleteDetail(material,{kind='cloth',rest='position',attrib
     float v126Hem=arenaDetailEdge(detailP.y-.990,.0035)*detailTrunk;
     detailStitch=clamp(v126StitchA*.74+v126StitchB*.65+v126Hem*.50+v126SweepBorder*.45,0.,1.);
     diffuseColor.rgb*=1.-.16*detailPanel-.08*v126Yoke-.12*v126Sweep-.10*v126VentDot*max(detailPanel,v126Sweep);
-    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.56+vec3(.020,.025,.025),detailStitch*.69);
-    diffuseColor.rgb+=diffuseColor.rgb*v126SweepBorder*.05;` :''}
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.90,.66),clamp(v126StitchA*.72,0.,.82));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.96,1.),clamp((v126StitchB+v126SweepBorder)*.65,0.,.80));
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.56+vec3(.020,.025,.025),v126Hem*.60);` :''}
     ${skinTone?`// Tonal pigmentation over the original palette, not a replacement.
     float detailFace=smoothstep(1.50,1.59,detailP.y)*smoothstep(.035,.100,detailP.z);
     float detailCheek=exp(-pow((abs(detailP.x)-.045)/.027,2.)-pow((detailP.y-1.634)/.054,2.))*detailFace;

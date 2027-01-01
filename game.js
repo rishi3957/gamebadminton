@@ -246,7 +246,7 @@ for(const s of [-1,1]){
   box(s*9.56,5.19,z,.08,.085,2.96,lightLED,shell);
   for(let n=0;n<7;n++)box(s*9.64,5.55+n*.39,z,.055,.038,2.91,railMat,shell);
  }
- for(let j=0;j<6;j++){let lamp=box(s*5.5,7.15,-11+j*4.4,1.85,.10,.46,lightLED);lamp.rotation.z=s*.16;box(s*5.5,7.34,-11+j*4.4,2.0,.13,.61,trimMat);}
+ for(let j=0;j<6;j++){let lamp=box(s*5.5,7.15,-11+j*4.4,1.85,.10,.46,lightLED,roofShell);lamp.rotation.z=s*.16;box(s*5.5,7.34,-11+j*4.4,2.0,.13,.61,trimMat,roofShell);}
 }
 // End bowl: four rows put the audience in the actual broadcast background;
 // upper ribbon, inset acoustic bays and structural columns frame the score.
@@ -454,8 +454,29 @@ function setVenueMat(id){
  venueBrandTexture=new THREE.CanvasTexture(t);venueBrandTexture.colorSpace=THREE.SRGBColorSpace;venueBrandTexture.anisotropy=crispAnisotropy;venueFloorBrand=new THREE.Group();scene.add(venueFloorBrand);
  for(const side of [-1,1]){const label=mesh(new THREE.PlaneGeometry(5.6,.46),new THREE.MeshBasicMaterial({map:venueBrandTexture,transparent:true,depthWrite:false,opacity:.65,polygonOffset:true,polygonOffsetFactor:-1}),side*3.76,.037,0,venueFloorBrand);label.rotation.set(-Math.PI/2,0,side*Math.PI/2);label.renderOrder=1;}
 }
+const blenderArenaGroups={},blenderArenaLoading=new Set();
+const BLENDER_ARENAS={
+ tokyo:'./assets/blender_tokyo_arena.glb?v=2',
+ jakarta:'./assets/blender_jakarta_arena.glb?v=1',
+ delhi:'./assets/blender_delhi_arena.glb?v=1',
+ seoul:'./assets/blender_seoul_arena.glb?v=1',
+ alpine:'./assets/blender_alpine_arena.glb?v=1',
+ coast:'./assets/blender_coast_arena.glb?v=1'
+};
+function ensureBlenderArena(id){
+ const url=BLENDER_ARENAS[id];if(!url||blenderArenaGroups[id]||blenderArenaLoading.has(id)||!renderer)return;
+ blenderArenaLoading.add(id);
+ import('./assets/vendor/GLTFLoader.js').then(({GLTFLoader})=>{
+  new GLTFLoader().load(url,gltf=>{
+   const g=gltf.scene;g.name='BlenderArena_'+id;g.visible=(activeVenue===id);
+   blenderArenaGroups[id]=g;scene.add(g);
+  },undefined,()=>{blenderArenaLoading.delete(id);});
+ }).catch(()=>{blenderArenaLoading.delete(id);});
+}
 function installStadium(id){
  if(stadiumArchitecture){stadiumArchitecture.dispose();stadiumArchitecture=null;}
+ if(BLENDER_ARENAS[id])ensureBlenderArena(id);
+ Object.entries(blenderArenaGroups).forEach(([k,g])=>{g.visible=(k===id);});
  const p=stadiumModule?.STADIUMS[id];
  if(renderer&&p){
   stadiumArchitecture=stadiumModule.buildStadium(THREE,id,{signTexture:tex,boardTexture,atlasMaterial:crowdAtlasMaterial});
@@ -3250,16 +3271,30 @@ function drawAvatarPreview(target,options={}){
  const desired=target.width/target.height,sz=renderer.getSize(new THREE.Vector2()),vw=Math.min(sz.x,sz.y*desired),vh=vw/desired,vx=(sz.x-vw)/2,vy=(sz.y-vh)/2,ratio=renderer.getPixelRatio();
  const p=human,cam=new THREE.PerspectiveCamera(35,desired,.1,65);
  const wide=target.width>target.height;
- cam.position.set(.55,wide?1.52:1.65,wide?-3.15:-3.72);cam.lookAt(0,wide?1.24:1.01,0);const zoom=Number.isFinite(options?.zoom)?clamp(options.zoom,.8,1.4):1,yaw=Number.isFinite(options?.yawDegrees)?clamp(options.yawDegrees,-180,180):0;cam.zoom=zoom;cam.updateProjectionMatrix();
- const parent=p.root.parent,originalPosition=p.root.position.clone(),originalRotation=p.root.quaternion.clone(),tag=p.nameTag?.visible,oldViewport=renderer.getViewport(new THREE.Vector4()),oldExposure=renderer.toneMappingExposure;
+ const panX=Number.isFinite(options?.panX)?clamp(options.panX,-.8,.8):0;
+ const panY=Number.isFinite(options?.panY)?clamp(options.panY,-.9,.9):0;
+ cam.position.set(.32+panX,wide?1.32+panY:1.52+panY,wide?-3.55:-3.85);cam.lookAt(panX,(wide?0.96:0.94)+panY,0);const zoom=Number.isFinite(options?.zoom)?clamp(options.zoom,.8,3):1,yaw=Number.isFinite(options?.yawDegrees)?clamp(options.yawDegrees,-180,180):0;cam.zoom=zoom;cam.updateProjectionMatrix();
+ const oldProRacketVis=p.pro?.racket?.visible;
+ if(p.pro?.racket&&options?.showRacket===false)p.pro.racket.visible=false;
+ const parent=p.root.parent,originalPosition=p.root.position.clone(),originalRotation=p.root.quaternion.clone(),oldProPos=p.pro?.group?.position?.clone()??null,tag=p.nameTag?.visible,oldViewport=renderer.getViewport(new THREE.Vector4()),oldExposure=renderer.toneMappingExposure;
  try{
-  renderer.toneMappingExposure=1.10;
-  avatarScene.add(p.root);p.root.position.set(0,0,0);p.root.rotation.set(0,.20+yaw*Math.PI/180,0);if(p.nameTag)p.nameTag.visible=false;
+  renderer.toneMappingExposure=1.12;
+  avatarScene.add(p.root);p.root.position.set(0,0,0);p.root.rotation.set(0,.20+yaw*Math.PI/180,0);
+  if(p.pro?.group){p.pro.group.position.set(0,0,0);}
+  p.root.updateMatrixWorld(true);
+  if(p.pro?.bones?.LeftFoot&&p.pro?.bones?.RightFoot){
+   const lf=p.pro.bones.LeftFoot.getWorldPosition(v()),rf=p.pro.bones.RightFoot.getWorldPosition(v());
+   const minFootY=Math.min(lf.y,rf.y)-0.08;
+   p.root.position.y-=minFootY;
+   p.root.updateMatrixWorld(true);
+  }
+  if(p.pro?.skeletons){for(const s of p.pro.skeletons)s.update();}
+  if(p.nameTag)p.nameTag.visible=false;
   renderer.setViewport(vx,vy,vw,vh);renderer.render(avatarScene,cam);
   ctx.clearRect(0,0,target.width,target.height);
   ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);
   return true;
- }catch{return false;}finally{renderer.toneMappingExposure=oldExposure;renderer.setViewport(oldViewport);parent.add(p.root);p.root.position.copy(originalPosition);p.root.quaternion.copy(originalRotation);if(p.nameTag)p.nameTag.visible=tag;}
+ }catch{return false;}finally{renderer.toneMappingExposure=oldExposure;renderer.setViewport(oldViewport);if(p.pro?.racket&&oldProRacketVis!==undefined)p.pro.racket.visible=oldProRacketVis;if(p.pro?.group&&oldProPos)p.pro.group.position.copy(oldProPos);parent.add(p.root);p.root.position.copy(originalPosition);p.root.quaternion.copy(originalRotation);p.root.updateMatrixWorld(true);if(p.pro?.skeletons){for(const s of p.pro.skeletons)s.update();}if(p.nameTag)p.nameTag.visible=tag;}
 }
 // Local presentation intermission (including a completed room match). No
 // simulation, game events, or player inputs are replayed.
@@ -3506,7 +3541,7 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
   ctx.fillStyle='#07131c';ctx.fillRect(0,0,target.width,target.height);ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);return true;
  }catch{return false;}finally{for(const r of replayRibbons)if(r)r.mesh.visible=false;renderer.setViewport(oldViewport);for(const [object,parent] of stagedParents)parent?.add(object);shadowMat.opacity=oldShadowOpacity;for(const [object,visible] of povHidden)object.visible=visible;applyReplayVisual(live);for(const [shell,visible] of shellState)shell.visible=visible;paintAthleteShadows(performance.now(),true);hidden.forEach((o,i)=>o.visible=vis[i]);}
 }
-const athleteModels=new Set(['male','female','court-male','court-female','procedural','mixamo','uploaded-female','uploaded-male']);
+const athleteModels=new Set(['male','female','court-male','court-female','procedural','mixamo','uploaded-female','uploaded-male','blender-male','blender-female']);
 const courtStyleFor=model=>model==='court-male'?'male':model==='court-female'?'female':null;
 function courtKitColor(color,model){
  const style=courtStyleFor(model);
@@ -3548,6 +3583,7 @@ function configureAthleteTemplate(template){
   }
  });
 }
+let blenderMaleModule=null,blenderFemaleModule=null;
 async function switchAthleteModel(model,{initial=false}={}){
  if(!athleteModels.has(model)||!renderer||(!initial&&(phase!=='menu'||proModelStatus!=='ready'))||!makeVariantAthlete)return false;
  if(model===humanVariant)return true;
@@ -3556,15 +3592,27 @@ async function switchAthleteModel(model,{initial=false}={}){
   if(!humanVariants[model]){
    const style=model==='procedural'?'procedural':courtStyleFor(model);
    if(model==='uploaded-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=126');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=194');
     uploadedFemaleAppearance??=await import('./assets/uploaded-female-appearance.mjs?v=126');
     const template=await uploadedFemaleModule.loadUploadedFemale();configureAthleteTemplate(template);
     const viz=uploadedFemaleModule.makeUploadedFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
+   }else if(model==='blender-male'){
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=194');
+    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=194');
+    const template=await blenderMaleModule.loadBlenderMale();configureAthleteTemplate(template);
+    const viz=blenderMaleModule.makeBlenderMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
+    try{blenderMaleModule.applyBlenderMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
+   }else if(model==='blender-female'){
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=194');
+    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=194');
+    const template=await blenderFemaleModule.loadBlenderFemale();configureAthleteTemplate(template);
+    const viz=blenderFemaleModule.makeBlenderFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
+    try{blenderFemaleModule.applyBlenderFemaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='uploaded-male'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=126');
-    uploadedMaleModule??=await import('./assets/uploaded-male.mjs?v=126');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=194');
+    uploadedMaleModule??=await import('./assets/uploaded-male.mjs?v=194');
     const template=await uploadedMaleModule.loadUploadedMale();configureAthleteTemplate(template);
     const viz=uploadedMaleModule.makeUploadedMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{uploadedMaleModule.applyUploadedMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
@@ -3598,7 +3646,7 @@ async function switchAthleteModel(model,{initial=false}={}){
 function applyProAppearance(){if(retargetedModelId(human.pro)){
  const palette={},fields={shirt:'shirtColor',shorts:'shortsColor',skin:'skinColor',hair:'hairColor',shoes:'shoeColor',racket:'racketColor'},defaults={shirt:'#befa68',shoes:'#e4e8ec',racket:'#2c3742'};
  for(const [k,key] of Object.entries(fields)){const value=human[cosmeticProps[key]];if(cosmeticHex(value)&&value!==defaults[k])palette[k]=value;}
- if(retargetedModelId(human.pro)==='uploaded-female')uploadedFemaleAppearance?.applyPlayerNewAppearance(human.pro,palette);else uploadedMaleModule?.applyUploadedMaleAppearance(human.pro,palette);return;
+ const mid=retargetedModelId(human.pro);if(mid==='uploaded-female')uploadedFemaleAppearance?.applyPlayerNewAppearance(human.pro,palette);else if(mid==='blender-male')blenderMaleModule?.applyBlenderMaleAppearance(human.pro,palette);else if(mid==='blender-female')blenderFemaleModule?.applyBlenderFemaleAppearance(human.pro,palette);else uploadedMaleModule?.applyUploadedMaleAppearance(human.pro,palette);return;
  }if(human.pro?.mixamo){const frame=human.pro.racket?.userData?.materials?.frame;if(frame?.color&&human.racketMaterial?.color)frame.color.copy(human.racketMaterial.color);if(mixamoAppearanceModule&&human.pro.mixamoAppearance){const fields={shirt:'shirtColor',shorts:'shortsColor',skin:'skinColor',hair:'hairColor',shoes:'shoeColor'},palette={};for(const [k,key] of Object.entries(fields)){const value=human[cosmeticProps[key]];palette[k]=cosmeticHex(value)?value:mixamoAppearanceModule.MIXAMO_DEFAULT_COLORS[k];}mixamoAppearanceModule.setMixamoAppearance(human.pro,palette);}return;}for(const masks of human.pro?.appearanceTints||[]){for(const key of modelAppearanceKeys){const value=human[cosmeticProps[key]],u=masks[key];if(cosmeticHex(value)){const c=new THREE.Color(value);u.set(c.r,c.g,c.b,1);}else u.set(0,0,0,0);}}const procedural=human.pro?.procedural;if(procedural){const map={skinColor:'skin',hairColor:'hair',shoeColor:'shoes',shortsColor:'shorts'};for(const [key,name] of Object.entries(map)){const material=procedural.materials[name],value=human[cosmeticProps[key]];if(material?.isMaterial){if(cosmeticHex(value))material.color.set(value);else material.color.copy(procedural.defaults[name]);}}if(procedural.materials.skinShade)procedural.materials.skinShade.color.copy(procedural.materials.skin.color).multiplyScalar(.66);if(procedural.materials.lip)procedural.materials.lip.color.copy(procedural.materials.skin.color).lerp(new THREE.Color(0x994c42),.32);procedural.frame.color.copy(human.racketMaterial.color);}}
 function setCosmetics(o={}){
  if(!o||typeof o!=='object')return false;
@@ -3619,7 +3667,7 @@ function umpireProfile(){
  const model=courtOfficial.userData.officialRender,head=model?.headPivot;
  return {position:position.toArray(),forward:forward.toArray(),towardCourt:forward.dot(toward),camera:camera.position.toArray(),towardCamera:forward.dot(view),rotationY:courtOfficial.rotation.y,geometry,corners,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,model:courtOfficial.userData.official,attire:model?.attire||null,seatY:model?.seatY??null,soleY:model?.soleY??null,headAngles:head?[head.rotation.x,head.rotation.y]:null,bounds:{min:bounds.min.toArray(),max:bounds.max.toArray()}};
 }
-const ArenaAPI={version:1,getCinematicState:()=>({impactFrames:0,slowRemaining,recordedImpact:!!decisiveHighlight,recordedElapsed:decisiveHighlight?.elapsed??0,cameraRetreat:0}),getTimingQA:()=>timingQAEnabled?{last:timingQALast,current:flight&&flight.from===1?{delta:flight.t-flight.plan.t*flight.duration,markerDistance:Math.hypot(human.x-flight.plan.zone.x,human.z-flight.plan.zone.z),eligible:legalLanding(flight)&&inContactWindow(human,flight,shuttle.position,flight.t/flight.duration),duration:flight.duration,planT:flight.plan.t}:null}:null,getUmpireProfile:umpireProfile,setPostureQAStage:stage=>{if(postureQAEnabled)postureQAStage=stage?String(stage):null;},getShotQA:()=>shotQAEnabled?shotQARows.slice():null,resetShotQA:()=>{if(shotQAEnabled){shotQARows.length=0;for(const p of players)p.shotQAActive=false;}},getVenue:venueInfo,getContactQA:()=>new URLSearchParams(location.search).has('contactqa')?players.map((p,slot)=>({slot,label:p.label,impacts:p.pro?.contactQARows?.slice()??[]})):null,getGaitQA:()=>gaitQAEnabled?{ticks:gaitQATicks.slice(),renders:gaitQARenders.slice()}:null,setGaitQAStage:stage=>{if(gaitQAEnabled)gaitQAStage=String(stage);},resetGaitQA:()=>{if(gaitQAEnabled){gaitQAStage='idle';gaitQALastTick=-1;gaitQATicks.length=gaitQARenders.length=0;}},getGroundShadowProfile:()=>profileEnabled?players.map(p=>({visible:!!p.groundShadow?.plane.visible,stats:p.groundShadow?.stats??null})):null,drawLiteDiagnostic:()=>{if(profileEnabled&&!renderer){drawSoftware();return true;}return false;},getCameraProfile:()=>{if(!profileEnabled)return null;const rect=stage.getBoundingClientRect(),proj=o=>{const p=o.project(camera);return [(rect.left+(p.x+1)*rect.width/2)/innerWidth,(rect.top+(1-p.y)*rect.height/2)/innerHeight,p.z];};return {viewport:[innerWidth,innerHeight],stage:[rect.left,rect.top,rect.width,rect.height],mode:cameraMode,actionOrbit,position:camera.position.toArray(),look:cameraLook.toArray(),fov:camera.fov,compactMarkerPitch,head:human.pro?proj(human.pro.bones.Head.getWorldPosition(v())):null,feet:human.pro?['LeftFoot','RightFoot'].map(n=>proj(human.pro.bones[n].getWorldPosition(v()))):null,net:proj(v(0,1.53,0)),shuttle:proj(shuttle.position.clone()),shuttleWorld:shuttle.position.toArray(),marker:marker.visible?proj(marker.position.clone()):null,markerGround:marker.visible?[-1,1].flatMap(x=>[-1,1].map(z=>proj(v(marker.position.x+x*HIT_ZONE_RADIUS,.055,marker.position.z+z*HIT_ZONE_RADIUS)))):null,markerRetreat:markerCameraRetreat,markerState:markerFeedbackState,nearCorners:[proj(v(-3.05,0,6.7)),proj(v(3.05,0,6.7))]};},getRenderProfile:()=>profileEnabled?frameProfiles.slice():null,resetRenderProfile:()=>{if(profileEnabled)frameProfiles.length=0;},getTutorial:()=>guidedLesson?{step:guidedLesson.step,distance:guidedLesson.distance,returns:practiceReturns}:null,getGraphics:()=>({mode:qualityMode,scale:renderScale,locked:!!matchGraphicsLock,lockedScale:matchGraphicsLock?.scale??null,nextMode:nextGraphicsMode,webgl:!!renderer,modelStatus:proModelStatus,cameraZoom,trailPoints:shuttleTrail.length,fallbackReason:renderer?null:useLite?'selected':'unavailable',nativeDpr:window.devicePixelRatio||1,maxScale:highBackingScale(),clarityFloor:graphicsScaleFor('auto'),autoStartScale:graphicsScaleFor('auto'),backingWidth:canvas.width,backingHeight:canvas.height,cssWidth:stage.clientWidth,cssHeight:stage.clientHeight,detail:qualityMode==='low'||autoLowDetail&&qualityMode==='auto'?'performance':'full'}),setGraphicsQuality,setAutoReach,getAutoReach:()=>autoReachEnabled,startMatch:startExternalMatch,on(name,fn){if(typeof fn!=='function')return()=>{};if(!arenaListeners.has(name))arenaListeners.set(name,new Set());arenaListeners.get(name).add(fn);return()=>arenaListeners.get(name)?.delete(fn);},getStats:arenaStats,getVisualStats:()=>players.map(p=>p.pro?{label:p.label,head:p.pro.bones.Head.getWorldPosition(v()).toArray(),hips:p.pro.bones.Hips.getWorldPosition(v()).toArray(),shoulder:p.pro.bones.RightUpperArm.getWorldPosition(v()).toArray(),legRoots:['LeftUpperLeg','RightUpperLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),knees:['LeftLowerLeg','RightLowerLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),hands:['LeftHand','RightHand'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),elbows:['LeftLowerArm','RightLowerArm'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),feet:['LeftFoot','RightFoot'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),footTargets:p.footTargets?.map(f=>f?{swing:f.swing,position:[f.position.x,f.position.y,f.position.z]}:null)??null,racket:p.pro.racket.localToWorld(v(0,.63,0)).toArray(),contact:p.contactPos?.toArray()??null,stroke:p.stroke,swing:p.swing,swingAge:p.swingAge,swingMode:p.swingMode,impact:p.pro.impact??null,reach:p.pro.reachVisual??null}:null),getCosmeticCapabilities,getAthleteModel,setAthleteModel:model=>switchAthleteModel(model),getSnapshot:arenaSnapshot,restartOnlineMatch,isOnlineOptionsOpen:()=>onlineMenuOpen,isPaused:()=>paused,getBroadcastOptions,canReviewLastPoint,getBroadcastLock:()=>broadcastLock?{...broadcastLock}:null,setBroadcastLock,renderLiteIntro,getReplayVisual,renderReplayVisual,setCosmetics,drawAvatarPreview,openMenu:menu,connectNetwork,receiveInput,applySnapshot,disconnectNetwork,setNetworkConnected};
+const ArenaAPI={version:1,getCinematicState:()=>({impactFrames:0,slowRemaining,recordedImpact:!!decisiveHighlight,recordedElapsed:decisiveHighlight?.elapsed??0,cameraRetreat:0}),getTimingQA:()=>timingQAEnabled?{last:timingQALast,current:flight&&flight.from===1?{delta:flight.t-flight.plan.t*flight.duration,markerDistance:Math.hypot(human.x-flight.plan.zone.x,human.z-flight.plan.zone.z),eligible:legalLanding(flight)&&inContactWindow(human,flight,shuttle.position,flight.t/flight.duration),duration:flight.duration,planT:flight.plan.t}:null}:null,getUmpireProfile:umpireProfile,setPostureQAStage:stage=>{if(postureQAEnabled)postureQAStage=stage?String(stage):null;},getShotQA:()=>shotQAEnabled?shotQARows.slice():null,resetShotQA:()=>{if(shotQAEnabled){shotQARows.length=0;for(const p of players)p.shotQAActive=false;}},getVenue:venueInfo,getContactQA:()=>new URLSearchParams(location.search).has('contactqa')?players.map((p,slot)=>({slot,label:p.label,impacts:p.pro?.contactQARows?.slice()??[]})):null,getGaitQA:()=>gaitQAEnabled?{ticks:gaitQATicks.slice(),renders:gaitQARenders.slice()}:null,setGaitQAStage:stage=>{if(gaitQAEnabled)gaitQAStage=String(stage);},resetGaitQA:()=>{if(gaitQAEnabled){gaitQAStage='idle';gaitQALastTick=-1;gaitQATicks.length=gaitQARenders.length=0;}},getGroundShadowProfile:()=>profileEnabled?players.map(p=>({visible:!!p.groundShadow?.plane.visible,stats:p.groundShadow?.stats??null})):null,drawLiteDiagnostic:()=>{if(profileEnabled&&!renderer){drawSoftware();return true;}return false;},getCameraProfile:()=>{if(!profileEnabled)return null;const rect=stage.getBoundingClientRect(),proj=o=>{const p=o.project(camera);return [(rect.left+(p.x+1)*rect.width/2)/innerWidth,(rect.top+(1-p.y)*rect.height/2)/innerHeight,p.z];};return {viewport:[innerWidth,innerHeight],stage:[rect.left,rect.top,rect.width,rect.height],mode:cameraMode,actionOrbit,position:camera.position.toArray(),look:cameraLook.toArray(),fov:camera.fov,compactMarkerPitch,head:human.pro?proj(human.pro.bones.Head.getWorldPosition(v())):null,feet:human.pro?['LeftFoot','RightFoot'].map(n=>proj(human.pro.bones[n].getWorldPosition(v()))):null,net:proj(v(0,1.53,0)),shuttle:proj(shuttle.position.clone()),shuttleWorld:shuttle.position.toArray(),marker:marker.visible?proj(marker.position.clone()):null,markerGround:marker.visible?[-1,1].flatMap(x=>[-1,1].map(z=>proj(v(marker.position.x+x*HIT_ZONE_RADIUS,.055,marker.position.z+z*HIT_ZONE_RADIUS)))):null,markerRetreat:markerCameraRetreat,markerState:markerFeedbackState,nearCorners:[proj(v(-3.05,0,6.7)),proj(v(3.05,0,6.7))]};},getRenderProfile:()=>profileEnabled?frameProfiles.slice():null,resetRenderProfile:()=>{if(profileEnabled)frameProfiles.length=0;},getTutorial:()=>guidedLesson?{step:guidedLesson.step,distance:guidedLesson.distance,returns:practiceReturns}:null,getGraphics:()=>({mode:qualityMode,scale:renderScale,locked:!!matchGraphicsLock,lockedScale:matchGraphicsLock?.scale??null,nextMode:nextGraphicsMode,webgl:!!renderer,modelStatus:proModelStatus,cameraZoom,trailPoints:shuttleTrail.length,fallbackReason:renderer?null:useLite?'selected':'unavailable',nativeDpr:window.devicePixelRatio||1,maxScale:highBackingScale(),clarityFloor:graphicsScaleFor('auto'),autoStartScale:graphicsScaleFor('auto'),backingWidth:canvas.width,backingHeight:canvas.height,cssWidth:stage.clientWidth,cssHeight:stage.clientHeight,detail:qualityMode==='low'||autoLowDetail&&qualityMode==='auto'?'performance':'full'}),setGraphicsQuality,setAutoReach,setFingerCurl:val=>{const v=Math.max(0,Math.min(1.5,Number(val)||0));window.__arenaFingerCurl=v;if(human?.pro)animatePlayer(human,0);return v;},setFingerScale:(digit,val)=>{if(!['Index','Middle','Ring','Pinky','Thumb'].includes(digit))return null;const v=Math.max(0,Math.min(1.8,Number(val)));if(!Number.isFinite(v))return null;window.__arenaFingerScale={...(window.__arenaFingerScale||{}),[digit]:v};if(human?.pro)animatePlayer(human,0);return v;},setPalmSpread:val=>{const v=Math.max(-1,Math.min(1,Number(val)||0));window.__arenaPalmSpread=v;if(human?.pro)animatePlayer(human,0);return v;},setKnuckleEuler:(x,y,z)=>{const c=n=>Math.max(-90,Math.min(90,Number(n)||0));const e={x:c(x),y:c(y),z:c(z)};window.__arenaKnuckleEuler=e;if(human?.pro)animatePlayer(human,0);return e;},setKnucklePalm:val=>{const v=Math.max(-90,Math.min(120,Number(val)||0));window.__arenaKnucklePalm=v;if(human?.pro)animatePlayer(human,0);return v;},setWristAngle:val=>{const v=Math.max(-180,Math.min(180,Number(val)||0));window.__arenaWristAngle=v;if(human?.pro)animatePlayer(human,0);return v;},setWristEuler:(x,y,z)=>{const c=n=>Math.max(-180,Math.min(180,Number(n)||0));const e={x:c(x),y:c(y),z:c(z)};window.__arenaWristEuler=e;window.__arenaWristAngle=e.x;if(human?.pro)animatePlayer(human,0);return e;},setThumbEuler:(x,y,z)=>{const c=n=>Math.max(-180,Math.min(180,Number(n)||0));const e={x:c(x),y:c(y),z:c(z)};window.__arenaThumbEuler=e;if(human?.pro)animatePlayer(human,0);return e;},setThumbTipBend:val=>{const v=Math.max(-90,Math.min(90,Number(val)||0));window.__arenaThumbTipBend=v;if(human?.pro)animatePlayer(human,0);return v;},setThumbBone:(idx,val)=>{if(!['t1','t2','t3'].includes(idx))return null;const v=Math.max(-90,Math.min(90,Number(val)||0));window.__arenaThumbBones={...(window.__arenaThumbBones||{}),[idx]:v};if(human?.pro)animatePlayer(human,0);return v;},setRacketOffset:(x,y,z)=>{const c=n=>Math.max(-80,Math.min(80,Number(n)||0));const o={x:c(x),y:c(y),z:c(z)};window.__arenaRacketOffset=o;if(human?.pro)animatePlayer(human,0);return o;},setRacketEuler:(x,y,z)=>{const c=n=>Math.max(-180,Math.min(180,Number(n)||0));const e={x:c(x),y:c(y),z:c(z)};window.__arenaRacketEuler=e;if(human?.pro)animatePlayer(human,0);return e;},getAutoReach:()=>autoReachEnabled,startMatch:startExternalMatch,on(name,fn){if(typeof fn!=='function')return()=>{};if(!arenaListeners.has(name))arenaListeners.set(name,new Set());arenaListeners.get(name).add(fn);return()=>arenaListeners.get(name)?.delete(fn);},getStats:arenaStats,getVisualStats:()=>players.map(p=>p.pro?{label:p.label,head:p.pro.bones.Head.getWorldPosition(v()).toArray(),hips:p.pro.bones.Hips.getWorldPosition(v()).toArray(),shoulder:p.pro.bones.RightUpperArm.getWorldPosition(v()).toArray(),legRoots:['LeftUpperLeg','RightUpperLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),knees:['LeftLowerLeg','RightLowerLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),hands:['LeftHand','RightHand'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),elbows:['LeftLowerArm','RightLowerArm'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),feet:['LeftFoot','RightFoot'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),footTargets:p.footTargets?.map(f=>f?{swing:f.swing,position:[f.position.x,f.position.y,f.position.z]}:null)??null,racket:p.pro.racket.localToWorld(v(0,.63,0)).toArray(),contact:p.contactPos?.toArray()??null,stroke:p.stroke,swing:p.swing,swingAge:p.swingAge,swingMode:p.swingMode,impact:p.pro.impact??null,reach:p.pro.reachVisual??null}:null),getCosmeticCapabilities,getAthleteModel,setAthleteModel:model=>switchAthleteModel(model),getSnapshot:arenaSnapshot,restartOnlineMatch,isOnlineOptionsOpen:()=>onlineMenuOpen,isPaused:()=>paused,getBroadcastOptions,canReviewLastPoint,getBroadcastLock:()=>broadcastLock?{...broadcastLock}:null,setBroadcastLock,renderLiteIntro,getReplayVisual,renderReplayVisual,setCosmetics,drawAvatarPreview,openMenu:menu,connectNetwork,receiveInput,applySnapshot,disconnectNetwork,setNetworkConnected};
 ArenaAPI.getUploadedFemaleQA=()=>human.pro?.uploadedFemale?uploadedFemaleModule?.getUploadedFemaleQA(human.pro):null;
 ArenaAPI.getRetargetedAthleteQA=()=>retargetedModelId(human.pro)?uploadedFemaleModule?.getRetargetedQA(human.pro):null;
 ArenaAPI.getMixamoGrip=mixamoDebugState;ArenaAPI.setMixamoGrip=changeMixamoGrip;ArenaAPI.resetMixamoGrip=resetMixamoGrip;ArenaAPI.setMixamoSkeleton=changeMixamoSkeleton;

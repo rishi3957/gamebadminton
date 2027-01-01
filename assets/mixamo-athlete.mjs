@@ -18,10 +18,11 @@ const IDLE={hand:[.36,1.10,-.31],tip:[-.09,1.27,-.60],off:[-.28,1.10,-.25],elbow
 const SERVE={hand:[.40,.98,-.18],tip:[.02,1.08,-.48],off:[-.1,1.25,-.29],twist:-.08,lean:.09};
 const CONTACT_QA=typeof location!=='undefined'&&new URLSearchParams(location.search).has('contactqa');
 function boneMap(rig){const raw={},bones={},used=new Set();rig.traverse(o=>{if(o.isBone)raw[strip(o.name)]=o;});for(const [key,name] of Object.entries(canonical)){const b=raw[name];if(!b)throw Error('Missing Mixamo bone '+name);bones[key]=b;used.add(b);}for(const [name,b] of Object.entries(raw))if(!used.has(b))bones['mixamorig:'+name]=b;return {bones,raw};}
-let templatePromise;
-export async function loadMixamoAthlete(){
- if(!templatePromise)templatePromise=(async()=>{
-  const t=await loadCachedModel(new GLTFLoader(),new URL('./mixamo-player.glb',import.meta.url));const {raw}=boneMap(t.scene);if(Object.keys(raw).length!==52)throw Error('Expected 52 uploaded Mixamo bones');
+const templatePromises=new Map();
+export async function loadMixamoAthlete(assetUrl='./mixamo-player.glb'){
+ const key=String(assetUrl);
+ if(!templatePromises.has(key))templatePromises.set(key,(async()=>{
+  const t=await loadCachedModel(new GLTFLoader(),new URL(assetUrl,import.meta.url));const {raw}=boneMap(t.scene);if(Object.keys(raw).length!==52)throw Error('Expected 52 uploaded Mixamo bones');
   console.info('[Arena Mixamo] source skeleton (52 bones):',Object.keys(raw).map(n=>'mixamorig:'+n));
   const box=new THREE.Box3().setFromObject(t.scene);t.mixamoHeight=box.max.y-box.min.y;t.mixamoFloor=box.min.y;
   // Native source clips contain position/scale channels for EVERY bone.
@@ -30,8 +31,8 @@ export async function loadMixamoAthlete(){
   t.rotationClips=Object.fromEntries(t.animations.map(c=>[c.name,new THREE.AnimationClip(c.name,c.duration,c.tracks.filter(t=>t.name.endsWith('.quaternion')).map(t=>t.clone()))]));
   if(!t.rotationClips.Walking||!t.rotationClips.Running)throw Error('Uploaded Walking/Running clips missing');
   t.sportsMotion=null;return t;
- })().catch(e=>{templatePromise=null;throw e;});
- return templatePromise;
+ })().catch(e=>{templatePromises.delete(key);throw e;}));
+ return templatePromises.get(key);
 }
 function worldQ(o,q){o.quaternion.copy(o.parent.getWorldQuaternion(Q()).invert().multiply(q));o.updateMatrixWorld(true);}
 function aim(a,b,end){
@@ -50,7 +51,12 @@ function local(actor,a){return actor.root.localToWorld(V(...a));}
 function gripDefault(){
  // Mixamo RightHand local +Y follows its fingers; +X follows thumb/index,
  // +Z is the curl plane. Seat the wrapped handle across the actual palm.
- const shaft=V(.91,.39,.13).normalize(),normal=V(0,0,1).addScaledVector(shaft,-shaft.z).normalize(),x=shaft.clone().cross(normal).normalize(),q=Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,shaft,normal)),e=new THREE.Euler().setFromQuaternion(q,'XYZ'),p=V(.006,.114,.020).addScaledVector(shaft,-.060);
+ const shaft=V(.91,.39,.13).normalize();
+ const normal=V(0,0,1).addScaledVector(shaft,-shaft.z).normalize();
+ const x=shaft.clone().cross(normal).normalize();
+ const q=Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,shaft,normal));
+ const e=new THREE.Euler().setFromQuaternion(q,'XYZ');
+ const p=V(.006,.114,.020).addScaledVector(shaft,-.060);
  return {rx:e.x,ry:e.y,rz:e.z,px:p.x,py:p.y,pz:p.z,skeleton:false};
 }
 function applyGrip(viz){
@@ -69,7 +75,14 @@ export function setMixamoSkeleton(viz,visible){if(!viz?.mixamo)return false;viz.
 export function refreshMixamoSkeleton(viz){if(viz?.mixamo)paintSkeleton(viz);}
 function paintSkeleton(viz){const m=viz.mixamo;if(!m.helper.visible)return;viz.group.updateMatrixWorld(true);const a=m.helper.geometry.attributes.position;let i=0;for(const [parent,child] of m.links){const p=viz.group.worldToLocal(W(parent)),q=viz.group.worldToLocal(W(child));a.setXYZ(i++,p.x,p.y,p.z);a.setXYZ(i++,q.x,q.y,q.z);}a.needsUpdate=true;}
 function makeFingerAxes(raw,restWorld){const out=[];for(const side of ['Right','Left']){const hand=raw[side+'Hand'];const handQ=hand.getWorldQuaternion(Q());for(const digit of ['Index','Middle','Ring','Pinky','Thumb'])for(let i=1;i<=3;i++){const b=raw[side+'Hand'+digit+i];if(!b)continue;const axis=(digit==='Thumb'?V(.45*(side==='Right'?1:-1),0,side==='Right'?1:-1).normalize():V(side==='Right'?1:-1,0,0)).applyQuaternion(handQ).applyQuaternion(b.getWorldQuaternion(Q()).invert()).normalize();out.push({b,side,digit,i,axis,base:b.quaternion.clone()});}}return out;}
-function fingers(viz,pressure=.82,free=.15){for(const f of viz.mixamo.fingers){if(f.side==='Left'&&free===null)continue;const amount=f.side==='Right'?pressure:free,ang=f.digit==='Thumb'?[.60,.52,.23][f.i-1]:[1.04,1.17,.57][f.i-1];f.b.quaternion.copy(f.base).multiply(Q().setFromAxisAngle(f.axis,ang*amount));}}
+function fingers(viz,pressure=.82,free=.15){
+ for(const f of viz.mixamo.fingers){
+  if(f.side==='Left'&&free===null)continue;
+  const amount=f.side==='Right'?pressure:free;
+  const ang=f.digit==='Thumb'?[.60,.52,.23][f.i-1]:[1.04,1.17,.57][f.i-1];
+  f.b.quaternion.copy(f.base).multiply(Q().setFromAxisAngle(f.axis,ang*amount));
+ }
+}
 export function makeMixamoAthlete(template,actor,color,scale=.98,number='07',style='mixamo'){
  const group=new THREE.Group();group.name='ArenaMixamoAthlete';group.rotation.y=Math.PI;const factor=1.82/(template.mixamoHeight||1.9)*(Number.isFinite(scale)&&scale>0?scale:.98);group.scale.setScalar(factor);actor.root.add(group);
  const rig=clone(template.scene),{bones,raw}=boneMap(rig);group.add(rig);rig.position.y-=template.mixamoFloor||0;
@@ -83,7 +96,7 @@ export function makeMixamoAthlete(template,actor,color,scale=.98,number='07',sty
  const links=Object.values(raw).filter(b=>b.parent?.isBone).map(b=>[b.parent,b]),lineGeo=new THREE.BufferGeometry();lineGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(links.length*6),3).setUsage(THREE.DynamicDrawUsage));const helper=new THREE.LineSegments(lineGeo,new THREE.LineBasicMaterial({color:0x53e7ef,depthTest:false,depthWrite:false,transparent:true,opacity:.9}));helper.name='MixamoSkeletonDebug';helper.renderOrder=100;helper.frustumCulled=false;helper.visible=false;group.add(helper);
  const footData={};for(const s of ['Left','Right']){const foot=bones[s+'Foot'],toe=raw[s+'ToeBase'];footData[s]={ankle:group.worldToLocal(W(foot)).y*factor,toe:group.worldToLocal(W(toe)).y*factor};}
  const hipTracks=Object.fromEntries(Object.entries(template.hipTracks??{}).filter(([,t])=>t).map(([name,t])=>[name,t.createInterpolant()]));
- const grip=gripDefault(),mixamo={raw,hipTracks,gaitCycle:0,moveYaw:0,moveSign:1,layer:1,locomotionMode:'ready',nativePose:{},boneNames:Object.keys(raw).map(n=>'mixamorig:'+n),restWorld,mixer,walk,run,tracks,clips:template.rotationClips,move:0,runWeight:0,grip,helper,links,feet:footData,fingers:makeFingerAxes(raw,restWorld),meshes,pose:null,previousHand:null,lastRoot:null,lastPhase:null,footGroupY:0};
+ const grip=gripDefault(style),mixamo={style,raw,hipTracks,gaitCycle:0,moveYaw:0,moveSign:1,layer:1,locomotionMode:'ready',nativePose:{},boneNames:Object.keys(raw).map(n=>'mixamorig:'+n),restWorld,mixer,walk,run,tracks,clips:template.rotationClips,move:0,runWeight:0,grip,helper,links,feet:footData,fingers:makeFingerAxes(raw,restWorld),meshes,pose:null,previousHand:null,lastRoot:null,lastPhase:null,footGroupY:0};
  const viz={group,rig,bones,rest,lengths,scale:factor,racket,skeletons,soleProbe:null,handMorph:null,tints:[],appearanceTints:[],motions:{},sportsMotion:null,locomotionPhase:0,gaitName:'ready',gaitSample:null,baseRotations:{},pose:null,lastStroke:'ready',mixamo,contactQARows:[],racketMaterial:racket.userData.materials.frame};
  // Keep source geometry/material untouched (optional appearance adapter
  // may clone material separately). All canonical aliases are unique.

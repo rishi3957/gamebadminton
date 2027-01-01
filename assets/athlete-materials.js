@@ -23,7 +23,19 @@ function originalIris(){
  irisTexture=new THREE.DataTexture(pixels,N,N,THREE.RGBAFormat);irisTexture.colorSpace=THREE.SRGBColorSpace;irisTexture.wrapS=irisTexture.wrapT=THREE.ClampToEdgeWrapping;irisTexture.magFilter=THREE.LinearFilter;irisTexture.minFilter=THREE.LinearMipmapLinearFilter;irisTexture.generateMipmaps=true;irisTexture.needsUpdate=true;return irisTexture;
 }
 function wordmark(number){
- const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.clearRect(0,0,512,512);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f1f6ec';x.font='900 284px Arial';x.fillText(number||'07',256,211);x.font='bold 59px Arial';x.letterSpacing='4px';x.fillText('ARENA',256,423);
+ const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.clearRect(0,0,512,512);
+ x.textAlign='center';x.textBaseline='middle';
+ // Subtle broadcast drop shadow for ultra-crisp legibility under arena lights
+ x.shadowColor='rgba(0,0,0,0.65)';x.shadowBlur=12;x.shadowOffsetY=4;
+ // Pro esports italic jersey number
+ x.fillStyle='#ffffff';x.font='italic 900 264px Arial';x.fillText(number||'07',256,245);
+ // Accent divider bar above number (matches Video-39334.mp4 CHENG X. / CHN style!)
+ x.shadowBlur=0;x.shadowOffsetY=0;
+ x.fillStyle='#38e5a7';x.fillRect(118,96,276,8);
+ // Crisp top nameplate label
+ x.shadowColor='rgba(0,0,0,0.6)';x.shadowBlur=6;
+ x.fillStyle='#f4fbff';x.font='italic 900 54px Arial';x.fillText(number==='07'?'PRO • 07':'RIVAL • '+(number||'09'),256,60);
+ x.fillStyle='#cfe8f2';x.font='800 42px Arial';x.fillText('WORLD TOUR',256,426);
  const mark=new THREE.CanvasTexture(c);mark.colorSpace=THREE.SRGBColorSpace;mark.anisotropy=4;return mark;
 }
 const skinKinds=new Set(['ArenaSkin','ArenaSkinHead','ArenaSkinPalm']);
@@ -46,7 +58,12 @@ const bodyFor=(kind)=>kind==='ArenaJersey'?`
   vec3 dark=kit*.57+vec3(.012,.018,.019);
   kit=mix(kit,dark,clamp(side*.72+yoke*.51+neckRib*.65,0.,.84));
   kit*=1.+weave*.050+arenaJerseyFold(arenaRest)*.045;
-  kit=mix(kit,kit*.35+vec3(.040,.060,.061),clamp(seam*.67+sideLine*.47,0.,.80));
+  // Crisp Video-39334.mp4 style mint-white athletic side piping & shoulder accents
+  kit=mix(kit,vec3(.24,.90,.66),clamp(sideLine*.78,0.,.88));
+  kit=mix(kit,vec3(.88,.96,1.),clamp(seam*.62,0.,.78));
+  // Subtle diagonal chest/back speed chevron
+  float speedStripe=(1.-smoothstep(.003,.007,abs((arenaRest.y-1.15)-abs(arenaRest.x)*.55)))*step(.05,edge)*(1.-smoothstep(.16,.21,edge))*front;
+  kit=mix(kit,vec3(.92,.98,1.),speedStripe*.55);
   // Small original chest mark, plus full-size separate back number.
   float chestBar=(1.-smoothstep(.002,.004,abs(arenaRest.y-1.332)))*smoothstep(.055,.060,arenaRest.x)*(1.-smoothstep(.096,.101,arenaRest.x))*front;
   kit=mix(kit,vec3(.83,.91,.89),chestBar*.82);
@@ -148,7 +165,7 @@ export function makeArenaMaterial(mat,color,number,style){
     base=mix(base,arenaV88Shorts(base,arenaRest),leggings*(1.-arenaSox));
     diffuseColor.rgb=base*(1.+arenaTextile(arenaRest)*.043*arenaCloth+arenaJerseyFold(arenaRest)*.045*top+arenaShortFold(arenaRest)*.042*leggings);diffuseColor.a=1.;
    `);
-   apparelSurface(shader,'roughnessFactor=mix(roughnessFactor,.83,arenaCloth);roughnessFactor=mix(roughnessFactor,.61+.06*abs(arenaV88Knit(arenaRest)),skin*(1.-arenaBand));roughnessFactor=mix(roughnessFactor,.52+.06*arenaV88HairStrands(arenaRest),hair);','normal=normalize(mix(normal,nonPerturbedNormal,max(arenaBand,arenaSox)*.78));normal=arenaFabricNormal(normal,arenaTextile(arenaRest),.000075*arenaCloth,-vViewPosition);normal=arenaFabricNormal(normal,arenaJerseyFold(arenaRest)*top+arenaShortFold(arenaRest)*leggings,.0018,-vViewPosition);');
+   apparelSurface(shader,'roughnessFactor=mix(roughnessFactor,.68,arenaCloth);roughnessFactor=mix(roughnessFactor,.48+.05*abs(arenaV88Knit(arenaRest)),skin*(1.-arenaBand));roughnessFactor=mix(roughnessFactor,.38+.06*arenaV88HairStrands(arenaRest),hair);','normal=normalize(mix(normal,nonPerturbedNormal,max(arenaBand,arenaSox)*.78));normal=arenaFabricNormal(normal,arenaTextile(arenaRest),.000075*arenaCloth,-vViewPosition);normal=arenaFabricNormal(normal,arenaJerseyFold(arenaRest)*top+arenaShortFold(arenaRest)*leggings,.0018,-vViewPosition);');
   };mat.customProgramCacheKey=()=> 'arena-v88-grab-donor-pbr';
   applyAthleteDetail(mat,{kind:'cloth',mask:'vec4(arenaCloth,skin*(1.-arenaBand),hair,0.)',kit:true,skinTone:true});
   return {mat,tint,appearance};
@@ -178,7 +195,7 @@ export function makeArenaMaterial(mat,color,number,style){
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.055,.073,.076)*(1.+.07*knit),vec3(.44,.49,.48),bandEdge*.9),band*.93);
     diffuseColor.a=1.;
    `);
-   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.59+.065*abs(arenaV88Knit(arenaRest)),skin);roughnessFactor=mix(roughnessFactor,.49+.08*arenaV88HairStrands(arenaRest),hair);roughnessFactor=mix(roughnessFactor,.90,band);');
+   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.46+.055*abs(arenaV88Knit(arenaRest)),skin);roughnessFactor=mix(roughnessFactor,.36+.07*arenaV88HairStrands(arenaRest),hair);roughnessFactor=mix(roughnessFactor,.84,band);');
   };mat.customProgramCacheKey=()=> 'arena-v88-native-head-pbr-'+(style||'base');
   applyAthleteDetail(mat,{kind:'skin',mask:'vec4(band,skin*(1.-band),hair*(1.-band),0.)'});
   return {mat,tint,appearance};

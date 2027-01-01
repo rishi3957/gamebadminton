@@ -21,11 +21,11 @@ export function installMaleAppearance(viz){
  if(viz.maleAppearance)return viz.maleAppearance;
  const body=[],suits=[];
  viz.rig.traverse(o=>{if(!o.isSkinnedMesh||Array.isArray(o.material))return;const name=o.material.name??'';
-  if(/Human\.body/i.test(name)){body.push(o.material);applyAthleteDetail(o.material,{kind:'skin',skinTone:true});}
-  if(/Human\.shoes/i.test(name))applyAthleteDetail(o.material,{kind:'shoes',shoeDesign:true,offset:.017});
-  if(/Human\.short02/i.test(name))applyAthleteDetail(o.material,{kind:'hair'});
+  if(/Human\.body/i.test(name)){body.push(o.material);o.material.roughness=.48;applyAthleteDetail(o.material,{kind:'skin',skinTone:true});}
+  if(/Human\.shoes/i.test(name)){o.material.roughness=.52;applyAthleteDetail(o.material,{kind:'shoes',shoeDesign:true,offset:.017});}
+  if(/Human\.short02/i.test(name)){o.material.roughness=.38;applyAthleteDetail(o.material,{kind:'hair'});}
   if(/Human\.high-poly/i.test(name)){o.material.roughness=.34;o.material.needsUpdate=true;}
-  if(/male_casualsuit/i.test(name)){const g=o.geometry.clone(),mask=classifyMaleGarments(g);g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(mask.length*3),3));o.geometry=g;o.material.vertexColors=true;o.material.color.set(0xffffff);o.material.needsUpdate=true;applyAthleteDetail(o.material,{kind:'cloth',kit:true});suits.push({g,mask});}
+  if(/male_casualsuit/i.test(name)){const g=o.geometry.clone(),mask=classifyMaleGarments(g);g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(mask.length*3),3));o.geometry=g;o.material.vertexColors=true;o.material.color.set(0xffffff);o.material.roughness=.62;o.material.metalness=.04;o.material.needsUpdate=true;applyAthleteDetail(o.material,{kind:'cloth',kit:true});suits.push({g,mask});}
  });
  if(!body.length||!suits.length)throw Error('PlayerMale source wardrobe unavailable');
  return viz.maleAppearance={body,suits,palette:null};
