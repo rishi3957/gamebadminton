@@ -8,6 +8,13 @@ const point={x:1,y:1.7,z:2},shadow=projectGround(point,slope);
 assert.ok(Math.abs(shadow.x-(point.x-ARENA_LIGHTING.keyPosition[0]/ARENA_LIGHTING.keyPosition[1]*point.y))<1e-10);
 assert.ok(Math.abs(shadow.z-(point.z-ARENA_LIGHTING.keyPosition[2]/ARENA_LIGHTING.keyPosition[1]*point.y))<1e-10);
 assert.ok(ARENA_LIGHTING.keyIntensity>ARENA_LIGHTING.fillIntensity&&ARENA_LIGHTING.ambient<1);
+// Bright playable court without overpowering the directional shadow rig.
+assert.ok(ARENA_LIGHTING.exposure>=1.0&&ARENA_LIGHTING.exposure<=1.08);
+assert.ok(ARENA_LIGHTING.keyIntensity>=2.5&&ARENA_LIGHTING.keyIntensity<=3.1);
+assert.ok(ARENA_LIGHTING.fillIntensity>=.45&&ARENA_LIGHTING.fillIntensity<=.65);
+assert.ok(ARENA_LIGHTING.ambient>=.45&&ARENA_LIGHTING.ambient<=.65);
+assert.ok(ARENA_LIGHTING.keyIntensity/(ARENA_LIGHTING.fillIntensity+ARENA_LIGHTING.ambient)>2);
+assert.deepEqual(ARENA_LIGHTING.keyPosition,[-4.7,13,5.25]);
 const footprints=courtOcclusionFootprints(ORIGINAL_COURTSIDE_LAYOUT);
 assert.equal(footprints.length,ORIGINAL_COURTSIDE_LAYOUT.filter(r=>r[0]!=='crate').length+6);
 assert.ok(footprints.every(r=>Number.isFinite(r.x)&&Number.isFinite(r.z)&&r.alpha>0&&r.alpha<1&&r.w>0&&r.d>0));

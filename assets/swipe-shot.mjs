@@ -68,8 +68,11 @@ export function swipePower(distance,{width=360,height=640,stamina=100,serving=fa
  // balanced by actual length and speed, with a small interaction bonus.
  // Short fast flicks remain controlled rather than instantly near full.
  // Long very-fast strokes can still reach maximum power; serve unchanged.
+ // Apply a progressively opening rally gain: early movement cannot access
+ // the full velocity multiplier, but long deliberate strokes still can.
+ const rallyGain=.40+.60*t;
  const forceSpeed=Number.isFinite(velocity)?clamp((velocity-.12)/3.0,0,1):0;
- const effort=speed===null?t:serving?clamp(t*(.78+.22*speed)+.28*speed*(1-t)*Math.min(1,t*4),0,1):clamp((.38*t+.47*forceSpeed+.15*t*forceSpeed)*Math.min(1,t*9),0,1);
+ const effort=speed===null?t:serving?clamp(t*(.78+.22*speed)+.28*speed*(1-t)*Math.min(1,t*4),0,1):clamp((.38*t+.47*forceSpeed+.15*t*forceSpeed)*Math.min(1,t*9)*rallyGain,0,1);
  return .18+(ceiling-.18)*calibrateSwipePowerEffort(effort,powerSensitivity);
 }
 // Lateral aim is independent of stroke family and distance-based power.

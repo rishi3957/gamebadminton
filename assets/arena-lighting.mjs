@@ -2,11 +2,15 @@
  * All coordinates are decorative, not simulation geometry. The shadow
  * quad shader costs one draw, rather than another light or full-screen pass. */
 export const ARENA_LIGHTING=Object.freeze({
- sky:0xdff0ff,ground:0x2b3942,ambient:.42,
- keyColor:0xfff6e8,keyIntensity:2.20,keyPosition:Object.freeze([-4.7,13,5.25]),
- fillColor:0xbcdfff,fillIntensity:.40,fillPosition:Object.freeze([8,6,-3.6]),
- rimColor:0xbceeff,rimIntensity:.95,rimPosition:Object.freeze([3.8,8.5,-10]),
- exposure:.88
+ // A brighter broadcast court with neutral white line/shuttle highlights.
+ // Same light directions, physical shadows and material maps: no mid-match
+ // exposure adaptation or quality-tier changes. Preserve the directional
+ // key/fill ratio so muscle form and textured PVC remain visibly grounded.
+ sky:0xdff0ff,ground:0x2b3942,ambient:.54,
+ keyColor:0xfff9f0,keyIntensity:2.78,keyPosition:Object.freeze([-4.7,13,5.25]),
+ fillColor:0xd0e6ff,fillIntensity:.55,fillPosition:Object.freeze([8,6,-3.6]),
+ rimColor:0xbceeff,rimIntensity:1.04,rimPosition:Object.freeze([3.8,8.5,-10]),
+ exposure:1.0
 });
 export const lightGroundSlope=position=>({x:position[0]/position[1],z:position[2]/position[1]});
 const profiles=Object.freeze({
