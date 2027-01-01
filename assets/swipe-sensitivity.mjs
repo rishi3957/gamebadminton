@@ -1,3 +1,4 @@
+import {DEFAULT_SELF_COURT_SENSITIVITY,sanitizeSelfCourtSensitivity} from './self-court-sensitivity.mjs?v=144';
 // Local-device distance calibration, separate from raw swipe velocity,
 // power, control geometry, and network rules. The calibrated length is
 // already part of every measured rally/serve packet.
@@ -24,10 +25,20 @@ export function calibrateSwipeLength(raw,sensitivity=DEFAULT_SWIPE_SENSITIVITY){
  const l=Math.max(0,Math.min(1.25,Number.isFinite(raw)?raw:0)),s=sanitizeSwipeSensitivity(sensitivity)/100;
  return s>1?Math.min(1.25,l*s):l<=1?s*l+(1-s)*l**3:l;
 }
-export function createSwipeSensitivityPanel(doc,initial,onChange){
+export function createSwipeSensitivityPanel(doc,initial,onChange,selfInitial=DEFAULT_SELF_COURT_SENSITIVITY,onSelfChange){
  const root=doc.createElement('div');root.className='arena-swipe-sensitivity';
  root.innerHTML='<label>Swipe sensitivity <span class="arena-sensitivity-value"><output data-swipe-sensitivity-output class="arena-sensitivity-announcement"></output><input type="number" min="20" max="1000" step="1" inputmode="numeric" data-swipe-sensitivity-exact aria-label="Exact swipe sensitivity percent">%</span><input type="range" data-swipe-sensitivity min="20" max="1000" step="1" aria-label="Swipe travel sensitivity"></label><small data-swipe-sensitivity-preview></small><button type="button" data-swipe-sensitivity-reset aria-label="Reset swipe sensitivity">Reset 60%</button>';
  const input=root.querySelector('[data-swipe-sensitivity]'),exact=root.querySelector('[data-swipe-sensitivity-exact]'),output=root.querySelector('[data-swipe-sensitivity-output]'),preview=root.querySelector('[data-swipe-sensitivity-preview]');
+ const own=doc.createElement('div');own.className='arena-self-court-sensitivity';
+ own.innerHTML='<label>Self Court Sensitivity <span class="arena-sensitivity-value"><output data-self-court-output></output></span><input type="range" min="20" max="1000" step="10" data-self-court-sensitivity aria-label="Self court sensitivity"></label><small data-self-court-preview></small><button type="button" data-self-court-reset>Reset 200%</button>';
+ root.append(own);
+ const ownInput=own.querySelector('input'),ownOutput=own.querySelector('output'),ownPreview=own.querySelector('small');
+ let self=DEFAULT_SELF_COURT_SENSITIVITY;
+ function setSelf(n){self=sanitizeSelfCourtSensitivity(n);ownInput.value=String(self);ownOutput.textContent=self+'%';ownInput.setAttribute('aria-valuetext',self+'%');ownPreview.textContent='Rear court to net: '+(6/(self/100)).toFixed(2)+' m swipe travel';}
+ function changeSelf(n){setSelf(n);onSelfChange?.(self);}
+ ownInput.addEventListener('input',()=>changeSelf(Number(ownInput.value)));
+ own.querySelector('button').addEventListener('click',()=>changeSelf(DEFAULT_SELF_COURT_SENSITIVITY));
+ setSelf(selfInitial);
  let value=DEFAULT_SWIPE_SENSITIVITY;
  function set(next){
   value=sanitizeSwipeSensitivity(next);input.value=String(value);if(exact.value!==String(value))exact.value=String(value);output.textContent=value+'%';
@@ -43,5 +54,5 @@ export function createSwipeSensitivityPanel(doc,initial,onChange){
  exact.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();exact.blur();}});
  root.querySelector('[data-swipe-sensitivity-reset]').addEventListener('click',()=>change(DEFAULT_SWIPE_SENSITIVITY));
  set(initial);
- return {root,get:()=>value,set};
+ return {root,get:()=>value,set,getSelf:()=>self,setSelf};
 }

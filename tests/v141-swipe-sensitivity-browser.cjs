@@ -6,9 +6,9 @@ const root=path.resolve(__dirname,'..'),native=process.env.ARENA_NATIVE!=='0';
 const fixture=`
 window.qaStep=()=>{advanceSimulation(1/60);updateCamera(1/60);};window.qaFinish=()=>{for(let i=0;i<300&&phase==='flight';i++)qaStep();return qaTravelState()};
 window.qaTravelState=()=>({length:flight?.swipeLength,depth:-flight?.b.z,from:flight?.from,origin:flight?.a.z,net:flight&&netCrossing(flight)?.p.y,legal:flight&&legalLanding(flight),phase,serve:flight?.serve,points:[...points]});
-window.qaStageServe=()=>{
+window.qaStageServe=(depth=2.52)=>{
  Arena.openMenu();ArenaSwipeMode.set('swipe');Arena.startMatch({mode:'singles',difficulty:2,target:7,footwork:'manual',seed:33,graphics:'low',broadcastIntro:'off'});ArenaCareer.hide();
- const pos=serviceStancePosition(human,human.x,human.side*2.52,points[0],mode);human.x=pos.x;human.z=pos.z;human.vx=human.vz=0;positionBird();animatePlayer(human,0);updateCamera(0,true);window.hits=[];
+ const pos=serviceStancePosition(human,human.x,human.side*depth,points[0],mode);human.x=pos.x;human.z=pos.z;human.vx=human.vz=0;positionBird();animatePlayer(human,0);updateCamera(0,true);window.hits=[];
 };
 window.qaStageIncoming=kind=>{
  Arena.openMenu();ArenaSwipeMode.set('swipe');Arena.startMatch({mode:'singles',difficulty:2,target:7,footwork:'assist',seed:33,graphics:'low',broadcastIntro:'off'});ArenaCareer.hide();
@@ -44,7 +44,13 @@ window.qaStageIncoming=kind=>{
    const open=async()=>{await p.evaluate(()=>{Arena.openMenu();ArenaSwipeMode.set('swipe')});await p.locator('#arena-career [data-view=settings]').first().tap();await p.locator('#arena-career .arena-layout-menu-entry').tap();await editor.waitFor({state:'visible'});await slider.waitFor({state:'visible'});};
    const adjust=async(n)=>{await slider.evaluate((el,v)=>{el.value=String(v);el.dispatchEvent(new Event('input',{bubbles:true}))},n);assert.equal(await output.textContent(),n+'%');};
    const close=async(action)=>{await editor.locator('[data-layout-action='+action+']').tap();await editor.waitFor({state:'hidden'});};
+   await p.evaluate(()=>ArenaSwipeMode.setSelfCourtSensitivity(100));
    assert.equal(await current(),60);
+   await open();const own=editor.locator('[data-self-court-sensitivity]');assert.equal(await own.inputValue(),'100');
+   await own.evaluate(el=>{el.value='300';el.dispatchEvent(new Event('input',{bubbles:true}))});await close('cancel');assert.equal(await p.evaluate(()=>ArenaSwipeMode.getSelfCourtSensitivity()),100);
+   await open();await own.evaluate(el=>{el.value='300';el.dispatchEvent(new Event('input',{bubbles:true}))});await close('save');assert.equal(await p.evaluate(()=>ArenaSwipeMode.getSelfCourtSensitivity()),300);
+   await p.reload();await p.waitForFunction(()=>window.ArenaSwipeMode&&window.ArenaCareer);assert.equal(await p.evaluate(()=>ArenaSwipeMode.getSelfCourtSensitivity()),300);
+   await p.evaluate(()=>ArenaSwipeMode.setSelfCourtSensitivity(100));
    await open();assert.equal(await slider.inputValue(),'60');assert.match(await editor.locator('[data-swipe-sensitivity-preview]').textContent(),/4.69 m/);
    await editor.locator('[data-layout-select]').selectOption('joystick');
    const toolbar=await editor.locator('.arena-layout-tools').boundingBox();assert.ok(toolbar.y>=0&&toolbar.y+toolbar.height<=viewport.height+1,JSON.stringify({viewport,toolbar}));
@@ -56,6 +62,7 @@ window.qaStageIncoming=kind=>{
    await p.reload();await p.waitForFunction(()=>window.ArenaSwipeMode&&window.ArenaCareer);assert.equal(await current(),1000);
    await open();await editor.locator('[data-swipe-sensitivity-reset]').tap();assert.equal(await slider.inputValue(),'60');await close('cancel');assert.equal(await current(),1000);
    await open();await editor.locator('[data-layout-action=reset]').tap();assert.equal(await slider.inputValue(),'60');await close('save');assert.equal(await current(),60);
+   await p.evaluate(()=>ArenaSwipeMode.setSelfCourtSensitivity(100));
    console.log('V141 EDITOR SAVE/CANCEL/RESET/RELOAD PASS',JSON.stringify(viewport));
    if(play){
     await p.evaluate(()=>{window.hits=[];Arena.on('shot',e=>{if(e.slot===0)hits.push(e)})});
@@ -77,6 +84,20 @@ window.qaStageIncoming=kind=>{
      console.log('V141 REAL SWIPE',JSON.stringify(rows.at(-1)));
     }
     for(const serve of [false,true])for(const raw of [.5,.055]){const [lo,mid,hi]=rows.filter(r=>r.serve===serve&&r.raw===raw);assert.ok(lo.depth+1.4<mid.depth&&mid.depth+1.4<hi.depth);}
+   }
+   if(play){
+    const cdp=await ctx.newCDPSession(p),send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints}),results=[];
+    for(const kind of ['rear','serve'])for(const own of [100,200,400]){
+     await p.evaluate(({kind,own})=>{ArenaSwipeMode.setSwipeSensitivity(100);ArenaSwipeMode.setSelfCourtSensitivity(own);kind==='serve'?qaStageServe(5.42):qaStageIncoming('rear')},{kind,own});
+     const from=await p.evaluate(()=>{const r=document.querySelector('#court').getBoundingClientRect(),stage=document.querySelector('#stage'),edge=Math.min(stage.clientWidth,stage.clientHeight),d=(kind=>{const dead=kind==='serve'?Math.max(8,Math.min(12,edge*.020)):Math.max(10,Math.min(18,edge*.028));return dead+.30*(Math.max(160,edge*.55)-dead)})(Arena.getSnapshot().phase==='ready'?'serve':'rear');for(const fy of [.72,.68,.60,.55])for(const fx of [.48,.56,.42,.65]){const x=r.left+r.width*fx,y=r.top+r.height*fy;if(y-d>r.top+2&&document.elementFromPoint(x,y)===document.querySelector('#court'))return{x,y,id:2,d}}return null});assert.ok(from);
+     const start={x:from.x,y:from.y,id:2};await send('touchStart',[start]);await send('touchMove',[{...start,y:start.y-from.d}]);await send('touchEnd',[]);
+     await p.evaluate(()=>{for(let i=0;i<8&&!hits.length;i++)qaStep()});
+     const state=await p.evaluate(()=>({shot:hits[0],state:qaTravelState(),hud:{...document.querySelector('#arena-swipe-distance-meter').dataset}}));assert.ok(state.shot,JSON.stringify(state));
+     const f=state.state,ownCost=f.origin/(own/100),travel=.30*13.4,expected=travel<=ownCost?travel*own/100-f.origin:travel-ownCost;
+     assert.ok(Math.abs(expected-f.depth)<.18&&Math.abs(+state.hud.targetDepth-expected)<.08,JSON.stringify({state,own,expected}));
+     results.push({kind,own,depth:f.depth,origin:f.origin});console.log('V144 REAL SELF COURT',JSON.stringify(results.at(-1)));
+    }
+    for(const kind of ['rear','serve']){const [lo,mid,hi]=results.filter(x=>x.kind===kind);assert.ok(lo.depth<0&&mid.depth>0&&hi.depth>mid.depth+1,JSON.stringify({lo,mid,hi}));}
    }
    assert.deepEqual(errors,[]);await ctx.close();
   }
