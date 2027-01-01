@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..'),out=process.env.ARENA_ARTIFACTS||'/tmp/v
 const mime={'.html':'text/html','.js':'application/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary'};
 (async()=>{
  fs.mkdirSync(out,{recursive:true});
- const srv=http.createServer((req,res)=>{const route=new URL(req.url,'http://localhost').pathname,f=path.resolve(root,'.'+(route==='/'?'/index.html':route));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();try{res.setHeader('content-type',mime[path.extname(f)]||'application/octet-stream');let body=fs.readFileSync(f);if(route==='/game.js'){const js=body.toString();body=js.replaceAll('requestAnimationFrame(tick)','void 0')+'\nwindow.v83Step=()=>advanceSimulation(1/60);';}res.end(body);}catch{res.writeHead(404).end();}});
+ const srv=http.createServer((req,res)=>{const route=new URL(req.url,'http://localhost').pathname,f=path.resolve(root,'.'+(route==='/'?'/index.html':route));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();try{res.setHeader('content-type',mime[path.extname(f)]||'application/octet-stream');let body=fs.readFileSync(f);if(route==='/game.js'){const js=body.toString();body=js.replaceAll('requestAnimationFrame(tick)','void 0')+'\nwindow.v83Step=()=>advanceSimulation(1/60);window.v83ReplayPose=()=>replayCamera?{position:replayCamera.position.toArray(),direction:replayCamera.getWorldDirection(v()).toArray(),fov:replayCamera.fov}:null;';}res.end(body);}catch{res.writeHead(404).end();}});
  await new Promise(r=>srv.listen(0,'127.0.0.1',r));
  const browser=await chromium.launch({headless:true,executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--in-process-gpu']});
  try{
@@ -34,12 +34,22 @@ const mime={'.html':'text/html','.js':'application/javascript','.mjs':'text/java
   const seek=async ms=>dlg.locator('input[type=range]').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));},ms);
   await seek(Math.floor(dur*.37));
   const seekInfo=await page.evaluate(()=>ArenaReplay.getInfo().playback);assert.ok(Math.abs(seekInfo.timeMs-dur*.37)<2);assert.equal(seekInfo.playing,false);
-  assert.equal(await dlg.locator('[data-rp-view]:visible').count(),lite?1:14);const digests=[];
+  assert.equal(await dlg.locator('[data-rp-view]:visible').count(),lite?1:14);const digests=[],poses={};
   for(const angle of lite?['tactical']:['behind','cinematic','follow','overhead','baseline','impact','reverse','umpire','tape','player-pov','opponent-pov','corner','cable','tactical']){
    await dlg.locator('[data-rp-view="'+angle+'"]').click();assert.equal(await page.evaluate(()=>ArenaReplay.getInfo().view),angle);const visual=await page.evaluate(()=>{const c=document.querySelector(ArenaReplay.getInfo().view==='tactical'?'[data-rp-tactical]':'[data-rp-cinema]'),px=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let green=0;for(let i=0;i<px.length;i+=4)if(px[i+1]>px[i]*1.3&&px[i+1]>px[i+2]*1.08&&px[i+1]>65)green++;return {green,data:c.toDataURL()};});
-   if(angle!=='tactical')assert.ok(visual.green>10000,angle+' in-frame actual playing court, not obstructed shell');const data=visual.data;digests.push(data);fs.writeFileSync(path.join(out,(lite?'lite':'native')+'-'+angle+'.png'),Buffer.from(data.split(',')[1],'base64'));
+   if(angle!=='tactical')assert.ok(visual.green>10000,angle+' in-frame actual playing court, not obstructed shell');const data=visual.data;digests.push(data);if(angle!=='tactical')poses[angle]=await page.evaluate(()=>v83ReplayPose());fs.writeFileSync(path.join(out,(lite?'lite':'native')+'-'+angle+'.png'),Buffer.from(data.split(',')[1],'base64'));
   }
   assert.equal(new Set(digests).size,digests.length,'thirteen distinct native camera images + tactical');
+  if(!lite){
+   const near=(a,b)=>Math.hypot(...poses[a].position.map((n,i)=>n-poses[b].position[i]));
+   assert.ok(poses.behind.position[0]<-7&&poses.reverse.position[0]>7,'opposite TV cameras');
+   assert.ok(poses.overhead.direction[1]<-.99&&poses.cable.direction[1]<-.65,'roof and cable views');
+   assert.ok(poses.baseline.position[1]<3.5&&Math.abs(poses.baseline.position[2])>8,'low baseline');
+   assert.ok(poses.cinematic.position[0]>3&&poses.tape.position[0]<-2,'opposite net-side lenses');
+   assert.ok(near('follow','impact')>3&&near('follow','umpire')>3,'distinct chase, impact and official lenses');
+   assert.ok(near('player-pov','opponent-pov')>2&&poses['player-pov'].direction[2]*poses['opponent-pov'].direction[2]<0,'opposite player POVs');
+   console.log('V150 REPLAY CAMERA TRANSFORMS',JSON.stringify(poses));
+  }
   await page.screenshot({path:path.join(out,(lite?'lite':'native')+'-hud.png')});
   const frozen=await page.evaluate(()=>({snapshot:Arena.getSnapshot(),visual:JSON.stringify(Arena.getReplayVisual()),pointEvents}));assert.equal(frozen.snapshot.tick,before.snapshot.tick);assert.deepEqual(frozen.snapshot.points,before.snapshot.points);assert.equal(frozen.snapshot.elapsedGame,before.snapshot.elapsedGame);assert.equal(frozen.snapshot.mode,before.snapshot.mode,'replay controls cannot select another game mode');assert.deepEqual(frozen.snapshot.shuttle,before.snapshot.shuttle,'live shuttle remains frozen');const compare=(a,b,path='pose')=>{if(typeof a==='number'&&typeof b==='number')return assert.ok(Math.abs(a-b)<1e-7,path+' numerical restore');if(Array.isArray(a)&&Array.isArray(b)){assert.equal(a.length,b.length);if(a.length===4&&path.endsWith('.q')&&a.every(Number.isFinite)&&b.every(Number.isFinite)&&a.reduce((v,n,j)=>v+n*b[j],0)<0)b=b.map(n=>-n);for(let j=0;j<a.length;j++)compare(a[j],b[j],path+'.'+j);return;}if(a&&b&&typeof a==='object'&&typeof b==='object'){assert.deepEqual(Object.keys(a),Object.keys(b));for(const k of Object.keys(a))compare(a[k],b[k],path+'.'+k);return;}assert.equal(a,b,path);};compare(JSON.parse(frozen.visual),JSON.parse(before.visual));assert.equal(frozen.pointEvents,before.pointEvents);
   const speed=dlg.locator('select');await speed.selectOption('.25');await seek(0);await dlg.locator('[data-rp-play]').click();await page.waitForFunction(()=>ArenaReplay.getInfo().playback.timeMs>20);

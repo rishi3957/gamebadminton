@@ -3454,15 +3454,18 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
    if(fit>1){replayCamera.fov=Math.min(78,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(replayCamera.fov)/2)*fit)));replayCamera.updateProjectionMatrix();}
   }else if(angle==='broadcast'){
    // Elevated full-court TV angle keeps both halves and their sidelines in
-   // frame; a small shuttle-aware centre shift preserves its trajectory.
-   replayCamera.fov=53;replayCamera.updateProjectionMatrix();replayCamera.position.set(-8.4,6.4,2.0);replayCamera.lookAt(ball.x*.13,.65,ball.z*.10);
+   // frame; a fixed, centered view has no tracking or zoom.
+   replayCamera.fov=55;replayCamera.updateProjectionMatrix();replayCamera.position.set(-8.9,6.8,.35);replayCamera.lookAt(0,.65,0);
   }else if(angle==='net'){
    // Net-mounted sideline camera, looking across the tape at contact.
-   replayCamera.fov=66;replayCamera.updateProjectionMatrix();replayCamera.position.set(-4.65,2.35,1.04);replayCamera.lookAt(0,clamp(ball.y*.33+.72,.9,2.3),clamp(ball.z*.42,-2.5,2.5));
+   replayCamera.fov=69;replayCamera.updateProjectionMatrix();replayCamera.position.set(3.72,2.25,1.85);replayCamera.lookAt(-.35,clamp(ball.y*.20+.78,.90,1.95),clamp(ball.z*.48,-3.2,3.2));
   }else if(angle==='follow'){
    // Deterministic moving camera derived from the recorded shuttle. No
    // accumulated camera lag: scrubbing backwards lands on the same shot.
-   replayCamera.fov=54;replayCamera.updateProjectionMatrix();replayCamera.position.set(-6.0+ball.x*.18,clamp(ball.y*.31+3.15,3.4,5.2),clamp(ball.z*.66+2.9,-6.6,7.5));replayCamera.lookAt(ball.x*.60,clamp(ball.y*.52+.48,.8,4.2),ball.z*.88);
+   const end=p.z>=0?1:-1;
+   // Chase the shuttle along the long axis, not from another sideline.
+   // A fixed end-relative offset avoids an abrupt flip at every hit.
+   replayCamera.fov=72;replayCamera.updateProjectionMatrix();replayCamera.position.set(clamp(ball.x*.80+end*.85,-2.8,2.8),clamp(ball.y+2.15,3.0,9.6),ball.z+end*3.9);replayCamera.lookAt(ball.x,clamp(ball.y*.82,.55,8.0),ball.z-end*.40);
   }else if(angle==='overhead'){
    // Ceiling camera with the full court's long axis horizontal in a
    // broadcast frame. A slight tilt keeps the net and athlete silhouettes.
@@ -3475,15 +3478,15 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
   }else if(angle==='reverse'){
    // Opposite elevated broadcast camera retains the full rally and offers
    // the reverse view of racket-face and backhand contact.
-   replayCamera.fov=56;replayCamera.position.set(8.5,6.8,2.4);replayCamera.lookAt(ball.x*.12,.75,ball.z*.10);replayCamera.updateProjectionMatrix();
+   replayCamera.fov=56;replayCamera.position.set(8.9,5.9,-1.0);replayCamera.lookAt(0,.76,0);replayCamera.updateProjectionMatrix();
   }else if(angle==='impact'){
    // Tight side-follow camera focuses on the shuttle and nearest striker
    // together at contact. It pulls out with shuttle height, and includes
    // a player's real head/racket extents rather than cropping their arm.
    const closest=players.filter(a=>a.root.visible).sort((a,b)=>Math.hypot(a.root.position.x-ball.x,a.root.position.z-ball.z)-Math.hypot(b.root.position.x-ball.x,b.root.position.z-ball.z))[0];
-   const root=closest?.root.position??p,distance=Math.hypot(root.x-ball.x,root.z-ball.z),contact=1-THREE.MathUtils.smoothstep(distance,.9,3.7);
-   const focus=v(THREE.MathUtils.lerp(ball.x,root.x,contact*.42),THREE.MathUtils.lerp(clamp(ball.y,.65,7),1.45,contact*.45),THREE.MathUtils.lerp(ball.z,root.z,contact*.42));
-   replayCamera.fov=48;replayCamera.updateProjectionMatrix();replayCamera.position.set(clamp(focus.x-3.8,-5.2,1.0),clamp(focus.y+1.05,2.2,7.6),clamp(focus.z+1.8,-7.6,7.6));replayCamera.lookAt(focus);replayCamera.updateMatrixWorld(true);
+   const root=closest?.root.position??p,distance=Math.hypot(root.x-ball.x,root.z-ball.z),contact=1-THREE.MathUtils.smoothstep(distance,1.2,4.2);
+   const focus=v(THREE.MathUtils.lerp(ball.x,root.x,contact*.72),THREE.MathUtils.lerp(clamp(ball.y,.65,7),1.12,contact*.75),THREE.MathUtils.lerp(ball.z,root.z,contact*.72));
+   replayCamera.fov=45;replayCamera.updateProjectionMatrix();replayCamera.position.set(focus.x+2.6,clamp(focus.y+.55,1.75,8.5),focus.z-.85);replayCamera.lookAt(focus);replayCamera.updateMatrixWorld(true);
    const bounds=[{p:ball,r:.18}];
    if(closest&&contact>.10){bounds.push({p:closest.root.position.clone().add(v(0,.95,0)),r:1.05});if(closest.pro?.racket)bounds.push({p:closest.pro.racket.localToWorld(v(0,.63,0)),r:.27});}
    const d=cameraRetreat(bounds.map(({p,r})=>({...replayCamera.worldToLocal(p.clone()),radius:r})),{fov:replayCamera.fov,aspect:desired,safeX:.82,safeY:.83});
@@ -3491,11 +3494,11 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
   }else if(angle==='umpire'){
    // The camera is mounted just above and court-side of the actual chair,
    // not behind the official's head or in the spectator shell.
-   replayCamera.fov=82;replayCamera.position.set(-3.88,3.25,.34);replayCamera.lookAt(.48,clamp(.9+ball.y*.18,1.0,2.55),clamp(ball.z*.68,-3.25,3.25));replayCamera.updateProjectionMatrix();
+   replayCamera.fov=91;replayCamera.position.set(-3.20,3.8,.04);replayCamera.lookAt(.65,1.05,clamp(ball.z*.23,-1.5,1.5));replayCamera.updateProjectionMatrix();
   }else if(angle==='tape'){
    // Tape-level mini camera just inside the west post. Lower than the
    // existing side-net view, with the real woven net and service lines.
-   replayCamera.fov=80;replayCamera.position.set(-2.83,1.67,.30);replayCamera.lookAt(.28,clamp(.92+ball.y*.35,1.1,2.6),clamp(ball.z*.60,-3.65,3.65));replayCamera.updateProjectionMatrix();
+   replayCamera.fov=84;replayCamera.position.set(-2.78,1.60,-.22);replayCamera.lookAt(.65,clamp(.76+ball.y*.22,1.05,2.00),clamp(ball.z*.50,-3.1,3.1));replayCamera.updateProjectionMatrix();
   }else if(angle==='player-pov'||angle==='opponent-pov'){
    // First-person lens follows the actual recorded eye/head position.
    // Stable horizon + bounded tracking yaw/pitch make a fast smash
@@ -3508,7 +3511,7 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
    // Keep some court/horizon in view even while tracking an overhead,
    // and avoid a 140-degree yaw flip when the ball passes behind the head.
    const fov=82+14*THREE.MathUtils.smoothstep(requestedPitch,.65,1.40);
-   const pitch=clamp(requestedPitch,-.44,clamp(requestedPitch-fov*Math.PI/360+.09,.40,.68));
+   const pitch=clamp(requestedPitch,-.38,.26);
    const forward=v(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-sign*Math.cos(yaw)*Math.cos(pitch));
    replayCamera.fov=fov;replayCamera.position.copy(eye).addScaledVector(forward,.14);replayCamera.lookAt(eye.clone().addScaledVector(forward,7));replayCamera.updateProjectionMatrix();
    // Only the viewpoint athlete's own rendering surfaces are concealed
@@ -3521,15 +3524,15 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
   }else if(angle==='corner'){
    // Low off-court diagonal shows the entire tactical depth with near
    // sideline perspective, unlike the straight central baseline view.
-   const sign=p.z>=0?1:-1;replayCamera.fov=64;replayCamera.position.set(-5.15,3.05,sign*8.25);replayCamera.lookAt(ball.x*.16,1.05,ball.z*.18);replayCamera.updateProjectionMatrix();
+   const sign=p.z>=0?1:-1;replayCamera.fov=66;replayCamera.position.set(5.5,2.55,-sign*8.6);replayCamera.lookAt(-.35,1.0,ball.z*.12);replayCamera.updateProjectionMatrix();
   }else if(angle==='cable'){
    // Elevated cable-crane lens travels along the rally rather than the
    // fixed overhead view. Every position derives from recorded frames,
    // so seeking backwards never depends on prior camera motion.
-   replayCamera.fov=58;replayCamera.position.set(-3.75+ball.x*.32,clamp(6.75+ball.y*.28,6.8,9.1),clamp(ball.z*.62+3.9,-6.5,8.1));replayCamera.lookAt(ball.x*.46,.82+ball.y*.15,ball.z*.66);replayCamera.updateProjectionMatrix();
+   const sign=p.z>=0?1:-1;replayCamera.fov=58;replayCamera.position.set(ball.x*.36,clamp(10.0+ball.y*.18,10,12),clamp(ball.z*.38-sign*4.6,-8.4,8.4));replayCamera.lookAt(ball.x*.18,.65,ball.z*.35);replayCamera.updateProjectionMatrix();
   }else if(angle==='behind'){
    const sign=p.z>=0?1:-1;
-   replayCamera.fov=54;replayCamera.position.set(p.x*.28,4.8,sign*9.6);replayCamera.lookAt(ball.x*.13,.8,ball.z*.15);replayCamera.updateProjectionMatrix();
+   replayCamera.fov=62;replayCamera.position.set(p.x*.30,2.9,sign*9.4);replayCamera.lookAt(ball.x*.08,1.10,0);replayCamera.updateProjectionMatrix();
   }
   else{const x=p.x>0?-3.85:3.85;replayCamera.position.set(x,1.62,clamp(p.z+2.25,-6.2,7.6));replayCamera.lookAt(p.x*.7+ball.x*.3,clamp((p.y+1.20+ball.y)*.45,1.1,2.4),p.z*.55+ball.z*.45);}
   if(renderScene===scene){
@@ -3538,7 +3541,7 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
    // walls. Restore all live visibility in finally.
    roofShell.visible=replayCamera.position.y<7.8;sideShells[0].visible=replayCamera.position.x>-9.6;sideShells[1].visible=replayCamera.position.x<9.6;endShell.visible=replayCamera.position.z>-12.2;
    paintAthleteShadows(performance.now(),true);paintRecordedRibbons(a,b,clamp(t,0,1));
-  }renderer.setViewport(vx,vy,vw,vh);renderer.render(renderScene,replayCamera);
+  }replayCamera.updateMatrixWorld(true);renderer.setViewport(vx,vy,vw,vh);renderer.clear(true,true,true);renderer.render(renderScene,replayCamera);
   ctx.fillStyle='#07131c';ctx.fillRect(0,0,target.width,target.height);ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);return true;
  }catch{return false;}finally{for(const r of replayRibbons)if(r)r.mesh.visible=false;renderer.setViewport(oldViewport);for(const [object,parent] of stagedParents)parent?.add(object);shadowMat.opacity=oldShadowOpacity;for(const [object,visible] of povHidden)object.visible=visible;applyReplayVisual(live);for(const [shell,visible] of shellState)shell.visible=visible;paintAthleteShadows(performance.now(),true);hidden.forEach((o,i)=>o.visible=vis[i]);}
 }
