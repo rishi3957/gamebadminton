@@ -19,9 +19,9 @@ const root=path.resolve(__dirname,'..');
    const start=async()=>{await page.evaluate(()=>{Arena.startMatch({mode:'singles',target:7,difficulty:0,seed:42,footwork:'manual',graphics:'low',broadcastIntro:'off',broadcastReplay:'off'});ArenaCareer.hide()});await page.waitForFunction(()=>Arena.getStats().phase==='ready');await page.waitForTimeout(140);};
    const metrics=()=>page.evaluate(()=>{const get=id=>{const e=document.getElementById(id),r=e.getBoundingClientRect(),s=getComputedStyle(e);return {x:r.x,right:r.right,y:r.y,bottom:r.bottom,w:r.width,h:r.height,hidden:e.hidden||s.display==='none'||s.visibility==='hidden',opacity:Number(s.opacity),pointer:s.pointerEvents,band:e.dataset.band,length:e.dataset.length};};return {dock:get('powerDock'),move:get('joystick'),length:get('arena-swipe-distance-meter'),power:get('arena-swipe-power-meter'),contact:get('contactFeedback')};});
    const gesture=async()=>{const from=await page.evaluate(()=>{const court=document.querySelector('#court'),r=court.getBoundingClientRect();for(const fy of [.57,.62,.48,.70])for(const fx of [.44,.50,.57,.35]){const x=r.left+r.width*fx,y=r.top+r.height*fy,d=Math.min(r.width,r.height)*.30;if([0,.5,1].every(f=>document.elementFromPoint(x,y-d*f)===court))return {x,y,d,id:4};}return null;});assert(from,'free court swipe');const point={x:from.x,y:from.y,id:4};await send('touchStart',[point]);await send('touchMove',[{...point,y:point.y-from.d}]);await page.waitForFunction(()=>!document.querySelector('#arena-swipe-distance-meter').hidden);return metrics();};
-   const check=a=>{assert(!a.length.hidden&&!a.power.hidden,JSON.stringify(a));assert(a.length.w>15&&a.length.right<=a.power.x-.5,JSON.stringify(a));assert(a.length.x>=a.dock.x-.5&&a.power.right<=a.dock.right+.5);assert(Math.abs(a.length.y-a.power.y)<1&&Math.abs(a.length.h-a.power.h)<1);assert.equal(a.power.pointer,'none');assert.equal(a.length.pointer,'none');assert.ok(+a.length.length>0);assert.match(a.length.band,/^(front|mid|rear|over)$/);};
-   await start();assert((await metrics()).length.hidden);const before=await gesture();check(before);
-   await send('touchCancel',[]);await page.waitForFunction(()=>document.querySelector('#arena-swipe-distance-meter').hidden);
+   const check=a=>{assert(!a.length.hidden&&!a.power.hidden,JSON.stringify(a));assert(a.length.w>15&&a.length.right<=a.power.x-.5,JSON.stringify(a));assert(a.length.x>=a.dock.x-.5&&a.power.right<=a.dock.right+.5);assert(Math.abs(a.length.y-a.power.y)<1&&Math.abs(a.length.h-a.power.h)<1);assert.equal(a.power.pointer,'none');assert.equal(a.length.pointer,'none');assert.ok(+a.length.length>0);assert.match(a.length.band,/^(net|front|mid|rear|over)$/);};
+   await start();assert(!(await metrics()).length.hidden);const before=await gesture();check(before);
+   await send('touchCancel',[]);await page.waitForFunction(()=>!document.querySelector('#arena-swipe-distance-meter').hidden&&document.querySelector('#arena-swipe-distance-meter').dataset.length==='0');
    await page.evaluate(()=>Arena.openMenu());
    const editor=page.locator('#arena-layout-editor');
    await page.locator('[data-view=settings]').first().tap();await page.locator('#arena-career .arena-layout-menu-entry').tap();await editor.waitFor({state:'visible'});
@@ -33,7 +33,7 @@ const root=path.resolve(__dirname,'..');
    assert(after.move.w<before.move.w-2,JSON.stringify({before,after}));assert.equal(after.move.opacity,.55);
    assert(Math.abs(after.power.w-before.power.w)<1&&Math.abs(after.length.w-before.length.w)<1,JSON.stringify({before,after}));
    assert.equal(after.length.opacity,.72);assert.equal(after.power.opacity,.72);
-   await send('touchCancel',[]);await page.waitForFunction(()=>document.querySelector('#arena-swipe-distance-meter').hidden);
+   await send('touchCancel',[]);await page.waitForFunction(()=>!document.querySelector('#arena-swipe-distance-meter').hidden&&document.querySelector('#arena-swipe-distance-meter').dataset.length==='0');
    assert.deepEqual(errors,[]);console.log('V136 real swipe-distance rails + independent movement layout PASS',JSON.stringify({viewport,before,after}));await ctx.close();
   }
  }finally{await browser.close();server.close();}

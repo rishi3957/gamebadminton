@@ -1,46 +1,58 @@
-// Gesture-length HUD only: no shot power, contact eligibility or physics changes.
-export const SWIPE_LENGTH_MAX=1.25;
-
-export function swipeDistanceReadout(length,targetDepth){
+// One court-distance map shared with the actual flight planner.
+import {rallyTargetDepth,rallyTargetZone,rallyTravelDistance,SWIPE_COURT_DEPTH,SWIPE_LENGTH_LIMIT} from '../server/rally-context.mjs?v=137';
+export const SWIPE_LENGTH_MAX=SWIPE_LENGTH_LIMIT;
+const maxTravel=rallyTravelDistance(SWIPE_LENGTH_MAX),clamp=n=>Math.max(0,Math.min(100,n));
+export function swipeDistanceReadout(length,targetDepth,originDepth=0){
  const value=Number.isFinite(length)?Math.max(0,Math.min(SWIPE_LENGTH_MAX,length)):0;
- const exact=Number.isFinite(targetDepth);
- const depth=exact?Math.abs(targetDepth):null;
- const band=exact?(depth<2.15?'front':depth<4.45?'mid':depth<=6.70?'rear':'over'):
-  value<.30?'front':value<.70?'mid':value<=1?'rear':'over';
- return {value,percent:Math.round(value*100),fill:100*value/SWIPE_LENGTH_MAX,band,depth};
+ const origin=Number.isFinite(originDepth)?Math.max(0,originDepth):0;
+ const depth=Number.isFinite(targetDepth)?targetDepth:rallyTargetDepth(value,origin);
+ const travel=Math.max(0,depth+origin),band=rallyTargetZone(depth);
+ return {value,percent:Math.round(value*100),fill:clamp(100*travel/maxTravel),band,depth,travel,origin,
+  marks:[origin,origin+2.15,origin+4.45,origin+SWIPE_COURT_DEPTH].map(d=>clamp(100*d/maxTravel))};
 }
 
-/** Call once after mounting the existing power meter. The independent,
- * noninteractive left rail inherits the shared dock's position and scale.
- * paint() and clear() use the existing power-meter lifecycle. */
+/** Always-visible left rail in Swipe mode. Retain the last completed
+ * gesture; a cancelled gesture restores that value. */
 export function createSwipeDistanceMeter(doc,powerMeter){
  const parent=powerMeter?.parentElement;
- if(!doc||!parent||parent.id!=='powerDock')return {paint(){},clear(){},element:null};
+ if(!doc||!parent||parent.id!=='powerDock')return {paint(){},commit(){},clear(){},reset(){},element:null};
  const element=doc.createElement('div');
  element.id='arena-swipe-distance-meter';
- element.hidden=true;
+ element.hidden=false;
  element.setAttribute('role','meter');
- element.setAttribute('aria-label','Swipe length and intended court depth');
+ element.setAttribute('aria-label','Swipe travel distance and intended court depth');
  element.setAttribute('aria-valuemin','0');
  element.setAttribute('aria-valuemax','125');
- element.innerHTML='<span class="swipe-length-caption">LENGTH</span><strong class="swipe-length-value">0%</strong><span class="swipe-length-track"><i></i></span><small class="swipe-length-zone">FRONT</small>';
- const number=element.querySelector('.swipe-length-value'),track=element.querySelector('.swipe-length-track i'),zone=element.querySelector('.swipe-length-zone');
+ element.innerHTML='<span class="swipe-length-caption">SWIPE</span><strong class="swipe-length-value">0.0m</strong><span class="swipe-length-track"><i></i></span><small class="swipe-length-percent">0%</small><small class="swipe-length-zone">NET</small>';
+ const number=element.querySelector('.swipe-length-value'),track=element.querySelector('.swipe-length-track i'),percent=element.querySelector('.swipe-length-percent'),zone=element.querySelector('.swipe-length-zone'),rail=element.querySelector('.swipe-length-track');
  parent.append(element);
+ let current=swipeDistanceReadout(0,0),last=current;
+ function draw(state){
+  number.textContent=state.travel.toFixed(1)+'m';
+  percent.textContent=state.percent+'%';
+  zone.textContent=state.band==='over'?'OUT':state.band.toUpperCase();
+  element.dataset.band=state.band;
+  element.dataset.length=String(state.percent);
+  element.dataset.targetDepth=String(Math.round(state.depth*100)/100);
+  element.dataset.travel=String(Math.round(state.travel*100)/100);
+  element.setAttribute('aria-valuenow',String(state.percent));
+  element.setAttribute('aria-valuetext',state.percent+'% swipe length, '+state.travel.toFixed(2)+' meters travel, '+state.band+' target');
+  element.title=state.travel.toFixed(2)+' m travel; '+(state.depth<=0?'net fault risk':state.depth.toFixed(2)+' m into opposite court');
+  track.style.height=state.fill+'%';
+  const [net,front,mid,baseline]=state.marks;
+  rail.style.background=`linear-gradient(to top,#7b463c 0 ${net}%,#2f6266 ${net}% ${front}%,#1f4f64 ${front}% ${mid}%,#21405d ${mid}% ${baseline}%,#763e3e ${baseline}% 100%)`;
+  rail.style.setProperty?.('--net-mark',net+'%');
+  rail.style.setProperty?.('--front-mark',front+'%');
+  rail.style.setProperty?.('--mid-mark',mid+'%');
+  rail.style.setProperty?.('--back-mark',baseline+'%');
+  element.hidden=false;
+  return state;
+ }
+ draw(current);
  return {element,
-  paint(length,{targetDepth}={}){
-   const state=swipeDistanceReadout(length,targetDepth);
-   number.textContent=state.percent+'%';
-   zone.textContent=state.band.toUpperCase();
-   element.dataset.band=state.band;
-   element.dataset.length=String(state.percent);
-   if(state.depth!==null)element.dataset.targetDepth=String(Math.round(state.depth*100)/100);else delete element.dataset.targetDepth;
-   element.setAttribute('aria-valuenow',String(state.percent));
-   element.setAttribute('aria-valuetext',state.percent+'% swipe length, '+state.band+' target');
-   element.title=state.depth!==null?'Intended landing depth: '+state.depth.toFixed(2)+' m':'Intended target band: '+state.band;
-   track.style.height=state.fill+'%';
-   element.hidden=false;
-   return state;
-  },
-  clear(){element.hidden=true;delete element.dataset.length;}
+  paint(length,{targetDepth,originDepth}={}){current=swipeDistanceReadout(length,targetDepth,originDepth);return draw(current);},
+  commit(){last=current;},
+  clear(){current=last;draw(last);},
+  reset(){last=current=swipeDistanceReadout(0,0);draw(last);}
  };
 }

@@ -16,9 +16,9 @@ for(const side of [1,-1]){
  const soft={side,type:'drive',length:.16,velocity:.4},softNormal=evaluate(soft),softPressure=evaluate({...soft,incomingShot:'smash',incoming});
  assert.equal(softNormal.r.variant,'forehandLowDrop');assert.equal(softPressure.r.variant,'forehandBlock');
  const lift=evaluate({side,y:1.18,type:'forehand',length:.72,velocity:.8,incomingShot:'smash',incoming});assert.equal(lift.r.variant,'forehandLift');
- const kill=evaluate({side,y:1.94,z:1.18,type:'smash',length:.32,velocity:2.2});assert.equal(kill.r.variant,'forehandNetKill');assert.equal(kill.r.technique,'drive');
- assert.notEqual(evaluate({side,y:1.94,z:3.5,type:'smash',length:.32,velocity:2.2}).r.variant,kill.r.variant);
- assert.notEqual(evaluate({side,y:1.94,z:1.18,forward:-.45,type:'smash',length:.32,velocity:2.2}).r.variant,kill.r.variant);
+ const kill=evaluate({side,y:1.94,z:1.18,type:'smash',length:.28,velocity:2.2});assert.equal(kill.r.variant,'forehandNetKill');assert.equal(kill.r.technique,'drive');
+ assert.notEqual(evaluate({side,y:1.94,z:3.5,type:'smash',length:.28,velocity:2.2}).r.variant,kill.r.variant);
+ assert.notEqual(evaluate({side,y:1.94,z:1.18,forward:-.45,type:'smash',length:.28,velocity:2.2}).r.variant,kill.r.variant);
  const bh=evaluate({side,y:2.16,z:5,x:-.48,type:'smash',length:.6,velocity:2.5});assert.equal(bh.r.variant,'rearBackhandSmash');
  assert.equal(evaluate({side,y:2.35,z:3.2,type:'smash',length:.6,velocity:2.5,jump:true}).r.variant,'jumpSmash');
  assert.equal(evaluate({side,x:.4,type:'backhand',y:2.25,length:.75,velocity:.6}).r.variant,'forehandClear','direction must not force the wrong hand');
@@ -46,8 +46,8 @@ for(const [name,{r,ball,gesture}] of seen){
 }
 // Representative net kill should be downward and land on the opponent's
 // side, not become an ordinary deep smash.
-const k=evaluate({y:2.10,z:1.15,type:'smash',length:.40,velocity:2.5});
-const p=planShot({start:k.ball,side:1,shot:k.r.shot,stroke:k.r.technique,quality:1,power:.8,controlled:true,aim:1,energy:100,difficulty:1,mode:'singles',from:0,swipeAim:0,poweredSwipe:true,swipeLength:.4,rallyProfile:k.r.profile,random:()=>.5});
+const k=evaluate({y:2.10,z:1.15,type:'smash',length:.25,velocity:2.5});
+const p=planShot({start:k.ball,side:1,shot:k.r.shot,stroke:k.r.technique,quality:1,power:.8,controlled:true,aim:1,energy:100,difficulty:1,mode:'singles',from:0,swipeAim:0,poweredSwipe:true,swipeLength:.25,rallyProfile:k.r.profile,random:()=>.5});
 const f={a:k.ball,b:p.velocity.landing,...p.velocity,duration:p.duration};
 assert.ok(f.vy<0&&-f.b.z<3&&legalLandingPure(f,'singles')&&netCrossingPosition(f).p.y>1.55,JSON.stringify({r:k.r,landing:f.b,vy:f.vy}));
 assert.equal(sanitizeArenaInput({action:'shot',shot:'clear',power:.6,smart:'defend'}).smart,'defend');

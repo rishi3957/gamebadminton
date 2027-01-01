@@ -35,7 +35,7 @@ window.qaStageIncoming=kind=>{
  for(const kind of ['clear','smash','netKill']){
   const c=await p.evaluate(k=>qaStageIncoming(k),kind);assert.ok(c.pace>1&&c.horizontal>1,JSON.stringify(c));
   const from=await p.evaluate(()=>{const r=document.querySelector('#court').getBoundingClientRect();for(const fy of [.38,.45,.52,.60])for(const fx of [.48,.56,.42,.65]){const x=r.left+r.width*fx,y=r.top+r.height*fy;if(document.elementFromPoint(x,y)===document.querySelector('#court'))return{x,y,id:2}}return null});assert.ok(from);
-  await send('touchStart',[from]);if(kind==='netKill'){await send('touchMove',[{...from,y:from.y+78}]);}
+  await send('touchStart',[from]);if(kind==='netKill'){await send('touchMove',[{...from,y:from.y+55}]);}
   else{for(let i=1;i<=6;i++){await p.waitForTimeout(48);await send('touchMove',[{...from,x:from.x+36*i/6}]);}}
   await send('touchEnd',[]);await p.evaluate(()=>{for(let i=0;i<10&&!hits.length;i++)qaStep()});
   const actual=await p.evaluate(()=>({shot:hits[0],timing:Arena.getTimingQA().last,impact:Arena.getContactQA()?.[0]?.impacts.at(-1)}));assert.ok(actual.shot,JSON.stringify({kind,c,actual}));

@@ -28,7 +28,7 @@ for(const side of [1,-1])for(const hand of [.43,-.43]){
  const push=play({side,hand,height:1.60,depth:1.4,type:'drive',length:.35,velocity:1.48});
  const spin=play({side,hand,height:1.35,depth:1.4,type:'net',length:.17,velocity:.4});
  const normalNet=play({side,hand,height:1.35,depth:1.4,type:'forehand',length:.17,velocity:.4});
- const kill=play({side,hand,height:2.05,depth:1.15,type:'smash',length:.4,velocity:2.8});
+ const kill=play({side,hand,height:2.05,depth:1.15,type:'smash',length:.25,velocity:2.8});
  assert.ok(push.variant.endsWith('Push')&&push.shot==='drive'&&spin.variant.endsWith('SpinningNet')&&spin.shot==='net'&&normalNet.variant.endsWith('Net')&&!normalNet.variant.includes('Spinning'),JSON.stringify({push,spin,normalNet}));
  assert.ok(push.depth>spin.depth&&kill.variant.endsWith('NetKill'),JSON.stringify({push,spin,kill}));
  assert.ok(play({side,hand,height:1.1,depth:3,type:'smash',velocity:3,length:.7}).shot!=='smash');
@@ -45,10 +45,10 @@ const power=(l,v)=>swipePower(px(l),{width:W,height:H,velocity:v});
 assert.ok(power(.13,6)<.66&&power(.8,2.8)>power(.8,1.48)+.15&&power(1,6)>.99);
 for(const v of [.35,1.48,2.8,6]){let prior=0;for(let l=0;l<=1;l+=.01){const p=power(l,v);assert.ok(p>=prior-1e-9);prior=p;}}
 for(const l of [.13,.45,.8,1]){let prior=0;for(let v=0;v<=8;v+=.05){const p=power(l,v);assert.ok(p>=prior-1e-9);prior=p;}}
-assert.equal(rallyTargetZone(rallyTargetDepth(.15)), 'front');
-assert.equal(rallyTargetZone(rallyTargetDepth(.55)), 'mid');
-assert.equal(rallyTargetZone(rallyTargetDepth(.85)), 'rear');
-assert.equal(rallyTargetZone(rallyTargetDepth(1.1)), 'over');
+assert.equal(rallyTargetZone(rallyTargetDepth(.15,1.4)), 'front');
+assert.equal(rallyTargetZone(rallyTargetDepth(.55,3.8)), 'mid');
+assert.equal(rallyTargetZone(rallyTargetDepth(.85,5)), 'rear');
+assert.equal(rallyTargetZone(rallyTargetDepth(1.1,6.7)), 'over');
 for(const type of ['forehand','smash','drive','backhand','drop','net'])for(const velocity of [.35,1.48,3]){
  const r=play({type,velocity,length:.55});assert.ok(r.depth<4.46,JSON.stringify({type,velocity,r}));
 }
