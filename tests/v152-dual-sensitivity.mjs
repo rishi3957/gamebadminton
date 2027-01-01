@@ -20,6 +20,6 @@ for(const length of [0,20,100,200,1000])for(const power of [0,20,100,200,1000])f
  assert.ok(swipePower(distance,{...opts,serving:true,powerSensitivity:0})<=swipePower(distance,{...opts,serving:true,powerSensitivity:1000}));
  count++;
 }
-assert.equal(calibrateSwipeLength(.5,0),.125);assert.equal(calibrateSwipePowerEffort(.5,0),.125);
-assert.equal(calibrateSwipePowerEffort(.5,100),.5);assert.equal(calibrateSwipePowerEffort(.5,1000),1);
+assert.equal(calibrateSwipeLength(.5,0),.125);assert.equal(calibrateSwipePowerEffort(.5,0),0);
+assert.equal(calibrateSwipePowerEffort(1,0),0);assert.equal(calibrateSwipePowerEffort(1,50),.5);assert.equal(calibrateSwipePowerEffort(.5,100),.5);assert.equal(calibrateSwipePowerEffort(.5,1000),1);
 console.log('V152 independent length/power sensitivity PASS',count);

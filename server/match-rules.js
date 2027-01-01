@@ -100,9 +100,9 @@ export function contactApproachDistance(actor,c,zone,maxY,ring=HIT_ZONE_RADIUS*.
  return Math.min(Infinity,...choices.filter(inside).map(q=>Math.hypot(actor.x-q.x,actor.z-q.z)));
 }
 export function atContactMarker(actor,f){return Math.hypot(actor.x-f.plan.zone.x,actor.z-f.plan.zone.z)<=HIT_ZONE_RADIUS;}
-export function contactEligible(actor,f,ball,t,{manual,maxY,reachScale=1}){
+export function contactEligible(actor,f,ball,t,{manual,maxY,reachScale=1,frontReach=false}){
  const delta=(t-f.plan.t)*f.duration,early=manual?.16:.09,late=manual?.24:.15;
- return atContactMarker(actor,f)&&delta>=-early&&delta<=late&&ball.z*actor.side>.48&&ball.y>.42&&ball.y<=maxY&&Math.hypot(actor.x-ball.x,actor.z-ball.z)<=1.24*reachScale&&withinPhysicalReach(actor,ball,maxY,reachScale);
+ return atContactMarker(actor,f)&&delta>=-early&&delta<=late&&ball.z*actor.side>(frontReach?.12:.48)&&ball.y>.42&&ball.y<=maxY&&Math.hypot(actor.x-ball.x,actor.z-ball.z)<=1.24*reachScale&&withinPhysicalReach(actor,ball,maxY,reachScale);
 }
 // One shared feedback decision. Position alone never claims a valid hit.
 export function markerFeedback({legal=true,incoming=true,selected=true,inside=false,eligible=false,recovering=false,remaining=0,early=.16,late=.24}){
@@ -115,10 +115,10 @@ export function markerFeedback({legal=true,incoming=true,selected=true,inside=fa
  if(remaining>early)return {state:'wait',color:0x4acfff};
  return {state:'reach',color:0xffb347};
 }
-export function planInterception(actor,f,{mode,cfg,manual,reaction,stanceAligned=false,backhandStance=false}){
+export function planInterception(actor,f,{mode,cfg,manual,reaction,stanceAligned=false,backhandStance=false,frontReach=false}){
  let best=null;const reachScale=cfg.reachScale??1;
  for(let t=Math.max(manual?.55:.40,(f.t||0)/f.duration+.015);t<=.94;t+=.02){const c=samplePosition(f,t),seconds=t*f.duration;
-  if(c.z*actor.side<.82||c.y<.48||c.y>cfg.contact||Math.abs(c.x)>3.15)continue;
+  if(c.z*actor.side<(frontReach?.14:.82)||c.y<.48||c.y>cfg.contact||Math.abs(c.x)>3.15)continue;
   const zone=stanceAligned?contactStanceZone(c,actor,mode):zoneForPosition(c,actor,mode);if(!withinPhysicalReach({...actor,x:zone.x,z:zone.z},c,cfg.contact,reachScale))continue;// An overhead guide should not advertise a ring edge that is unreachable
   // at its intended contact time. Prefer the next genuine lower sample
   // rather than asking for a late adjustment while already inside the ring.
@@ -126,9 +126,9 @@ export function planInterception(actor,f,{mode,cfg,manual,reaction,stanceAligned
    const shoulderOffset=Math.hypot(zone.x-(c.x-actor.side*.17),zone.z-(c.z+actor.side*.06)),dy=c.y-(1.31+Math.max(0,cfg.contact-GROUND_CONTACT_HEIGHT));
    if(Math.hypot(dy,shoulderOffset+HIT_ZONE_RADIUS*reachScale)>1.18*reachScale)continue;
   }
-  const d=Math.hypot(actor.x-zone.x,actor.z-zone.z),approach=stanceAligned?contactApproachDistance(actor,c,zone,cfg.contact,HIT_ZONE_RADIUS*.8*reachScale,reachScale):Math.max(0,d-HIT_ZONE_RADIUS*.8);if(!Number.isFinite(approach))continue;
+  const d=Math.hypot(actor.x-zone.x,actor.z-zone.z),approach=stanceAligned||frontReach?contactApproachDistance(actor,c,zone,cfg.contact,HIT_ZONE_RADIUS*.8*reachScale,reachScale):Math.max(0,d-HIT_ZONE_RADIUS*.8);if(!Number.isFinite(approach))continue;
   const delay=(f.t||0)>0?0:reaction;
-  const slack=stanceAligned?Math.max(0,seconds-(f.t||0)-delay)*cfg.speed-approach:Math.max(0,seconds-(f.t||0)-delay)*cfg.speed+HIT_ZONE_RADIUS*.8-d;
+  const slack=stanceAligned||frontReach?Math.max(0,seconds-(f.t||0)-delay)*cfg.speed-approach:Math.max(0,seconds-(f.t||0)-delay)*cfg.speed+HIT_ZONE_RADIUS*.8-d;
   const cost=t*1.65+Math.max(0,-slack)*4.5-Math.min(2.9,c.y)*.105+d*.06;
   if(!best||cost<best.cost)best={t,c,zone,slack,cost};
  }
@@ -138,11 +138,12 @@ export function planInterception(actor,f,{mode,cfg,manual,reaction,stanceAligned
   // move target inside the existing court, not an enlarged contact window.
   // Retain the original plan when the offset is outside anatomical reach,
   // fatigue limits, or the available movement time.
-  if(backhandStance&&!manual&&highBackhandContact((best.c.x-actor.x)*actor.side,best.c.y)){
-   const width=mode==='doubles'?3:2.75,zone={...best.zone,x:clamp(best.c.x+actor.side*.28,-width,width)};
+  if(backhandStance&&(manual?stanceAligned&&(best.c.x-actor.x)*actor.side<-.32:highBackhandContact((best.c.x-actor.x)*actor.side,best.c.y))){
+   const width=mode==='doubles'?3:2.75,zone={...best.zone,x:clamp(best.c.x+actor.side*(manual?.43:.28),-width,width)};
    const d=Math.hypot(actor.x-zone.x,actor.z-zone.z),oldD=Math.hypot(actor.x-best.zone.x,actor.z-best.zone.z);
-   const slack=best.slack+oldD-d;
-   if(highBackhandContact((best.c.x-zone.x)*actor.side,best.c.y)&&slack>=.12&&
+   const oldApproach=contactApproachDistance(actor,best.c,best.zone,cfg.contact,HIT_ZONE_RADIUS*.8*reachScale,reachScale),newApproach=contactApproachDistance(actor,best.c,zone,cfg.contact,HIT_ZONE_RADIUS*.8*reachScale,reachScale);
+   const slack=(stanceAligned||frontReach)?best.slack+oldApproach-newApproach:best.slack+oldD-d;
+   if((best.c.x-zone.x)*actor.side<-.20&&Number.isFinite(slack)&&slack>=.12&&
       withinPhysicalReach({...actor,x:zone.x,z:zone.z},best.c,cfg.contact,reachScale)){
     return {...best,zone,slack,cost:best.cost+Math.max(0,-slack)*4.5-Math.max(0,-best.slack)*4.5+(d-oldD)*.06};
    }
@@ -290,7 +291,8 @@ function measuredRallyFlight(start,intended,reference,{shot,stroke,power,quality
  }
  const cap=rallyProfile==='netKill'?86:rallyProfile==='halfSmash'?86:rallyProfile==='stickSmash'?76:['powerDrive','powerCounterDrive'].includes(rallyProfile)?94:rallyProfile==='push'?47:rallyProfile==='punchClear'?82:rallyProfile==='spinNet'?20:shot==='smash'?125:shot==='drive'?78:shot==='clear'?72:shot==='drop'?49:28;
  const touch=shot==='drop'||shot==='net';
- const speed=Math.min(cap*(.48+.52*force),base*(touch?.94+.19*force:.86+.48*force))*(stroke==='backhandSmash'?.875:1)*(rallyProfile==='diveLift'?.88:rallyProfile==='lungeLift'?.94:rallyProfile==='slice'?.96:rallyProfile==='halfSmash'?.86:rallyProfile==='stickSmash'?.90:['powerDrive','powerCounterDrive'].includes(rallyProfile)?1.10:rallyProfile==='punchClear'?1.10:rallyProfile==='spinNet'?.96:1);
+ const weakSmashGain=shot==='smash'&&preciseDepth ? .32+.68*clamp((power-.18)/.22,0,1) : 1;
+ const speed=weakSmashGain*Math.min(cap*(.48+.52*force),base*(touch?.94+.19*force:.86+.48*force))*(stroke==='backhandSmash'?.875:1)*(rallyProfile==='diveLift'?.88:rallyProfile==='lungeLift'?.94:rallyProfile==='slice'?.96:rallyProfile==='halfSmash'?.86:rallyProfile==='stickSmash'?.90:['powerDrive','powerCounterDrive'].includes(rallyProfile)?1.10:rallyProfile==='punchClear'?1.10:rallyProfile==='spinNet'?.96:1);
  // A quadratic-drag shot can reach the same depth using two radically
  // different arcs. Prefer the shorter branch: a high clear is useful,
  // but a 3-second, 10-metre lob makes even ordinary rallies float.
@@ -340,9 +342,10 @@ function measuredRallyFlight(start,intended,reference,{shot,stroke,power,quality
  const safe=v=>{if(beforeNet)return start.z*v.landing.z>=0;const c=clearance(v);return c&&c.p.y>1.555;};
  if(error(chosen)<.025&&safe(chosen)&&chosen.duration<=maxFlight&&(shot!=='clear'||(clearance(chosen)?.p.y??0)>=clearMin))return chosen;
  let exact=null;
+ const maxExactImpulse=Math.max(35,cap*1.20)*(shot==='smash'&&power<.40?weakSmashGain:1);
  const evaluate=t=>{
   const v=solveTrajectory(start,intended,t),actualSpeed=Math.hypot(v.vx,v.vy,v.vz);
-  if(error(v)>.025||Math.abs(v.landing.y-intended.y)>.025||!safe(v)||actualSpeed>Math.max(35,cap*1.20))return;
+  if(error(v)>.025||Math.abs(v.landing.y-intended.y)>.025||!safe(v)||actualSpeed>maxExactImpulse||shot==='smash'&&power<.30&&actualSpeed>speed*1.20)return;
   const angle=-Math.atan2(v.vy,Math.hypot(v.vx,v.vz))*180/Math.PI;
   const rank=Math.abs(actualSpeed-speed)/Math.max(6,speed)+Math.abs(angle-nominal)*.002+hangPenalty(t)
    // A clear or lift still needs visible loft. Favor the intended arc
@@ -369,7 +372,7 @@ function measuredRallyFlight(start,intended,reference,{shot,stroke,power,quality
  // forward path rather than folding a longer swipe into an in-court shot.
  if(!beforeNet&&Math.abs(intended.z)>6.70&&quality>=.65&&power>=.30){
   let far=safe(chosen)?chosen:null;
-  const maxImpulse=Math.max(35,cap*1.20);
+  const maxImpulse=maxExactImpulse;
   for(let angle=-75;angle<=45;angle+=2.5){
    const candidate=launchTrajectory(start,reference.ux,reference.uz,maxImpulse,angle);
    if(candidate&&safe(candidate)&&(!far||error(candidate)<error(far)))far=candidate;
@@ -467,7 +470,12 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  // Lower contact on a smash produces a flatter downward shot and may hit the tape.
  if(controlled){
    const q=serve?1:quality,hard=serve?0:power-.58,over=serve?0:Math.max(0,power-.8),sweet=!serve&&power>=.54&&power<=.76,error=serve?0:(1-q)*(sweet?.69:1)+over*1.50;
-   if(directed){
+   if(measuredGesture){
+    // Length and direction are the target, not the power meter. The old
+    // overcharge term pushed an otherwise valid 100%-power smash wide even
+    // with perfect aim. Only impaired timing contributes placement error.
+    tx+=Math.sign(lateral)*Math.abs(lateral)*.72*(1-q)*(1-q);
+   }else if(directed){
     // Deliberate steering already supplies lateral displacement. Do not
     // compound normal touch timing with a second full cross-court error.
     // Full error returns as a player overcharges, so OUT remains possible.

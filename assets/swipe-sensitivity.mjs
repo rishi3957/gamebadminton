@@ -34,7 +34,9 @@ export function calibrateSwipeLength(raw,sensitivity=DEFAULT_SWIPE_SENSITIVITY){
 // Power is independently calibrated on the normalized effort before its
 // stamina ceiling is applied; no power setting changes the rally length.
 export function calibrateSwipePowerEffort(effort,sensitivity=DEFAULT_SWIPE_SENSITIVITY){
- return Math.min(1,calibrateSwipeLength(Math.max(0,Math.min(1,Number.isFinite(effort)?effort:0)),sensitivity));
+ // Unlike distance, power must remain adjustable even on a full-speed
+ // full-length flick. A linear gain reaches minimum charge at 0%.
+ return Math.min(1,Math.max(0,Math.min(1,Number.isFinite(effort)?effort:0))*sanitizeSwipeSensitivity(sensitivity)/100);
 }
 export function createSwipeSensitivityPanel(doc,initial,onChange,kind='length'){
  const root=doc.createElement('div');root.className='arena-swipe-sensitivity';
@@ -52,7 +54,7 @@ export function createSwipeSensitivityPanel(doc,initial,onChange,kind='length'){
  function change(next){set(next);onChange?.(value);}
  input.addEventListener('input',()=>change(Number(input.value)));
  // Exact entry preserves fine control at the bottom of the much wider
- // slider range. Zero is the gentlest cubic curve, not disabled input.
+ // slider range. Zero length is the gentlest curve; zero power is minimum charge.
  // Don't clamp incomplete typed digits until commit.
  exact.addEventListener('input',()=>{const n=exact.valueAsNumber;if(Number.isInteger(n)&&n>=MIN_SWIPE_SENSITIVITY&&n<=MAX_SWIPE_SENSITIVITY)change(n);});
  exact.addEventListener('change',()=>change(Number.isFinite(exact.valueAsNumber)?exact.valueAsNumber:value));
