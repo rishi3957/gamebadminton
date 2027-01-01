@@ -1,6 +1,6 @@
 /* Actual native WebGL (or explicit Lite) and Quick Play UI for original distinct stadiums. */
 const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path'),assert=require('node:assert/strict');
-const focus=process.env.ARENA_FOCUS==='1',focusQuality=process.env.ARENA_FOCUS_QUALITY||'high';
+const focus=process.env.ARENA_FOCUS==='1',focusQuality=process.env.ARENA_FOCUS_QUALITY||'high',newVenues=process.env.ARENA_NEW_VENUES==='1';
 const root=path.resolve(__dirname,'..'),out=process.env.ARENA_ARTIFACTS||'/tmp/v130-venue-evidence',lite=process.env.ARENA_LITE==='1',mobile=process.env.ARENA_MOBILE==='1';
 const inject=`
 window.venueQA=()=>{
@@ -48,17 +48,17 @@ window.venueDiag=()=>({id:matchId,venue:activeVenue,pending:nextStadium,phase,po
   }
   return;
  }
- const rows=[],base=await start('centre',focus&&!lite?focusQuality:'low');assert.equal(base.venue.id,'centre');assert.ok(base.shells.every(Boolean));await page.screenshot({path:path.join(out,(lite?'lite-':mobile?'mobile-':'')+'centre.png')});console.log('CENTRE',base.calls,base.triangles);
- for(const id of focus?['delhi','tokyo']:['delhi','jakarta','seoul','tokyo','alpine','coast']){
-  const row=await start(id,focus&&!lite?focusQuality:'low');console.log(id,JSON.stringify({venue:row.venue,calls:row.calls,triangles:row.triangles}));
+ const rows=[],base=await start('centre',(focus||newVenues)&&!lite?focusQuality:'low');assert.equal(base.venue.id,'centre');assert.ok(base.shells.every(Boolean));await page.screenshot({path:path.join(out,(lite?'lite-':mobile?'mobile-':'')+'centre.png')});console.log('CENTRE',base.calls,base.triangles);
+ for(const id of newVenues?['malaysia','birmingham','copenhagen','hangzhou']:focus?['delhi','tokyo']:['delhi','jakarta','seoul','tokyo','alpine','coast','malaysia','birmingham','copenhagen','hangzhou']){
+  const row=await start(id,(focus||newVenues)&&!lite?focusQuality:'low');console.log(id,JSON.stringify({venue:row.venue,calls:row.calls,triangles:row.triangles}));
   assert.equal(row.venue.id,id);assert.notEqual(row.venue.style,'centre');assert.deepEqual(row.actor,base.actor);assert.deepEqual(row.net,base.net);
   if(!lite){assert.ok(row.venue.architecture.people>10);if(focus){assert.ok(row.venue.architecture.people>550);assert.ok(row.venue.architecture.portraitPeople===row.venue.architecture.people);}assert.ok(row.shells.every(v=>!v));assert.ok(row.groups.every(Boolean));assert.notEqual(row.triangles,base.triangles);assert.ok(row.calls<base.calls+100);}
   assert.equal(row.graphics.locked,true);await page.screenshot({path:path.join(out,(lite?'lite-':mobile?'mobile-':'')+id+'.png')});rows.push(row);
   if(!lite){await page.keyboard.press('Space');const rally=await page.evaluate(()=>venueStep(4));assert.equal(rally.phase,'flight');assert.equal(rally.graphics.mode,row.graphics.mode);assert.equal(rally.venue.id,id);}
  }
- const reset=await start('centre',focus&&!lite?focusQuality:'low');assert.equal(reset.venue.id,'centre');assert.deepEqual(reset.shells,base.shells);if(focus&&!lite){assert.ok(Math.abs(reset.triangles-base.triangles)<=24,'Centre unchanged apart from one transient cue');assert.ok(Math.abs(reset.calls-base.calls)<=2);}else{assert.equal(reset.triangles,base.triangles);assert.equal(reset.calls,base.calls);}
+ const reset=await start('centre',(focus||newVenues)&&!lite?focusQuality:'low');assert.equal(reset.venue.id,'centre');assert.deepEqual(reset.shells,base.shells);if((focus||newVenues)&&!lite){assert.ok(Math.abs(reset.triangles-base.triangles)<=24,'Centre unchanged apart from one transient cue');assert.ok(Math.abs(reset.calls-base.calls)<=2);}else{assert.equal(reset.triangles,base.triangles);assert.equal(reset.calls,base.calls);}
  // Quick Play is an actual user-visible saved preference, not a QA-only API.
- await page.evaluate(()=>{Arena.openMenu();ArenaCareer.show();});await page.locator('[data-pref="stadium"]').selectOption('seoul');await page.locator('#arena-career [data-action="start"]').click();const selected=await page.evaluate(()=>venueQA());assert.equal(selected.venue.id,'seoul');assert.equal(selected.phase,'ready');
+ await page.evaluate(()=>{Arena.openMenu();ArenaCareer.show();});await page.locator('[data-pref="stadium"]').selectOption(newVenues?'hangzhou':'seoul');await page.locator('#arena-career [data-action="start"]').click();const selected=await page.evaluate(()=>venueQA());assert.equal(selected.venue.id,newVenues?'hangzhou':'seoul');assert.equal(selected.phase,'ready');
  if(!lite&&!focus){for(const mode of ['auto','high']){const r=await start('tokyo',mode,'doubles','quick');assert.equal(r.venue.id,'tokyo');assert.equal(r.actor.filter(a=>a[2]).length,4);assert.equal(r.graphics.mode,mode);assert.ok(r.graphics.locked);await page.screenshot({path:path.join(out,(mobile?'mobile-':'')+'tokyo-'+mode+'.png')});}}
  assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,(lite?'lite':mobile?'mobile':'native')+'.json'),JSON.stringify({base,rows,reset,selected},null,2));console.log('V130 STADIUM PASS: all venues, actual Quick Play selection, cup, fixed graphics, original court, and return to Centre.');
  }finally{await browser.close();srv.close();}

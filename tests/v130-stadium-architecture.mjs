@@ -25,5 +25,5 @@ for(const [id,profile] of Object.entries(STADIUMS)){
  stadium.dispose();assert.equal(room.children.length,0);
  console.log(id,stadium.stats);
 }
-assert.equal(styles.size,6);assert.equal(fingerprints.size,6);
-console.log('V130 VENUE GEOMETRY PASS: six distinct layouts; no architecture within the playing volume; original audio and cleanup.');
+assert.equal(styles.size,10);assert.equal(fingerprints.size,10);
+console.log('V130 VENUE GEOMETRY PASS: ten distinct layouts; no architecture within the playing volume; original audio and cleanup.');

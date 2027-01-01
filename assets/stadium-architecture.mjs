@@ -6,6 +6,10 @@ export const STADIUMS=Object.freeze({
  jakarta:{style:'championship-bowl',label:'Packed championship cauldron',rows:7,sideStart:6.8,endStart:9.1,pitch:.84,rise:.62,occupancy:.98,roof:12.2,wall:0x25191f,structure:0x56313c,seat:0x6e293c,fascia:0x5a1c2a,light:0xffd5c7,background:0x23141f,sky:0xe7f4e6,ambient:.77,key:1.04,fill:.86,rim:1.18,signY:5.72,boardY:7.0,backZ:-15.32},
  seoul:{style:'skybox-arena',label:'Multi-tier broadcast arena',rows:4,sideStart:7.05,endStart:9.4,pitch:.97,rise:.55,occupancy:.87,roof:11.7,wall:0x25364d,structure:0x5b7189,seat:0x355575,fascia:0x1b263e,light:0x9cdefe,background:0x17314a,sky:0xe8f5ff,ambient:.92,key:1.02,fill:.96,rim:1.15,signY:4.95,boardY:6.5,backZ:-14.15},
  tokyo:{style:'japan-championship-dome',label:'Japanese championship dome',rows:6,sideStart:6.8,endStart:9.35,pitch:.82,rise:.56,occupancy:.97,roof:13.2,wall:0x222a37,structure:0x596779,seat:0x27364e,fascia:0x381d32,light:0xeaf6ff,background:0x182334,sky:0xe5f2ff,ambient:.86,key:1.04,fill:.94,rim:1.20,signY:3.16,boardY:5.65,backZ:-16.05},
+ malaysia:{style:'tropical-fan-vault',label:'Kuala Lumpur vaulted championship hall',rows:6,sideStart:6.8,endStart:9.3,pitch:.83,rise:.56,occupancy:.96,roof:13.8,wall:0x183c3d,structure:0x78978e,seat:0x376c5d,fascia:0x15504a,light:0xffe4aa,background:0x193a38,sky:0xf2f9e8,ambient:.94,key:1.04,fill:1.02,rim:1.12,signY:4.5,boardY:6.0,backZ:-15.8},
+ birmingham:{style:'brick-barrel-hall',label:'British brick and steel barrel arena',rows:5,sideStart:6.9,endStart:9.4,pitch:.93,rise:.56,occupancy:.9,roof:12.6,wall:0x51423e,structure:0x9babae,seat:0x55334b,fascia:0x253247,light:0xe1edfb,background:0x292e38,sky:0xf2f0ff,ambient:.98,key:1.05,fill:.99,rim:1.10,signY:4.2,boardY:5.7,backZ:-15.7},
+ copenhagen:{style:'nordic-timber-hall',label:'Nordic timber and clerestory hall',rows:4,sideStart:7.05,endStart:9.45,pitch:.95,rise:.50,occupancy:.86,roof:11.8,wall:0x45565b,structure:0xb89b75,seat:0x4d6374,fascia:0x273d46,light:0xf8efe0,background:0x40545d,sky:0xe7f4ff,ambient:1.04,key:1.04,fill:1.12,rim:.98,signY:3.5,boardY:5.0,backZ:-13.7},
+ hangzhou:{style:'lotus-petal-arena',label:'Lotus-inspired championship pavilion',rows:6,sideStart:6.9,endStart:9.35,pitch:.83,rise:.55,occupancy:.96,roof:13.5,wall:0x352b42,structure:0xc1b7c9,seat:0x584765,fascia:0x4a305b,light:0xf1e9ff,background:0x282338,sky:0xf2e6ff,ambient:.95,key:1.05,fill:.97,rim:1.18,signY:4.3,boardY:5.8,backZ:-15.7},
  alpine:{style:'lakeside-open',label:'Alpine lakeside outdoor court',rows:2,sideStart:7.2,endStart:10.0,pitch:.85,rise:.30,occupancy:.49,roof:0,wall:0x667f78,structure:0x6c7164,seat:0x728a80,fascia:0x314e4d,light:0xd7f4e7,background:0x89b7cb,sky:0xe5f7ff,ambient:1.75,key:1.05,fill:1.32,rim:.52,signY:1.72,boardY:2.80,backZ:-10.1},
  coast:{style:'coastal-boardwalk',label:'Coastal boardwalk outdoor court',rows:1,sideStart:7.1,endStart:10.1,pitch:.9,rise:.22,occupancy:.43,roof:0,wall:0xe0c39d,structure:0xc6a47d,seat:0xcdb491,fascia:0x2c7882,light:0xffeccb,background:0x8ed0e4,sky:0xeaf9ff,ambient:1.65,key:.99,fill:1.28,rim:.62,signY:1.56,boardY:2.7,backZ:-10.3}
 });
@@ -14,13 +18,13 @@ export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial}={
  const p=STADIUMS[id];if(!p)throw Error('Unknown venue');
  const groups=Array.from({length:4},()=>new THREE.Group());groups.forEach((g,i)=>g.name=`Venue:${id}:${['west','east','end','roof'][i]}`);
  const [west,east,end,roof]=groups,ownedMaterials=new Set(),ownedGeometry=new Set(),ownedTextures=new Set(),batches=new Map(),portraits=[],crowdFull=[],crowdLow=[];
- const premiumVenue=id==='delhi'||id==='tokyo';
+ const newVenue=['malaysia','birmingham','copenhagen','hangzhou'].includes(id),premiumVenue=id==='delhi'||id==='tokyo'||newVenue;
  const makeMat=(color,basic=false)=>{const m=basic?new THREE.MeshBasicMaterial({color,toneMapped:false}):new THREE.MeshLambertMaterial({color});ownedMaterials.add(m);return m;};
- const wall=makeMat(p.wall),frame=makeMat(p.structure),seat=makeMat(p.seat),fascia=makeMat(p.fascia),dark=makeMat(0x101922),tread=makeMat(id==='tokyo'?0x485361:id==='delhi'?0x514f4d:0x52606b),lamp=makeMat(p.light,true),accent=makeMat(id==='delhi'?0xf1b75d:id==='jakarta'?0xf15a73:id==='seoul'?0x65c7ff:id==='alpine'?0xb8dba7:id==='coast'?0xffd3a3:0xf15b66,true),glass=makeMat(id==='tokyo'?0x9dc9df:0x4c7da4,true),white=makeMat(0xb9c5ca);
+ const wall=makeMat(p.wall),frame=makeMat(p.structure),seat=makeMat(p.seat),fascia=makeMat(p.fascia),dark=makeMat(0x101922),tread=makeMat(id==='tokyo'?0x485361:id==='delhi'?0x514f4d:0x52606b),lamp=makeMat(p.light,true),accent=makeMat(id==='delhi'?0xf1b75d:id==='jakarta'?0xf15a73:id==='seoul'?0x65c7ff:id==='alpine'?0xb8dba7:id==='coast'?0xffd3a3:id==='malaysia'?0xffd271:id==='birmingham'?0x87b9ef:id==='copenhagen'?0xe7b98b:id==='hangzhou'?0xdda2ff:0xf15b66,true),glass=makeMat(id==='tokyo'?0x9dc9df:0x4c7da4,true),white=makeMat(0xb9c5ca);
  const shapeBatches=new Map();const cube=new THREE.BoxGeometry(1,1,1);ownedGeometry.add(cube);const obj=new THREE.Object3D(),a=new THREE.Vector3(),b=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),col=new THREE.Color();
  const add=(g,m,x,y,z,w,h,d,rx=0,ry=0,rz=0,tint)=>{let byMat=batches.get(g);if(!byMat)batches.set(g,byMat=new Map());let arr=byMat.get(m);if(!arr)byMat.set(m,arr=[]);obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz);obj.scale.set(w,h,d);obj.updateMatrix();arr.push({matrix:obj.matrix.clone(),tint});};
  const beam=(g,m,x1,y1,z1,x2,y2,z2,w,d=w)=>{let byMat=batches.get(g);if(!byMat)batches.set(g,byMat=new Map());let arr=byMat.get(m);if(!arr)byMat.set(m,arr=[]);a.set(x1,y1,z1);b.set(x2,y2,z2);obj.position.copy(a).add(b).multiplyScalar(.5);b.sub(a);obj.quaternion.setFromUnitVectors(up,b.clone().normalize());obj.scale.set(w,b.length(),d);obj.updateMatrix();arr.push({matrix:obj.matrix.clone()});};
- const random=rng(124+Object.keys(STADIUMS).indexOf(id)*99);let seats=0,people=0,portraitPeople=0;
+ const random=rng(124+(['delhi','jakarta','seoul','tokyo','alpine','coast','malaysia','birmingham','copenhagen','hangzhou'].indexOf(id))*99);let seats=0,people=0,portraitPeople=0;
  // Identical spectator sprite atlas, skin/clothing palette, dimensions and
  // angular facing convention to the original Centre Court crowd. Each quad
  // belongs to one physical chair; no opaque strip across multiple people.
@@ -115,7 +119,7 @@ export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial}={
  let ribbonMaterial=null,portalMaterial=null;
  if(premiumVenue&&typeof document!=='undefined'){
   function canvasMaterial(w,h,draw){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;draw(canvas.getContext('2d'),w,h);const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;ownedTextures.add(map);const material=new THREE.MeshBasicMaterial({map,toneMapped:false,side:THREE.DoubleSide});ownedMaterials.add(material);return material;}
-  const gold=id==='delhi',city=gold?'DELHI':'TOKYO',title=gold?'RIVERFRONT OPEN':'PACIFIC RALLY MASTERS',glow=gold?'#e8b96a':'#ee6471';
+  const gold=id==='delhi',event={delhi:['DELHI','RIVERFRONT OPEN','#e8b96a'],tokyo:['TOKYO','PACIFIC RALLY MASTERS','#ee6471'],malaysia:['MALAYSIA','TROPICAL MASTERS','#ffd271'],birmingham:['BIRMINGHAM','HERITAGE OPEN','#87b9ef'],copenhagen:['COPENHAGEN','NORDIC INDOOR','#e7b98b'],hangzhou:['HANGZHOU','LOTUS CHAMPIONSHIP','#dda2ff']}[id],[city,title,glow]=event;
   ribbonMaterial=canvasMaterial(1024,128,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,gold?'#182c3d':'#3e1429');g.addColorStop(.48,gold?'#111e2c':'#2b1425');g.addColorStop(1,'#101b26');c.fillStyle=g;c.fillRect(0,0,w,h);c.fillStyle=glow;c.fillRect(0,1,w,4);c.fillRect(0,h-6,w,3);c.textBaseline='middle';c.textAlign='center';c.font='900 47px Arial';c.fillStyle='#f4f5f4';c.fillText(city+'  •  '+title,w/2,52,w-42);c.font='700 23px Arial';c.fillStyle=glow;c.fillText('ONLYBADMINTON ARENA  /  WORLD COURT',w/2,100,w-30);for(let y=8;y<h-9;y+=4){c.fillStyle='rgba(255,255,255,.026)';c.fillRect(0,y,w,1);}});
   portalMaterial=canvasMaterial(1024,160,(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,gold?'#15293b':'#851c39');g.addColorStop(.5,gold?'#364b5c':'#4a182d');g.addColorStop(1,gold?'#142538':'#851c39');c.fillStyle=g;c.fillRect(0,0,w,h);c.strokeStyle=glow;c.lineWidth=7;c.strokeRect(6,6,w-12,h-12);c.fillStyle='#ffffff';c.textAlign='center';c.textBaseline='middle';c.font='900 68px Arial';c.fillText(city+'  ·  '+title,w/2,68,w-42);c.font='700 23px Arial';c.fillStyle=glow;c.fillText('PLAYER ENTRY  /  COURT 01',w/2,122);});
  }
@@ -130,6 +134,8 @@ export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial}={
   if(id==='jakarta'){stand(g,x,0,yaw,18.8,p.rows);}
   if(id==='seoul'){stand(g,x,0,yaw,17.8,p.rows);stand(g,x+s*2.90,0,yaw,20.0,3,4.8,.85,.48);}
   if(id==='tokyo'){stand(g,x,0,yaw,19.0,p.rows);for(const z of [-5.6,5.6])stand(g,s*12.1,z,yaw,9.8,3,4.6,.84,.52);}
+  if(newVenue){for(const z of [-5.3,5.3])stand(g,x,z,yaw,9.4,p.rows);}
+
  }
  if(id==='delhi'){
   // A compact premium two-deck arena, noticeably different from Tokyo's
@@ -210,6 +216,65 @@ export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial}={
 
  }
 
+ // Four original tournament typologies, designed as an off-court shell.
+ // All structural members are instanced by material; no extra lights or passes.
+ if(newVenue){
+  const nordic=id==='copenhagen',british=id==='birmingham',lotus=id==='hangzhou',span=nordic?12.8:14.0,back=p.backZ;
+  for(const x of [-6.65,6.65])stand(end,x,-p.endStart,0,8.9,p.rows);
+  add(end,wall,0,p.roof*.5,back-.65,2*span,p.roof,.30);
+  portal(end,-10.48,3.55,2.62);
+  // Entrance frame remains readable in the normal low gameplay camera:
+  // radial blades, brick pilasters, paired timbers or petal-shaped light blades.
+  for(const side of [-1,1]){
+   if(nordic){for(let k=0;k<3;k++)add(end,frame,side*(2.28+k*.21),1.45,-10.36,.13,2.9,.25);}
+   else if(british){add(end,wall,side*2.40,1.50,-10.35,.68,3.0,.31);for(let k=1;k<8;k++)add(end,frame,side*2.40,k*.37,-10.16,.68,.022,.018);}
+   else if(lotus){for(let k=0;k<2;k++){beam(end,frame,side*(2.30+k*.35),0,-10.35,side*(2.70+k*.35),1.62,-10.35,.16,.20);beam(end,accent,side*(2.70+k*.35),1.62,-10.20,side*(2.22+k*.35),3.05,-10.20,.060,.075);}}
+   else {for(let k=0;k<3;k++)beam(end,frame,side*(2.20+k*.19),0,-10.35,side*(2.25+k*.46),3.0,-10.35,.12,.17);}
+  }
+  add(end,fascia,0,p.signY+.60,back-.08,7.8,2.66,.30);
+  for(const [side,g] of [[-1,west],[1,east]]){
+   add(g,wall,side*span,p.roof*.5,0,.32,p.roof,32);
+   for(const z of [-5.0,5.0])fasciaBand(g,side*(span-2.45),p.rows*p.rise+.84,z,9.6,-side*Math.PI/2);
+   for(let z=-12;z<=12;z+=3.0){
+    if(nordic){add(g,glass,side*(span-.21),7.3,z,.055,2.70,2.75);add(g,frame,side*(span-.30),7.3,z+.13,.14,3.2,.19);add(g,white,side*(span-.33),6.0,z,.09,.12,2.75);}
+    else if(british){add(g,frame,side*(span-.25),6.0,z,.24,10.8,.24);add(g,dark,side*(span-.24),7.4,z+1.5,.07,2.75,2.55);for(let n=0;n<4;n++)add(g,frame,side*(span-.30),6.3+n*.65,z+1.5,.06,.045,2.45);}
+    else if(lotus){for(const k of [-1,1]){beam(g,frame,side*(span-.2),4.4,z,side*(span-1.3),8.5,z+k*1.32,.14,.22);beam(g,accent,side*(span-1.3),8.5,z+k*1.32,side*(span-.13),11.3,z,.047,.075);}}
+    else {for(const k of [-1,1])beam(g,frame,side*(span-.2),4.7,z,side*(span-1.4),9.35,z+k*1.4,.15,.18);add(g,glass,side*(span-.17),7.5,z,.06,2.3,1.2);}
+   }
+  }
+  // Vaulted tropical fan ribs, Britain's segmented barrel, Nordic sawtooth
+  // clerestories and the sweeping Lotus ribs form four different silhouettes.
+  for(let z=-12;z<=12;z+=nordic?4:3){
+   const profile=nordic?[[-span,9.1],[-6,11.6],[0,9.5],[0,11.6],[6,10.2],[span,9.1]]:british?[[-span,9],[-10,11.1],[-6,12.25],[0,12.55],[6,12.25],[10,11.1],[span,9]]:lotus?[[-span,8.9],[-9,10.4],[-5,12.8],[0,13.4],[5,12.8],[9,10.4],[span,8.9]]:[[-span,9.0],[-8.8,11.9],[0,13.7],[8.8,11.9],[span,9.0]];
+   for(let k=1;k<profile.length;k++){const [a,b]=[profile[k-1],profile[k]];beam(roof,frame,a[0],a[1],z,b[0],b[1],z,nordic?.25:.18,nordic?.38:.23);}
+   for(const side of [-1,1]){
+    if(lotus){beam(roof,accent,side*span,8.9,z,side*5,12.8,z+.9,.055,.11);beam(roof,frame,side*5,12.8,z+.9,0,13.4,z,.09,.14);}
+    if(!nordic)beam(roof,frame,side*span,9,z,side*3.5,10.45,z,.12,.16);
+    for(let k=0;k<4;k++)add(roof,lamp,side*(3.7+k*.46),9.40,z,.36,.075,.40);
+   }
+  }
+  add(roof,wall,0,p.roof+.05,0,2*span+.5,.18,33);
+  for(let x=-10.2;x<=10.2;x+=3.4){
+   add(end,frame,x,p.roof*.69,back-.39,.16,4.2,.18);
+   if(nordic)add(end,glass,x,7.0,back-.30,2.85,1.65,.045);
+   else if(british){add(end,dark,x,8.35,back-.31,2.6,2.25,.08);for(let k=0;k<4;k++)add(end,frame,x,7.55+k*.48,back-.22,2.5,.045,.045);}
+   else if(lotus){beam(end,frame,x-1.35,7.2,back-.18,x,9.1,back-.18,.10);beam(end,frame,x,9.1,back-.18,x+1.35,7.2,back-.18,.10);}
+   else {beam(end,frame,x-1.40,7.1,back-.18,x,9.15,back-.18,.10);beam(end,frame,x,9.15,back-.18,x+1.40,7.1,back-.18,.10);add(end,accent,x,7.1,back-.12,2.8,.045,.042);}
+  }
+  // Original flag raster, one texture and four planes, no network dependency.
+  if(typeof document!=='undefined'){
+   const c=document.createElement('canvas');c.width=300;c.height=180;const ctx=c.getContext('2d');
+   const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
+   const star=(x,y,r,color,points=5,angle=-Math.PI/2)=>{ctx.fillStyle=color;ctx.beginPath();for(let k=0;k<2*points;k++){const a=angle+k*Math.PI/points,l=k%2?r*.42:r;ctx.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);}ctx.closePath();ctx.fill();};
+   if(id==='malaysia'){for(let i=0;i<14;i++)rect(0,i*180/14,300,180/14+1,i%2?'#fff':'#cc263c');rect(0,0,150,104,'#183c82');ctx.fillStyle='#ffdc55';ctx.beginPath();ctx.arc(53,52,34,0,Math.PI*2);ctx.fill();ctx.fillStyle='#183c82';ctx.beginPath();ctx.arc(65,47,29,0,Math.PI*2);ctx.fill();star(106,52,29,'#ffdc55',14);}
+   if(british){rect(0,0,300,180,'#183663');for(const [a,b] of [[[0,0],[300,180]],[[300,0],[0,180]]]){ctx.strokeStyle='#fff';ctx.lineWidth=32;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.strokeStyle='#bd263c';ctx.lineWidth=9;ctx.stroke();}rect(125,0,50,180,'#fff');rect(0,65,300,50,'#fff');rect(134,0,32,180,'#bd263c');rect(0,74,300,32,'#bd263c');}
+   if(nordic){rect(0,0,300,180,'#c82842');rect(94,0,25,180,'#fff');rect(0,77,300,25,'#fff');}
+   if(lotus){rect(0,0,300,180,'#d32f38');star(53,50,28,'#ffdf54');for(const [x,y] of [[92,19],[111,38],[111,65],[92,84]])star(x,y,9,'#ffdf54',5,Math.atan2(50-y,53-x));}
+   const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;ownedTextures.add(tex);const mat=new THREE.MeshBasicMaterial({map:tex,toneMapped:false});ownedMaterials.add(mat);const geo=new THREE.PlaneGeometry(1.75,1.05);ownedGeometry.add(geo);
+   for(const x of [-10.1,-7.2,7.2,10.1]){const flag=new THREE.Mesh(geo,mat);flag.name='VenueHostFlag';flag.position.set(x,6.64,back+.30);end.add(flag);}
+   for(const side of [-1,1]){add(end,fascia,side*2.88,3.50,-10.33,1.46,.94,.10);const flag=new THREE.Mesh(geo,mat);flag.name='VenueHostFlagEntrance';flag.scale.setScalar(.76);flag.position.set(side*2.88,3.50,-10.26);end.add(flag);}
+  }
+ }
  if(id==='alpine'||id==='coast'){
   // No enclosed arena shell or roof. World-space deck rails, shore, water
   // and original scenery create a recognizably outdoor court.
@@ -227,6 +292,8 @@ export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial}={
   for(const x of [-7.0,7.0])stand(end,x,-p.endStart,0,5.8,p.rows);
   for(let x=-12;x<=12;x+=2.0)add(end,frame,x,.55,-13.0,.075,1.1,.075);
   add(end,frame,0,1.07,-13.0,24,.08,.08);add(end,frame,0,.55,-13.0,24,.06,.06);
+  // Low-profile viewing deck, timber walkway and shore lanterns; never in play.
+  for(const [s,g] of [[-1,west],[1,east]]){const deck=makeMat(alpine?0x826c54:0xb59470);add(g,deck,s*12.0,-.12,0,2.0,.14,27.5);for(let i=0;i<18;i++)add(g,frame,s*12.0,-.038,-13+i*1.52,1.92,.014,.035);for(const z of [-11.5,11.5]){add(g,frame,s*12.65,.66,z,.11,1.32,.11);add(g,lamp,s*12.65,1.36,z,.23,.20,.23);}}
   if(alpine){
    // Layered asymmetric ridgelines, with faceted rock and pale high ridges.
    function ridge(seed,far){const rr=rng(seed),vertices=[],indices=[],colors=[],cols=35,rows=5;

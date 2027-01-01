@@ -276,6 +276,10 @@ const cityVenues={
  jakarta:{city:'Jakarta',name:'Equator Classic',accent:'#ffe1e4',secondary:'#ee5470',sign:'#44172a',colors:[0x1a342f,0x255b59,0x415b4a,0x213d38,0x4a6256,0x4f6552,0x54746c,0x60776a,0x86e7b0,0xd49654,0x20554b,0x315a56,0x486b46,0x685940]},
  seoul:{city:'Seoul',name:'Skyline Invitational',accent:'#9eeaff',secondary:'#9a8de2',sign:'#19273d',colors:[0x222e49,0x364c76,0x44516d,0x323d59,0x586784,0x48516b,0x8395a6,0x6b7892,0x8cdef0,0x9f8de3,0x324e6b,0x3a4a76,0x4b5075,0x464568]},
  tokyo:{city:'Tokyo',name:'Pacific Rally Masters',accent:'#fff6f5',secondary:'#ee6471',sign:'#651c38',colors:[0x292b3d,0x493c5d,0x594552,0x3b2c3e,0x544d62,0x765f66,0x88808a,0x887b83,0xeeb4a7,0xc76576,0x4b3349,0x57405c,0x783f50,0x4b4d68]},
+ malaysia:{city:'Malaysia',name:'Tropical Masters',accent:'#ffefb5',secondary:'#ffd271',sign:'#17493f',colors:[0x223b34,0x385d54,0x527c65,0x355c54,0x617b6c,0x74735d,0x718172,0x786a54,0xe3ce88,0x73bb90,0x245c56,0x477960,0x647d6a,0x355453]},
+ birmingham:{city:'Birmingham',name:'Heritage Open',accent:'#e5efff',secondary:'#87b9ef',sign:'#253247',colors:[0x3a3032,0x4b4156,0x5a4850,0x50434b,0x717884,0x776c70,0x859aa8,0x827878,0xbcdbf0,0x9c75aa,0x36475f,0x503a55,0x6c5360,0x484957]},
+ copenhagen:{city:'Copenhagen',name:'Nordic Indoor',accent:'#fff3e3',secondary:'#e7b98b',sign:'#31474d',colors:[0x33464e,0x4e6770,0x677d82,0x575f61,0x858a85,0x8b7d68,0x83999e,0x8b7f6d,0xf0d8b5,0x8fbec4,0x4b666a,0x756952,0x597077,0x586e70]},
+ hangzhou:{city:'Hangzhou',name:'Lotus Championship',accent:'#f7e9ff',secondary:'#dda2ff',sign:'#4a305b',colors:[0x332d42,0x4b405d,0x554a66,0x46374e,0x716278,0x827080,0x8d82a0,0x8b7385,0xe9d0f6,0xb28ad4,0x4b3d61,0x654663,0x735b83,0x4b4566]},
  alpine:{city:'Alpine Lake',name:'Lakeside Open',accent:'#c5ecd2',secondary:'#88b7b7',sign:'#254a4d',colors:[0xa0b6a5,0x366f71,0x68857c,0x586c63,0x7c9990,0x718980,0x8c9d9b,0x869d90,0xd7f4e7,0x7bb2aa,0x647d75,0x597d75,0x788f7e,0x4c6c6d]},
  coast:{city:'Ocean Coast',name:'Boardwalk Open',accent:'#ffe3ad',secondary:'#6ed5e2',sign:'#225e6b',colors:[0xddc1a0,0x2c8c9c,0xd7be97,0xc4a581,0xaac2c2,0xbda580,0xd1c5b0,0xd5c4ac,0xffebc9,0x67c4cb,0xb5a181,0xdcb487,0x78a9af,0xbabca5]}
 };
@@ -437,10 +441,10 @@ const originalStadium=stadiumShells.map(shell=>{
  for(const child of [...shell.children])group.add(child);
  shell.add(group);return group;
 });
-if(typeof location.href==='string')try{stadiumModule=await import('./assets/stadium-architecture.mjs?v=132');}catch{console.warn('Stadium architecture unavailable');}
+if(typeof location.href==='string')try{stadiumModule=await import('./assets/stadium-architecture.mjs?v=158');}catch{console.warn('Stadium architecture unavailable');}
 // Recolour the original PVC albedo using its luminance variation, preserving
 // cloth wear and normal/roughness maps. White legal lines stay independent.
-const stadiumMatColors={delhi:0x1b8271,jakarta:0x4143ab,seoul:0x276aa6,tokyo:0x197956,alpine:0x278e83,coast:0x238ead};
+const stadiumMatColors={delhi:0x1b8271,jakarta:0x4143ab,seoul:0x276aa6,tokyo:0x197956,malaysia:0x258472,birmingham:0x356e99,copenhagen:0x268678,hangzhou:0x416e9b,alpine:0x278e83,coast:0x238ead};
 let venueMatTexture=null,venueFloorBrand=null,venueBrandTexture=null;
 function setVenueMat(id){
  if(!renderer||!premiumMaps)return;
@@ -508,7 +512,7 @@ function setVenue(id){
  activeVenue=next;venueTheme=cityVenues[next]||null;
  if(renderer){
   decorativeMaterials.forEach((m,i)=>m.color.setHex(venueTheme?.colors[i]??centreColors[i]));
-  if(venueTheme){M.floor.color.setHex(({delhi:0x929da2,jakarta:0x9aa6a0,seoul:0xaeb7c2,tokyo:0xb0b7c2,alpine:0xb2b99d,coast:0xf0d1aa})[next]);M.outer.color.setHex(({delhi:0x263e63,jakarta:0x61273c,seoul:0x435a8b,tokyo:0x283c70,alpine:0x3e786b,coast:0x357f8a})[next]);}
+  if(venueTheme){M.floor.color.setHex(({delhi:0x929da2,jakarta:0x9aa6a0,seoul:0xaeb7c2,tokyo:0xb0b7c2,malaysia:0xa8b6a3,birmingham:0x9babb9,copenhagen:0xc6b898,hangzhou:0xaaa3bc,alpine:0xb2b99d,coast:0xf0d1aa})[next]);M.outer.color.setHex(({delhi:0x263e63,jakarta:0x61273c,seoul:0x435a8b,tokyo:0x283c70,malaysia:0x285d56,birmingham:0x473e65,copenhagen:0x45676d,hangzhou:0x563c72,alpine:0x3e786b,coast:0x357f8a})[next]);}
   paintVenueSign();tex.needsUpdate=true;paintVenueFascia();if(fasciaTexture)fasciaTexture.needsUpdate=true;
  }
  installStadium(next);
@@ -2235,6 +2239,11 @@ function drawSoftware(){
     quad(-13,3.2,13,4.15,back+.04,'#192638');for(let x=-12;x<12;x+=2.4)quad(x,3.4,x+2.2,3.99,back+.1,'#4c7da4');
     line([-13,4.2,back+.11],[13,4.2,back+.11],glow,3);
    }else if(activeVenue==='jakarta')for(let x=-12;x<13;x+=3.8){quad(x,5.6,x+2.8,8.1,back+.02,'#263d38');line([x,7.9,back+.03],[x+2.8,7.9,back+.03],glow,2);}
+   if(['malaysia','birmingham','copenhagen','hangzhou'].includes(activeVenue)){
+    const nordic=activeVenue==='copenhagen',british=activeVenue==='birmingham';
+    quad(-1.85,0,1.85,2.62,-10.34,'#111c28');line([-2.0,2.78,-10.32],[2.0,2.78,-10.32],glow,3);
+    for(let x=-11;x<=11;x+=3.3){if(nordic||british){quad(x-1.3,6.15,x+1.3,8.35,back+.04,nordic?'#82aabb':'#26394a');for(let k=0;k<3;k++)line([x-1.3,6.55+k*.8,back+.06],[x+1.3,6.55+k*.8,back+.06],frame,2);}else{line([x-1.3,7.1,back+.04],[x,9.1,back+.04],frame,4);line([x,9.1,back+.04],[x+1.3,7.1,back+.04],glow,3);}}
+   }
    function liteStand(side,rows,base=0,start=venue.sideStart,from=-9.4,to=9.4){
     for(let r=rows-1;r>=0;r--){const x=side*(start+r*venue.pitch),y=base+.28+r*venue.rise;
      poly([[x,y,from],[x+side*venue.pitch,y,from],[x+side*venue.pitch,y,to],[x,y,to]].map(P),frame,'#384b55',1);
@@ -2246,7 +2255,7 @@ function drawSoftware(){
    }
    // Far stand visible directly behind the net in the default and TV views.
    for(let r=venue.rows-1;r>=0;r--){const z=-venue.endStart-r*venue.pitch,y=.30+r*venue.rise;
-    for(let x=-10;x<10;x+=.72){if((activeVenue==='delhi'||activeVenue==='tokyo')&&Math.abs(x)<2.6)continue;
+    for(let x=-10;x<10;x+=.72){if((['delhi','tokyo','malaysia','birmingham','copenhagen','hangzhou'].includes(activeVenue))&&Math.abs(x)<2.6)continue;
      quad(x,y,x+.63,y+.38,z,seat);if((Math.round((x+10)*100)+r*19)%100<venue.occupancy*100){const a=[x+.28,y+.59,z+.12],b=[a[0],a[1]+.18,a[2]];line([a[0],a[1]-.22,a[2]],a,['#778b9b','#9a8280','#6c8b78'][r%3],Math.max(1.5,scaleAt(...a)*.18));circle(P(b),Math.max(1,scaleAt(...b)*.075),'#c19e84');}}
    }
    for(const side of [-1,1]){
@@ -2258,6 +2267,9 @@ function drawSoftware(){
      if(activeVenue==='delhi'||activeVenue==='tokyo')line([side*13,9.6,z],[0,venue.roof,z],frame,3);
      else if(activeVenue==='jakarta')line([side*12,10,z],[0,12,z],frame,3);
      else if(activeVenue==='seoul')line([side*9,9.4,z],[side*8,9.4,z+2.8],glow,3);
+     else if(activeVenue==='copenhagen'){line([side*13,9.1,z],[side*6,11.6,z],frame,3);line([side*6,11.6,z],[0,9.5,z],frame,3);}
+     else if(['malaysia','birmingham','hangzhou'].includes(activeVenue)){line([side*14,9,z],[side*7,venue.roof-1.2,z],frame,3);line([side*7,venue.roof-1.2,z],[0,venue.roof,z],frame,3);}
+
     }
    }
    const y=venue.signY;quad(-5.1,y-.53,5.1,y+.53,back+.25,'#102431');const cp=project(0,y,back+.27);ctx.fillStyle=venueTheme.accent;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 '+Math.max(8,scaleAt(0,y,back)*.48)+'px system-ui';ctx.fillText(venueTheme.city.toUpperCase()+' · '+venueTheme.name.toUpperCase(),...cp);
