@@ -233,20 +233,42 @@ export function isGameWon(points,winner,target){const cap=target===21?30:target+
 // selector. The angle steers within the diagonal service box, and travel
 // plus active speed control depth and lift. Internal stroke names only
 // choose the existing low/high animation; they do not select physics.
-export function swipeServeShot(power,elevation=0){
- const effort=clamp((clamp(Number.isFinite(power)?power:.58,.18,1)-.18)/.82,0,1);
- const tilt=clamp(Number.isFinite(elevation)?elevation:0,-1,1);
- return effort*(6+.35*tilt)+1.25>=4.45?'clear':'drop';
+// A service-specific continuous calibration: common gentle/medium
+// strokes clear the tape with room for the shorter doubles back line.
+// A barely moving gesture can still fail; a fully overhit serve can go out.
+// Angle nudges both lift and depth rather than picking a fixed serve type.
+export function swipeServeProfile(mode,power,elevation=0){
+ const p=clamp(Number.isFinite(power)?power:.58,.18,1),effort=(p-.18)/.82;
+ const tilt=clamp(Number.isFinite(elevation)?elevation:0,-1,1),back=mode==='doubles'?5.94:6.70;
+ const depth=1.25+(back+.55-1.25)*effort**.80+.26*tilt*effort;
+ const wanted=1.42+.20*clamp((p-.22)/.10,0,1)+.95*effort**2+.16*tilt*effort;
+ return {depth,wanted,back};
+}
+export function swipeServePowerGrade(mode,power,elevation=0){
+ const {depth,wanted,back}=swipeServeProfile(mode,power,elevation);
+ return wanted<1.60||depth<2.03?{label:'NET / SHORT RISK',key:'low'}:depth>back-.04?{label:'LONG SERVE RISK',key:'over'}:{label:'SERVE POWER',key:'optimal'};
+}
+export function swipeServeShot(power,elevation=0,mode='singles'){
+ // Only chooses the existing animation based on the continuous intended
+ // depth. Never use the animation to decide the flight.
+ return swipeServeProfile(mode,power,elevation).depth>=4.45?'clear':'drop';
 }
 export function planSwipeServe(start,side,mode,power,gesture){
- const effort=clamp((clamp(Number.isFinite(power)?power:.58,.18,1)-.18)/.82,0,1);
  const elevation=clamp(Number.isFinite(gesture?.elevation)?gesture.elevation:0,-1,1),aim=clamp(Number.isFinite(gesture?.aim)?gesture.aim:0,-1,1);
  const width=mode==='doubles'?3.05:2.59,sign=start.x>=0?-1:1;
  const x=sign*width*.5+aim*(width*.5-.23);
- const depth=1.25+(6+.35*elevation)*effort;
- const wanted=1.43+.35*effort+1.08*effort*effort+.24*elevation*effort;
+ const {depth,wanted}=swipeServeProfile(mode,power,elevation);
  const intended={x,y:.035,z:-side*depth};
- const duration=tuneTouchDurationPure(start,intended,wanted,.48,2.45);
+ // Unlike the six-iteration legacy touch solver, refine the serve net
+ // crossing to millimetres. Near-tape normal serves should not randomly
+ // lose several centimetres just because the server/target lane moved.
+ let lo=.48,hi=2.45;
+ for(let i=0;i<10;i++){
+  const mid=(lo+hi)*.5,velocity=solveTrajectory(start,intended,mid);
+  const c=netCrossingPosition({a:start,b:velocity.landing,...velocity,duration:mid});
+  if(!c||c.p.y<wanted)lo=mid;else hi=mid;
+ }
+ const duration=(lo+hi)*.5;
  return {velocity:solveTrajectory(start,intended,duration),duration,intended};
 }
 export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,poweredServe=false,serveSwipe=null,poweredSwipe=false,localFatigue=false,exhausted=false,random}){

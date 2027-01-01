@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {planShot,planSwipeServe,swipeServeShot} from '../server/match-rules.js';
+import {planShot,planSwipeServe,swipeServeShot,swipeServePowerGrade} from '../server/match-rules.js';
 import {samplePosition,netCrossingPosition,legalLandingPure} from '../server/shuttle-physics.js';
 import {swipePower} from '../assets/swipe-shot.mjs';
 const powers=[.05,.18,.28,.30,.35,.40,.45,.58,.72,.85,.90,1],modes=['singles','doubles'];
@@ -28,7 +28,7 @@ for(const mode of modes)for(const side of [-1,1])for(const sign of [-1,1])for(co
  const a={x:sign*.85+.12,y:1.15,z:side*3.13};
  let depth=-1,speed=0;
  for(const power of [.18,.35,.4,.5,.58,.65,.75,.85,1]){
-  const params={start:a,side,mode,power,serve:true,serveSwipe:{aim,elevation},shot:swipeServeShot(power,elevation),energy:100};
+  const params={start:a,side,mode,power,serve:true,serveSwipe:{aim,elevation},shot:swipeServeShot(power,elevation,mode),energy:100};
   const r=planShot(params),f={a,b:r.velocity.landing,...r.velocity,duration:r.duration,serve:true,serviceLegal:true},cross=netCrossingPosition(f);
   assert.deepEqual(r, {...planSwipeServe(a,side,mode,power,{aim,elevation}),nextEnergy:100});
   // Physics never depend on the internal selected animation label.
@@ -46,3 +46,18 @@ const a={x:.97,y:1.15,z:3.13},left=planSwipeServe(a,1,'singles',.58,{aim:-1,elev
 assert.ok(right.intended.x-left.intended.x>1.8);assert.ok(left.intended.x<0&&right.intended.x<0);
 assert.ok(planSwipeServe(a,1,'singles',.58,{aim:0,elevation:1}).intended.z<planSwipeServe(a,1,'singles',.58,{aim:0,elevation:-1}).intended.z);
 console.log('V125 free serve continuous depth, real faults, lateral steering and mirrored courts PASS',cases);
+
+// Serving has a wider reliable contact envelope than a rally stroke.
+// Actual drag path, all legal server positions, both parity sides and formats.
+let reliable=0,minClearance=Infinity;
+for(const mode of modes)for(const side of [-1,1])for(const sign of [-1,1])for(const lateral of [.50,1,mode==='doubles'?2.55:2.09])for(const z of [2.48,3.50,mode==='doubles'?5.44:6.20])for(const aim of [-1,0,1])for(const elevation of [-1,0,1])for(const power of [.30,.35,.50,.65,.85]){
+ const a={x:sign*lateral+.12,y:1.15,z:side*(z-.37)},r=planSwipeServe(a,side,mode,power,{aim,elevation}),f={a,b:r.velocity.landing,...r.velocity,duration:r.duration,serve:true,serviceLegal:true},c=netCrossingPosition(f);
+ assert.ok(c&&c.p.y>1.55&&legalLandingPure(f,mode),JSON.stringify({mode,side,sign,lateral,z,aim,elevation,power,c,landing:f.b}));
+ minClearance=Math.min(minClearance,c.p.y-1.55);reliable++;
+}
+for(const mode of modes)for(const elevation of [-1,0,1]){
+ assert.equal(swipeServePowerGrade(mode,.22,elevation).key,'low');
+ assert.equal(swipeServePowerGrade(mode,.50,elevation).key,'optimal');
+ assert.equal(swipeServePowerGrade(mode,1,elevation).key,'over');
+}
+console.log('V128 ordinary swipe serves cleared tape and legal diagonal courts',JSON.stringify({reliable,minClearance}));

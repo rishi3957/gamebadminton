@@ -41,11 +41,14 @@ export function trickHoldQualifies(downAt,firstMotionAt){return Number.isFinite(
 // or where the finger starts. A tap or tiny tremor remains non-actionable.
 const viewportSize=(width,height)=>{const size=Math.min(width,height);return Number.isFinite(size)&&size>0?size:360;};
 export function swipeDeadZone(width,height){return clamp(viewportSize(width,height)*.028,10,18);}
+// A serve begins with the shuttle held still. Recognize a deliberate compact
+// flick without changing the rally/trick dead zone or allowing taps.
+export function serveSwipeDeadZone(width,height){return clamp(viewportSize(width,height)*.020,8,12);}
 export function swipePower(distance,{width=360,height=640,stamina=100,serving=false,fixedServe=false,localFatigue=false,velocity=null}={}){
  // Local serves use the same distance scale, independent of stamina.
  // Keep the legacy online referee/guest serve contract fixed.
  if(serving&&fixedServe)return .58;
- const size=viewportSize(width,height),dead=swipeDeadZone(width,height);
+ const size=viewportSize(width,height),dead=serving?serveSwipeDeadZone(width,height):swipeDeadZone(width,height);
  stamina=clamp(Number.isFinite(stamina)?stamina:100,0,100);
  const ceiling=serving||localFatigue||stamina>=60?1:.56+.44*stamina/60;
  const t=clamp(((Number.isFinite(distance)?distance:0)-dead)/(Math.max(160,size*.55)-dead),0,1);
@@ -106,7 +109,7 @@ export function installSwipeShotMode(actions){
  }
  function finishTrail(){trail.dataset.fade='true';clearTimeout(trailTimer);trailTimer=setTimeout(clearTrail,215);}
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
- function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing(),caption=serving?'SERVE POWER':'SWIPE POWER';meter.querySelector('.swipe-power-caption').textContent='POWER';meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));meter.dataset.zone=serving?'serve':power<.27?'net-risk':power>.86?'out-risk':'normal';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';const fill=meter.querySelector('i');fill.style.width=n+'%';fill.style.height=n+'%'}
+ function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing();meter.querySelector('.swipe-power-caption').textContent='POWER';meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));const grade=serving?actions.servePowerGrade?.(power,gesture?.elevation??0):null;meter.dataset.zone=serving?(grade?.key==='low'?'net-risk':grade?.key==='over'?'out-risk':'serve'):power<.27?'net-risk':power>.86?'out-risk':'normal';meter.title=grade?.label||'';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';const fill=meter.querySelector('i');fill.style.width=n+'%';fill.style.height=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
  const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const tricksAvailable=()=>actions.tricksAvailable?.()!==false,guideDefault=()=>('SWIPE · SPEED + DIRECTION'+(tricksAvailable()?' · HOLD OR DOUBLE-TAP FOR TRICKS':'')),guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault();stage.append(guide);
  let mode=preferredShotInput();
@@ -120,16 +123,20 @@ export function installSwipeShotMode(actions){
  function clearTap(){clearTimeout(tapTimer);tapTimer=null;lastTap=null;guide.textContent=guideDefault()}
  function clearHold(){clearTimeout(holdTimer);holdTimer=null}
  function rememberTap(g,now){clearTap();lastTap={x:g.x,y:g.y,time:now,state:g.state};guide.textContent='TAP AGAIN + SWIPE FOR TRICK';tapTimer=setTimeout(()=>{tapTimer=null;lastTap=null;guide.textContent=guideDefault()},TRICK_GESTURE.tapGapMs)}
- function hudRects(){
+ function hudRects(serving=false){
   return [...doc.querySelectorAll('.scoreboard,#serviceClock,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,#trainingCoach,.court-chip,#powerDock>*:not(#assist),[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.left-thumb>.touch-label')].flatMap(el=>{
-   if(el.hidden)return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];const r=el.getBoundingClientRect();return r.width>0&&r.height>0?[r]:[];
+   if(el.hidden)return [];const css=getComputedStyle(el);if(css.display==='none'||css.visibility==='hidden')return [];
+   // The power readout is transparent to input, but its large reserved
+   // rectangle previously rejected valid serving swipes on the right.
+   // The actual Assist/action buttons remain outside the canvas path.
+   if(serving&&el.closest('#powerDock')&&css.pointerEvents==='none')return [];const r=el.getBoundingClientRect();return r.width>0&&r.height>0?[r]:[];
   });
  }
  function blockedStart(e){
   if(e.target!==surface)return true;
   // Some informational HUD uses pointer-events:none. Do not turn a drag
   // starting on a visible HUD into a shot simply because the canvas got it.
-  return hudRects().some(r=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom);
+  return hudRects(actions.isServing()).some(r=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom);
  }
  // Keep the only visible power indicator in the right-hand dock. Choose
  // a vertical slot that doesn't overlap current HUD or thumb controls;
@@ -239,7 +246,7 @@ export function installSwipeShotMode(actions){
   if(e.cancelable)e.preventDefault();
   const width=stage.clientWidth||window.innerWidth,height=stage.clientHeight||window.innerHeight;
   const downAt=gestureTime(e),eligible=tricksAvailable()&&(state.trickEligible??state.localFatigue)&&!state.serving&&['touch','mouse'].includes(e.pointerType),tapArmed=!!(eligible&&lastTap&&actions.valid(lastTap.state)&&trickTapMatches(lastTap,{time:downAt,x:e.clientX,y:e.clientY},{width,height}));
-  clearTap();clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,travelMs:0,moves:0,velocity:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,requestedTrickType:null,trickMotionAt:null,peakDistance:0};feedback.dataset.deadZone=String(gesture.deadZone);startTrail(e.clientX,e.clientY);display(null);
+  clearTap();clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,travelMs:0,moves:0,velocity:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:state.serving?serveSwipeDeadZone(width,height):swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,requestedTrickType:null,trickMotionAt:null,peakDistance:0};feedback.dataset.deadZone=String(gesture.deadZone);startTrail(e.clientX,e.clientY);display(null);
   if(tapArmed){guide.textContent=guideArmed;actions.armTrick?.(true,state,null);}
   else if(eligible){const g=gesture;holdTimer=setTimeout(()=>{if(gesture===g&&g.trickMotionAt===null&&actions.valid(g.state)){guide.textContent=guideArmed;actions.armTrick?.(true,g.state,null);}},TRICK_GESTURE.holdMs)}
   try{surface.setPointerCapture(e.pointerId)}catch{}
@@ -262,6 +269,7 @@ export function installSwipeShotMode(actions){
  }
  function move(e){
   if(!gesture||gesture.id!==e.pointerId)return;
+  if(gesture.state.serving&&e.pointerType==='mouse'&&e.buttons===0){cancel();return;}
   if(e.cancelable)e.preventDefault();
   if(!actions.valid(gesture.state)){cancel();return}
   const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y;updateMotion(g,e,gestureTime(e));
@@ -280,13 +288,30 @@ export function installSwipeShotMode(actions){
   else cancel();
  }
  surface.addEventListener('pointerdown',begin);surface.addEventListener('pointermove',move);surface.addEventListener('pointerup',release);
+ // Some touch/browser combinations lose explicit capture near UI or when
+ // browser chrome resizes. The pointer must have STARTED on the free court;
+ // only the matching active serving pointer may finish elsewhere.
+ doc.addEventListener('pointermove',e=>{if(gesture?.state.serving&&e.target!==surface)move(e)},{capture:true,passive:false});
+ doc.addEventListener('pointerup',e=>{if(gesture?.state.serving&&e.target!==surface)release(e)},{capture:true,passive:false});
+ doc.addEventListener('pointercancel',e=>{if(gesture?.id===e.pointerId)cancel()},{capture:true});
  // A different UI action breaks the pending tap sequence, but simultaneous
  // joystick/action pointers never interrupt a gesture already in progress.
  doc.addEventListener('pointerdown',e=>{if(e.target!==surface&&!gesture&&lastTap)clearTap()},true);
  for(const name of ['pointerup','pointercancel'])doc.addEventListener(name,e=>courtTouches.delete(e.pointerId),true);
- for(const name of ['pointercancel','lostpointercapture'])surface.addEventListener(name,e=>{if(gesture?.id===e.pointerId)cancel()});
+ surface.addEventListener('lostpointercapture',e=>{if(gesture?.id===e.pointerId&&!gesture.state.serving)cancel()});
  surface.addEventListener('contextmenu',e=>{if(mode==='swipe')e.preventDefault()});
- window.addEventListener('resize',cancel);window.addEventListener('blur',cancel);
+ function viewportChanged(){
+  if(!gesture){cancel();return;}
+  const w=stage.clientWidth||window.innerWidth,h=stage.clientHeight||window.innerHeight;
+  // A repeated resize notification is not a user cancellation. Keep the
+  // original CSS-pixel scale for a serving gesture through browser toolbar
+  // shifts; cancel genuine orientation/large desktop geometry changes.
+  if(w===gesture.width&&h===gesture.height)return;
+  const sameOrientation=(w>=h)===(gesture.width>=gesture.height);
+  if(gesture.state.serving&&sameOrientation&&Math.abs(w-gesture.width)<=Math.max(4,gesture.width*.05)&&Math.abs(h-gesture.height)<=Math.max(90,gesture.height*.25))return;
+  cancel();
+ }
+ window.addEventListener('resize',viewportChanged);window.addEventListener('arena-viewport-resize',viewportChanged);window.addEventListener('orientationchange',()=>cancel());window.addEventListener('blur',cancel);
  function sync(){
   body.classList.toggle('arena-swipe-mode',mode==='swipe');display(null);
   for(const input of doc.querySelectorAll('[data-arena-shot-input]'))input.value=mode;
