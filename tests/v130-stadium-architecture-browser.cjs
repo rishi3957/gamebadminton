@@ -9,7 +9,7 @@ window.venueQA=()=>{
 };
 window.venueStep=n=>{for(let i=0;i<n;i++)advanceSimulation(1/60);return venueQA();};
 window.venueToReady=()=>{for(let i=0;i<1440;i++){advanceSimulation(1/60);if(phase==='ready'||phase==='result')break;}return Arena.getSnapshot();};
-window.venueDiag=()=>({id:matchId,venue:activeVenue,pending:nextStadium,phase,points:points.slice(),tick:simulationTick,serviceWait,mode:qualityMode,scale:renderScale,photo:stadiumArchitecture?.stats.premiumRows??0});
+window.venueDiag=()=>({id:matchId,venue:activeVenue,pending:nextStadium,phase,points:points.slice(),tick:simulationTick,serviceWait,mode:qualityMode,scale:renderScale,photo:stadiumArchitecture?.stats.portraitPeople??0});
 `;
 (async()=>{
  const srv=http.createServer((req,res)=>{const route=new URL(req.url,'http://localhost').pathname,f=path.resolve(root,'.'+(route==='/'?'/index.html':route));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();try{let d=fs.readFileSync(f);if(route==='/game.js')d=d.toString().replaceAll('requestAnimationFrame(tick)','void 0')+inject;res.setHeader('content-type',({'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary','.webp':'image/webp','.png':'image/png'})[path.extname(f)]||'application/octet-stream');res.end(d);}catch{res.writeHead(404).end();}});
@@ -52,7 +52,7 @@ window.venueDiag=()=>({id:matchId,venue:activeVenue,pending:nextStadium,phase,po
  for(const id of focus?['delhi','tokyo']:['delhi','jakarta','seoul','tokyo','alpine','coast']){
   const row=await start(id,focus&&!lite?focusQuality:'low');console.log(id,JSON.stringify({venue:row.venue,calls:row.calls,triangles:row.triangles}));
   assert.equal(row.venue.id,id);assert.notEqual(row.venue.style,'centre');assert.deepEqual(row.actor,base.actor);assert.deepEqual(row.net,base.net);
-  if(!lite){assert.ok(row.venue.architecture.people>10);if(focus){assert.ok(row.venue.architecture.people>550);assert.ok(row.venue.architecture.premiumRows>0);}assert.ok(row.shells.every(v=>!v));assert.ok(row.groups.every(Boolean));assert.notEqual(row.triangles,base.triangles);assert.ok(row.calls<base.calls+100);}
+  if(!lite){assert.ok(row.venue.architecture.people>10);if(focus){assert.ok(row.venue.architecture.people>550);assert.ok(row.venue.architecture.portraitPeople===row.venue.architecture.people);}assert.ok(row.shells.every(v=>!v));assert.ok(row.groups.every(Boolean));assert.notEqual(row.triangles,base.triangles);assert.ok(row.calls<base.calls+100);}
   assert.equal(row.graphics.locked,true);await page.screenshot({path:path.join(out,(lite?'lite-':mobile?'mobile-':'')+id+'.png')});rows.push(row);
   if(!lite){await page.keyboard.press('Space');const rally=await page.evaluate(()=>venueStep(4));assert.equal(rally.phase,'flight');assert.equal(rally.graphics.mode,row.graphics.mode);assert.equal(rally.venue.id,id);}
  }

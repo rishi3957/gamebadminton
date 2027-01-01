@@ -436,18 +436,9 @@ const originalStadium=stadiumShells.map(shell=>{
  for(const child of [...shell.children])group.add(child);
  shell.add(group);return group;
 });
-if(typeof location.href==='string')try{stadiumModule=await import('./assets/stadium-architecture.mjs?v=131');}catch{console.warn('Stadium architecture unavailable');}
+if(typeof location.href==='string')try{stadiumModule=await import('./assets/stadium-architecture.mjs?v=132');}catch{console.warn('Stadium architecture unavailable');}
 // Recolour the original PVC albedo using its luminance variation, preserving
 // cloth wear and normal/roughness maps. White legal lines stay independent.
-let premiumStadiumCrowd=null;
-if(renderer&&typeof location.href==='string'){
- // Preload concurrently with the player rigs; never rebuild a live venue when
- // this asset arrives. A late or failed fetch uses the existing crowd for that
- // entire match and the new material only on the next newly installed venue.
- new THREE.TextureLoader().load(new URL('./assets/arena-crowd-premium-v131.webp',import.meta.url).href,map=>{
-  map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=crispAnisotropy;premiumStadiumCrowd=new THREE.MeshBasicMaterial({map,color:0xc8cad0,side:THREE.DoubleSide,toneMapped:false});
- },undefined,()=>console.warn('Premium arena crowd texture unavailable; using original crowd'));
-}
 const stadiumMatColors={delhi:0x1b8271,jakarta:0x4143ab,seoul:0x276aa6,tokyo:0x197956,alpine:0x278e83,coast:0x238ead};
 let venueMatTexture=null,venueFloorBrand=null,venueBrandTexture=null;
 function setVenueMat(id){
@@ -467,9 +458,9 @@ function installStadium(id){
  if(stadiumArchitecture){stadiumArchitecture.dispose();stadiumArchitecture=null;}
  const p=stadiumModule?.STADIUMS[id];
  if(renderer&&p){
-  stadiumArchitecture=stadiumModule.buildStadium(THREE,id,{signTexture:tex,boardTexture,atlasMaterial:crowdAtlasMaterial,premiumCrowdMaterial:premiumStadiumCrowd});
+  stadiumArchitecture=stadiumModule.buildStadium(THREE,id,{signTexture:tex,boardTexture,atlasMaterial:crowdAtlasMaterial});
   stadiumArchitecture.groups.forEach((g,i)=>{const shell=stadiumShells[i];g.position.copy(shell.position).multiplyScalar(-1);shell.add(g);});
-  stadiumArchitecture.detail(crowdPhotoLocked??crowdAtlasReady);
+  stadiumArchitecture.detail(crowdPhotoLocked??crowdAtlasReady,qualityMode==='low'||qualityMode==='auto'&&autoLowDetail);
  }
  originalStadium.forEach(g=>g.visible=!stadiumArchitecture);setVenueMat(id);
  // Only change intensity and ambient tint, retaining key position and shadow
@@ -2500,7 +2491,7 @@ function advanceSimulation(dt){
  return steps;
 }
 function setSceneDetail(){const low=qualityMode==='low'||(qualityMode==='auto'&&autoLowDetail),photo=crowdPhotoLocked??crowdAtlasReady;
- for(const o of crowdFull)o.visible=!photo&&!low;for(const o of crowdPerformance)o.visible=!photo&&low;for(const o of crowdPhoto)o.visible=photo;for(const o of premiumDetail)o.visible=!low;stadiumArchitecture?.detail(photo);
+ for(const o of crowdFull)o.visible=!photo&&!low;for(const o of crowdPerformance)o.visible=!photo&&low;for(const o of crowdPhoto)o.visible=photo;for(const o of premiumDetail)o.visible=!low;stadiumArchitecture?.detail(photo,low);
  if(renderer&&premiumMaps){
   // Keep Auto geometry budget, but retain authentic surface maps and reflections.
   const detailed=qualityMode!=='low';if(detailed&&!stadiumReflection&&stadiumReflectionFactory)stadiumReflection=stadiumReflectionFactory();
@@ -2885,14 +2876,17 @@ tapControl($('sprint'),sprint);tapControl($('split'),splitStep);tapControl($('ju
 const swipeOwner={dataset:{mobileShot:''}};
 const trickInputAvailable=()=>!network&&!!renderer&&!webglContextLost&&proModelStatus==='ready'&&!!human.pro&&!!trickPoseEligible&&(phase==='menu'||phase==='result'||mode!=='practice'||!!trainingTrick());
 const swipeAvailable=typeof document.querySelector('.touch-shots')?.append==='function';
+// A delayed release belongs to exactly one service opportunity, including
+// guest snapshots where the same server may serve again after a scored point.
+const swipeServiceTurn=()=>[matchId,gameNumber,points.join(':'),network?.role==='guest'?guestServerSlot:players.indexOf(serverActor()),mode==='practice'?practiceFeeds:completedPoints].join('|');
 if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=119')).resolveSwipeStroke;
 document.addEventListener('arena:shot-input',e=>{if(e.detail?.mode==='swipe'&&queuedSmartIntent){queued=null;queuedTechnique=null;queuedSmartIntent=null;}syncTouchLabels();});
-const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=129')).installSwipeShotMode({
+const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=132')).installSwipeShotMode({
  canSwitch:()=>phase==='menu'||phase==='result'||!broadcastLock&&(paused||mode==='practice'&&!network&&!guidedLesson),
  tricksAvailable:trickInputAvailable,
- begin:()=>canControl()&&!broadcastLock&&!activeCharge&&(phase==='flight'||phase==='ready'&&(humanServing()||trickInputAvailable()))?{matchId,phase,flight,point:completedPoints,feed:practiceFeeds,guestSide:guestFlightSide,serving:phase==='ready'&&humanServing(),fixedServe:false,localFatigue:!network,trickEligible:trickInputAvailable()&&(phase==='flight'||!humanServing())}:null,
+ begin:()=>canControl()&&!broadcastLock&&!activeCharge&&(phase==='flight'||phase==='ready'&&(humanServing()||trickInputAvailable()))?{matchId,phase,flight,point:completedPoints,feed:practiceFeeds,guestSide:guestFlightSide,serving:phase==='ready'&&humanServing(),serviceTurn:phase==='ready'&&humanServing()?swipeServiceTurn():null,fixedServe:false,localFatigue:!network,trickEligible:trickInputAvailable()&&(phase==='flight'||!humanServing())}:null,
  valid:g=>canControl()&&!broadcastLock&&g.matchId===matchId&&(
-  g.phase===phase&&(phase==='flight'?g.flight===flight&&(network?.role!=='guest'||g.guestSide===guestFlightSide):g.serving?humanServing():!humanServing()&&trickInputAvailable())||
+  g.phase===phase&&(phase==='flight'?g.flight===flight&&(network?.role!=='guest'||g.guestSide===guestFlightSide):g.serving?humanServing()&&g.serviceTurn===swipeServiceTurn():!humanServing()&&trickInputAvailable())||
   g.trickEligible&&!g.serving&&phase==='flight'&&flight?.from===1&&g.point===completedPoints&&g.feed===practiceFeeds&&(g.phase==='ready'||g.flight?.from===0)),
 
  armTrick:(armed,state,type=null)=>{if(armed&&state?.flight===flight&&trickInputAvailable()&&state.trickEligible){armedTrickFlight=flight;armedTrickType=isTrickStroke(type)?type:null;if(type){if(flight?.manualTrickAttempt)flight.trickAutoDenied=false;cancelAutoReach();if(queued){queued=null;queuedTechnique=null;queuedSwipeAim=null;queuedSwipeIntent=null;queuedSmartIntent=null;}}}else if(!armed&&armedTrickFlight===state?.flight){armedTrickFlight=null;armedTrickType=null;}},

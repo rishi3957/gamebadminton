@@ -114,7 +114,7 @@ export function installSwipeShotMode(actions){
  const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const tricksAvailable=()=>actions.tricksAvailable?.()!==false,guideDefault=()=>('SWIPE · SPEED + DIRECTION'+(tricksAvailable()?' · HOLD OR DOUBLE-TAP FOR TRICKS':'')),guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault();stage.append(guide);
  let mode=preferredShotInput();
  let preferredMode=mode;
- let gesture=null,menuObserver=null,lastTap=null,holdTimer=null,tapTimer=null,retained=null,pendingCommit=false,releasing=false;const courtTouches=new Set();
+ let gesture=null,menuObserver=null,lastTap=null,holdTimer=null,tapTimer=null,retained=null,pendingCommit=false,releasing=false;const courtTouches=new Set(),nativeCourtTouches=new Map(),touchPointerStarts=new Map();
  function refreshCapabilities(){
   const available=tricksAvailable();
   for(const el of doc.querySelectorAll('[data-arena-trick-help]'))el.hidden=!available;
@@ -129,11 +129,15 @@ export function installSwipeShotMode(actions){
    // The power readout is transparent to input, but its large reserved
    // rectangle previously rejected valid serving swipes on the right.
    // The actual Assist/action buttons remain outside the canvas path.
-   if(serving&&el.closest('#powerDock')&&css.pointerEvents==='none')return [];const r=el.getBoundingClientRect();return r.width>0&&r.height>0?[r]:[];
+   if(serving&&css.pointerEvents==='none')return [];const r=el.getBoundingClientRect();return r.width>0&&r.height>0?[r]:[];
   });
  }
  function blockedStart(e){
   if(e.target!==surface)return true;
+  // An actual pointerdown on the canvas is an actionable service start.
+  // Transparent HUD boxes (and empty gaps between children) cannot own
+  // that pointer; real buttons and the header still receive their own events.
+  if(actions.isServing())return false;
   // Some informational HUD uses pointer-events:none. Do not turn a drag
   // starting on a visible HUD into a shot simply because the canvas got it.
   return hudRects(actions.isServing()).some(r=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom);
@@ -219,7 +223,7 @@ export function installSwipeShotMode(actions){
   if(wasHidden!==feedback.hidden||oldLabel!==label.textContent)positionFeedback();
  }
  function cancel(resetTouches=true,preserveTap=false){
-  clearHold();if(!preserveTap)clearTap();clearMeter();clearTrail();if(resetTouches) courtTouches.clear();
+  clearHold();if(!preserveTap)clearTap();clearMeter();clearTrail();if(resetTouches){courtTouches.clear();touchPointerStarts.clear();}
   if(gesture){const old=gesture;gesture=null;actions.armTrick?.(false,old.state);actions.cancel(old);try{if(surface.hasPointerCapture(old.id))surface.releasePointerCapture(old.id)}catch{}}
   display(null);
  }
@@ -238,15 +242,23 @@ export function installSwipeShotMode(actions){
  }
  function begin(e){
   if(mode!=='swipe'||e.button!==0&&e.pointerType!=='touch')return;
+  // A fresh primary pointerdown proves the previous serving pointer ended.
+  // If both release notifications were lost, let the user serve again rather
+  // than keeping the stale active charge forever. A real second finger still
+  // cancels as a pinch, never becomes a new service gesture.
+  if(gesture?.state.serving&&(gesture.id===e.pointerId||gesture.pointerType==='touch'&&e.pointerType==='touch'&&e.isPrimary)){for(const [identifier,t] of nativeCourtTouches)if(t.pointerId===gesture.id)nativeCourtTouches.delete(identifier);cancel();}
   // Two fingers on the court are a pinch, not a shot. A joystick/action
   // finger never reaches this surface, so ordinary two-thumb play remains.
-  if(e.pointerType==='touch'){courtTouches.add(e.pointerId);if(courtTouches.size>1){cancel(false);if(e.cancelable)e.preventDefault();return}}
+  if(e.pointerType==='touch'){courtTouches.add(e.pointerId);touchPointerStarts.set(e.pointerId,{x:e.clientX,y:e.clientY});for(const t of nativeCourtTouches.values())bindNativePointer(t);if(courtTouches.size>1){cancel(false);if(e.cancelable)e.preventDefault();return}}
   if(gesture||blockedStart(e))return;
   const state=actions.begin();if(!state)return;
-  if(e.cancelable)e.preventDefault();
+  // Preserve native mouseup for a serve: preventing mouse pointerdown also
+  // suppresses compatibility mouse events, removing our release fallback.
+  // The canvas is not draggable/selectable and its camera is locked in Swipe.
+  if(e.cancelable&&!(state.serving&&e.pointerType==='mouse'))e.preventDefault();
   const width=stage.clientWidth||window.innerWidth,height=stage.clientHeight||window.innerHeight;
   const downAt=gestureTime(e),eligible=tricksAvailable()&&(state.trickEligible??state.localFatigue)&&!state.serving&&['touch','mouse'].includes(e.pointerType),tapArmed=!!(eligible&&lastTap&&actions.valid(lastTap.state)&&trickTapMatches(lastTap,{time:downAt,x:e.clientX,y:e.clientY},{width,height}));
-  clearTap();clearMeter();gesture={id:e.pointerId,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,travelMs:0,moves:0,velocity:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:state.serving?serveSwipeDeadZone(width,height):swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,requestedTrickType:null,trickMotionAt:null,peakDistance:0};feedback.dataset.deadZone=String(gesture.deadZone);startTrail(e.clientX,e.clientY);display(null);
+  clearTap();clearMeter();gesture={id:e.pointerId,pointerType:e.pointerType,touchIdentifier:null,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,travelMs:0,moves:0,velocity:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:state.serving?serveSwipeDeadZone(width,height):swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,requestedTrickType:null,trickMotionAt:null,peakDistance:0,servePeak:null,vectorX:0,vectorY:0};if(e.pointerType==='touch')matchNativeTouch(gesture);feedback.dataset.deadZone=String(gesture.deadZone);startTrail(e.clientX,e.clientY);display(null);
   if(tapArmed){guide.textContent=guideArmed;actions.armTrick?.(true,state,null);}
   else if(eligible){const g=gesture;holdTimer=setTimeout(()=>{if(gesture===g&&g.trickMotionAt===null&&actions.valid(g.state)){guide.textContent=guideArmed;actions.armTrick?.(true,g.state,null);}},TRICK_GESTURE.holdMs)}
   try{surface.setPointerCapture(e.pointerId)}catch{}
@@ -265,28 +277,80 @@ export function installSwipeShotMode(actions){
    g.firstMove??=now;g.lastMove=now;g.moves++;g.lastX=e.clientX;g.lastY=e.clientY;
   }
   g.velocity=swipeVelocity(g.distance,g.travelMs,g.width,g.height);
+  g.vectorX=dx;g.vectorY=dy;
+  if(g.state.serving){
+   // A genuine service stroke can curl or recoil before the finger lifts.
+   // Remember its furthest deliberate excursion instead of treating the
+   // small return-to-origin segment as a cancelled serve or a tiny net tap.
+   if(g.distance>=g.deadZone&&(!g.servePeak||g.distance>g.servePeak.distance)){
+    g.servePeak={distance:g.distance,aim:g.aim,elevation:g.elevation,downward:g.downward,velocity:g.velocity,vectorX:dx,vectorY:dy};
+   }
+   if(g.servePeak&&g.distance<Math.max(g.deadZone,g.servePeak.distance*.50))Object.assign(g,g.servePeak);
+  }
   const tempo=swipeTempo(g.velocity);g.soft=tempo==='soft';g.fastAttack=tempo==='fast';
  }
  function move(e){
   if(!gesture||gesture.id!==e.pointerId)return;
-  if(gesture.state.serving&&e.pointerType==='mouse'&&e.buttons===0){cancel();return;}
+  if(gesture.state.serving&&e.pointerType==='mouse'&&e.buttons===0){const g=gesture;if(e.isTrusted&&g.servePeak)release(nativeEndEvent(e,g,g.lastX,g.lastY));else cancel();return;}
   if(e.cancelable)e.preventDefault();
   if(!actions.valid(gesture.state)){cancel();return}
-  const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y;updateMotion(g,e,gestureTime(e));
-  const type=swipeDirection(dx,dy,g.deadZone,g.type);
+  const g=gesture;updateMotion(g,e,gestureTime(e));
+  const type=swipeDirection(g.vectorX,g.vectorY,g.deadZone,g.type);
   if(type){select(type,gestureTime(e));paintTrail(e.clientX,e.clientY,g.powerAt(),true);}else if(g.type){actions.cancel(g);g.type=null;g.started=0;clearMeter();trail.dataset.visible='false';display(null)}else paintTrail(e.clientX,e.clientY,0,false);
  }
  function release(e){
   if(!gesture||gesture.id!==e.pointerId)return;
+  courtTouches.delete(e.pointerId);touchPointerStarts.delete(e.pointerId);
   if(e.cancelable)e.preventDefault();
-  // Final displacement and active movement velocity determine intensity. Returning
-  // inside the dead zone or cancelling never strikes.
-  const current=gesture,now=gestureTime(e),dx=e.clientX-current.x,dy=e.clientY-current.y;updateMotion(current,e,now);
-  const type=swipeDirection(dx,dy,current.deadZone,current.type);
+  // Final displacement and active movement velocity determine intensity.
+  // Rally returns still use the final vector; serving keeps an intentional
+  // excursion if the finger recoils. Explicit cancellations never strike.
+  const current=gesture,now=gestureTime(e);updateMotion(current,e,now);
+  const type=swipeDirection(current.vectorX,current.vectorY,current.deadZone,current.type);
   if(type&&actions.valid(current.state)){clearTap();clearHold();select(type,now);current.releasedAt=now;const power=current.powerAt(now);current.paintPower(power);paintTrail(e.clientX,e.clientY,power,true);finishTrail();retained={label:feedback.querySelector('.swipe-name').textContent};pendingCommit=true;gesture=null;releasing=true;try{actions.release(type,current.started,current,power)}finally{releasing=false}actions.armTrick?.(false,current.state);display(null);finishMeter()}
   else if(current.eligible&&actions.valid(current.state)&&current.peakDistance<TRICK_GESTURE.maxTapTravel&&current.trickMotionAt===null&&now-current.downAt<=TRICK_GESTURE.tapMs){rememberTap(current,now);cancel(true,true)}
   else cancel();
  }
+ // Pointer events normally own the gesture. Some mobile WebKit and
+ // desktop drag paths deliver a native touchend/mouseup even when the
+ // corresponding pointerup is swallowed by capture changes or an overlay.
+ // Reuse the same release path exactly once, only for the matched serving
+ // finger/button and never after pointercancel/touchcancel.
+ function bindNativePointer(t){
+  if(t.pointerId!==undefined)return;
+  const matches=[...touchPointerStarts].filter(([,p])=>Math.hypot(p.x-t.x,p.y-t.y)<=6);
+  if(matches.length===1)t.pointerId=matches[0][0];
+ }
+ function matchNativeTouch(g){
+  if(!g||g.pointerType!=='touch'||g.touchIdentifier!==null)return;
+  const candidates=[...nativeCourtTouches].filter(([,t])=>t.pointerId===g.id||t.pointerId===undefined&&Math.hypot(t.x-g.x,t.y-g.y)<=6);
+  if(candidates.length===1){g.touchIdentifier=candidates[0][0];candidates[0][1].pointerId=g.id;}
+ }
+ function forgetNativeTouch(identifier){
+  const t=nativeCourtTouches.get(identifier);if(t?.pointerId!==undefined){courtTouches.delete(t.pointerId);touchPointerStarts.delete(t.pointerId);}nativeCourtTouches.delete(identifier);
+ }
+ function nativeEndEvent(e,g,x,y){return {pointerId:g.id,clientX:x,clientY:y,timeStamp:e.timeStamp,cancelable:e.cancelable,preventDefault:()=>e.preventDefault()};}
+ doc.addEventListener('touchstart',e=>{
+  for(const t of Array.from(e.changedTouches||[]))if(t.target===surface){const entry={x:t.clientX,y:t.clientY};bindNativePointer(entry);nativeCourtTouches.set(t.identifier,entry);}
+  matchNativeTouch(gesture);
+ },{capture:true,passive:true});
+ doc.addEventListener('touchend',e=>{
+  const g=gesture;if(g?.state.serving&&g.pointerType==='touch'){
+   matchNativeTouch(g);
+   const ended=Array.from(e.changedTouches||[]).find(t=>t.identifier===g.touchIdentifier);
+   if(ended)release(nativeEndEvent(e,g,ended.clientX,ended.clientY));
+  }
+  for(const t of Array.from(e.changedTouches||[]))forgetNativeTouch(t.identifier);
+ },{capture:true,passive:false});
+ doc.addEventListener('touchcancel',e=>{
+  const g=gesture;if(g?.state.serving&&g.pointerType==='touch'){
+   matchNativeTouch(g);if(Array.from(e.changedTouches||[]).some(t=>t.identifier===g.touchIdentifier))cancel();
+  }
+  for(const t of Array.from(e.changedTouches||[]))forgetNativeTouch(t.identifier);
+ },{capture:true,passive:true});
+ doc.addEventListener('mouseup',e=>{
+  const g=gesture;if(g?.state.serving&&g.pointerType==='mouse'&&e.button===0&&e.buttons===0)release(nativeEndEvent(e,g,e.clientX,e.clientY));
+ },{capture:true,passive:false});
  surface.addEventListener('pointerdown',begin);surface.addEventListener('pointermove',move);surface.addEventListener('pointerup',release);
  // Some touch/browser combinations lose explicit capture near UI or when
  // browser chrome resizes. The pointer must have STARTED on the free court;
@@ -297,8 +361,8 @@ export function installSwipeShotMode(actions){
  // A different UI action breaks the pending tap sequence, but simultaneous
  // joystick/action pointers never interrupt a gesture already in progress.
  doc.addEventListener('pointerdown',e=>{if(e.target!==surface&&!gesture&&lastTap)clearTap()},true);
- for(const name of ['pointerup','pointercancel'])doc.addEventListener(name,e=>courtTouches.delete(e.pointerId),true);
- surface.addEventListener('lostpointercapture',e=>{if(gesture?.id===e.pointerId&&!gesture.state.serving)cancel()});
+ for(const name of ['pointerup','pointercancel'])doc.addEventListener(name,e=>{courtTouches.delete(e.pointerId);touchPointerStarts.delete(e.pointerId)},true);
+ surface.addEventListener('lostpointercapture',e=>{const g=gesture;if(g?.id!==e.pointerId)return;if(!g.state.serving){cancel();return;}if(g.pointerType==='mouse'&&e.isTrusted&&e.buttons===0&&g.servePeak&&Math.hypot(e.clientX-g.lastX,e.clientY-g.lastY)<32)release(e);});
  surface.addEventListener('contextmenu',e=>{if(mode==='swipe')e.preventDefault()});
  function viewportChanged(){
   if(!gesture){cancel();return;}
@@ -311,7 +375,7 @@ export function installSwipeShotMode(actions){
   if(gesture.state.serving&&sameOrientation&&Math.abs(w-gesture.width)<=Math.max(4,gesture.width*.05)&&Math.abs(h-gesture.height)<=Math.max(90,gesture.height*.25))return;
   cancel();
  }
- window.addEventListener('resize',viewportChanged);window.addEventListener('arena-viewport-resize',viewportChanged);window.addEventListener('orientationchange',()=>cancel());window.addEventListener('blur',cancel);
+ window.addEventListener('resize',viewportChanged);window.addEventListener('arena-viewport-resize',viewportChanged);window.addEventListener('orientationchange',()=>{nativeCourtTouches.clear();cancel()});window.addEventListener('blur',()=>{nativeCourtTouches.clear();cancel()});
  function sync(){
   body.classList.toggle('arena-swipe-mode',mode==='swipe');display(null);
   for(const input of doc.querySelectorAll('[data-arena-shot-input]'))input.value=mode;

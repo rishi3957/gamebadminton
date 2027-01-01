@@ -10,22 +10,80 @@ export const STADIUMS=Object.freeze({
  coast:{style:'coastal-boardwalk',label:'Coastal boardwalk outdoor court',rows:1,sideStart:7.1,endStart:10.1,pitch:.9,rise:.22,occupancy:.43,roof:0,wall:0xe0c39d,structure:0xc6a47d,seat:0xcdb491,fascia:0x2c7882,light:0xffeccb,background:0x8ed0e4,sky:0xeaf9ff,ambient:1.65,key:.99,fill:1.28,rim:.62,signY:1.56,boardY:2.7,backZ:-10.3}
 });
 const rng=n=>{let s=n>>>0;return()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);};
-export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial,premiumCrowdMaterial}={}){
+export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial}={}){
  const p=STADIUMS[id];if(!p)throw Error('Unknown venue');
  const groups=Array.from({length:4},()=>new THREE.Group());groups.forEach((g,i)=>g.name=`Venue:${id}:${['west','east','end','roof'][i]}`);
- const [west,east,end,roof]=groups,ownedMaterials=new Set(),ownedGeometry=new Set(),ownedTextures=new Set(),batches=new Map(),portraits=[],figures=[];
- const premiumVenue=id==='delhi'||id==='tokyo',premiumRows=premiumVenue&&!!premiumCrowdMaterial;
+ const [west,east,end,roof]=groups,ownedMaterials=new Set(),ownedGeometry=new Set(),ownedTextures=new Set(),batches=new Map(),portraits=[],crowdFull=[],crowdLow=[];
+ const premiumVenue=id==='delhi'||id==='tokyo';
  const makeMat=(color,basic=false)=>{const m=basic?new THREE.MeshBasicMaterial({color,toneMapped:false}):new THREE.MeshLambertMaterial({color});ownedMaterials.add(m);return m;};
  const wall=makeMat(p.wall),frame=makeMat(p.structure),seat=makeMat(p.seat),fascia=makeMat(p.fascia),dark=makeMat(0x101922),tread=makeMat(id==='tokyo'?0x485361:id==='delhi'?0x514f4d:0x52606b),lamp=makeMat(p.light,true),accent=makeMat(id==='delhi'?0xf1b75d:id==='jakarta'?0xf15a73:id==='seoul'?0x65c7ff:id==='alpine'?0xb8dba7:id==='coast'?0xffd3a3:0xf15b66,true),glass=makeMat(id==='tokyo'?0x9dc9df:0x4c7da4,true),white=makeMat(0xb9c5ca);
  const shapeBatches=new Map();const cube=new THREE.BoxGeometry(1,1,1);ownedGeometry.add(cube);const obj=new THREE.Object3D(),a=new THREE.Vector3(),b=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),col=new THREE.Color();
  const add=(g,m,x,y,z,w,h,d,rx=0,ry=0,rz=0,tint)=>{let byMat=batches.get(g);if(!byMat)batches.set(g,byMat=new Map());let arr=byMat.get(m);if(!arr)byMat.set(m,arr=[]);obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz);obj.scale.set(w,h,d);obj.updateMatrix();arr.push({matrix:obj.matrix.clone(),tint});};
  const beam=(g,m,x1,y1,z1,x2,y2,z2,w,d=w)=>{let byMat=batches.get(g);if(!byMat)batches.set(g,byMat=new Map());let arr=byMat.get(m);if(!arr)byMat.set(m,arr=[]);a.set(x1,y1,z1);b.set(x2,y2,z2);obj.position.copy(a).add(b).multiplyScalar(.5);b.sub(a);obj.quaternion.setFromUnitVectors(up,b.clone().normalize());obj.scale.set(w,b.length(),d);obj.updateMatrix();arr.push({matrix:obj.matrix.clone()});};
- const random=rng(124+Object.keys(STADIUMS).indexOf(id)*99);let seats=0,people=0,premiumRowCount=0;
- // Each stand block has its own depth, inclination, capacity and sightline.
- // The portrait atlas is the game's existing original art, not an external asset.
+ const random=rng(124+Object.keys(STADIUMS).indexOf(id)*99);let seats=0,people=0,portraitPeople=0;
+ // Identical spectator sprite atlas, skin/clothing palette, dimensions and
+ // angular facing convention to the original Centre Court crowd. Each quad
+ // belongs to one physical chair; no opaque strip across multiple people.
+ const shirts=[0x526c80,0x9e4b48,0x52796e,0xc0a06e,0x54657e,0x796d89,0xd1d4d1,0x3a505e,0x7b934f,0x884f55,0x40566f,0x8d765c];
+ const skins=[0xc99372,0xa47757,0xe0b89a,0x84583f,0xb58d70,0x694938],hairs=[0x2c2727,0x4b352b,0x352c23,0x66605a,0x191b22];
+ const crowdMat=makeMat(0xffffff);crowdMat.vertexColors=true;crowdMat.name='ArenaSeatedSpectatorFallback';
+ function portraitBatch(g,peopleHere,x,z,yaw,seed){
+  if(!atlasMaterial||!peopleHere.length)return;
+  const pts=[],uv=[],colors=[],indices=[],a=Math.cos(yaw),b=Math.sin(yaw),cx=a*(-x)-b*(11-z),cz=b*(-x)+a*(11-z);
+  for(const e of peopleHere){
+   const h=1.11*(.94+(e.q%11)*.011),w=h*.75,base=e.top-.025,centerZ=-e.depth+.18;
+   const turn=Math.max(-.50,Math.min(.50,Math.atan2(cx-e.u,cz-centerZ))),c=Math.cos(turn),s=Math.sin(turn),n=pts.length/3;
+   let hash=Math.imul(e.id+1,0x9e3779b1)^Math.imul(seed,0x85ebca6b);hash=Math.imul(hash^(hash>>>16),0x7feb352d);hash=Math.imul(hash^(hash>>>15),0x846ca68b);hash^=hash>>>16;
+   const k=hash&15,col=k%4,row=Math.floor(k/4),u0=col/4+.002,u1=(col+1)/4-.002,v0=1-(row+1)/4+.002,v1=1-row/4-.002;
+   for(const [xx,yy] of [[-w/2,0],[w/2,0],[w/2,h],[-w/2,h]])pts.push(e.u+xx*c,base+yy,centerZ-xx*s);
+   if(hash&16)uv.push(u1,v0,u0,v0,u0,v1,u1,v1);else uv.push(u0,v0,u1,v0,u1,v1,u0,v1);
+   const shade=Math.max(.55,.94-e.r*.061)*(.92+.08*(e.q%5)/4);for(let j=0;j<4;j++){const lower=j<2?.82:1;colors.push(shade*lower,shade*lower,Math.min(1,shade*lower*1.04));}
+   indices.push(n,n+1,n+2,n,n+2,n+3);
+  }
+  const geo=new THREE.BufferGeometry();ownedGeometry.add(geo);geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeBoundingSphere();const m=new THREE.Mesh(geo,atlasMaterial);m.name='ArenaIndividualSpectatorPortraits';g.add(m);portraits.push(m);portraitPeople+=peopleHere.length;
+ }
+ // Static geometry fallback, with genuine seated bodies, knees and forearms
+ // rather than blocks. Per-vertex colors bake all spectators in each stand
+ // into a single visible draw per LOD; no animation or shadows added.
+ function seatedBatch(g,peopleHere,seed,low){
+  if(!peopleHere.length)return;
+  const people=peopleHere.map(e=>({...e,slant:(e.q%9-4)*.018,ht:.94+(e.q%11)*.011,turn:(e.q%13-6)*.028,shirt:shirts[(e.id*7+seed)%shirts.length],skin:skins[(e.id*3+e.q)%skins.length],hair:hairs[(e.id+e.q)%hairs.length]}));
+  const legs=people.flatMap(e=>[-1,1].map(k=>({...e,k}))),arms=legs;
+  const poses={
+   head:(e,o)=>{o.position.set(e.u+e.slant,e.top+e.ht+.05,-e.depth+.015);o.rotation.y=e.turn;o.scale.set(.91,1.16,.91);},
+   torso:(e,o)=>{o.position.set(e.u+e.slant*.4,e.top+e.ht-.23,-e.depth-.035);o.rotation.set(-.10,e.turn,e.slant);o.scale.set(1,.98+(e.q%5)*.02,.88);},
+   hair:(e,o)=>{o.position.set(e.u+e.slant,e.top+e.ht+.115,-e.depth-.017);o.rotation.y=e.turn;o.scale.set(.95,.68,.96);},
+   arm:(e,o)=>{o.position.set(e.u+e.k*.175+e.slant*.2,e.top+e.ht-.29,-e.depth+.06);o.rotation.set(-.80,e.turn,e.k*.24);},
+   forearm:(e,o)=>{o.position.set(e.u+e.k*.145,e.top+e.ht-.365,-e.depth+.19);o.rotation.set(-1.32,e.turn,-e.k*.15);},
+   thigh:(e,o)=>{o.position.set(e.u+e.k*.082,e.top+.36,-e.depth+.17);o.rotation.x=Math.PI/2;},
+   shin:(e,o)=>{o.position.set(e.u+e.k*.087,e.top+.17,-e.depth+.32);o.rotation.x=-.18;},
+   shoe:(e,o)=>o.position.set(e.u+e.k*.087,e.top+.045,-e.depth+.37)
+  };
+  const parts=[
+   [new THREE.SphereGeometry(.103,low?5:8,low?3:5),people,'head','skin'],
+   [new THREE.CylinderGeometry(.15,.12,.32,low?5:7),people,'torso','shirt'],
+   [new THREE.SphereGeometry(.104,low?5:7,low?3:4),people,'hair','hair'],
+   [low?new THREE.BoxGeometry(.13,.13,.37):new THREE.CylinderGeometry(.072,.071,.30,6),legs,'thigh',0x29343f],
+   [low?new THREE.BoxGeometry(.085,.22,.085):new THREE.CylinderGeometry(.046,.055,.23,6),low?arms.filter(e=>e.r<2):arms,'arm','shirt']
+  ];
+  if(!low)parts.push([new THREE.CylinderGeometry(.035,.045,.19,5),arms,'forearm','skin'],[new THREE.CylinderGeometry(.053,.061,.29,6),legs,'shin',0x29343f],[new THREE.BoxGeometry(.12,.085,.22),legs,'shoe',0x9ba5a5]);
+  let count=0,indexCount=0;for(const [geo,entries] of parts){count+=geo.attributes.position.count*entries.length;indexCount+=(geo.index?.count??geo.attributes.position.count)*entries.length;}
+  const pts=new Float32Array(count*3),normals=new Float32Array(count*3),colors=new Float32Array(count*3),indices=new Uint32Array(indexCount),temp=new THREE.Vector3(),normalMatrix=new THREE.Matrix3(),color=new THREE.Color();let offset=0,ix=0;
+  for(const [geo,entries,pose,tint] of parts){
+   const ps=geo.attributes.position,ns=geo.attributes.normal,ids=geo.index;
+   for(const e of entries){
+    obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.scale.set(1,1,1);poses[pose](e,obj);obj.updateMatrix();normalMatrix.getNormalMatrix(obj.matrix);color.setHex(typeof tint==='string'?e[tint]:tint);
+    for(let j=0;j<ps.count;j++){const dst=(offset+j)*3;temp.fromBufferAttribute(ps,j).applyMatrix4(obj.matrix).toArray(pts,dst);temp.fromBufferAttribute(ns,j).applyNormalMatrix(normalMatrix).toArray(normals,dst);color.toArray(colors,dst);}
+    for(let j=0;j<(ids?.count??ps.count);j++)indices[ix++]=offset+(ids?ids.getX(j):j);offset+=ps.count;
+   }
+   geo.dispose();
+  }
+  const geo=new THREE.BufferGeometry();ownedGeometry.add(geo);geo.setAttribute('position',new THREE.BufferAttribute(pts,3));geo.setAttribute('normal',new THREE.BufferAttribute(normals,3));geo.setAttribute('color',new THREE.BufferAttribute(colors,3));geo.setIndex(new THREE.BufferAttribute(count<65536?new Uint16Array(indices):indices,1));geo.computeBoundingSphere();const m=new THREE.Mesh(geo,crowdMat);m.name=low?'ArenaSeatedSpectatorsLow':'ArenaSeatedSpectatorsFull';g.add(m);(low?crowdLow:crowdFull).push(m);
+ }
+ // Each stand block retains its own layout, tier, capacity and occupancy.
  function stand(shell,x,z,yaw,width,rows,base=0,step=p.pitch,rise=p.rise){
-  const g=new THREE.Group();g.position.set(x,base,z);g.rotation.y=yaw;shell.add(g);const pts=[],uv=[],colors=[],indices=[],peopleHere=[];
-  const n=Math.max(3,Math.floor(width/.71)),rowVertices=[],rowUvs=[],rowIndices=[];
+  const g=new THREE.Group();g.position.set(x,base,z);g.rotation.y=yaw;shell.add(g);const peopleHere=[];
+  const n=Math.max(3,Math.floor(width/.71)),seed=(Math.round(x*37)^Math.round(z*73)^Math.round(base*101))|0;
   for(let r=0;r<rows;r++){
    const depth=(r+.5)*step,top=.30+r*rise;
    add(g,tread,0,top/2,-depth,width,top,step*.99);add(g,frame,0,top-.045,-depth+step*.48,width,.09,.05);
@@ -35,35 +93,19 @@ export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial,pr
     add(g,fascia,0,top-.085,-depth+step*.49,width,.12,.022);
     for(const u of [-width/2+.12,width/2-.12]){add(g,frame,u,top+.41,-depth,.035,.82,.04);if(r%2===0)add(g,accent,u,top+.018,-depth+step*.40,.06,.025,.19);}
    }
-   if(premiumRows){
-    premiumRowCount++;const crop=(r+Math.round(Math.abs(x+z)*2))%4, bounds=id==='delhi'?[1,126,249,373,489]:[514,641,761,881,1009];
-    // The photo is a row of seated heads/upper bodies, not a whole wall.
-    // One independently positioned quad per row, with actual steps and
-    // seat bottoms. Reverse adjacent blocks to suppress obvious repeats.
-    const bot=1-(bounds[crop+1]-2)/1024,topUV=1-(bounds[crop]+2)/1024;
-    const parts=Math.ceil(width/11.2),piece=(width-.25)/parts,cz=-depth+.18;
-    for(let part=0;part<parts;part++){
-     const span=Math.min(.95,piece/11.6),a0=.009+(.975-span)*((r*37+part*23+Math.abs(Math.round((x+z)*11)))%100)/99,a1=a0+span,flip=(part+r+Math.round(Math.abs(x+z)))%2,u0=flip?a1:a0,u1=flip?a0:a1,n0=rowVertices.length/3,left=-(width-.25)/2+part*piece;
-     rowVertices.push(left,top+.12,cz,left+piece,top+.12,cz,left+piece,top+1.03,cz,left,top+1.03,cz);
-     rowUvs.push(u0,bot,u1,bot,u1,topUV,u0,topUV);rowIndices.push(n0,n0+1,n0+2,n0,n0+2,n0+3);
-    }
-   }
    for(let i=0;i<n;i++){
     if(n>8&&(i===Math.floor(n/2)||i===1&&r%3===0))continue;
-    const u=(i-(n-1)/2)*.71;
-    add(g,seat,u,top+.18,-depth,.57,.13,.50,0,0,0,random()>.7?0xc8d4d7:0xffffff);add(g,seat,u,top+.43,-depth-.21,.57,.43,.10,-.12);seats++;
-    if(random()>p.occupancy)continue;people++;const h=.93+random()*.13,w=.70*h,cz=-depth+.19,k=Math.floor(random()*16),cx=u;
-    const l=Math.floor(pts.length/3);for(const [xx,yy] of [[-w/2,0],[w/2,0],[w/2,h],[-w/2,h]])pts.push(cx+xx,top+.035+yy,cz);
-    const u0=k%4/4+.002,u1=u0+.246,v0=1-(Math.floor(k/4)+1)/4+.002,v1=v0+.246;uv.push(u0,v0,u1,v0,u1,v1,u0,v1);indices.push(l,l+1,l+2,l,l+2,l+3);
-    const shade=(id==='jakarta'?.73:.94)-r*.025;for(let j=0;j<4;j++)colors.push(shade,shade,shade);
-    peopleHere.push([cx,top,cz,k]);
+    const u=(i-(n-1)/2)*.71,tint=random()>.7?0xc8d4d7:0xffffff;
+    // Centre Court's thick cushion, tilted sculpted back and armrests.
+    add(g,seat,u,top+.24,-depth+.04,.59,.12,.47,0,0,0,tint);add(g,seat,u,top+.315,-depth+.04,.54,.035,.41,0,0,0,tint);add(g,seat,u,top+.47,-depth-.25,.58,.44,.115,-.13);add(g,seat,u,top+.47,-depth-.18,.51,.39,.04,-.13);
+    for(const k of [-1,1])add(g,frame,u+k*.315,top+.29,-depth+.025,.08,.21,.34);seats++;
+    if(random()>p.occupancy)continue;people++;const q=Math.floor(random()*101);random(); // Preserve original venue RNG sequence for outdoor scenery and seating.
+    peopleHere.push({u,depth,top,r,q,id:i+r*n});
    }
   }
   add(g,fascia,0,.19,.048,width,.38,.12);add(g,accent,0,.40,.105,width,.025,.025);
   for(let u=-width/2+.25;u<width/2;u+=1.8)add(g,frame,u,.65,.04,.045,.54,.046);add(g,frame,0,.92,.04,width,.045,.055);
-  if(premiumRows&&rowVertices.length){const geo=new THREE.BufferGeometry();ownedGeometry.add(geo);geo.setAttribute('position',new THREE.Float32BufferAttribute(rowVertices,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(rowUvs,2));geo.setIndex(rowIndices);geo.computeBoundingSphere();const m=new THREE.Mesh(geo,premiumCrowdMaterial);m.name='PremiumIndependentCrowdRows';g.add(m);}
-  if(!premiumRows&&atlasMaterial&&pts.length){const geo=new THREE.BufferGeometry();ownedGeometry.add(geo);geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeBoundingSphere();const m=new THREE.Mesh(geo,atlasMaterial);g.add(m);portraits.push(m);}
-  if(!premiumRows&&peopleHere.length){const torso=makeMat(0xffffff),skin=makeMat(0xffffff);const shirts=[0x47697d,0x954f52,0xa7a77b,0x568179,0xc1c6c5,0x576289];for(const [cx,top,z,k] of peopleHere){add(g,torso,cx,top+.62,z-.07,.30,.43,.22,0,0,0,shirts[k%shirts.length]);add(g,skin,cx,top+.95,z-.035,.16,.19,.16,0,0,0,[0xc29070,0xa97555,0xe1b99c,0x78513d][k%4]);}figures.push({g,materials:[torso,skin]});}
+  portraitBatch(g,peopleHere,x,z,yaw,seed);seatedBatch(g,peopleHere,seed,false);seatedBatch(g,peopleHere,seed,true);
   return g;
  }
  function display(g,x,y,z,w,h,texture){add(g,dark,x,y,z-.07,w+.25,h+.19,.15);if(!texture)return;const mat=new THREE.MeshBasicMaterial({map:texture,toneMapped:false});ownedMaterials.add(mat);const geo=new THREE.PlaneGeometry(w,h);ownedGeometry.add(geo);const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z+.02);g.add(m);return m;}
@@ -216,9 +258,9 @@ export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial,pr
  const scoreboard=display(end,0,id==='seoul'?6.85:id==='delhi'?5.12:id==='tokyo'?5.55:p.boardY,screenZ+.02,id==='seoul'?7.6:(id==='alpine'||id==='coast')?3.5:6.1,(id==='alpine'||id==='coast')?.72:1.36,boardTexture);
  // GPU-efficient one draw per material per block (no new per-frame work).
  for(const [g,byGeo] of shapeBatches)for(const [geo,byMat] of byGeo)for(const [mat,list] of byMat){const o=new THREE.InstancedMesh(geo,mat,list.length);list.forEach((m,i)=>o.setMatrixAt(i,m));o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();g.add(o);}
- const fallbackMeshes=[];for(const [g,materials] of batches)for(const [m,list] of materials){const o=new THREE.InstancedMesh(cube,m,list.length);let colored=false;list.forEach((e,i)=>{o.setMatrixAt(i,e.matrix);if(e.tint!==undefined){o.setColorAt(i,col.setHex(e.tint));colored=true;}});if(colored){for(let i=0;i<list.length;i++)if(list[i].tint===undefined)o.setColorAt(i,col.setHex(0xffffff));o.instanceColor.needsUpdate=true;}o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();g.add(o);if(figures.some(f=>f.g===g&&f.materials.includes(m)))fallbackMeshes.push(o);}
- function detail(photo){for(const m of portraits)m.visible=!!photo;for(const m of fallbackMeshes)m.visible=!photo;}
+ for(const [g,materials] of batches)for(const [m,list] of materials){const o=new THREE.InstancedMesh(cube,m,list.length);let colored=false;list.forEach((e,i)=>{o.setMatrixAt(i,e.matrix);if(e.tint!==undefined){o.setColorAt(i,col.setHex(e.tint));colored=true;}});if(colored){for(let i=0;i<list.length;i++)if(list[i].tint===undefined)o.setColorAt(i,col.setHex(0xffffff));o.instanceColor.needsUpdate=true;}o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();g.add(o);}
+ function detail(photo,low=false){const showPortraits=!!photo&&!!atlasMaterial;for(const m of portraits)m.visible=showPortraits;for(const m of crowdFull)m.visible=!showPortraits&&!low;for(const m of crowdLow)m.visible=!showPortraits&&low;}
  detail(false);
  function dispose(){for(const g of groups)g.removeFromParent();for(const g of groups)g.traverse(o=>{if(o.isInstancedMesh)o.dispose();});for(const g of ownedGeometry)g.dispose();for(const m of ownedMaterials)m.dispose();for(const t of ownedTextures)t.dispose();}
- return {groups,detail,dispose,scoreboard,stats:{style:p.style,seats,people,premiumRows:premiumRowCount,roof:p.roof,rows:p.rows,architecture:groups.reduce((n,g)=>{g.traverse(o=>{if(o.isInstancedMesh)n+=o.count;});return n;},0)}};
+ return {groups,detail,dispose,scoreboard,stats:{style:p.style,seats,people,portraitPeople,roof:p.roof,rows:p.rows,architecture:groups.reduce((n,g)=>{g.traverse(o=>{if(o.isInstancedMesh)n+=o.count;});return n;},0)}};
 }
