@@ -1,5 +1,5 @@
 import {swipeVelocity,swipeTempo} from './swipe-intent.mjs?v=119';
-import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,swipeTrailLift,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=125';
+import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,swipeTrailLift,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=129';
 // A new device (including sites that block storage) starts in Swipe.
 // A valid explicit legacy choice is never overwritten on an upgrade.
 export const DEFAULT_SHOT_INPUT='swipe';

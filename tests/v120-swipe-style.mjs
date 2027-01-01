@@ -16,13 +16,15 @@ const gesture=[[50,180],[62,160],[78,128],[64,100]];
 const original=JSON.stringify(gesture);
 for(const [w,h] of [[390,844],[844,390],[1100,700]]){
  const lift=swipeTrailLift(gesture,w,h);
- assert.ok(lift>=80&&lift<=96);
+ assert.equal(lift,94);
  const raised=gesture.map(([x,y])=>[x,y-lift]);
  assert.deepEqual(raised.map(([x,y])=>[x,y+lift]),gesture);
  assert.ok(raised.every(p=>p[1]>=6));
 }
+assert.equal(swipeTrailLift([[50,300],[62,280]],390,844),105.30000000000001);
+assert.equal(swipeTrailLift([[50,300],[62,280]],844,390),105.30000000000001);
 assert.equal(swipeTrailLift([[50,30],[62,12]],390,844),6);
 assert.equal(swipeTrailLift([[50,4]],390,844),0);
 assert.equal(swipeTrailLift([],390,844),0);
 assert.equal(JSON.stringify(gesture),original);
-console.log('V125 uniform visible offset preserves geometry and bounds near the top edge PASS');
+console.log('V129 raised uniform visible offset preserves geometry and bounds near the top edge PASS');

@@ -27,7 +27,7 @@ const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL
     const g=s.graphics,scale=n=>Number(n.toFixed(2))+'×';
     assert.equal(g.nativeDpr,s.dpr);assert.deepEqual([g.backingWidth,g.backingHeight],s.actual);
     assert.deepEqual([Math.round(g.cssWidth*g.nativeDpr),Math.round(g.cssHeight*g.nativeDpr)],s.target);
-    assert.match(s.labels.limits,new RegExp(scale(g.maxScale)+' High cap'));assert.match(s.labels.limits,new RegExp(scale(g.clarityFloor)+' Auto floor'));
+    assert.match(s.labels.limits,new RegExp(scale(g.maxScale)+' High cap'));assert.match(s.labels.limits,new RegExp(scale(g.autoStartScale??g.clarityFloor)+' Auto start'));
     assert.ok(typeof g.detail==='string'&&g.detail.length);assert.equal(s.labels.scene,g.detail.replace(/[-_]/g,' '));
    }else if(process.env.ARENA_REQUIRE_CLARITY_API)throw Error('V46 renderer clarity API unavailable');
    if(out){fs.mkdirSync(out,{recursive:true});await page.locator('.ac-clarity').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,name+'.png')});}

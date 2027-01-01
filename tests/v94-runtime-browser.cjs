@@ -32,16 +32,16 @@ try{
  if(baseline){await page.waitForFunction(()=>true);await page.waitForTimeout(900);const a=await page.evaluate(()=>v94Frame());await page.waitForTimeout(1200);const b=await page.evaluate(()=>v94Frame());assert.equal(b.tick,a.tick);assert.ok(errors.some(e=>e.includes('V94 controlled renderer fault')));console.log('BASELINE RENDER STALL',JSON.stringify({a,b,errors}));}
  else{
   await page.waitForFunction(()=>Arena.getRuntimeStatus().lastError?.stage==='render',null,{timeout:45000});const fault=await page.evaluate(()=>v94Frame());
-  assert.ok(fault.rt.fallback||fault.rt.renderFailures===0);
-  await page.waitForFunction(t=>Arena.getSnapshot().tick>t+8&&!Arena.getRuntimeStatus().fallback,fault.tick,{timeout:45000});
+  assert.ok(fault.rt.recovering||fault.rt.renderFailures===0);
+  await page.waitForFunction(t=>Arena.getSnapshot().tick>t+8&&!Arena.getRuntimeStatus().recovering,fault.tick,{timeout:45000});
   const recovered=await page.evaluate(()=>v94Frame());assert.ok(recovered.rt.frames>fault.rt.frames);assert.ok(recovered.tick>fault.tick);assert.equal(recovered.rt.renderFailures,0);
   console.log('NATIVE TRANSIENT RECOVERY',JSON.stringify({fault,recovered,errors,warnings}));
   // Repeated errors back off and preserve the existing input surface; no
   // infinite exception loop, no reload or reset.
   await start(true);await page.evaluate(()=>v94InjectRenderFault(3));
-  await page.waitForFunction(()=>Arena.getRuntimeStatus().renderFailures>=2,null,{timeout:45000});const repeat=await page.evaluate(()=>({f:v94Frame(),sent,visible:!!document.querySelector('.arena-runtime-fallback:not([hidden])'),pointer:getComputedStyle(document.querySelector('.arena-runtime-fallback')).pointerEvents}));
-  assert.ok(repeat.visible);assert.equal(repeat.pointer,'none');await page.screenshot({path:path.join(out,'recovery-view.png')});
-  await page.waitForFunction(()=>!Arena.getRuntimeStatus().fallback&&Arena.getRuntimeStatus().renderFailures===0,null,{timeout:60000});const recoveredHost=await page.evaluate(()=>({f:v94Frame(),sent}));assert.ok(recoveredHost.f.tick>repeat.f.tick&&recoveredHost.sent>repeat.sent);
+  await page.waitForFunction(()=>Arena.getRuntimeStatus().renderFailures>=2,null,{timeout:45000});const repeat=await page.evaluate(()=>({f:v94Frame(),sent,visible:!!document.querySelector('.arena-render-recovery:not([hidden])'),pointer:getComputedStyle(document.querySelector('.arena-render-recovery')).pointerEvents,hasLiteOverlay:!!document.querySelector('.arena-runtime-fallback')}));
+  assert.ok(repeat.visible&&!repeat.hasLiteOverlay);assert.equal(repeat.pointer,'none');await page.screenshot({path:path.join(out,'recovery-view.png')});
+  await page.waitForFunction(()=>!Arena.getRuntimeStatus().recovering&&Arena.getRuntimeStatus().renderFailures===0,null,{timeout:60000});const recoveredHost=await page.evaluate(()=>({f:v94Frame(),sent}));assert.ok(recoveredHost.f.tick>repeat.f.tick&&recoveredHost.sent>repeat.sent);
   console.log('NATIVE REPEATED RECOVERY',JSON.stringify({repeat,recoveredHost}));
   // A simulation exception is different: fail safe, no extra points,
   // visible restart/quit, healthy scheduler.
