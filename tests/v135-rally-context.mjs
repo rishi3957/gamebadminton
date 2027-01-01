@@ -19,8 +19,8 @@ for(const side of [1,-1]){
  const kill=evaluate({side,y:1.94,z:1.18,type:'smash',length:.32,velocity:2.2});assert.equal(kill.r.variant,'forehandNetKill');assert.equal(kill.r.technique,'drive');
  assert.notEqual(evaluate({side,y:1.94,z:3.5,type:'smash',length:.32,velocity:2.2}).r.variant,kill.r.variant);
  assert.notEqual(evaluate({side,y:1.94,z:1.18,forward:-.45,type:'smash',length:.32,velocity:2.2}).r.variant,kill.r.variant);
- const bh=evaluate({side,y:2.16,z:5,x:-.48,type:'smash',length:.6,velocity:2});assert.equal(bh.r.variant,'rearBackhandSmash');
- assert.equal(evaluate({side,y:2.35,z:3.2,type:'smash',length:.6,velocity:2,jump:true}).r.variant,'jumpSmash');
+ const bh=evaluate({side,y:2.16,z:5,x:-.48,type:'smash',length:.6,velocity:2.5});assert.equal(bh.r.variant,'rearBackhandSmash');
+ assert.equal(evaluate({side,y:2.35,z:3.2,type:'smash',length:.6,velocity:2.5,jump:true}).r.variant,'jumpSmash');
  assert.equal(evaluate({side,x:.4,type:'backhand',y:2.25,length:.75,velocity:.6}).r.variant,'forehandClear','direction must not force the wrong hand');
  for(const reach of ['lunge','dive'])for(const hand of [-.45,.45]){
   const s=evaluate({side,x:hand,y:1.02,z:1.8,type:'net',length:.18,velocity:.4,reach}),l=evaluate({side,x:hand,y:1.02,z:1.8,type:'forehand',length:.7,velocity:1.4,reach});
@@ -32,7 +32,7 @@ for(const side of [1,-1]){
 // Every advertised named variation must be reachable with a real context
 // and the same canonical shot/animation/physics interfaces used by play.
 const seen=new Map();
-for(const x of [-.7,.4])for(const z of [1.45,2.8,5])for(const y of [.95,1.4,1.70,2.1,2.55])for(const forward of [-.45,.2,.8])for(const incomingShot of ['clear','drive','smash','drop'])for(const type of ['forehand','backhand','smash','drive','net','drop'])for(const length of [.14,.34,.65,.93])for(const velocity of [.35,1,2.5])for(const reach of [null,'lunge','dive'])for(const jump of [false,true]){
+for(const x of [-.7,.4])for(const z of [1.45,2.8,5])for(const y of [.95,1.4,1.70,2.1,2.55])for(const forward of [-.45,.2,.8])for(const incomingShot of ['clear','drive','smash','drop'])for(const type of ['forehand','backhand','smash','drive','net','drop'])for(const length of [.14,.21,.34,.65,.93])for(const velocity of [.35,1,1.5,2.5])for(const reach of [null,'lunge','dive'])for(const jump of [false,true]){
  const candidate=evaluate({x,y,z,forward,incomingShot,type,length,velocity,reach,jump,incoming:{vx:0,vy:-2,vz:incomingShot==='smash'?15:incomingShot==='drive'?11:4}});
  if(!seen.has(candidate.r.variant))seen.set(candidate.r.variant,candidate);
 }

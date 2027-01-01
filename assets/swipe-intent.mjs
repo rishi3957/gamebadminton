@@ -1,4 +1,5 @@
-import {highBackhandContact} from '../server/match-rules.js?v=135';
+import {highBackhandContact,swipeSpeedBand} from '../server/match-rules.js?v=136';
+export {swipeSpeedBand};
 // Interpret the gesture as intent, then resolve technique at the actual
 // shuttle contact. Court coordinates are independent of the swipe aim.
 // No implicit reach, movement, timing or advantage is granted here.

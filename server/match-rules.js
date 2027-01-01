@@ -1,7 +1,9 @@
 /* Shared browser/referee numeric match rules. No DOM, renderer, or wall-clock.
    Control state and random decisions are passed by the caller. */
 import {solveTrajectory,solveBackhandSmash,launchTrajectory,samplePosition,tuneTouchDurationPure,netCrossingPosition} from './shuttle-physics.js';
-export {rallyContactContext,contextualRallyStroke,rallyTacticBias,RALLY_LABELS} from './rally-context.mjs?v=135';
+import {rallyTargetDepth} from './rally-context.mjs?v=136';
+export {rallyContactContext,contextualRallyStroke,rallyTacticBias,RALLY_LABELS,swipeSpeedBand,rallyTargetDepth,rallyTargetZone,rallyStrokeDurationScale,rallyStrokeEnergyScale,spinNetWobble} from './rally-context.mjs?v=136';
+export {netExchangeContext,netEscapeDuration,netExchangeBias,netTacticalPool} from './ai-net-tactics.mjs?v=136';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const HIT_ZONE_RADIUS=.60;
 export const GROUND_CONTACT_HEIGHT=2.42;
@@ -276,11 +278,20 @@ export function planSwipeServe(start,side,mode,power,gesture){
 // landing, vary the launch angle through the existing quadratic-drag
 // integrator. Thus a stronger short flick is still short; long weak
 // strokes may fall short when their real impulse cannot reach the target.
-function measuredRallyFlight(start,intended,reference,{shot,stroke,power,rallyProfile=null}){
- const force=clamp((power-.18)/.82,0,1),base=Math.hypot(reference.vx,reference.vy,reference.vz);
- const cap=rallyProfile==='netKill'?86:shot==='smash'?125:shot==='drive'?78:shot==='clear'?72:shot==='drop'?49:28;
+function measuredRallyFlight(start,intended,reference,{shot,stroke,power,quality=1,rallyProfile=null}){
+ const force=clamp((power-.18)/.82,0,1);
+ let base=Math.hypot(reference.vx,reference.vy,reference.vz);
+ // A lofted clear aimed at the SAME midcourt distance must not become
+ // weaker merely because it uses a higher arc than a checked drop.
+ // Use the tight-flight impulse as a floor before choosing the loft.
+ if(shot==='clear'){
+  const flat=solveTrajectory(start,intended,tuneTouchDurationPure(start,intended,1.82,.33,2.10));
+  base=Math.max(base,Math.hypot(flat.vx,flat.vy,flat.vz)*.96);
+ }
+ const cap=rallyProfile==='netKill'?86:rallyProfile==='halfSmash'?86:rallyProfile==='stickSmash'?76:['powerDrive','powerCounterDrive'].includes(rallyProfile)?94:rallyProfile==='push'?47:rallyProfile==='punchClear'?82:rallyProfile==='spinNet'?20:shot==='smash'?125:shot==='drive'?78:shot==='clear'?72:shot==='drop'?49:28;
  const touch=shot==='drop'||shot==='net';
- const speed=Math.min(cap*(.48+.52*force),base*(touch?.94+.19*force:.86+.48*force))*(stroke==='backhandSmash'?.875:1)*(rallyProfile==='diveLift'?.88:rallyProfile==='lungeLift'?.94:rallyProfile==='slice'?.96:1);
+ const speed=Math.min(cap*(.48+.52*force),base*(touch?.94+.19*force:.86+.48*force))*(stroke==='backhandSmash'?.875:1)*(rallyProfile==='diveLift'?.88:rallyProfile==='lungeLift'?.94:rallyProfile==='slice'?.96:rallyProfile==='halfSmash'?.86:rallyProfile==='stickSmash'?.90:['powerDrive','powerCounterDrive'].includes(rallyProfile)?1.10:rallyProfile==='punchClear'?1.10:rallyProfile==='spinNet'?.96:1);
+ const deliberate=quality>=.65&&power>=.32&&power<=.90&&Math.abs(intended.z)<=6.70;
  const span=Math.hypot(intended.x-start.x,intended.z-start.z),nominal=-Math.atan2(reference.vy,Math.hypot(reference.vx,reference.vz))*180/Math.PI;
  // A clean overhead smash is downward where geometry allows; deep
  // contacts can require a much shallower strike to reach the net.
@@ -292,8 +303,12 @@ function measuredRallyFlight(start,intended,reference,{shot,stroke,power,rallyPr
   const cross=netCrossingPosition({a:start,b:v.landing,...v});
   // Choose the closest natural arc, preferring a legal net path only
   // within a small range tolerance. Do not invent energy or clamp landing.
-  const penalty=(!cross||cross.p.y<=1.55&&Math.abs(cross.p.x)<=3.19)?.22:0;
-  const arcPenalty=shot==='clear'&&cross&&cross.p.y<(rallyProfile==='attackClear'?2.10:2.35)?.35:0;
+  const netFault=!cross||cross.p.y<=1.55&&Math.abs(cross.p.x)<=3.19;
+  // With a controlled, accurately aimed return choose a safe angle if
+  // it is available within a small target tolerance. Never manufacture
+  // power, snap a landing to the court or make extreme shots fault-free.
+  const penalty=netFault?(deliberate?.45:.22):Math.abs(delta)>.45&&deliberate?.18:0;
+  const arcPenalty=shot==='clear'&&cross&&cross.p.y<(rallyProfile==='punchClear'?1.98:rallyProfile==='attackClear'?2.10:2.35)?.35:0;
   const rank=Math.abs(delta)+Math.abs(angle-nominal)*.004+penalty+arcPenalty;
   if(!best||rank<best.rank)best={v,rank};
   return {angle,delta};
@@ -335,7 +350,7 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  // stroke, blend toward the chosen sideline for diagonal/horizontal aim.
  // No post-trajectory clamp: timing and overcharge can still cause faults.
  const directed=!serve&&!tactical&&controlled&&Number.isFinite(swipeAim);
- const shapes={lift:{arc:3.14},clear:{arc:2.95},attackClear:{arc:2.38},slice:{arc:1.75,span:[.62,2.95]},block:{arc:1.69,span:[.46,2.45]},counterDrive:{arc:1.76},netKill:{arc:1.63,span:[.58,2.95]},lungeBlock:{arc:1.70,span:[.45,2.1]},diveBlock:{arc:1.73,span:[.40,1.9]},lungeLift:{arc:3.10},diveLift:{arc:3.18}};
+ const shapes={lift:{arc:3.14},clear:{arc:2.95},attackClear:{arc:2.38},punchClear:{arc:2.18},halfSmash:{arc:1.88},stickSmash:{arc:1.72,span:[.65,3.85]},powerDrive:{arc:1.73},powerCounterDrive:{arc:1.70},push:{arc:1.76,span:[1.12,3.72]},spinNet:{arc:1.67,span:[.42,1.64]},slice:{arc:1.75,span:[.62,2.95]},block:{arc:1.69,span:[.46,2.45]},counterDrive:{arc:1.76},netKill:{arc:1.63,span:[.58,2.95]},lungeBlock:{arc:1.70,span:[.45,2.1]},diveBlock:{arc:1.73,span:[.40,1.9]},lungeLift:{arc:3.10},diveLift:{arc:3.18}};
  const shape=Object.hasOwn(shapes,rallyProfile)?shapes[rallyProfile]:null;
  const measuredGesture=poweredSwipe&&directed&&Number.isFinite(swipeLength);
  const measured=!serve&&!tactical&&controlled&&!isTrickStroke(stroke)&&(measuredGesture||!!shape),extent=measured?(measuredGesture?clamp(swipeLength,0,1.25):clamp(.25+.65*power,.12,1.05)):0;
@@ -370,7 +385,7 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  // Preserve legacy serve, AI, buttons, trick and older room input paths.
  if(measured){
   const span=shape?.span||(shot==='net'?[.48,1.95]:shot==='drop'?[.62,3.20]:shot==='clear'?[1.55,5.05]:shot==='drive'?[1.25,5.45]:[1.35,5.25]);
-  tz=-side*Math.min(7.55,span[0]+span[1]*extent);
+  tz=-side*(measuredGesture?rallyTargetDepth(extent,rallyProfile,shot):Math.min(7.55,span[0]+span[1]*extent));
   if(directed)tx=anchor+(tx-anchor)*(.38+.62*clamp(extent/.65,0,1));
   // Use a real drag solve, with a longer, higher arc for controlled
   // touches versus an attack. The actual launch power is solved below.
@@ -387,9 +402,9 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
     // Full error returns as a player overcharges, so OUT remains possible.
     const sensitivity=.35+.65*clamp((power-.76)/.20,0,1),offset=(hard*.78+error*.92)*sensitivity;
     tx+=Math.sign(lateral)*Math.max(-.4*Math.abs(tx-anchor),offset*Math.abs(lateral));
-   }else tx+=aim*(hard*.78+error*.92);tz-=side*(measured?error*.28:hard*(['drop','net'].includes(shot)?1.5:3.45)+error*.84);
+   }else tx+=aim*(hard*.78+error*.92);tz-=side*(measuredGesture?Math.min(.12,error*.10):measured?error*.28:hard*(['drop','net'].includes(shot)?1.5:3.45)+error*.84);
    if(!measured)duration*=1-hard*.24;
-   if(!serve){duration*=1-error*(measured?.045:.14);if(shot==='smash'&&sweet&&!measured)duration*=.94;const cost=(stroke==='backhandSmash'?9:shot==='smash'?7:shot==='drive'?4:2)*(1+Math.max(0,hard)*.5+(over>0?.30:0));nextEnergy=clamp(energy-cost,0,100);if(!localFatigue&&nextEnergy<22){duration*=1.07;tz+=side*.55;}}
+   if(!serve){duration*=1-error*(measured?.045:.14);if(shot==='smash'&&sweet&&!measured)duration*=.94;const cost=(stroke==='backhandSmash'?9:shot==='smash'?7:shot==='drive'?4:2)*(1+Math.max(0,hard)*.5+(over>0?.30:0));nextEnergy=clamp(energy-cost*(rallyProfile==='halfSmash'?.79:rallyProfile==='stickSmash'?.72:['powerDrive','powerCounterDrive'].includes(rallyProfile)?1.12:1),0,100);if(!localFatigue&&nextEnergy<22){duration*=1.07;tz+=side*.55;}}
 
  }
  // Local free swipes control the actual launch path. A tiny valid gesture
@@ -440,7 +455,7 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  if(localFatigue&&!serve&&controlled&&shot==='net'&&power<=.08)tz=side*Math.max(.05,Math.abs(start.z)*.16);
  if(mode==='practice'&&from===1)duration*=1.14;
  const intended={x:tx,y:.035,z:tz},backhand=!serve&&shot==='smash'&&stroke==='backhandSmash';
- const reference=solveTrajectory(start,intended,duration),velocity=measured?measuredRallyFlight(start,intended,{...reference,duration},{shot,stroke,power,rallyProfile}):backhand?solveBackhandSmash(start,intended,duration,{mode,clean:quality>=.80&&power>=.34&&power<=.80,reference}):reference;
+ const reference=solveTrajectory(start,intended,duration),velocity=measured?measuredRallyFlight(start,intended,{...reference,duration},{shot,stroke,power,quality,rallyProfile}):backhand?solveBackhandSmash(start,intended,duration,{mode,clean:quality>=.80&&power>=.34&&power<=.80,reference}):reference;
  if((backhand||measured)&&Number.isFinite(velocity.duration))duration=velocity.duration;
  return {velocity,duration,nextEnergy,intended};
 

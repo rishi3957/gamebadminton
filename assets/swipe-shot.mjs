@@ -1,5 +1,6 @@
-import {swipeVelocity,swipeTempo} from './swipe-intent.mjs?v=135';
-import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,swipeTrailLift,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=129';
+import {swipeVelocity,swipeTempo,swipeSpeedBand} from './swipe-intent.mjs?v=136';
+import {createSwipeDistanceMeter} from './swipe-distance-meter.mjs?v=136';
+import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,swipeTrailLift,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=136';
 // A new device (including sites that block storage) starts in Swipe.
 // A valid explicit legacy choice is never overwritten on an upgrade.
 export const DEFAULT_SHOT_INPUT='swipe';
@@ -63,10 +64,11 @@ export function swipePower(distance,{width=360,height=640,stamina=100,serving=fa
  // long strokes can still overhit. No time passes while holding still.
  const speed=Number.isFinite(velocity)?clamp((velocity-.20)/2.10,0,1):null;
  // Retain the tested continuous service calibration. Rally impulse is
- // velocity-led, with a smaller length contribution. A short fast flick
- // is powerful but its independent length still selects a short landing.
- const forceSpeed=Number.isFinite(velocity)?clamp((velocity-.12)/2.35,0,1):0;
- const effort=speed===null?t:serving?clamp(t*(.78+.22*speed)+.28*speed*(1-t)*Math.min(1,t*4),0,1):clamp((.30*t+.70*forceSpeed)*Math.min(1,t*9),0,1);
+ // balanced by actual length and speed, with a small interaction bonus.
+ // Short fast flicks remain controlled rather than instantly near full.
+ // Long very-fast strokes can still reach maximum power; serve unchanged.
+ const forceSpeed=Number.isFinite(velocity)?clamp((velocity-.12)/3.0,0,1):0;
+ const effort=speed===null?t:serving?clamp(t*(.78+.22*speed)+.28*speed*(1-t)*Math.min(1,t*4),0,1):clamp((.38*t+.47*forceSpeed+.15*t*forceSpeed)*Math.min(1,t*9),0,1);
  return .18+(ceiling-.18)*effort;
 }
 // Lateral aim is independent of stroke family and distance-based power.
@@ -97,7 +99,7 @@ export function installSwipeShotMode(actions){
  // buttons, relocated controls and HUD remain separate, untouched targets.
  const feedback=doc.createElement('div');feedback.id='arena-swipe-feedback';feedback.hidden=true;feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
  feedback.innerHTML='<span class="swipe-name"></span><small class="swipe-aim"></small>';stage.append(feedback);
- const meter=doc.createElement('div');meter.id='arena-swipe-power-meter';meter.hidden=true;meter.setAttribute('role','meter');meter.setAttribute('aria-label','Swipe power');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax','100');meter.innerHTML='<span class="swipe-meter-label"><span class="swipe-power-caption">POWER</span> <strong>0%</strong></span><span class="swipe-meter-track"><i></i></span>';const powerDock=doc.querySelector('#powerDock');(powerDock||stage).append(meter);
+ const meter=doc.createElement('div');meter.id='arena-swipe-power-meter';meter.hidden=true;meter.setAttribute('role','meter');meter.setAttribute('aria-label','Swipe power');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax','100');meter.innerHTML='<span class="swipe-meter-label"><span class="swipe-power-caption">POWER</span> <strong>0%</strong></span><span class="swipe-meter-track"><i></i></span>';const powerDock=doc.querySelector('#powerDock');(powerDock||stage).append(meter);const distanceMeter=createSwipeDistanceMeter(doc,meter);
  let meterTimer=null;
  // Screen-space gesture path, never part of the 3D shuttle or pointer hit area.
  const trail=doc.createElement('div');trail.id='arena-swipe-trail';trail.setAttribute('aria-hidden','true');
@@ -118,8 +120,8 @@ export function installSwipeShotMode(actions){
   const points=raised.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' '),d=smoothTrailPath(raised);trail.dataset.points=points;trailGlow.setAttribute('d',d);trailCore.setAttribute('d',d);trailHead.setAttribute('d',smoothTrailPath(raised.slice(-Math.max(2,Math.ceil(raised.length*.38)))));trail.style.setProperty('--swipe-trail-power',String(.85+power*.3));trailTip.setAttribute('r',String(Math.min(3,trailSettings.width*.85)));trailTip.setAttribute('cx',String(point[0]));trailTip.setAttribute('cy',String(point[1]-lift));trail.dataset.visible='true';
  }
  function finishTrail(){trail.dataset.fade='true';clearTimeout(trailTimer);trailTimer=setTimeout(clearTrail,215);}
- function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
- function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing();meter.querySelector('.swipe-power-caption').textContent='POWER';meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));const grade=serving?actions.servePowerGrade?.(power,gesture?.elevation??0):null;meter.dataset.zone=serving?(grade?.key==='low'?'net-risk':grade?.key==='over'?'out-risk':'serve'):power<.27?'net-risk':power>.86?'out-risk':'normal';meter.title=grade?.label||'';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';const fill=meter.querySelector('i');fill.style.width=n+'%';fill.style.height=n+'%'}
+ function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power='';distanceMeter.clear()}
+ function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing();meter.querySelector('.swipe-power-caption').textContent='POWER';meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));const grade=serving?actions.servePowerGrade?.(power,gesture?.elevation??0):null;meter.dataset.zone=serving?(grade?.key==='low'?'net-risk':grade?.key==='over'?'out-risk':'serve'):power<.27?'net-risk':power>.86?'out-risk':'normal';meter.title=grade?.label||'';meter.hidden=false;if(gesture){const length=swipeLength(gesture.distance,gesture.width,gesture.height);distanceMeter.paint(length,{targetDepth:actions.targetDepth?.(gesture,power)});}if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';const fill=meter.querySelector('i');fill.style.width=n+'%';fill.style.height=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
  const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const tricksAvailable=()=>actions.tricksAvailable?.()!==false,guideDefault=()=>('SWIPE · LENGTH + SPEED + DIRECTION'+(tricksAvailable()?' · HOLD OR DOUBLE-TAP FOR TRICKS':'')),guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault();stage.append(guide);
  let mode=preferredShotInput();
@@ -177,7 +179,7 @@ export function installSwipeShotMode(actions){
   // A slim meter above wider rows does not occupy the empty left
   // corners of its bounding grid. Include reserved replay/feedback rows
   // in the collision footprint, even while their visibility is hidden.
-  const shapes=[...powerDock.children].filter(el=>!el.matches('#chargeGauge,#arena-swipe-power-meter')&&!(powerDock.dataset.layoutHudHidden==='true'&&el.id!=='assist')).map(el=>el.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0).map(b=>({left:b.left-d.left,right:b.right-d.left,top:b.top-d.top,bottom:b.bottom-d.top}));
+  const shapes=[...powerDock.children].filter(el=>!el.matches('#chargeGauge,#arena-swipe-power-meter,#arena-swipe-distance-meter')&&!(powerDock.dataset.layoutHudHidden==='true'&&el.id!=='assist')).map(el=>el.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0).map(b=>({left:b.left-d.left,right:b.right-d.left,top:b.top-d.top,bottom:b.bottom-d.top}));
   const ys=[preferred,minY,maxY,...blocked.flatMap(b=>shapes.flatMap(q=>[b.top-r.top-q.bottom-3,b.bottom-r.top-q.top+3]))];
   const xs=[maxX,minX,...blocked.flatMap(b=>shapes.flatMap(q=>[b.left-r.left-q.right-3,b.right-r.left-q.left+3]))];
   let best={top:clamp(preferred,minY,maxY),left:maxX,score:Infinity};
@@ -247,7 +249,7 @@ export function installSwipeShotMode(actions){
   }
   // Refresh predicted technique as the shuttle descends or slow motion becomes evident.
   if(!changed)display(type);
-  g.paintPower(g.powerAt(now));feedback.dataset.velocity=g.velocity.toFixed(3);feedback.dataset.length=g.length.toFixed(3);feedback.dataset.tempo=swipeTempo(g.velocity);
+  g.paintPower(g.powerAt(now));feedback.dataset.velocity=g.velocity.toFixed(3);feedback.dataset.length=g.length.toFixed(3);feedback.dataset.tempo=swipeTempo(g.velocity);feedback.dataset.speedBand=swipeSpeedBand(g.velocity);
   const aim=g.aim,trick=g.requestedTrickType;feedback.dataset.aim=aim===null?'':String(aim);feedback.querySelector('.swipe-aim').textContent=trick==='reverseSlice'?'CROSS-COURT DROP':trick==='fakeSmashDrop'?'SOFT DROP':trick?'TRICK INTENT':aim===null?'':aim<-.01?'← LEFT':aim>.01?'RIGHT →':'↑ STRAIGHT';
  }
  function begin(e){

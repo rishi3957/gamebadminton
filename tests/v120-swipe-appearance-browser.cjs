@@ -28,11 +28,11 @@ try{
  const origin=async()=>p.evaluate(()=>{const s=document.querySelector('#stage').getBoundingClientRect(),c=document.querySelector('#court');for(const fy of [.40,.47,.55])for(const fx of [.5,.4,.6]){const x=s.x+s.width*fx,y=s.y+s.height*fy;if(document.elementFromPoint(x,y)===c)return {x,y,id:3};}return null;});
  await p.waitForFunction(()=>Arena.getTimingQA().current?.delta<-.75);let from=await origin();assert.ok(from);await send('touchStart',[from]);for(const [dx,dy] of [[-6,12],[-10,26],[-4,40],[6,58],[0,78]]){await p.waitForTimeout(65);await send('touchMove',[{...from,x:from.x+dx,y:from.y+dy}]);}
  // Native touch dispatch can coalesce until the next rendered frame.
- await p.waitForFunction(from=>{const t=document.querySelector('#arena-swipe-trail'),r=t.getBoundingClientRect(),tip=t.querySelector('.swipe-trail-tip');return t.dataset.visible==='true'&&Math.abs(+tip.getAttribute('cx')-(from.x-r.left))<1&&Math.abs(+tip.getAttribute('cy')-(from.y+78-r.top-Math.min(116,Math.max(74,Math.min(r.width,r.height)*.27))))<1;},from);
+ await p.waitForFunction(from=>{const t=document.querySelector('#arena-swipe-trail'),r=t.getBoundingClientRect(),tip=t.querySelector('.swipe-trail-tip');return t.dataset.visible==='true'&&Math.abs(+tip.getAttribute('cx')-(from.x-r.left))<1&&Math.abs(+tip.getAttribute('cy')-(from.y+78-r.top-Math.min(148,Math.max(96,Math.min(r.width,r.height)*.35))))<1;},from);
  const trace=await p.evaluate(()=>{const t=document.querySelector('#arena-swipe-trail'),line=t.querySelector('.swipe-trail-core');return {enabled:t.dataset.trailEnabled,opacity:+getComputedStyle(t).opacity,color:getComputedStyle(line).stroke,width:getComputedStyle(line).strokeWidth,path:line.getAttribute('d'),points:t.dataset.points,pointer:getComputedStyle(t).pointerEvents,rect:{left:t.getBoundingClientRect().left,top:t.getBoundingClientRect().top},tip:{x:+t.querySelector('.swipe-trail-tip').getAttribute('cx'),y:+t.querySelector('.swipe-trail-tip').getAttribute('cy')}};});
  assert.equal(trace.enabled,'true');assert.equal(trace.opacity,.25);assert.equal(trace.color,'rgb(253, 137, 212)');assert.equal(trace.pointer,'none');assert.ok(parseFloat(trace.width)>3.3);assert.ok(trace.path.includes(' C')&&new Set(trace.points.split(' ').map(v=>v.split(',')[0])).size>=4);
  const lift=from.y+78-trace.rect.top-trace.tip.y;
- assert.ok(lift>=90&&lift<=116,'tip should float above the touch: '+lift);
+ assert.ok(lift>=96&&lift<=148,'tip should float above the touch: '+lift);
  assert.ok(Math.abs(trace.tip.x-(from.x-trace.rect.left))<1);
  const drawn=trace.points.split(' ').map(pair=>pair.split(',').map(Number));
  assert.ok(Math.abs(drawn[0][1]+lift-(from.y-trace.rect.top))<.2);

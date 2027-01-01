@@ -70,3 +70,16 @@ body.mobile-ui .arena-desktop-bh-pref{display:none!important}
 #arena-layout-editor .arena-trail-settings{margin-top:5px;padding:5px 7px}
 #arena-layout-editor .arena-trail-settings[open] .arena-trail-options{grid-template-columns:1fr 1fr}
 @media(orientation:landscape){#arena-layout-editor .arena-trail-preview{height:24px}#arena-layout-editor .arena-trail-options label:has(input[type=range]){grid-column:auto}#arena-layout-editor .arena-trail-options button{grid-column:auto}}
+
+/* Length = distance, not power. Two slim rails occupy the existing power
+   dock's same grid cell and preserve the feedback/replay/Auto row heights. */
+#powerDock>#arena-swipe-distance-meter{grid-area:1/1;position:relative;inset:auto;justify-self:start;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-sizing:border-box;min-width:0;width:min(42px,calc(100% - 49px));max-width:100%;min-height:calc(var(--power-track-height) + 32px);padding:2px 1px;border:1px solid #7bd7e69c;border-radius:8px;background:#102b36ed;color:#d5faff;box-shadow:0 3px 8px #09202b66;pointer-events:none;user-select:none;-webkit-user-select:none;font:850 8px/1.08 system-ui,sans-serif;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+#arena-swipe-distance-meter[hidden],body:not(.arena-swipe-mode) #arena-swipe-distance-meter,#powerDock:not(:has(>#arena-swipe-power-meter:not([hidden])))>#arena-swipe-distance-meter,#powerDock:has(>.charge-gauge:not([hidden])[data-swipe=false])>#arena-swipe-distance-meter,#stage:not(.layout-measure-energy) #powerDock[data-layout-hud-hidden=true]>#arena-swipe-distance-meter,#stage:not(.layout-measure-energy) #powerDock>#arena-swipe-distance-meter[data-layout-hidden=true]{display:none!important}
+#arena-swipe-distance-meter .swipe-length-caption{font-size:7px;line-height:1.1;letter-spacing:-.025em}
+#arena-swipe-distance-meter .swipe-length-value{font-size:10px;line-height:1.1}
+#arena-swipe-distance-meter .swipe-length-track{position:relative;display:block;width:10px;height:var(--power-track-height);flex:none;box-sizing:border-box;margin:0 auto;overflow:hidden;border:1px solid #9fd8e0a8;border-radius:4px;background:linear-gradient(to top,#2f6266 0 24%,#1f4f64 24% 56%,#21405d 56% 80%,#763e3e 80% 100%)}
+#arena-swipe-distance-meter .swipe-length-track i{position:absolute;inset:auto 0 0;display:block;height:0;background:linear-gradient(to top,#73dfe1,#b6ebf7);border-radius:2px;transition:height .04s}
+#arena-swipe-distance-meter .swipe-length-track::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top,transparent 0 23%,#d8f5ef66 23% 24%,transparent 24% 55%,#d8f5ef66 55% 56%,transparent 56% 79%,#fff0ca9f 79% 80%,transparent 80%)}
+#powerDock #arena-swipe-distance-meter .swipe-length-zone{font-size:7px;line-height:1.1;color:#b5f5f4}
+#arena-swipe-distance-meter[data-band=over] .swipe-length-track i{background:linear-gradient(to top,#75d6e4,#ffd08d,#ff8d76)}
+#powerDock #arena-swipe-distance-meter[data-band=over] .swipe-length-zone{color:#ffc294}
