@@ -1,4 +1,4 @@
-import {DEFAULT_SWIPE_SENSITIVITY,loadSwipeSensitivity,saveSwipeSensitivity,calibrateSwipeLength,calibrateSwipePowerEffort,createSwipeSensitivityPanel,loadSwipePowerSensitivity,saveSwipePowerSensitivity,loadSwipeVelocitySensitivity,saveSwipeVelocitySensitivity,loadSwipeVelocityPowerSensitivity,saveSwipeVelocityPowerSensitivity,calibrateSwipeVelocity,calibrateVelocityPower} from './swipe-sensitivity.mjs?v=162';
+import {DEFAULT_SWIPE_SENSITIVITY,loadSwipeSensitivity,saveSwipeSensitivity,calibrateSwipeLength,calibrateSwipePowerEffort,createSwipeSensitivityPanel,loadSwipePowerSensitivity,saveSwipePowerSensitivity,loadSwipeVelocitySensitivity,saveSwipeVelocitySensitivity,loadSwipeVelocityPowerSensitivity,saveSwipeVelocityPowerSensitivity,calibrateSwipeVelocity,calibrateVelocityPower} from './swipe-sensitivity.mjs?v=163';
 import {DEFAULT_MULTIPLIERS,loadSwipeMultipliers,saveSwipeMultipliers,sanitizeMultipliers,sanitizeMultiplier,createSwipeMultiplierPanel} from './swipe-multipliers.mjs?v=162';
 import {swipeVelocity,swipeTempo,swipeSpeedBand} from './swipe-intent.mjs?v=159';
 import {createSwipeDistanceMeter} from './swipe-distance-meter.mjs?v=155';
@@ -57,7 +57,7 @@ export function swipeLength(distance,width,height,sensitivity=DEFAULT_SWIPE_SENS
 export function swipePowerBreakdown(distance,{width=360,height=640,stamina=100,serving=false,fixedServe=false,localFatigue=false,velocity=null,sensitivity=DEFAULT_SWIPE_SENSITIVITY,powerSensitivity=DEFAULT_SWIPE_SENSITIVITY,velocitySensitivity=DEFAULT_SWIPE_SENSITIVITY,velocityPowerSensitivity=DEFAULT_SWIPE_SENSITIVITY,multipliers=DEFAULT_MULTIPLIERS}={}){
  // Local serves use the same distance scale, independent of stamina.
  // Keep the legacy online referee/guest serve contract fixed.
- if(serving&&fixedServe)return {power:.58,velocityBonus:0,velocity:0};
+ if(serving&&fixedServe)return {power:.58,velocityBonus:0,velocity:0,launchResponse:1};
  const m=sanitizeMultipliers(multipliers);
  const size=viewportSize(width,height),dead=serving?serveSwipeDeadZone(width,height):swipeDeadZone(width,height);
  stamina=clamp(Number.isFinite(stamina)?stamina:100,0,100);
@@ -78,9 +78,21 @@ export function swipePowerBreakdown(distance,{width=360,height=640,stamina=100,s
  const baseEffort=speed===null?clamp(t*m.lengthPower,0,1):serving?clamp(t*.78*m.lengthPower,0,1):clamp(.38*t*m.lengthPower*Math.min(1,t*9)*rallyGain,0,1);
  const scale=effort=>.18+(ceiling-.18)*calibrateSwipePowerEffort(effort,powerSensitivity,m.power);
  const power=scale(effort);
+ const velocityBonus=Math.max(0,power-scale(baseEffort));
+ // A precise landing inverse can otherwise choose identical physical speed
+ // at substantially different charge levels. Preserve the normal full-speed
+ // calibration, but attenuate the solved launch when speed-derived effort is
+ // below its normal maximum. This uses the actual marginal power (after
+ // stamina and final power sensitivity), not raw velocity a second time.
+ // With zero gain, a fast or slow swipe gets the same response for a fixed
+ // length. Do not increase launch above the solved trajectory; explicit
+ // Shuttle Launch remains the independent gain and serves already map
+ // power directly to their physical depth/clearance.
+ const normalBonus=Math.max(0,scale(clamp((.38*t*m.lengthPower+(.24+.12*t+.26*t**4))*Math.min(1,t*9)*rallyGain,0,1))-scale(baseEffort));
+ const launchResponse=serving||v===null?1:.75+.25*clamp(normalBonus>1e-9?velocityBonus/normalBonus:0,0,1);
  // The meter reports the *actual* marginal percentage points from speed,
  // after the total-power setting, stamina ceiling and saturation.
- return {power,velocityBonus:Math.max(0,power-scale(baseEffort)),velocity:v??0};
+ return {power,velocityBonus,velocity:v??0,launchResponse};
 }
 export function swipePower(distance,options){return swipePowerBreakdown(distance,options).power;}
 

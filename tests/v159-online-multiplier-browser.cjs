@@ -15,7 +15,7 @@ try{
  const cdp=await ctxs[1].newCDPSession(guest),send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
  await host.evaluate(()=>Arena.connectNetwork({role:'host',localSlot:0,remoteSlots:[1]}));await guest.evaluate(()=>Arena.connectNetwork({role:'guest',localSlot:1,sendInput:relay}));
  const results=[];
- for(let [name,distance,slow,dx,dy,sensitivity=100,powerSensitivity=100,velocitySensitivity=100,velocityPowerSensitivity=100,launchMultiplier=1] of [['launch-normal',124,false,0,1],['launch-low',124,false,0,1,100,100,100,100,.75],['launch-above-normal',124,false,0,1,100,100,100,100,1.5]]){
+ for(let [name,distance,slow,dx,dy,sensitivity=100,powerSensitivity=100,velocitySensitivity=100,velocityPowerSensitivity=100,launchMultiplier=1] of [['launch-normal',124,false,0,1],['launch-low',124,false,0,1,100,100,100,100,.75],['launch-above-normal',124,false,0,1,100,100,100,100,1.5],['velocity-gain-zero',124,false,0,1,100,100,100,0,1]]){
   await guest.evaluate(([l,p,v,g,m])=>{ArenaSwipeMode.setSwipeSensitivity(l);ArenaSwipeMode.setSwipePowerSensitivity(p);ArenaSwipeMode.setSwipeVelocitySensitivity(v);ArenaSwipeMode.setSwipeVelocityPowerSensitivity(g);ArenaSwipeMode.setSwipeMultipliers({launch:m});},[sensitivity,powerSensitivity,velocitySensitivity,velocityPowerSensitivity,launchMultiplier]);
   await host.evaluate(()=>{Arena.startMatch({mode:'singles',multiplayer:true,footwork:'auto',seed:42,target:7,difficulty:0});hits.length=0;});const ready=await host.evaluate(()=>qaStep(1));await guest.evaluate(s=>Arena.applySnapshot(s),ready);
   await host.keyboard.press('Space');const served=await host.evaluate(()=>qaStep(1));assert.equal(served.phase,'flight');await guest.evaluate(s=>Arena.applySnapshot(s),served);
@@ -31,10 +31,10 @@ try{
   const hit=await host.evaluate(()=>hits.find(e=>e.side===1&&!e.serve));assert.ok(hit,JSON.stringify({packet,phase:s.phase,msg:s.message}));
   await guest.evaluate(s=>Arena.applySnapshot(s),s);const outgoing=await host.evaluate(()=>qaHostFlight());assert.equal(outgoing.from,1);assert.equal(outgoing.length,packet.swipe.length);results.push({name,packet,hit,outgoing});console.log('ONLINE SWIPE CONTACT',JSON.stringify(results.at(-1)));
  }
- const [normal,low,high]=results;assert.equal(low.packet.swipe.launchMultiplier,.75);assert.equal(high.packet.swipe.launchMultiplier,1);
+ const [normal,low,high,zero]=results;assert.equal(low.packet.swipe.launchMultiplier,.75);assert.equal(high.packet.swipe.launchMultiplier,1);
  assert.equal(low.packet.swipe.length,normal.packet.swipe.length);assert.equal(low.outgoing.shot,normal.outgoing.shot);assert.equal(high.outgoing.shot,normal.outgoing.shot);
  assert.ok(Math.abs(low.packet.power-normal.packet.power)<.015);assert.ok(Math.abs(low.outgoing.speed/normal.outgoing.speed-.75)<.04,JSON.stringify({normal,low}));
  assert.ok(Math.abs(high.outgoing.speed/normal.outgoing.speed-1)<.05);assert.ok(Math.abs(low.outgoing.depth)<Math.abs(normal.outgoing.depth)-.2);assert.equal(await host.evaluate(()=>ArenaSwipeMode.getSwipeMultipliers().launch),1);
- assert.deepEqual(errors,[]);console.log('V159 REAL GUEST MULTIPLIER, HOST PHYSICAL LAUNCH AND ONLINE CAP PASS');
+ assert.equal(zero.packet.swipe.launchMultiplier,.75);assert.ok(zero.packet.power<normal.packet.power-.1);assert.equal(zero.packet.swipe.length,normal.packet.swipe.length);assert.ok(zero.outgoing.speed<normal.outgoing.speed*.9);assert.deepEqual(errors,[]);console.log('REAL GUEST MULTIPLIER, HOST PHYSICAL LAUNCH, ZERO VELOCITY GAIN AND ONLINE CAP PASS');
 }finally{await browser.close();srv.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

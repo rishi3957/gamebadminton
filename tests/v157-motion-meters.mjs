@@ -10,7 +10,8 @@ for(const serving of [false,true])for(const [width,height] of [[390,844],[844,39
  const row=swipeMotionReadout({...full,gainSetting:velocityPowerSensitivity});
  assert.equal(row.bonus,full.velocityBonus);assert.equal(row.velocity,full.velocity);
  assert.ok(row.velocityFill>=0&&row.velocityFill<=100&&row.bonusFill>=0&&row.bonusFill<=100);
- if(!velocityPowerSensitivity||!velocitySensitivity||!powerSensitivity)assert.equal(row.bonus,0);
+ if(!velocityPowerSensitivity||!velocitySensitivity||!powerSensitivity){assert.equal(row.bonus,0);assert.equal(full.launchResponse,serving?1:.75);}
+ assert.ok(full.launchResponse>=.75&&full.launchResponse<=1);
  count++;
 }
 assert.equal(swipeMotionReadout({velocity:.65}).band,'slow');
@@ -19,3 +20,9 @@ assert.equal(swipeMotionReadout({velocity:1.5}).band,'fast');
 assert.equal(swipeMotionReadout({velocity:2.2}).band,'very-fast');
 assert.equal(swipeMotionReadout({velocity:8}).velocityFill,100);
 console.log('V157 actual marginal power and calibrated speed meter PASS',count);
+
+const normal={width:844,height:390,velocity:8},d=122;
+const launchAt=g=>swipePowerBreakdown(d,{...normal,velocityPowerSensitivity:g}).launchResponse;
+assert.equal(launchAt(0),.75);assert.ok(Math.abs(launchAt(50)-.875)<1e-9);assert.equal(launchAt(100),1);assert.equal(launchAt(200),1);
+assert.equal(swipePowerBreakdown(d,{...normal,velocity:0,velocityPowerSensitivity:0}).launchResponse,.75);
+assert.equal(swipePowerBreakdown(d,{...normal,serving:true,velocityPowerSensitivity:0}).launchResponse,1);
