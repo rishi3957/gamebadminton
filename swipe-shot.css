@@ -118,3 +118,38 @@ body.mobile-ui .arena-desktop-bh-pref{display:none!important}
  #arena-layout-editor [data-layout-sensitivity] .arena-swipe-sensitivity input[type=range]{height:15px}
  #arena-layout-editor [data-layout-sensitivity] .arena-swipe-sensitivity button{min-height:18px;padding:2px 4px}
 }
+
+/* Four independent, slim rails. Length/power remain the same instrument
+   and the new readouts share its height without moving the replay rows. */
+body.arena-swipe-mode #powerDock{
+ width:min(158px,calc(50% - 12px));grid-template-columns:repeat(4,minmax(0,1fr));column-gap:3px
+}
+body.arena-swipe-mode #powerDock>#arena-swipe-distance-meter{grid-area:1/1;width:100%;min-width:0;justify-self:stretch}
+body.arena-swipe-mode #powerDock>#arena-swipe-velocity-meter{grid-area:1/2}
+body.arena-swipe-mode #powerDock>#arena-swipe-gain-meter{grid-area:1/3}
+body.arena-swipe-mode #powerDock>:is(.power-readout,.charge-gauge,#arena-swipe-power-meter){grid-area:1/4;width:100%;min-width:0;justify-self:stretch;padding-inline:1px}
+body.arena-swipe-mode #powerDock>#contactFeedback{grid-column:1/-1;width:min(92px,100%)}
+body.arena-swipe-mode #powerDock>.last-point-replay{grid-column:1/-1;width:min(92px,100%);justify-self:end}
+body.arena-swipe-mode #powerDock>#assist{grid-column:1/-1}
+#powerDock>.arena-swipe-motion-meter{
+ align-self:stretch;justify-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-sizing:border-box;min-width:0;
+ min-height:calc(var(--power-track-height) + 32px);padding:2px 1px;border:1px solid #91a6dfad;border-radius:8px;background:#102b36ed;color:#e1e9ff;
+ box-shadow:0 3px 8px #09202b66;pointer-events:none;user-select:none;font:850 8px/1.08 system-ui,sans-serif;text-align:center;white-space:nowrap
+}
+#powerDock>.arena-swipe-motion-meter .swipe-motion-caption{font-size:6.5px;line-height:1.15;letter-spacing:-.025em}
+#powerDock>.arena-swipe-motion-meter strong{font-size:10px;line-height:1.1}
+#powerDock>.arena-swipe-motion-meter small{font-size:7px;letter-spacing:0;line-height:1.1;color:#dee0fb}
+#powerDock>.arena-swipe-motion-meter .swipe-motion-track{position:relative;display:block;width:10px;height:var(--power-track-height);flex:none;overflow:hidden;box-sizing:border-box;border:1px solid #b1c0e5a8;border-radius:4px;background:#354658}
+#powerDock>#arena-swipe-velocity-meter .swipe-motion-track{background:linear-gradient(to top,#314d5b 0 25%,#394966 25% 50%,#514b76 50% 80%,#684d75 80%)}
+#powerDock>#arena-swipe-velocity-meter .swipe-motion-track:after{content:"";position:absolute;inset:0;background:linear-gradient(to top,transparent 24%,#d9dbf977 24% 25%,transparent 25% 49%,#d9dbf977 49% 50%,transparent 50% 79%,#d9dbf977 79% 80%,transparent 80%);pointer-events:none}
+#powerDock>.arena-swipe-motion-meter .swipe-motion-track i{position:absolute;inset:auto 0 0;height:0;background:linear-gradient(to top,#9198ee,#c1b7ff);border-radius:2px;transition:height .04s}
+#powerDock>#arena-swipe-gain-meter{border-color:#e7bb7ca3;color:#ffe9be}
+#powerDock>#arena-swipe-gain-meter .swipe-motion-track i{background:linear-gradient(to top,#d4a15d,#ffe29a)}
+#powerDock>#arena-swipe-gain-meter small{color:#f8dcb2}
+body:not(.arena-swipe-mode) #powerDock>.arena-swipe-motion-meter,
+#stage:not(.layout-measure-energy) #powerDock[data-layout-hud-hidden=true]>.arena-swipe-motion-meter,
+#stage:not(.layout-measure-energy) #powerDock>.arena-swipe-motion-meter[data-layout-hidden=true]{display:none!important}
+@media(max-width:360px) and (orientation:portrait){
+ body.arena-swipe-mode #powerDock{column-gap:2px}
+ #powerDock>.arena-swipe-motion-meter .swipe-motion-caption{font-size:6px}
+}
