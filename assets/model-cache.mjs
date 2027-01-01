@@ -8,6 +8,11 @@ const pending=new Map();
 let manifestPromise,cachePromise;
 const hashPattern=/^[a-f0-9]{64}$/;
 const modelURL=path=>new URL(path,base);
+// This is a device-level asset tier, fixed for the document lifetime, not
+// an adaptive mid-rally graphics change. Desktop keeps original assets.
+const mobileAthleteNames=new Set(['blender-untitled-male.glb','blender-female.glb','mixamo-player.glb','uploaded-female.glb','court-athlete.glb','court-athlete-female.glb','court-athlete-female-original.glb']);
+export const compactAthleteAssets=(()=>{try{return (/Android/i.test(globalThis.navigator?.userAgent||'')||globalThis.navigator?.userAgentData?.platform==='Android')&&new URLSearchParams(globalThis.location?.search||'').get('modelDetail')!=='full';}catch{return false;}})();
+
 const withinAssets=url=>url.origin===base.origin&&url.pathname.startsWith(base.pathname)&&url.pathname.endsWith('.glb');
 
 async function readManifest(){
@@ -73,6 +78,14 @@ async function getModelBytes(key,url,entry){
  * The parse base stays the real model directory, not the synthetic cache key.
  */
 export async function loadCachedModel(loader,source){
+ const original=new URL(source,base),relative=original.pathname.slice(base.pathname.length);
+ if(compactAthleteAssets&&withinAssets(original)&&mobileAthleteNames.has(relative)){
+  const compact=new URL('mobile-models/'+relative,base),files=await manifest();
+  if(files?.['mobile-models/'+relative])try{return await loadSingleModel(loader,compact);}catch(error){console.warn('Compact athlete unavailable; using full model',relative,error);}
+ }
+ return loadSingleModel(loader,original);
+}
+async function loadSingleModel(loader,source){
  const url=new URL(source,base);
  if(!withinAssets(url))return loader.loadAsync(url.href);
  const files=await manifest(),relative=url.pathname.slice(base.pathname.length),entry=files?.[relative];

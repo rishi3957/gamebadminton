@@ -4,13 +4,13 @@
 import * as THREE from '../three.module.min.js';
 import {createBadmintonPlayer,setProceduralHandShape} from './procedural-player.js?v=126';
 import {installBuiltInArticulatedHands} from './articulated-hands.mjs?v=126';
-import {createBadmintonRacket} from './procedural-racket.js?v=86';
+import {createBadmintonRacket} from './procedural-racket.js?v=167';
 import {makeArenaMaterial} from './athlete-materials.js?v=126';
 import {applyAthleteDetail} from './athlete-detail.mjs?v=126';
 import {refineOrganicGeometry,sampleLivingMotion} from './athlete-organic.mjs?v=86';
 import {refineRelaxedShoulders} from './shoulder-contour.mjs?v=114';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
-import {loadCachedModel} from './model-cache.mjs?v=103';
+import {loadCachedModel} from './model-cache.mjs?v=167';
 import {clone} from './vendor/SkeletonUtils.js';
 import {visualPlantCompression,reachablePlantCompression} from '../server/footwork-visual.js?v=86';
 import {isTrickShot,solveTrickShotChain,trickChainClearance,trickRacketClearance,trickShaftTorsoClearance} from './trick-shot-chain.js?v=86';

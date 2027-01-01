@@ -57,6 +57,34 @@
       "sha256": "d9b5f6bb892e7168ffe42fdd2ac6d42333c06272a3e2fec0d5be72e145968ff0",
       "bytes": 11463980
     },
+    "mobile-models/blender-female.glb": {
+      "sha256": "5f61bb96ed3a020daad4b32ef53a9c6ea990d0da5ca7d6712f2a82244ef2f279",
+      "bytes": 1533196
+    },
+    "mobile-models/blender-untitled-male.glb": {
+      "sha256": "7585334b32019c6ec300048ea2663128b51ce0ec537462a841cd317d2feb183b",
+      "bytes": 1226156
+    },
+    "mobile-models/court-athlete-female-original.glb": {
+      "sha256": "b6c41758cb5092f538e1511ec1c0ba32dcbcaa044aedff45e04c1864dd1103fa",
+      "bytes": 1827964
+    },
+    "mobile-models/court-athlete-female.glb": {
+      "sha256": "5c9a9c21e061832bba95384eb4f3172344d52f5728c1c0a5e530de52b4ad6347",
+      "bytes": 2410192
+    },
+    "mobile-models/court-athlete.glb": {
+      "sha256": "7043a7a3909e9b097ef5d5876205da14fe40fe3e9010ba3c37ac8744efc2a209",
+      "bytes": 1722748
+    },
+    "mobile-models/mixamo-player.glb": {
+      "sha256": "95dab42e5380d91b08c783120e037a796368207af01bb84698ca68e9d4d53889",
+      "bytes": 4148112
+    },
+    "mobile-models/uploaded-female.glb": {
+      "sha256": "b6be0c318e8e66b958e9d2f369fd262f0a6761251f68bcb73e7af17edc2e8eea",
+      "bytes": 2214672
+    },
     "pro-athlete.glb": {
       "sha256": "2a75035e39ba219a8d782c82dda75236950584d376a033e493db4f1a5bddeb0e",
       "bytes": 1809220

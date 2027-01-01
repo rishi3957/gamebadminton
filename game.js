@@ -1,7 +1,7 @@
 import * as THREE from './three.module.min.js';
 import {RIVAL_PROFILES,rivalProfile,rivalShotBias,rivalShotTime,rivalReaction} from './server/rival-profiles.mjs?v=158';
 import {createGamepadInput,radialStick,sanitizeStickAim} from './assets/gamepad-controls.mjs?v=158';
-import('./assets/model-cache.mjs?v=103').then(m=>m.pruneRetiredModels()).catch(()=>{});
+import('./assets/model-cache.mjs?v=167').then(m=>m.pruneRetiredModels()).catch(()=>{});
 let createRacketRibbon=null,clearRacketRibbon=()=>{},updateRacketRibbon=()=>{},proxyWhipClock=null;
 // The lightweight proxy uses the same clock when its animation module is
 // available; native rigs keep their exact IK/stroke path below.
@@ -409,10 +409,10 @@ if(renderer){
  segment(scene,v(chairX+.28,2.60,-.27),v(chairX+.19,2.66,-.23),.010,.013,screenShell);
 
  if(!new URLSearchParams(location.search).has('legacyUmpire')){
-  import('./assets/court-umpire.js?v=166').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
+  import('./assets/court-umpire.js?v=167').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
  }
 }
-if(renderer||typeof location.href==='string')try{const {createOriginalCourtside,ORIGINAL_COURTSIDE_LAYOUT,OFFICIAL_ATTIRE}=await import('./assets/original-courtside.mjs?v=166');originalCourtsideLayout=ORIGINAL_COURTSIDE_LAYOUT;originalCourtsideUniforms=OFFICIAL_ATTIRE;if(renderer)originalCourtside=createOriginalCourtside(scene);}catch(error){console.warn('Optional original courtside dressing unavailable',error);}
+if(renderer||typeof location.href==='string')try{const {createOriginalCourtside,ORIGINAL_COURTSIDE_LAYOUT,OFFICIAL_ATTIRE}=await import('./assets/original-courtside.mjs?v=167');originalCourtsideLayout=ORIGINAL_COURTSIDE_LAYOUT;originalCourtsideUniforms=OFFICIAL_ATTIRE;if(renderer)originalCourtside=createOriginalCourtside(scene);}catch(error){console.warn('Optional original courtside dressing unavailable',error);}
 const courtOcclusion=renderer?createCourtOcclusion(THREE,scene,originalCourtsideLayout):null;
 // Prestige tier: original segmented floodlights and the upper LED ribbon.
 // No extra shadow-casting lights or full-screen postprocess; all fixtures
@@ -3829,26 +3829,26 @@ async function switchAthleteModel(model,{initial=false}={}){
   if(!humanVariants[model]){
    const style=courtStyleFor(model);
    if(model==='uploaded-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=196');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=197');
     uploadedFemaleAppearance??=await import('./assets/uploaded-female-appearance.mjs?v=126');
     const template=await uploadedFemaleModule.loadUploadedFemale();configureAthleteTemplate(template);
     const viz=uploadedFemaleModule.makeUploadedFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
    }else if(model==='blender-male'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=196');
-    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=166');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=197');
+    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=167');
     const template=await blenderMaleModule.loadBlenderMale();configureAthleteTemplate(template);
     const viz=blenderMaleModule.makeBlenderMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderMaleModule.applyBlenderMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='blender-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=196');
-    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=166');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=197');
+    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=167');
     const template=await blenderFemaleModule.loadBlenderFemale();configureAthleteTemplate(template);
     const viz=blenderFemaleModule.makeBlenderFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderFemaleModule.applyBlenderFemaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='mixamo'){
-    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=166');
+    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=167');
     const template=await mixamoModule.loadMixamoAthlete();
     configureAthleteTemplate(template);
     const viz=mixamoModule.makeMixamoAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');
@@ -3858,7 +3858,7 @@ async function switchAthleteModel(model,{initial=false}={}){
    }else{
     let template=maleAthleteTemplate;
     if(model==='female'||style==='female'){
-     const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=103');
+     const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=167');
      template=await loadFemaleAthlete(maleAthleteTemplate.sportsMotion,{courtStyle:!!style});
      configureAthleteTemplate(template);
     }
@@ -3952,7 +3952,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 async function prepareProAthletes(){
  if(!renderer)return;
  window.ArenaBoot?.stage(2,'Loading athlete rig and motion library…');
- try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=166'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
+ try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=167'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;
   window.ArenaBoot?.stage(3,'Preparing your locker athlete…');
@@ -3967,9 +3967,9 @@ async function prepareProAthletes(){
   window.ArenaBoot?.stage(4,'Loading opponent and doubles athletes…');
   // Upgrade AI opponents & doubles partner from old procedural rig to real 3D Blender athletes!
   try{
-   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=196');
-   blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=166');
-   blenderFemaleModule??=await import('./assets/blender-female.mjs?v=166');
+   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=197');
+   blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=167');
+   blenderFemaleModule??=await import('./assets/blender-female.mjs?v=167');
    const [bmTpl,bfTpl]=await Promise.all([blenderMaleModule.loadBlenderMale(),blenderFemaleModule.loadBlenderFemale()]);
    configureAthleteTemplate(bmTpl);configureAthleteTemplate(bfTpl);rivalFemaleTemplate=bfTpl;
    const oppDefs=[
@@ -3991,7 +3991,7 @@ async function prepareProAthletes(){
    }
   }catch(e){console.warn('AI Blender athlete upgrade skipped',e);}
   window.ArenaBoot?.stage(5,'Finalizing athlete animations…');
-  if(androidDevice)try{const {loadSeatedOfficialTemplate,cloneSeatedOfficial}=await import('./assets/court-umpire.js?v=166'),template=await loadSeatedOfficialTemplate();compactCoachFactory=side=>cloneSeatedOfficial(template,{role:side===1?'coachHome':'coachAway',skin:side===1?0xffe6d2:0xd9b59a,hair:0x68686a});}catch(e){console.warn('Mobile coach template unavailable',e);}
+  if(androidDevice)try{const {loadSeatedOfficialTemplate,cloneSeatedOfficial}=await import('./assets/court-umpire.js?v=167'),template=await loadSeatedOfficialTemplate();compactCoachFactory=side=>cloneSeatedOfficial(template,{role:side===1?'coachHome':'coachAway',skin:side===1?0xffe6d2:0xd9b59a,hair:0x68686a});}catch(e){console.warn('Mobile coach template unavailable',e);}
 
   if(!new URLSearchParams(location.search).has('legacyShadow')){try{groundShadowModule=await import('./assets/player-ground-shadow.js?v=166');for(const p of players)p.groundShadow=groundShadowModule.createGroundShadow(THREE,scene,androidDevice?64:128);}catch{groundShadowModule=null;}}proModelStatus='ready';applyProAppearance();for(const p of players)if(p.root.visible)animatePlayer(p,0);arenaEmit('modelReady',{status:'ready'});
  }catch(e){proModelStatus='error';for(const p of players){if(p.pro){p.root.remove(p.pro.group);p.body.visible=true;p.pro=null;}}console.error('Arena athlete load failed',e);arenaEmit('modelReady',{status:'error'});}

@@ -3,7 +3,7 @@
  * Visual-only gaze and small acknowledgement nod, never reads/changes scores. */
 import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
-import {loadCachedModel} from './model-cache.mjs?v=103';
+import {loadCachedModel} from './model-cache.mjs?v=167';
 import {styleOfficialBody,decorateOfficial} from './official-attire.mjs?v=166';
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
