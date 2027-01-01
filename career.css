@@ -504,3 +504,12 @@
 #arena-career .ac-gear-tip{margin-top:12px!important;color:#afd0c9!important}
 #arena-career .ac-gear-panel .ac-card{margin-bottom:12px}
 @media(max-width:420px){#arena-career .ac-gear-tabs button{font-size:.72rem;padding:8px 2px}}
+
+/* V158 opponent roster, original illustrated identities within Quick Match. */
+.ac-rival-picker{margin:16px 0 14px}.ac-rival-picker h3{font-size:clamp(17px,2.2vw,24px);margin:4px 0 8px}.ac-rival-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ac-rival-card{min-width:0;position:relative;display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:3px;padding:0 0 8px!important;border:1px solid #75889970;border-radius:10px;overflow:hidden;background:#111f2beb;color:#edf8f4;box-shadow:0 5px 14px #0003;cursor:pointer}
+.ac-rival-card img{display:block;width:100%;height:auto;aspect-ratio:1.45;object-fit:cover;object-position:center 38%;border-bottom:1px solid #95aac454}
+.ac-rival-card strong,.ac-rival-card span{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ac-rival-card strong{font-size:clamp(11px,1.65vw,15px)}.ac-rival-nation{font-size:9px;letter-spacing:.02em;color:#b9c8d2}.ac-rival-style{font-size:10px;color:var(--rival-accent)}
+.ac-rival-card[aria-pressed=true]{border-color:var(--rival-accent);box-shadow:0 0 0 1px var(--rival-accent),0 6px 22px #0008}.ac-rival-card[aria-pressed=true]::before{content:"✓";position:absolute;right:5px;top:5px;z-index:1;color:#102130;background:var(--rival-accent);font-size:11px;line-height:20px;font-weight:900;text-align:center;width:20px;height:20px;border-radius:50%}
+.ac-rival-description{font-size:12px;line-height:1.4;color:#d4e6eb;margin:8px 0 0}.ac-rival-description small{color:#91a7b6}
+@media(min-width:800px){.ac-rival-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}

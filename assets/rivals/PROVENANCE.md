@@ -1,0 +1,2 @@
+# Original Arena fictional rivals
+These vector portraits were drawn procedurally for OnlyBadminton Arena from simple original face, silhouette, jersey, lighting and arena line geometry. They illustrate fictional competitors, not photographs, professional player likenesses, third-party game assets or national team uniforms. The selected badge and fictional identity are independent of the existing gameplay athlete models.
