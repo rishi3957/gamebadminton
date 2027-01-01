@@ -153,3 +153,13 @@ body:not(.arena-swipe-mode) #powerDock>.arena-swipe-motion-meter,
  body.arena-swipe-mode #powerDock{column-gap:2px}
  #powerDock>.arena-swipe-motion-meter .swipe-motion-caption{font-size:6px}
 }
+
+/* Advanced calibration stays collapsed until requested. The layout editor
+   already scrolls its toolbar, so all seven controls remain reachable. */
+.arena-swipe-multipliers{margin:6px 0;padding:7px 9px;border:1px solid #71a0ac80;border-radius:9px;background:#102b354d;color:#e1f3ec;font:750 12px/1.25 system-ui,sans-serif;text-align:left;grid-column:1/-1}
+.arena-swipe-multipliers summary{cursor:pointer;color:#cfeeca;touch-action:manipulation}
+.arena-swipe-multipliers p{font-size:10px;margin:5px 0;color:#b3d0cb}
+.arena-multiplier-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.arena-multiplier-grid .arena-multiplier-card{margin:0;padding:4px 6px;gap:2px 4px;line-height:1.2}
+.arena-swipe-multipliers>[data-swipe-multiplier-reset-all]{margin-top:5px;min-height:26px;padding:4px 8px;font:750 11px/1.2 system-ui}
+@media(max-width:400px) and (orientation:portrait){.arena-multiplier-grid{grid-template-columns:1fr}}

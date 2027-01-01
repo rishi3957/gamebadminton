@@ -422,8 +422,20 @@ function compactClearFlight(start,intended,reference,duration,limit=1.62){
  }
  return {...reference,duration};
 }
-export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,stickAim=null,poweredServe=false,serveSwipe=null,poweredSwipe=false,swipeLength=null,rallyProfile=null,localFatigue=false,exhausted=false,random}){
- if(serve&&serveSwipe&&!tactical)return {...planSwipeServe(start,side,mode,power,serveSwipe),nextEnergy:energy};
+// An explicit calibration multiplies the FINAL physical launch, after the
+// inverse targeting solver has chosen its real speed and angle. Reintegrate
+// the trajectory instead of letting target inversion cancel the adjustment.
+// Non-swipe, default 1× and authoritative legacy inputs remain unchanged.
+export function scaleSwipeLaunch(start,velocity,multiplier=1){
+ const factor=clamp(Number.isFinite(multiplier)?multiplier:1,0,1.5);
+ if(factor===1)return velocity;
+ const base=Math.hypot(velocity.vx,velocity.vy,velocity.vz),horizontal=Math.hypot(velocity.vx,velocity.vz);
+ const angle=-Math.atan2(velocity.vy,horizontal)*180/Math.PI;
+ const speed=Math.min(150,base*factor);
+ return launchTrajectory(start,velocity.ux,velocity.uz,speed,angle)||velocity;
+}
+export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,stickAim=null,poweredServe=false,serveSwipe=null,poweredSwipe=false,swipeLength=null,rallyProfile=null,localFatigue=false,exhausted=false,launchMultiplier=1,random}){
+ if(serve&&serveSwipe&&!tactical){const result=planSwipeServe(start,side,mode,power,serveSwipe),velocity=scaleSwipeLaunch(start,result.velocity,launchMultiplier);return {...result,velocity,duration:velocity.duration??result.duration,nextEnergy:energy};}
  let nextEnergy=energy;
  let tx=0,tz=0,duration=0;
  const choose=(a,b)=>a+random()*(b-a);
@@ -575,7 +587,8 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  if(localFatigue&&!serve&&controlled&&shot==='net'&&power<=.08)tz=side*Math.max(.05,Math.abs(start.z)*.16);
  if(mode==='practice'&&from===1)duration*=1.14;
  const intended={x:tx,y:.035,z:tz},backhand=!serve&&shot==='smash'&&stroke==='backhandSmash';
- const reference=solveTrajectory(start,intended,duration),velocity=measured?measuredRallyFlight(start,intended,{...reference,duration},{shot,stroke,power,quality,rallyProfile,preciseDepth:measuredGesture&&!exhausted,measuredGesture}):backhand?solveBackhandSmash(start,intended,duration,{mode,clean:quality>=.80&&power>=.34&&power<=.80,reference}):!serve&&shot==='clear'&&mode!=='practice'?compactClearFlight(start,intended,reference,duration):reference;
+ const reference=solveTrajectory(start,intended,duration);let velocity=measured?measuredRallyFlight(start,intended,{...reference,duration},{shot,stroke,power,quality,rallyProfile,preciseDepth:measuredGesture&&!exhausted,measuredGesture}):backhand?solveBackhandSmash(start,intended,duration,{mode,clean:quality>=.80&&power>=.34&&power<=.80,reference}):!serve&&shot==='clear'&&mode!=='practice'?compactClearFlight(start,intended,reference,duration):reference;
+ if(measuredGesture)velocity=scaleSwipeLaunch(start,velocity,launchMultiplier);
  if(Number.isFinite(velocity.duration))duration=velocity.duration;
  return {velocity,duration,nextEnergy,intended};
 

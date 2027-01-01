@@ -2,6 +2,7 @@
 // power, control geometry, and network rules. The calibrated length is
 // already part of every measured rally/serve packet.
 import {rallyTargetDepth} from '../server/rally-context.mjs?v=145';
+import {sanitizeMultiplier} from './swipe-multipliers.mjs?v=159';
 export const SWIPE_SENSITIVITY_STORE='arena.swipe-sensitivity.v2';
 export const SWIPE_POWER_SENSITIVITY_STORE='arena.swipe-power-sensitivity.v1';
 export const SWIPE_VELOCITY_SENSITIVITY_STORE='arena.swipe-velocity-sensitivity.v1';
@@ -37,27 +38,27 @@ export const loadSwipeVelocityPowerSensitivity=storage=>loadFactor(SWIPE_VELOCIT
 export const saveSwipeVelocityPowerSensitivity=(value,storage)=>saveFactor(SWIPE_VELOCITY_POWER_SENSITIVITY_STORE,value,storage);
 // Velocity classification and velocity-to-power gain are separate. Only
 // the former affects technique selection; neither edits the aiming length.
-export function calibrateSwipeVelocity(raw,sensitivity=DEFAULT_SWIPE_SENSITIVITY){
- return Math.min(8,Math.max(0,Number.isFinite(raw)?raw:0)*sanitizeSwipeSensitivity(sensitivity)/100);
+export function calibrateSwipeVelocity(raw,sensitivity=DEFAULT_SWIPE_SENSITIVITY,multiplier=1){
+ return Math.min(8,Math.max(0,Number.isFinite(raw)?raw:0)*sanitizeSwipeSensitivity(sensitivity)/100*sanitizeMultiplier(multiplier));
 }
-export function calibrateVelocityPower(speed,sensitivity=DEFAULT_SWIPE_SENSITIVITY){
- return Math.max(0,Math.min(1,Number.isFinite(speed)?speed:0))*sanitizeSwipeSensitivity(sensitivity)/100;
+export function calibrateVelocityPower(speed,sensitivity=DEFAULT_SWIPE_SENSITIVITY,multiplier=1){
+ return Math.max(0,Math.min(1,Number.isFinite(speed)?speed:0))*sanitizeSwipeSensitivity(sensitivity)/100*sanitizeMultiplier(multiplier);
 }
 // At 100% the V145 court-depth mapping is byte-for-byte unchanged. For a
 // fixed incomplete gesture raising the sensitivity increases its length.
 // Above 100%, apply a real gain (1000% = 10x raw displacement) rather
 // than extrapolating the cubic, which would reverse direction. Preserve
 // the existing calibrated-length/network/physical overhit ceiling.
-export function calibrateSwipeLength(raw,sensitivity=DEFAULT_SWIPE_SENSITIVITY){
+export function calibrateSwipeLength(raw,sensitivity=DEFAULT_SWIPE_SENSITIVITY,multiplier=1){
  const l=Math.max(0,Math.min(1.25,Number.isFinite(raw)?raw:0)),s=sanitizeSwipeSensitivity(sensitivity)/100;
- return s>1?Math.min(1.25,l*s):l<=1?s*l+(1-s)*l**3:l;
+ return Math.min(1.25,(s>1?l*s:l<=1?s*l+(1-s)*l**3:l)*sanitizeMultiplier(multiplier));
 }
 // Power is independently calibrated on the normalized effort before its
 // stamina ceiling is applied; no power setting changes the rally length.
-export function calibrateSwipePowerEffort(effort,sensitivity=DEFAULT_SWIPE_SENSITIVITY){
+export function calibrateSwipePowerEffort(effort,sensitivity=DEFAULT_SWIPE_SENSITIVITY,multiplier=1){
  // Unlike distance, power must remain adjustable even on a full-speed
  // full-length flick. A linear gain reaches minimum charge at 0%.
- return Math.min(1,Math.max(0,Math.min(1,Number.isFinite(effort)?effort:0))*sanitizeSwipeSensitivity(sensitivity)/100);
+ return Math.min(1,Math.max(0,Math.min(1,Number.isFinite(effort)?effort:0))*sanitizeSwipeSensitivity(sensitivity)/100*sanitizeMultiplier(multiplier));
 }
 export function createSwipeSensitivityPanel(doc,initial,onChange,kind='length'){
  const root=doc.createElement('div');root.className='arena-swipe-sensitivity';

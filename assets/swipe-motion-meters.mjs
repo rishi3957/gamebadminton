@@ -6,7 +6,7 @@ export function swipeMotionReadout({velocity=0,velocityBonus=0,gainSetting=100}=
  // Give the four actual technique bands visual space. The number itself
  // is the calibrated velocity in short viewport lengths per second.
  const fill=speed<=.65?speed/.65*25:speed<=1.05?25+(speed-.65)/.40*25:speed<=2.20?50+(speed-1.05)/1.15*30:80+(speed-2.20)/5.80*20;
- return {velocity:speed,velocityFill:fill,band:swipeSpeedBand(speed),bonus,bonusFill:100*bonus,gainSetting:clamp(Math.round(Number.isFinite(gainSetting)?gainSetting:100),0,1000)};
+ return {velocity:speed,velocityFill:fill,band:swipeSpeedBand(speed),bonus,bonusFill:100*bonus,gainSetting:clamp(Math.round(Number.isFinite(gainSetting)?gainSetting:100),0,10000)};
 }
 export function createSwipeMotionMeters(doc,parent){
  if(!doc||parent?.id!=='powerDock')return {paint(){},commit(){},clear(){},reset(){},setting(){}};
@@ -26,7 +26,7 @@ export function createSwipeMotionMeters(doc,parent){
   speed.value.textContent=v;speed.detail.textContent=textBand[state.band];speed.fill.style.height=state.velocityFill+'%';
   speed.el.dataset.velocity=v;speed.el.dataset.band=state.band;speed.el.setAttribute('aria-valuenow',v);speed.el.setAttribute('aria-valuetext',v+' screen lengths per second, '+state.band);
   speed.el.title='Measured velocity: '+v+' screen lengths/s · '+state.band;
-  gain.value.textContent='+'+bonus+'%';gain.detail.textContent='G '+setting+'%';gain.fill.style.height=state.bonusFill+'%';
+  gain.value.textContent='+'+bonus+'%';gain.detail.textContent=setting>=1000?'G '+(setting/100).toFixed(1)+'×':'G '+setting+'%';gain.fill.style.height=state.bonusFill+'%';
   gain.el.dataset.bonus=String(bonus);gain.el.dataset.gainSetting=String(setting);
   gain.el.setAttribute('aria-valuenow',String(bonus));gain.el.setAttribute('aria-valuetext',bonus+' percentage points from velocity, gain setting '+setting+'%');
   gain.el.title='Speed contributes '+bonus+' percentage points · gain sensitivity '+setting+'%';
