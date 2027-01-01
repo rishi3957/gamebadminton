@@ -35,7 +35,7 @@ const lite=process.env.ARENA_LITE==='1',cities={delhi:'Riverfront Open',jakarta:
   await button('cup-match');let row=await capture(lite?'lite-tokyo':id);assert.equal(row.venue.id,id);assert.equal(row.venue.name,cities[id]);assert.equal(row.venue.visual,lite?'lite':'3d');assert.equal(row.games,3);assert.equal(row.target,21);assert.deepEqual(row.actors,before.actors);
   assert.match(await page.locator('#court').getAttribute('aria-label'),new RegExp(cities[id]));
   if(!lite){
-   assert.deepEqual(row.timings.calls,before.timings.calls,'draw-call topology unchanged');assert.deepEqual(row.timings.triangles,before.timings.triangles,'triangle topology unchanged');
+   assert.ok(row.venue.architecture?.architecture>100);assert.notEqual(row.venue.style,'centre');assert.notDeepEqual(row.timings.triangles,before.timings.triangles,'distinct architecture');
    row.courtProjectionDelta=sameCourt(row.court,before.court);
   }
   // User-visible pause/restart, then an authentic new serve on the selected venue.
@@ -50,7 +50,7 @@ const lite=process.env.ARENA_LITE==='1',cities={delhi:'Riverfront Open',jakarta:
   assert.deepEqual(await page.evaluate(()=>ArenaCareer.getState().cup),draw,'quit/restart must not advance cup');
   await nav('cup');await button('cup-reset');await button('cup-confirm');rows.push(row);
  }
- await nav('home');await button('start');const after=await capture(lite?'lite-quick-reset':'quick-reset');assert.equal(after.venue.id,'centre');assert.deepEqual(after.actors,before.actors);if(!lite)after.courtProjectionDelta=sameCourt(after.court,before.court);assert.deepEqual(after.timings.calls,before.timings.calls);assert.deepEqual(after.timings.triangles,before.timings.triangles);
+ await nav('home');await button('start');const after=await capture(lite?'lite-quick-reset':'quick-reset');assert.equal(after.venue.id,'centre');assert.deepEqual(after.actors,before.actors);if(!lite)after.courtProjectionDelta=sameCourt(after.court,before.court);assert.equal(after.venue.architecture,null);assert.equal(after.venue.style,'centre');assert.ok(after.timings.frames>0);
  assert.deepEqual(errors,[]);const report={before,rows,after,errors};fs.writeFileSync(path.join(evidence,lite?'lite.json':'webgl.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

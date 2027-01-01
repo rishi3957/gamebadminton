@@ -190,17 +190,18 @@ export function scheduleImpact(context,kind,payload,volume,bus){
 export function makeCourtAudioBus(context){
  if(!context||context.state==='closed')return null;
  const output=context.createGain();output.gain.value=1;output.connect(context.destination);
- const voices=new Set();let air=null,airBuffer=null,lastCrowd=-Infinity;
+ const voices=new Set();let air=null,airBuffer=null,lastCrowd=-Infinity,airVenue='centre';
  return {output,
   track(voice){for(const v of voices)if(v.ended)voices.delete(v);if(voices.size>=18){const old=voices.values().next().value;old.stop();voices.delete(old);}voices.add(voice);},
   allowCrowd(){if(context.currentTime-lastCrowd<.65)return false;lastCrowd=context.currentTime;return true;},
   stop(){lastCrowd=-Infinity;if(air){air.stop();air=null;}for(const v of voices)v.stop();voices.clear();},
-  ambience(on,volume){
+  ambience(on,volume,venue='centre'){
    if(!on||volume<=0||context.state!=='running'){if(air){air.stop();air=null;}return false;}
-   const gain=clamp(volume,0,100)/100*.031;
+   const [level,frequency]=({delhi:[.026,380],jakarta:[.048,270],seoul:[.037,300],tokyo:[.023,440],alpine:[.017,610],coast:[.024,190]})[venue]||[.031,310];
+   const gain=clamp(volume,0,100)/100*level;if(airVenue!==venue){air?.stop();air=null;airVenue=venue;}
    if(air&&!air.ended){air.gain.gain.setValueAtTime(gain,context.currentTime);return true;}
    airBuffer??=renderArenaAir(context.sampleRate);
-   air=playBuffer(context,airBuffer,{filter:'bandpass',frequency:310,q:.48,gain},output,true);return !!air;
+   air=playBuffer(context,airBuffer,{filter:'bandpass',frequency,q:.48,gain},output,true);return !!air;
   }
  };
 }

@@ -368,10 +368,10 @@ export function dressNativeCoach(coach,side){if(!coach?.pro)return;
 function buildGate(parent,side,color){const gate=new THREE.Group(),wall=standard(0x071522),frame=standard(0x26394a,.42,.18),led=luminous(color);gate.position.set(-side*5.70,0,side*1.55);gate.rotation.y=side*Math.PI/2;parent.add(gate);
  // At local z=-.10 the dark tunnel recess covers the existing court apron
  // fascia. The open front is toward the playing area: no collision geometry.
- box(gate,wall,0,1.05,-.08,1.83,2.15,.11);for(const x of [-.98,.98]){box(gate,frame,x,1.10,.04,.13,2.20,.22);box(gate,led,x,1.11,.16,.045,2.04,.025);}box(gate,frame,0,2.16,.04,2.09,.22,.27);box(gate,led,0,2.06,.18,1.80,.035,.025);box(gate,frame,0,2.34,.02,2.09,.18,.27);label(gate,side===1?'HOME  /  PLAYER ENTRY':'RIVAL  /  PLAYER ENTRY',side===1?'#c5f576':'#f49c77',0,2.33,.17,1.92,.16);
+ const back=box(gate,wall,0,1.05,-.08,1.83,2.15,.11);for(const x of [-.98,.98]){box(gate,frame,x,1.10,.04,.13,2.20,.22);box(gate,led,x,1.11,.16,.045,2.04,.025);}box(gate,frame,0,2.16,.04,2.09,.22,.27);box(gate,led,0,2.06,.18,1.80,.035,.025);box(gate,frame,0,2.34,.02,2.09,.18,.27);label(gate,side===1?'HOME  /  PLAYER ENTRY':'RIVAL  /  PLAYER ENTRY',side===1?'#c5f576':'#f49c77',0,2.33,.17,1.92,.16);
  // Directional LED strips along the first step, visually anchored to floor.
  for(const x of [-.87,.87])box(gate,led,x,.037,.33,.035,.02,.55);
- return {gate,led};}
+ return {gate,led,frame,back};}
 function buildChair(parent,side){const chair=new THREE.Group(),pad=standard(0x20394a,.67),steel=standard(0x637384,.35,.6),edge=standard(0x152936);chair.position.set(-side*3.91,0,side*4.57);chair.rotation.y=-side*Math.PI/2;parent.add(chair);
  box(chair,pad,0,.45,0,.46,.10,.43);box(chair,pad,0,.69,.20,.46,.39,.085);for(const x of [-.19,.19]){line(chair,steel,[x,.08,.17],[x,.43,.17]);line(chair,steel,[x,.08,-.17],[x,.43,-.17]);line(chair,steel,[x,.46,.18],[x,.88,.21]);line(chair,steel,[x,.43,-.17],[x,.43,.17]);}box(chair,edge,0,.11,0,.39,.035,.36);return chair;}
 function buildBag(parent,side){const bag=new THREE.Group(),fabric=standard(side===1?0x1f3b45:0x43313b,.90),trim=standard(0x0b1720,.80),accent=standard(side===1?0xaecd63:0xd88b69,.65),zip=standard(0x99a8b1,.42,.44);bag.name='ArenaTeamKitBag';parent.add(bag);

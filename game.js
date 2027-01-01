@@ -73,7 +73,7 @@ const concrete=mat(0x374756,.95), railMat=mat(0x687f90,.64), trimMat=mat(0x23364
 // lower-cost diffuse path; this is not a global shader-cost increase.
 const premiumSurfaceMaterials=new Set([M.court,M.outer,M.floor,M.line]);
 let premiumMaps=null,stadiumReflection=null,stadiumReflectionFactory=null;const premiumDetail=[];
-let walkoutModule=null;if(renderer)try{walkoutModule=await import('./assets/match-walkout.mjs?v=123');}catch(e){console.warn('Walk-out animation unavailable',e);}
+let walkoutModule=null;if(renderer)try{walkoutModule=await import('./assets/match-walkout.mjs?v=130');}catch(e){console.warn('Walk-out animation unavailable',e);}
 if(renderer){
  const {createPremiumCourt,createStadiumReflection}=await import('./assets/premium-court.js?v=126');const maps=premiumMaps=createPremiumCourt(crispAnisotropy);stadiumReflectionFactory=createStadiumReflection;
  M.court.name='ArenaSportMatPVC';M.court.color.setHex(0xffffff);M.court.map=maps.court;M.court.normalMap=maps.courtNormal;M.court.normalScale.set(.30,.30);M.court.roughness=.78;M.court.metalness=.005;
@@ -111,7 +111,7 @@ const crowdSkins=[0xc99372,0xa47757,0xe0b89a,0x84583f,0xb58d70,0x694938];
 const crowdHairs=[0x2c2727,0x4b352b,0x352c23,0x66605a,0x191b22];
 // Original generated spectator atlas, alpha-cut silhouettes seated on the
 // geometric chairs. One batched draw per section, with offline 3D fallback.
-let crowdAtlasReady=false,crowdAtlasMaterial=null,crowdPhotoLocked=null;
+let crowdAtlasReady=false,crowdAtlasMaterial=null,crowdPhotoLocked=null,stadiumArchitecture=null,stadiumModule=null;
 if(renderer){
  const atlas=new THREE.TextureLoader().load(new URL('./assets/arena-crowd-v52.webp?v=118',import.meta.url).href,()=>{crowdAtlasReady=true;setSceneDetail();},undefined,()=>{crowdAtlasReady=false;setSceneDetail();});
  atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=crispAnisotropy;
@@ -268,13 +268,15 @@ for(let x of [-8.9,8.9]){
 }
 for(let z of [-8.7,8.7]){box(0,.15,z,11.7,.30,.15,trimMat);box(0,.32,z,11.7,.04,.04,blueLED);}
 // LED panel with original branding
-// Only decorative surfaces change. The green playing mat, white lines, net,
-// shuttle, athletes and contact marker keep their original materials.
+// Distinct original architectural shells surround the same regulation court.
+// Shuttle, athlete rigs and game physics do not depend on venue.
 const cityVenues={
  delhi:{city:'Delhi',name:'Riverfront Open',accent:'#f4bc70',secondary:'#65c6bd',sign:'#241e28',colors:[0x263237,0x38566a,0x695545,0x443a32,0x75675d,0x534943,0x5e6771,0x856b50,0xf2bb76,0x4aa8a3,0x394b58,0x6a4b37,0x2c5861,0x535057]},
- jakarta:{city:'Jakarta',name:'Equator Classic',accent:'#84e5b3',secondary:'#ecaa68',sign:'#112e29',colors:[0x1a342f,0x255b59,0x415b4a,0x213d38,0x4a6256,0x4f6552,0x54746c,0x60776a,0x86e7b0,0xd49654,0x20554b,0x315a56,0x486b46,0x685940]},
+ jakarta:{city:'Jakarta',name:'Equator Classic',accent:'#ffe1e4',secondary:'#ee5470',sign:'#44172a',colors:[0x1a342f,0x255b59,0x415b4a,0x213d38,0x4a6256,0x4f6552,0x54746c,0x60776a,0x86e7b0,0xd49654,0x20554b,0x315a56,0x486b46,0x685940]},
  seoul:{city:'Seoul',name:'Skyline Invitational',accent:'#9eeaff',secondary:'#9a8de2',sign:'#19273d',colors:[0x222e49,0x364c76,0x44516d,0x323d59,0x586784,0x48516b,0x8395a6,0x6b7892,0x8cdef0,0x9f8de3,0x324e6b,0x3a4a76,0x4b5075,0x464568]},
- tokyo:{city:'Tokyo',name:'Pacific Rally Masters',accent:'#ffc7bb',secondary:'#c96572',sign:'#282035',colors:[0x292b3d,0x493c5d,0x594552,0x3b2c3e,0x544d62,0x765f66,0x88808a,0x887b83,0xeeb4a7,0xc76576,0x4b3349,0x57405c,0x783f50,0x4b4d68]}
+ tokyo:{city:'Tokyo',name:'Pacific Rally Masters',accent:'#ffc7bb',secondary:'#c96572',sign:'#282035',colors:[0x292b3d,0x493c5d,0x594552,0x3b2c3e,0x544d62,0x765f66,0x88808a,0x887b83,0xeeb4a7,0xc76576,0x4b3349,0x57405c,0x783f50,0x4b4d68]},
+ alpine:{city:'Alpine Lake',name:'Lakeside Open',accent:'#c5ecd2',secondary:'#88b7b7',sign:'#254a4d',colors:[0xa0b6a5,0x366f71,0x68857c,0x586c63,0x7c9990,0x718980,0x8c9d9b,0x869d90,0xd7f4e7,0x7bb2aa,0x647d75,0x597d75,0x788f7e,0x4c6c6d]},
+ coast:{city:'Ocean Coast',name:'Boardwalk Open',accent:'#ffe3ad',secondary:'#6ed5e2',sign:'#225e6b',colors:[0xddc1a0,0x2c8c9c,0xd7be97,0xc4a581,0xaac2c2,0xbda580,0xd1c5b0,0xd5c4ac,0xffebc9,0x67c4cb,0xb5a181,0xdcb487,0x78a9af,0xbabca5]}
 };
 let activeVenue='centre',venueTheme=null,fasciaContext=null,fasciaTexture=null;
 const sign=document.createElement('canvas');sign.width=1024;sign.height=160;const sx=sign.getContext('2d');
@@ -426,6 +428,50 @@ if(renderer&&!new URLSearchParams(location.search).has('legacyLighting')){
 // meshes, textures, draw calls, lights or shaders are created for a city.
 const decorativeMaterials=[M.floor,M.outer,M.stand,trimMat,acoustic,concrete,railMat,plaster,led,blueLED,...seatColors].map(m=>venueMaterials.get(m)||m);
 const centreColors=decorativeMaterials.map(m=>m.color.getHex());venueMaterials.clear();
+// Preserve Centre Court exactly. Its children remain under the existing
+// camera cutaway shells; alternate venues occupy the same cutaway groups.
+const stadiumShells=[...sideShells,endShell,roofShell];
+const originalStadium=stadiumShells.map(shell=>{
+ const group=new THREE.Group();group.name='CentreCourtArchitecture';
+ for(const child of [...shell.children])group.add(child);
+ shell.add(group);return group;
+});
+if(typeof location.href==='string')try{stadiumModule=await import('./assets/stadium-architecture.mjs?v=130');}catch{console.warn('Stadium architecture unavailable');}
+// Recolour the original PVC albedo using its luminance variation, preserving
+// cloth wear and normal/roughness maps. White legal lines stay independent.
+const stadiumMatColors={delhi:0x25876c,jakarta:0x4143ab,seoul:0x276aa6,tokyo:0x167d66,alpine:0x278e83,coast:0x238ead};
+let venueMatTexture=null,venueFloorBrand=null,venueBrandTexture=null;
+function setVenueMat(id){
+ if(!renderer||!premiumMaps)return;
+ if(venueMatTexture){M.court.map=premiumMaps.court;venueMatTexture.dispose();venueMatTexture=null;}
+ if(venueFloorBrand){venueFloorBrand.removeFromParent();venueFloorBrand.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});venueFloorBrand=null;venueBrandTexture?.dispose();venueBrandTexture=null;}
+ const rgb=stadiumMatColors[id];if(rgb===undefined){M.court.color.setHex(0xffffff);M.court.needsUpdate=true;return;}
+ const c=document.createElement('canvas'),source=premiumMaps.court.image;c.width=source.width;c.height=source.height;const x=c.getContext('2d');x.drawImage(source,0,0);const im=x.getImageData(0,0,c.width,c.height),data=im.data,r=rgb>>16&255,g=rgb>>8&255,b=rgb&255;
+ for(let i=0;i<data.length;i+=4){const value=data[i+1]/106;data[i]=Math.round(r*value);data[i+1]=Math.round(g*value);data[i+2]=Math.round(b*value);}
+ x.putImageData(im,0,0);venueMatTexture=new THREE.CanvasTexture(c);venueMatTexture.colorSpace=THREE.SRGBColorSpace;venueMatTexture.anisotropy=crispAnisotropy;M.court.map=venueMatTexture;M.court.color.setHex(0xffffff);M.court.needsUpdate=true;
+ // Sponsor-style event lettering, confined to the side apron (outside the lines).
+ const t=document.createElement('canvas');t.width=1024;t.height=160;const tc=t.getContext('2d');tc.fillStyle='#faffff';tc.textAlign='center';tc.textBaseline='middle';tc.font='900 84px Arial';tc.fillText(venueTheme.city.toUpperCase(),512,80,978);
+ venueBrandTexture=new THREE.CanvasTexture(t);venueBrandTexture.colorSpace=THREE.SRGBColorSpace;venueBrandTexture.anisotropy=crispAnisotropy;venueFloorBrand=new THREE.Group();scene.add(venueFloorBrand);
+ for(const side of [-1,1]){const label=mesh(new THREE.PlaneGeometry(5.6,.46),new THREE.MeshBasicMaterial({map:venueBrandTexture,transparent:true,depthWrite:false,opacity:.65,polygonOffset:true,polygonOffsetFactor:-1}),side*3.76,.037,0,venueFloorBrand);label.rotation.set(-Math.PI/2,0,side*Math.PI/2);label.renderOrder=1;}
+}
+function installStadium(id){
+ if(stadiumArchitecture){stadiumArchitecture.dispose();stadiumArchitecture=null;}
+ const p=stadiumModule?.STADIUMS[id];
+ if(renderer&&p){
+  stadiumArchitecture=stadiumModule.buildStadium(THREE,id,{signTexture:tex,boardTexture,atlasMaterial:crowdAtlasMaterial});
+  stadiumArchitecture.groups.forEach((g,i)=>{const shell=stadiumShells[i];g.position.copy(shell.position).multiplyScalar(-1);shell.add(g);});
+  stadiumArchitecture.detail(crowdPhotoLocked??crowdAtlasReady);
+ }
+ originalStadium.forEach(g=>g.visible=!stadiumArchitecture);setVenueMat(id);
+ // Only change intensity and ambient tint, retaining key position and shadow
+ // projection. No new lights, passes, dynamic graphics tiers or game state.
+ if(renderer){
+  arenaHemisphere.color.setHex(p?.sky??lightRig.sky);arenaHemisphere.intensity=lightRig.ambient*(p?.ambient??1);
+  key.intensity=lightRig.keyIntensity*(p?.key??1);fill.intensity=lightRig.fillIntensity*(p?.fill??1);rimLight.intensity=lightRig.rimIntensity*(p?.rim??1);
+  renderer.setClearColor(p?.background??0x111c27);scene.fog.color.setHex(p?.background??0x142432);
+ }
+}
+
 function paintVenueFascia(){
  const c=fasciaContext;if(!c)return;const t=venueTheme;
  const colors=t?[t.sign,t.sign,t.sign,t.sign]:['#13354b','#0a2630','#163d42','#17232f'];
@@ -440,15 +486,16 @@ function setVenue(id){
  activeVenue=next;venueTheme=cityVenues[next]||null;
  if(renderer){
   decorativeMaterials.forEach((m,i)=>m.color.setHex(venueTheme?.colors[i]??centreColors[i]));
+  if(venueTheme){M.floor.color.setHex(({delhi:0xe0c2a0,jakarta:0x9aa6a0,seoul:0xaeb7c2,tokyo:0xe7e7d8,alpine:0xb2b99d,coast:0xf0d1aa})[next]);M.outer.color.setHex(({delhi:0x465a73,jakarta:0x61273c,seoul:0x435a8b,tokyo:0x746376,alpine:0x3e786b,coast:0x357f8a})[next]);}
   paintVenueSign();tex.needsUpdate=true;paintVenueFascia();if(fasciaTexture)fasciaTexture.needsUpdate=true;
  }
- // Lite keeps the original simplified court and explicitly labels the city;
- // changing the selection invalidates the cached backdrop.
+ installStadium(next);
+ // Switching venue invalidates the compatibility renderer's cached backdrop.
  backgroundKey='';
  canvas.setAttribute('aria-label',venueTheme?(renderer?'3D':'Lite')+' badminton court • '+venueTheme.city+', '+venueTheme.name:'3D badminton court');
  boardKey='';
 }
-function venueInfo(){return {id:activeVenue,city:venueTheme?.city||null,name:venueTheme?.name||'Centre Court',visual:renderer?'3d':'lite'};}
+function venueInfo(){return {id:activeVenue,city:venueTheme?.city||null,name:venueTheme?.name||'Centre Court',visual:renderer?'3d':'lite',style:stadiumModule?.STADIUMS[activeVenue]?.style??'centre',architecture:stadiumArchitecture?.stats??null};}
 function flatDisc(r,m){const ob=mesh(new THREE.CircleGeometry(r,32),m,0,.055,0);ob.rotation.x=-Math.PI/2;return ob;}
 function segment(p,a,b,ra,rb,m){let len=a.distanceTo(b);let ob=mesh(new THREE.CylinderGeometry(rb,ra,len,10),m,0,0,0,p);ob.position.copy(a).add(b).multiplyScalar(.5);ob.quaternion.setFromUnitVectors(v(0,1,0),b.clone().sub(a).normalize());return ob;}
 // Original parametric athlete anatomy. Elliptical cross sections with
@@ -2093,10 +2140,57 @@ function drawLiteCourtside(){
 }
 function drawSoftware(){
  const w=canvas.width,h=canvas.height;if(!w||!h)return;
- const cacheKey=w+'x'+h+'|'+cameraMode+'|'+camera.position.x.toFixed(2)+'|'+camera.position.y.toFixed(2)+'|'+camera.position.z.toFixed(2)+'|'+cameraLook.x.toFixed(2)+'|'+cameraLook.z.toFixed(2);
+ const cacheKey=activeVenue+'|'+w+'x'+h+'|'+cameraMode+'|'+camera.position.x.toFixed(2)+'|'+camera.position.y.toFixed(2)+'|'+camera.position.z.toFixed(2)+'|'+cameraLook.x.toFixed(2)+'|'+cameraLook.z.toFixed(2);
  if(!backgroundCanvas||backgroundKey!==cacheKey){
   if(!backgroundCanvas)backgroundCanvas=document.createElement('canvas');if(backgroundCanvas.width!==w)backgroundCanvas.width=w;if(backgroundCanvas.height!==h)backgroundCanvas.height=h;backgroundKey=cacheKey;
   const targetCtx=ctx;ctx=backgroundCanvas.getContext('2d');try{
+  const venue=stadiumModule?.STADIUMS[activeVenue];
+  if(venue){
+   // Explicit compatibility mode also gets a different physical backdrop:
+   // projected stands, portals, roof beams and windows rather than a tint.
+   const hex=c=>'#'+c.toString(16).padStart(6,'0'),wall=hex(venue.wall),frame=hex(venue.structure),glow=hex(venue.light),seat=hex(venue.seat),back=venue.backZ;
+   ctx.fillStyle=hex(venue.background);ctx.fillRect(0,0,w,h);surface(-15,15,-18,18,-.06,hex(venue.wall));
+   const quad=(x0,y0,x1,y1,z,c)=>poly([[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z]].map(P),c);
+   if(venue.roof)quad(-14,0,14,venue.roof,back-.15,wall);
+   if(activeVenue==='alpine'||activeVenue==='coast'){
+    surface(-40,40,-48,-13,-.25,activeVenue==='alpine'?'#6ca5b1':'#55b6ca');
+    for(let x=-16;x<=16;x+=3){if(activeVenue==='alpine'){poly([[x-3,0,-28],[x,7+(x%5),-31],[x+3.8,0,-28]].map(P),'#607e88');line([x,0,-16.5],[x,2.6,-16.5],'#796557',2);poly([[x-1,1,-16.5],[x,3.5,-16.5],[x+1,1,-16.5]].map(P),'#426e57');}else{line([x,0,-16.0],[x+.3,3.7,-16.0],'#917251',3);for(const a of [-1,1])line([x+.3,3.7,-16.0],[x+.3+a*1.35,3.1,-15.7],'#517f58',3);}}
+   }
+   if(activeVenue==='delhi'||activeVenue==='tokyo'){
+    const glass=activeVenue==='tokyo'?'#a1c7db':'#d8c4a1';
+    for(let x=-12;x<12;x+=2.7){quad(x,5.7,x+2.45,8.3,back+.01,glass);line([x,5.7,back+.04],[x+2.45,8.3,back+.04],frame,2);}
+    quad(-2.3,0,2.3,2.7,back+.08,'#13252d');line([-2.4,2.8,back+.08],[2.4,2.8,back+.08],glow,3);
+   }else if(activeVenue==='seoul'){
+    quad(-13,3.2,13,4.15,back+.04,'#192638');for(let x=-12;x<12;x+=2.4)quad(x,3.4,x+2.2,3.99,back+.1,'#4c7da4');
+    line([-13,4.2,back+.11],[13,4.2,back+.11],glow,3);
+   }else if(activeVenue==='jakarta')for(let x=-12;x<13;x+=3.8){quad(x,5.6,x+2.8,8.1,back+.02,'#263d38');line([x,7.9,back+.03],[x+2.8,7.9,back+.03],glow,2);}
+   function liteStand(side,rows,base=0,start=venue.sideStart,from=-9.4,to=9.4){
+    for(let r=rows-1;r>=0;r--){const x=side*(start+r*venue.pitch),y=base+.28+r*venue.rise;
+     poly([[x,y,from],[x+side*venue.pitch,y,from],[x+side*venue.pitch,y,to],[x,y,to]].map(P),frame,'#384b55',1);
+     for(let z=from+.25,n=0;z<to-.4;z+=.74,n++){if(n%12===5)continue;
+      poly([[x+side*.12,y+.15,z],[x+side*.66,y+.15,z],[x+side*.66,y+.47,z+.54],[x+side*.12,y+.47,z+.54]].map(P),seat);
+      if((n*31+r*19)%100<venue.occupancy*100){const a=[x+side*.43,y+.53,z+.28],b=[a[0],a[1]+.18,a[2]];line([a[0],a[1]-.22,a[2]],a,['#7e98a7','#9c7471','#709184'][n%3],Math.max(1.4,scaleAt(...a)*.19));circle(P(b),Math.max(1,scaleAt(...b)*.075),'#b79b86');}
+     }
+    }
+   }
+   // Far stand visible directly behind the net in the default and TV views.
+   for(let r=venue.rows-1;r>=0;r--){const z=-venue.endStart-r*venue.pitch,y=.30+r*venue.rise;
+    for(let x=-10;x<10;x+=.72){if((activeVenue==='delhi'||activeVenue==='tokyo')&&Math.abs(x)<2.6)continue;
+     quad(x,y,x+.63,y+.38,z,seat);if((Math.round((x+10)*100)+r*19)%100<venue.occupancy*100){const a=[x+.28,y+.59,z+.12],b=[a[0],a[1]+.18,a[2]];line([a[0],a[1]-.22,a[2]],a,['#778b9b','#9a8280','#6c8b78'][r%3],Math.max(1.5,scaleAt(...a)*.18));circle(P(b),Math.max(1,scaleAt(...b)*.075),'#c19e84');}}
+   }
+   for(const side of [-1,1]){
+    if(activeVenue==='seoul')liteStand(side,3,4.8,venue.sideStart+2.9,-10,10);
+    if(activeVenue==='tokyo')for(const z of [-6,0,6])liteStand(side,2,0,venue.sideStart,z-2.3,z+2.3);
+    else if(activeVenue==='delhi'){liteStand(side,3,0,venue.sideStart,-9,-.9);liteStand(side,3,0,venue.sideStart,.9,9);}
+    else liteStand(side,venue.rows);
+    for(let z=-11;z<12;z+=3.1){
+     if(activeVenue==='delhi'||activeVenue==='tokyo')line([side*10,7.6,z],[0,venue.roof+1,z],frame,3);
+     else if(activeVenue==='jakarta')line([side*12,10,z],[0,12,z],frame,3);
+     else if(activeVenue==='seoul')line([side*9,9.4,z],[side*8,9.4,z+2.8],glow,3);
+    }
+   }
+   const y=venue.signY;quad(-5.1,y-.53,5.1,y+.53,back+.25,'#102431');const cp=project(0,y,back+.27);ctx.fillStyle=venueTheme.accent;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 '+Math.max(8,scaleAt(0,y,back)*.48)+'px system-ui';ctx.fillText(venueTheme.city.toUpperCase()+' · '+venueTheme.name.toUpperCase(),...cp);
+  }else{
   const gradient=ctx.createLinearGradient(0,0,0,h);gradient.addColorStop(0,'#071522');gradient.addColorStop(.42,'#172f43');gradient.addColorStop(1,'#0b2936');ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
   surface(-14,14,-13,15,-.09,'#183447');
   // Tiered arena seating, ceiling trusses, tunnel, broadcast floodlights.
@@ -2132,8 +2226,9 @@ function drawSoftware(){
    line([side*5.77,.46,-8.6],[side*5.77,.46,8.6],'#80f8a5',2);
    line([side*5.80,.2,-8.6],[side*5.80,.2,8.6],'#38c8e0',1.6);
   }
+  }
   surface(-5.76,5.76,-8.55,8.55,0,'#0b4054','#46798a',1.7);
-  const cgrad=ctx.createLinearGradient(0,project(0,0,-6.7)[1],0,project(0,0,6.7)[1]);cgrad.addColorStop(0,'#1b7769');cgrad.addColorStop(.52,'#0c8b73');cgrad.addColorStop(1,'#0a6b63');
+  const cgrad=ctx.createLinearGradient(0,project(0,0,-6.7)[1],0,project(0,0,6.7)[1]);const matColor=stadiumMatColors[activeVenue];if(matColor!==undefined){const c=new THREE.Color(matColor);cgrad.addColorStop(0,'#'+c.clone().multiplyScalar(.85).getHexString());cgrad.addColorStop(.52,'#'+c.clone().multiplyScalar(1.15).getHexString());cgrad.addColorStop(1,'#'+c.getHexString());}else{cgrad.addColorStop(0,'#1b7769');cgrad.addColorStop(.52,'#0c8b73');cgrad.addColorStop(1,'#0a6b63');}
   surface(-3.05,3.05,-6.7,6.7,.02,cgrad);
   for(let z=-6.6;z<6.7;z+=.4)line([-3.04,.025,z],[3.04,.025,z],'#e3ffde0b',.65);
   // Tournament court markings.
@@ -2375,7 +2470,7 @@ function advanceSimulation(dt){
  return steps;
 }
 function setSceneDetail(){const low=qualityMode==='low'||(qualityMode==='auto'&&autoLowDetail),photo=crowdPhotoLocked??crowdAtlasReady;
- for(const o of crowdFull)o.visible=!photo&&!low;for(const o of crowdPerformance)o.visible=!photo&&low;for(const o of crowdPhoto)o.visible=photo;for(const o of premiumDetail)o.visible=!low;
+ for(const o of crowdFull)o.visible=!photo&&!low;for(const o of crowdPerformance)o.visible=!photo&&low;for(const o of crowdPhoto)o.visible=photo;for(const o of premiumDetail)o.visible=!low;stadiumArchitecture?.detail(photo);
  if(renderer&&premiumMaps){
   // Keep Auto geometry budget, but retain authentic surface maps and reflections.
   const detailed=qualityMode!=='low';if(detailed&&!stadiumReflection&&stadiumReflectionFactory)stadiumReflection=stadiumReflectionFactory();
@@ -2828,7 +2923,7 @@ function startExternalMatch(o={}){
  if(!network&&!o.multiplayer&&webglContextLost){message('Graphics unavailable • waiting for recovery');return false;}
  if(renderer&&proModelStatus!=='ready'){message(proModelStatus==='error'?'Athlete model did not load • retry':'Loading athlete model…');return false;}
  broadcastOptions={intro:!o.multiplayer&&o.broadcastIntro==='on',replay:!o.multiplayer&&o.broadcastReplay==='on',source:o.source,opponent:typeof o.opponent==='string'?o.opponent.slice(0,45):null};
- setVenue(o.source==='cup'&&!o.multiplayer&&!network&&o.mode==='singles'?o.venue:'centre');
+ setVenue(!o.multiplayer&&!network&&o.mode!=='practice'?(o.source==='cup'?o.venue:o.source==='quick'?o.stadium:'centre'):'centre');
  guidedRequested=o.guided===true&&o.mode==='practice'&&!o.multiplayer;
  if(o.graphics)setGraphicsQuality(o.graphics,{persist:!o.graphicsTransient});
  requestedSeed=Number.isSafeInteger(o.seed)&&o.seed>=0&&o.seed<=0xffffffff?o.seed>>>0:null;
@@ -2942,9 +3037,16 @@ function ensureWalkoutDressing(){
    return coach;
  });return walkoutDressing;}catch(e){console.warn('Optional courtside entourage unavailable',e);return null;}
 }
+function styleVenueWalkout(dressing){
+ if(!dressing)return;const outdoor=activeVenue==='alpine'||activeVenue==='coast',p=stadiumModule?.STADIUMS[activeVenue];
+ for(const t of dressing.teams){const gate=t.gate;if(gate.back)gate.back.visible=!outdoor;if(gate.frame)gate.frame.color.setHex(p?.structure??0x26394a);
+  if(venueTheme)gate.led.color.set(venueTheme.secondary);
+  if(outdoor){t.beam.beam.visible=false;t.beam.light.intensity=0;}
+ }
+}
 function seatWalkoutCoaches(visible=true){
  const dressing=visible?ensureWalkoutDressing():walkoutDressing;if(!dressing)return;
- walkoutCoachState=walkoutModule.setWalkoutDressingSeated(dressing,visible);
+ walkoutCoachState=walkoutModule.setWalkoutDressingSeated(dressing,visible);if(visible)styleVenueWalkout(dressing);
 }
 // Only the presentation geometry changes. No authority actors are created.
 function syncWalkoutTechnicalVisibility(){if(!walkoutDressing?.root.visible)return;for(const t of walkoutDressing.teams){
@@ -2962,12 +3064,12 @@ function renderMatchIntro(target,seconds){
  const lights=[arenaHemisphere,key,fill,rimLight],lightState=lights.map(l=>l.intensity),oldExposure=renderer.toneMappingExposure,oldFog=scene.fog.color.clone(),oldFogNear=scene.fog.near,oldFogFar=scene.fog.far;
  try{
   const t=THREE.MathUtils.clamp(seconds,0,walkoutModule.WALKOUT_SECONDS),coaches=walkoutModule.poseWalkoutDressing(ensureWalkoutDressing(),t),states=actors.map(({p,i},j)=>{const sample=walkoutModule.sampleWalkout(t,i,{x:p.x,z:p.z,yaw:p.face+(p.relativeYaw||0)},mode==='doubles');return (retargetedModelId(p.pro)?uploadedFemaleModule.poseRetargetedWalkout:p.pro.mixamo?mixamoModule.poseMixamoWalkout:walkoutModule.poseWalkout)(p,sample,saved[j]);});
-  for(const o of allHidden)o.visible=false;shadowMat.opacity=.85;
+  styleVenueWalkout(walkoutDressing);for(const o of allHidden)o.visible=false;shadowMat.opacity=.85;
   const desired=target.width/target.height;
   // Pixel-for-pixel copy, no magnification of a cropped low-quality gameplay frame.
   // Backing size remains stable between intro frames.
   if(!walkoutBacking||canvas.width!==target.width||canvas.height!==target.height||renderer.getPixelRatio()!==1){walkoutBacking=true;renderer.setPixelRatio(1);renderer.setSize(target.width,target.height,false);}
-  const cinema=1-THREE.MathUtils.smoothstep(t,7.5,walkoutModule.WALKOUT_SECONDS);
+  const cinema=(activeVenue==='alpine'||activeVenue==='coast')?0:1-THREE.MathUtils.smoothstep(t,7.5,walkoutModule.WALKOUT_SECONDS);
   arenaHemisphere.intensity=lightState[0]*(1-.28*cinema);key.intensity=lightState[1]*(1-.12*cinema);fill.intensity=lightState[2]*(1-.20*cinema);rimLight.intensity=lightState[3]+.85*cinema;
   renderer.toneMappingExposure=oldExposure*(1-.07*cinema);scene.fog.color.lerp(new THREE.Color(0x0a1423),cinema*.72);scene.fog.near=THREE.MathUtils.lerp(oldFogNear,16,cinema);scene.fog.far=THREE.MathUtils.lerp(oldFogFar,45,cinema);
   if(!walkoutCamera)walkoutCamera=new THREE.PerspectiveCamera(54,desired,.10,80);
@@ -3139,7 +3241,7 @@ function getIntroStageScene(){
 function renderReplayVisual(target,a,b,t=0,angle='courtside'){
  if(!renderer||webglContextLost||renderer.getContext().isContextLost()||!a||!target||(!paused&&!['result','menu'].includes(phase)))return false;
  const ctx=target.getContext('2d');if(!ctx)return false;const live=getReplayVisual();if(!live)return false;
- const hidden=[marker,markerFill,serviceZone,serviceOrigin,serverRing,landingRing,trailLine,boardMesh,...players.map(p=>p.whipRibbon?.mesh),...(String(angle).startsWith('intro-')?players.map(p=>p.nameTag):[]),...(angle==='intro-versus'?[shuttle,birdShadow]:[])].filter(Boolean),vis=hidden.map(o=>o.visible),oldViewport=renderer.getViewport(new THREE.Vector4());
+ const hidden=[marker,markerFill,serviceZone,serviceOrigin,serverRing,landingRing,trailLine,boardMesh,stadiumArchitecture?.scoreboard,...players.map(p=>p.whipRibbon?.mesh),...(String(angle).startsWith('intro-')?players.map(p=>p.nameTag):[]),...(angle==='intro-versus'?[shuttle,birdShadow]:[])].filter(Boolean),vis=hidden.map(o=>o.visible),oldViewport=renderer.getViewport(new THREE.Vector4());
  if(!replayCamera)replayCamera=new THREE.PerspectiveCamera(52,canvas.width/canvas.height,.10,65);
  const stagedParents=[],povHidden=[],oldShadowOpacity=shadowMat.opacity,shellState=[...sideShells,endShell,roofShell].map(o=>[o,o.visible]);let renderScene=scene;
  try{applyReplayVisual(a,b,clamp(t,0,1));for(const o of hidden)o.visible=false;
