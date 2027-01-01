@@ -1,6 +1,6 @@
 /* Shared browser/referee numeric match rules. No DOM, renderer, or wall-clock.
    Control state and random decisions are passed by the caller. */
-import {solveTrajectory,solveBackhandSmash,samplePosition,tuneTouchDurationPure,netCrossingPosition} from './shuttle-physics.js';
+import {solveTrajectory,solveBackhandSmash,launchTrajectory,samplePosition,tuneTouchDurationPure,netCrossingPosition} from './shuttle-physics.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const HIT_ZONE_RADIUS=.60;
 export const GROUND_CONTACT_HEIGHT=2.42;
@@ -271,7 +271,42 @@ export function planSwipeServe(start,side,mode,power,gesture){
  const duration=(lo+hi)*.5;
  return {velocity:solveTrajectory(start,intended,duration),duration,intended};
 }
-export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,poweredServe=false,serveSwipe=null,poweredSwipe=false,localFatigue=false,exhausted=false,random}){
+// Calibrate an actual impulse from the gesture's power. Given the intended
+// landing, vary the launch angle through the existing quadratic-drag
+// integrator. Thus a stronger short flick is still short; long weak
+// strokes may fall short when their real impulse cannot reach the target.
+function measuredRallyFlight(start,intended,reference,{shot,stroke,power}){
+ const force=clamp((power-.18)/.82,0,1),base=Math.hypot(reference.vx,reference.vy,reference.vz);
+ const cap=shot==='smash'?125:shot==='drive'?78:shot==='clear'?72:shot==='drop'?49:28;
+ const touch=shot==='drop'||shot==='net';
+ const speed=Math.min(cap*(.48+.52*force),base*(touch?.94+.19*force:.86+.48*force))*(stroke==='backhandSmash'?.875:1);
+ const span=Math.hypot(intended.x-start.x,intended.z-start.z),nominal=-Math.atan2(reference.vy,Math.hypot(reference.vx,reference.vz))*180/Math.PI;
+ // A clean overhead smash is downward where geometry allows; deep
+ // contacts can require a much shallower strike to reach the net.
+ const lower=shot==='clear'?-78:shot==='smash'?Math.min(-8,nominal-17):Math.max(-78,nominal-(touch?14:28)),upper=shot==='smash'?Math.max(30,nominal+20):Math.min(64,nominal+28);
+ let best=null;
+ const trial=angle=>{
+  const v=launchTrajectory(start,reference.ux,reference.uz,speed,angle);if(!v)return null;
+  const delta=Math.hypot(v.landing.x-start.x,v.landing.z-start.z)-span;
+  const cross=netCrossingPosition({a:start,b:v.landing,...v});
+  // Choose the closest natural arc, preferring a legal net path only
+  // within a small range tolerance. Do not invent energy or clamp landing.
+  const penalty=(!cross||cross.p.y<=1.55&&Math.abs(cross.p.x)<=3.19)?.22:0;
+  const arcPenalty=shot==='clear'&&cross&&cross.p.y<2.35?.35:0;
+  const rank=Math.abs(delta)+Math.abs(angle-nominal)*.004+penalty+arcPenalty;
+  if(!best||rank<best.rank)best={v,rank};
+  return {angle,delta};
+ };
+ let previous=null;
+ for(let i=0;i<=16;i++){
+  const q=trial(lower+(upper-lower)*i/16);
+  if(q&&previous&&q.delta*previous.delta<0){let a=previous,b=q;for(let j=0;j<10;j++){const mid=trial((a.angle+b.angle)*.5);if(!mid)break;if(a.delta*mid.delta<=0)b=mid;else a=mid;}}
+  previous=q;
+ }
+ trial(clamp(nominal,lower,upper));
+ return best?.v||reference;
+}
+export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,poweredServe=false,serveSwipe=null,poweredSwipe=false,swipeLength=null,localFatigue=false,exhausted=false,random}){
  if(serve&&serveSwipe&&!tactical)return {...planSwipeServe(start,side,mode,power,serveSwipe),nextEnergy:energy};
  let nextEnergy=energy;
  let tx=0,tz=0,duration=0;
@@ -299,6 +334,7 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  // stroke, blend toward the chosen sideline for diagonal/horizontal aim.
  // No post-trajectory clamp: timing and overcharge can still cause faults.
  const directed=!serve&&!tactical&&controlled&&Number.isFinite(swipeAim);
+ const measured=poweredSwipe&&directed&&Number.isFinite(swipeLength)&&!isTrickStroke(stroke),extent=measured?clamp(swipeLength,0,1.25):0;
  const lateral=directed?(deceptive?(stroke==='reverseSlice'?(start.x>=.10?-1:start.x<=-.10?1:-side):0):clamp(swipeAim,-1,1)):0;
  const width=mode==='doubles'?3.05:2.59,lane=width-.45,anchor=clamp(start.x,-width+.08,width-.08);
  const sideLane=lateral>0?Math.max(anchor,lane):Math.min(anchor,-lane);
@@ -325,6 +361,18 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  }
 
 
+ // Measured rally gesture: stroke length sets the actual destination,
+ // rather than letting a fast short flick use a fixed deep shot envelope.
+ // Preserve legacy serve, AI, buttons, trick and older room input paths.
+ if(measured){
+  const span=shot==='net'?[.48,1.95]:shot==='drop'?[.62,3.20]:shot==='clear'?[1.55,5.05]:shot==='drive'?[1.25,5.45]:[1.35,5.25];
+  tz=-side*Math.min(7.55,span[0]+span[1]*extent);
+  tx=anchor+(tx-anchor)*(.38+.62*clamp(extent/.65,0,1));
+  // Use a real drag solve, with a longer, higher arc for controlled
+  // touches versus an attack. The actual launch power is solved below.
+  const wanted=shot==='clear'?2.85:shot==='smash'?1.74:shot==='drive'?1.81:shot==='net'?1.70:1.81;
+  duration=tuneTouchDurationPure(start,{x:tx,y:.035,z:tz},wanted,.33,shot==='clear'?2.70:2.10);
+ }
  // Timing, charge, stamina and reach affect depth and directional error.
  // Lower contact on a smash produces a flatter downward shot and may hit the tape.
  if(controlled){
@@ -335,15 +383,15 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
     // Full error returns as a player overcharges, so OUT remains possible.
     const sensitivity=.35+.65*clamp((power-.76)/.20,0,1),offset=(hard*.78+error*.92)*sensitivity;
     tx+=Math.sign(lateral)*Math.max(-.4*Math.abs(tx-anchor),offset*Math.abs(lateral));
-   }else tx+=aim*(hard*.78+error*.92);tz-=side*(hard*(['drop','net'].includes(shot)?1.5:3.45)+error*.84);
-   duration*=1-hard*.24;
-   if(!serve){duration*=1-error*.14;if(shot==='smash'&&sweet)duration*=.94;const cost=(stroke==='backhandSmash'?9:shot==='smash'?7:shot==='drive'?4:2)*(1+Math.max(0,hard)*.5+(over>0?.30:0));nextEnergy=clamp(energy-cost,0,100);if(!localFatigue&&nextEnergy<22){duration*=1.07;tz+=side*.55;}}
+   }else tx+=aim*(hard*.78+error*.92);tz-=side*(measured?error*.28:hard*(['drop','net'].includes(shot)?1.5:3.45)+error*.84);
+   if(!measured)duration*=1-hard*.24;
+   if(!serve){duration*=1-error*(measured?.045:.14);if(shot==='smash'&&sweet&&!measured)duration*=.94;const cost=(stroke==='backhandSmash'?9:shot==='smash'?7:shot==='drive'?4:2)*(1+Math.max(0,hard)*.5+(over>0?.30:0));nextEnergy=clamp(energy-cost,0,100);if(!localFatigue&&nextEnergy<22){duration*=1.07;tz+=side*.55;}}
 
  }
  // Local free swipes control the actual launch path. A tiny valid gesture
  // may fail to lift over the tape; moderate strokes preserve distinct
  // shot envelopes; deliberate overcharge can travel beyond the baseline.
- if(poweredSwipe&&directed){
+ if(poweredSwipe&&directed&&!measured){
   const weak=clamp((.34-power)/.16,0,1),excess=clamp((power-.86)/.14,0,1);
   if(weak>0){
    const depth=Math.max(.26,Math.abs(tz)*(1-.38*weak));
@@ -388,8 +436,8 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  if(localFatigue&&!serve&&controlled&&shot==='net'&&power<=.08)tz=side*Math.max(.05,Math.abs(start.z)*.16);
  if(mode==='practice'&&from===1)duration*=1.14;
  const intended={x:tx,y:.035,z:tz},backhand=!serve&&shot==='smash'&&stroke==='backhandSmash';
- const reference=solveTrajectory(start,intended,duration),velocity=backhand?solveBackhandSmash(start,intended,duration,{mode,clean:quality>=.80&&power>=.34&&power<=.80,reference}):reference;
- if(backhand&&Number.isFinite(velocity.duration))duration=velocity.duration;
+ const reference=solveTrajectory(start,intended,duration),velocity=measured?measuredRallyFlight(start,intended,{...reference,duration},{shot,stroke,power}):backhand?solveBackhandSmash(start,intended,duration,{mode,clean:quality>=.80&&power>=.34&&power<=.80,reference}):reference;
+ if((backhand||measured)&&Number.isFinite(velocity.duration))duration=velocity.duration;
  return {velocity,duration,nextEnergy,intended};
 
 }

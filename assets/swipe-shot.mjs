@@ -1,4 +1,4 @@
-import {swipeVelocity,swipeTempo} from './swipe-intent.mjs?v=119';
+import {swipeVelocity,swipeTempo} from './swipe-intent.mjs?v=134';
 import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,swipeTrailLift,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=129';
 // A new device (including sites that block storage) starts in Swipe.
 // A valid explicit legacy choice is never overwritten on an upgrade.
@@ -44,6 +44,12 @@ export function swipeDeadZone(width,height){return clamp(viewportSize(width,heig
 // A serve begins with the shuttle held still. Recognize a deliberate compact
 // flick without changing the rally/trick dead zone or allowing taps.
 export function serveSwipeDeadZone(width,height){return clamp(viewportSize(width,height)*.020,8,12);}
+// Normalized intentional displacement: 1 = full-length stroke, with extra
+// room for overhitting. Coordinates stay independent of DPR and graphics tier.
+export function swipeLength(distance,width,height){
+ const size=viewportSize(width,height),dead=swipeDeadZone(width,height);
+ return clamp(((Number.isFinite(distance)?distance:0)-dead)/(Math.max(160,size*.55)-dead),0,1.25);
+}
 export function swipePower(distance,{width=360,height=640,stamina=100,serving=false,fixedServe=false,localFatigue=false,velocity=null}={}){
  // Local serves use the same distance scale, independent of stamina.
  // Keep the legacy online referee/guest serve contract fixed.
@@ -56,7 +62,11 @@ export function swipePower(distance,{width=360,height=640,stamina=100,serving=fa
  // Long but slowly brushed swipes remain controlled; deliberate full-speed
  // long strokes can still overhit. No time passes while holding still.
  const speed=Number.isFinite(velocity)?clamp((velocity-.20)/2.10,0,1):null;
- const effort=speed===null?t:clamp(t*(.78+.22*speed)+.28*speed*(1-t)*Math.min(1,t*4),0,1);
+ // Retain the tested continuous service calibration. Rally impulse is
+ // velocity-led, with a smaller length contribution. A short fast flick
+ // is powerful but its independent length still selects a short landing.
+ const forceSpeed=Number.isFinite(velocity)?clamp((velocity-.12)/2.35,0,1):0;
+ const effort=speed===null?t:serving?clamp(t*(.78+.22*speed)+.28*speed*(1-t)*Math.min(1,t*4),0,1):clamp((.30*t+.70*forceSpeed)*Math.min(1,t*9),0,1);
  return .18+(ceiling-.18)*effort;
 }
 // Lateral aim is independent of stroke family and distance-based power.
@@ -111,7 +121,7 @@ export function installSwipeShotMode(actions){
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power=''}
  function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing();meter.querySelector('.swipe-power-caption').textContent='POWER';meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));const grade=serving?actions.servePowerGrade?.(power,gesture?.elevation??0):null;meter.dataset.zone=serving?(grade?.key==='low'?'net-risk':grade?.key==='over'?'out-risk':'serve'):power<.27?'net-risk':power>.86?'out-risk':'normal';meter.title=grade?.label||'';meter.hidden=false;if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';const fill=meter.querySelector('i');fill.style.width=n+'%';fill.style.height=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
- const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const tricksAvailable=()=>actions.tricksAvailable?.()!==false,guideDefault=()=>('SWIPE · SPEED + DIRECTION'+(tricksAvailable()?' · HOLD OR DOUBLE-TAP FOR TRICKS':'')),guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault();stage.append(guide);
+ const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const tricksAvailable=()=>actions.tricksAvailable?.()!==false,guideDefault=()=>('SWIPE · LENGTH + SPEED + DIRECTION'+(tricksAvailable()?' · HOLD OR DOUBLE-TAP FOR TRICKS':'')),guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault();stage.append(guide);
  let mode=preferredShotInput();
  let preferredMode=mode;
  let gesture=null,menuObserver=null,lastTap=null,holdTimer=null,tapTimer=null,retained=null,pendingCommit=false,releasing=false;const courtTouches=new Set(),nativeCourtTouches=new Map(),touchPointerStarts=new Map();
@@ -237,7 +247,7 @@ export function installSwipeShotMode(actions){
   }
   // Refresh predicted technique as the shuttle descends or slow motion becomes evident.
   if(!changed)display(type);
-  g.paintPower(g.powerAt(now));feedback.dataset.velocity=g.velocity.toFixed(3);feedback.dataset.tempo=swipeTempo(g.velocity);
+  g.paintPower(g.powerAt(now));feedback.dataset.velocity=g.velocity.toFixed(3);feedback.dataset.length=g.length.toFixed(3);feedback.dataset.tempo=swipeTempo(g.velocity);
   const aim=g.aim,trick=g.requestedTrickType;feedback.dataset.aim=aim===null?'':String(aim);feedback.querySelector('.swipe-aim').textContent=trick==='reverseSlice'?'CROSS-COURT DROP':trick==='fakeSmashDrop'?'SOFT DROP':trick?'TRICK INTENT':aim===null?'':aim<-.01?'← LEFT':aim>.01?'RIGHT →':'↑ STRAIGHT';
  }
  function begin(e){
@@ -276,7 +286,7 @@ export function installSwipeShotMode(actions){
    g.travelMs+=g.moves===0?clamp(elapsed,16,85):clamp(elapsed,8,140);
    g.firstMove??=now;g.lastMove=now;g.moves++;g.lastX=e.clientX;g.lastY=e.clientY;
   }
-  g.velocity=swipeVelocity(g.distance,g.travelMs,g.width,g.height);
+  g.velocity=swipeVelocity(g.distance,g.travelMs,g.width,g.height);g.length=swipeLength(g.distance,g.width,g.height);
   g.vectorX=dx;g.vectorY=dy;
   if(g.state.serving){
    // A genuine service stroke can curl or recoil before the finger lifts.
@@ -393,7 +403,7 @@ export function installSwipeShotMode(actions){
  function addEntry(root){
   if(!root||root.querySelector('[data-arena-shot-input]'))return;
   const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref';
-  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Free swipe gestures (default)</option><option value="buttons">Buttons</option></select><small>Swipe anywhere on the free court. Slow touch: drop/net; fast ↑ clear/lift, → drive, ↓ smash when high, ← backhand clear/drive. Fast diagonals clear/lift or drive; slow diagonals drop/net. Aim by angling the swipe. Length and active swipe speed combine for power; holding still does not charge. Shot technique adapts to shuttle height and side. For serve, swipe in any direction; speed and length set depth, angle steers within the diagonal box. Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
+  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Free swipe gestures (default)</option><option value="buttons">Buttons</option></select><small>Swipe anywhere on the free court. Short/slow touch: drop/net; long ↑ clear/lift, fast → drive or ↓ smash when high, ← backhand clear/drive. Fast diagonals clear/lift or drive; slow diagonals drop/net. Aim by angling the swipe. Length and active swipe speed combine for power; holding still does not charge. Shot technique adapts to shuttle height and side. For serve, swipe in any direction; speed and length set depth, angle steers within the diagonal box. Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
   const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
   const panel=createTrailSettingsPanel(doc,trailSettings,setTrailSettings);trailPanels.set(panel.root,panel);root.append(panel.root);
   const desktop=doc.createElement('label');desktop.className='arena-desktop-bh-pref';desktop.innerHTML='<input type="checkbox" data-desktop-bh-visible> Show manual BH button';desktop.querySelector('input').checked=desktopBh;desktop.querySelector('input').addEventListener('change',e=>setDesktopBH(e.target.checked));root.append(desktop);

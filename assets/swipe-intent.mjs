@@ -1,4 +1,4 @@
-import {highBackhandContact} from '../server/match-rules.js?v=89';
+import {highBackhandContact} from '../server/match-rules.js?v=134';
 // Interpret the gesture as intent, then resolve technique at the actual
 // shuttle contact. Court coordinates are independent of the swipe aim.
 // No implicit reach, movement, timing or advantage is granted here.
@@ -24,11 +24,18 @@ export function swipeVelocity(distance,travelMs,width,height){
 export function swipeTempo(velocity){return velocity<=.65?'soft':velocity>=1.05?'fast':'medium';}
 // Deliberate same-direction strokes vary by tempo and actual contact.
 // An absent velocity preserves older callers and deterministic legacy inputs.
-export function resolveSwipeStroke(gesture,{height,depth,lateral=0,backhand=false,jump=false,soft=false,downward=false,trickRequested=false,fastAttack=true,velocity=null}={}){
+export function resolveSwipeStroke(gesture,{height,depth,lateral=0,backhand=false,jump=false,soft=false,downward=false,trickRequested=false,fastAttack=true,velocity=null,length=null}={}){
  if(!Number.isFinite(height)||!Number.isFinite(depth))return null;
  const tempo=Number.isFinite(velocity)?swipeTempo(velocity):null;
  if(tempo){soft=tempo==='soft';fastAttack=tempo==='fast';}
- const highBH=highBackhandContact(lateral,height),downAttack=gesture==='smash'||downward,attackBH=highBH&&!soft&&fastAttack&&downAttack;
+ // Length is the normalized excursion from the dead zone to a full swipe.
+ // Older clients do not send it, so retain their velocity-only behavior.
+ const extent=Number.isFinite(length)?Math.max(0,Math.min(1.25,length)):null;
+ const combined=tempo!==null&&extent!==null&&!trickRequested;
+ const compact=combined&&extent<.27,long=combined&&extent>=.60;
+ const fullAttack=combined?velocity>=1.05&&extent>=.25||velocity>=.87&&extent>=.68:fastAttack;
+ if(combined)fastAttack=fullAttack;
+ const highBH=highBackhandContact(lateral,height),downAttack=gesture==='smash'||downward,attackBH=highBH&&!soft&&(combined?velocity>=1.05&&extent>=.16||fullAttack:fastAttack)&&downAttack;
  const high=height>=1.85,low=height<1.52,near=Math.abs(depth)<2.30;
  const bh=backhand||gesture==='backhand'||lateral<-.45;
  let shot=gesture==='forehand'||gesture==='backhand'?'clear':gesture;
@@ -37,7 +44,21 @@ export function resolveSwipeStroke(gesture,{height,depth,lateral=0,backhand=fals
  // a feasible defensive return, never a phantom downward smash.
  if(attackBH)return {shot:'smash',technique:'backhandSmash',label:'BH SMASH',...(trickRequested?{backhandPriority:true}:{})};
  if(highBH&&downAttack&&(soft||!fastAttack))return {shot:'drop',technique:'backhandDrop',label:'BH '+(height<1.75?'LOW ARM DROP':'OVERHEAD DROP')};
- if(tempo&&!trickRequested){
+ if(combined){
+  // Direction is intent, length is reach/depth, speed is attack intensity.
+  // Contact height and hand side still restrict what an athlete can execute.
+  const touch=near&&height<1.75?'net':'drop';
+  if(downAttack){
+   shot=high?(fullAttack?'smash':'drop'):low?(long||fullAttack?'clear':touch):(fullAttack||long&&!soft?'drive':'drop');
+  }else if(gesture==='forehand'||gesture==='backhand'){
+   shot=long||!compact&&tempo==='fast'?'clear':compact&&tempo==='fast'&&!high&&!low?'drive':low&&!near&&extent>=.34?'clear':touch;
+   if(gesture==='backhand'&&!high&&!low&&tempo==='fast')shot='drive';
+  }else if(gesture==='drive'){
+   shot=low?(long||fullAttack?'clear':touch):long||tempo==='fast'||!compact&&!soft?'drive':touch;
+  }else if(gesture==='drop'||gesture==='net'){
+   shot=long&&(!soft||extent>=.80)?'clear':!compact&&tempo==='fast'&&!high&&!low?'drive':gesture==='net'?touch:'drop';
+  }
+ }else if(tempo&&!trickRequested){
   // Vertical/side/diagonal inputs express intent, not a fixed shot.
   // High attacks only at overhead height; low strokes remain feasible.
   const touch=near&&height<1.75?'net':'drop';
