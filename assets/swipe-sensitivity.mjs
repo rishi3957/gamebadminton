@@ -3,7 +3,7 @@
 // already part of every measured rally/serve packet.
 import {rallyTargetDepth} from '../server/rally-context.mjs?v=145';
 export const SWIPE_SENSITIVITY_STORE='arena.swipe-sensitivity.v2';
-export const DEFAULT_SWIPE_SENSITIVITY=100,MIN_SWIPE_SENSITIVITY=20,MAX_SWIPE_SENSITIVITY=1000;
+export const DEFAULT_SWIPE_SENSITIVITY=100,MIN_SWIPE_SENSITIVITY=0,MAX_SWIPE_SENSITIVITY=1000;
 export function sanitizeSwipeSensitivity(value){
  return Number.isFinite(value)?Math.round(Math.min(MAX_SWIPE_SENSITIVITY,Math.max(MIN_SWIPE_SENSITIVITY,value))):DEFAULT_SWIPE_SENSITIVITY;
 }
@@ -26,7 +26,7 @@ export function calibrateSwipeLength(raw,sensitivity=DEFAULT_SWIPE_SENSITIVITY){
 }
 export function createSwipeSensitivityPanel(doc,initial,onChange){
  const root=doc.createElement('div');root.className='arena-swipe-sensitivity';
- root.innerHTML='<label>Swipe sensitivity <span class="arena-sensitivity-value"><output data-swipe-sensitivity-output class="arena-sensitivity-announcement"></output><input type="number" min="20" max="1000" step="1" inputmode="numeric" data-swipe-sensitivity-exact aria-label="Exact swipe sensitivity percent">%</span><input type="range" data-swipe-sensitivity min="20" max="1000" step="1" aria-label="Swipe sensitivity"></label><small data-swipe-sensitivity-preview></small><button type="button" data-swipe-sensitivity-reset aria-label="Reset swipe sensitivity">Reset 100%</button>';
+ root.innerHTML='<label>Swipe sensitivity <span class="arena-sensitivity-value"><output data-swipe-sensitivity-output class="arena-sensitivity-announcement"></output><input type="number" min="0" max="1000" step="1" inputmode="numeric" data-swipe-sensitivity-exact aria-label="Exact swipe sensitivity percent">%</span><input type="range" data-swipe-sensitivity min="0" max="1000" step="1" aria-label="Swipe sensitivity"></label><small data-swipe-sensitivity-preview></small><button type="button" data-swipe-sensitivity-reset aria-label="Reset swipe sensitivity">Reset 100%</button>';
  const input=root.querySelector('[data-swipe-sensitivity]'),exact=root.querySelector('[data-swipe-sensitivity-exact]'),output=root.querySelector('[data-swipe-sensitivity-output]'),preview=root.querySelector('[data-swipe-sensitivity-preview]');
  let value=DEFAULT_SWIPE_SENSITIVITY;
  function set(next){
@@ -37,7 +37,8 @@ export function createSwipeSensitivityPanel(doc,initial,onChange){
  function change(next){set(next);onChange?.(value);}
  input.addEventListener('input',()=>change(Number(input.value)));
  // Exact entry preserves fine control at the bottom of the much wider
- // slider range. Don't clamp incomplete typed digits until commit.
+ // slider range. Zero is the gentlest cubic curve, not disabled input.
+ // Don't clamp incomplete typed digits until commit.
  exact.addEventListener('input',()=>{const n=exact.valueAsNumber;if(Number.isInteger(n)&&n>=MIN_SWIPE_SENSITIVITY&&n<=MAX_SWIPE_SENSITIVITY)change(n);});
  exact.addEventListener('change',()=>change(Number.isFinite(exact.valueAsNumber)?exact.valueAsNumber:value));
  exact.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();exact.blur();}});

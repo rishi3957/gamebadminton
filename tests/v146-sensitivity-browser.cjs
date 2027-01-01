@@ -45,19 +45,19 @@ window.qaStageIncoming=kind=>{
    const adjust=async(n)=>{await slider.evaluate((el,v)=>{el.value=String(v);el.dispatchEvent(new Event('input',{bubbles:true}))},n);assert.equal(await output.textContent(),n+'%');};
    const close=async(action)=>{await editor.locator('[data-layout-action='+action+']').tap();await editor.waitFor({state:'hidden'});};
    assert.equal(await current(),100);
-   await open();assert.equal(await p.locator('#arena-career .arena-shot-input-pref small').count(),0);assert.equal(await slider.inputValue(),'100');assert.match(await editor.locator('[data-swipe-sensitivity-preview]').textContent(),/3.35 m/);
+   await open();assert.equal(await p.locator('#arena-career .arena-shot-input-pref small').count(),0);assert.equal(await slider.inputValue(),'100');assert.equal(await slider.getAttribute('min'),'0');assert.match(await editor.locator('[data-swipe-sensitivity-preview]').textContent(),/3.35 m/);
    await editor.locator('[data-layout-select]').selectOption('joystick');
    const toolbar=await editor.locator('.arena-layout-tools').boundingBox();assert.ok(toolbar.y>=0&&toolbar.y+toolbar.height<=viewport.height+1,JSON.stringify({viewport,toolbar}));
    const r=await slider.boundingBox();await slider.tap({position:{x:r.width*.8,y:r.height/2}});assert.ok(+await slider.inputValue()>100);await adjust(20);assert.match(await editor.locator('[data-swipe-sensitivity-preview]').textContent(),/1.34 m/);assert.equal(await current(),100);await close('cancel');assert.equal(await current(),100);
-   await open();await adjust(20);await close('save');assert.equal(await current(),20);assert.equal(await p.locator('#arena-career [data-swipe-sensitivity]').inputValue(),'20');
-   await p.reload();await p.waitForFunction(()=>window.ArenaSwipeMode&&window.ArenaCareer);assert.equal(await current(),20);
+   await open();await adjust(0);assert.match(await editor.locator('[data-swipe-sensitivity-preview]').textContent(),/0.84 m/);await close('save');assert.equal(await current(),0);assert.equal(await p.locator('#arena-career [data-swipe-sensitivity]').inputValue(),'0');
+   await p.reload();await p.waitForFunction(()=>window.ArenaSwipeMode&&window.ArenaCareer);assert.equal(await current(),0);
    await open();await adjust(100);assert.match(await editor.locator('[data-swipe-sensitivity-preview]').textContent(),/3.35 m/);await close('save');assert.equal(await current(),100);
    await open();assert.equal(await slider.getAttribute('max'),'1000');await editor.locator('[data-swipe-sensitivity-exact]').fill('1000');assert.equal(await slider.inputValue(),'1000');assert.match(await editor.locator('[data-swipe-sensitivity-preview]').textContent(),/6.70 m/);await close('save');assert.equal(await current(),1000);
    await p.reload();await p.waitForFunction(()=>window.ArenaSwipeMode&&window.ArenaCareer);assert.equal(await current(),1000);
    await open();await editor.locator('[data-swipe-sensitivity-reset]').tap();assert.equal(await slider.inputValue(),'100');await close('cancel');assert.equal(await current(),1000);
    await open();await editor.locator('[data-layout-action=reset]').tap();assert.equal(await slider.inputValue(),'100');await close('save');assert.equal(await current(),100);
    await p.evaluate(()=>qaStageServe());await p.locator('#pause').click();const pause=p.locator('#pauseOverlay');await pause.waitFor({state:'visible'});assert.equal(await pause.locator('.arena-shot-input-pref small').count(),0);
-   const details=pause.locator('.arena-pause-sensitivity');assert.equal(await details.getAttribute('open'),null);await details.locator('summary').tap();await details.locator('[data-swipe-sensitivity-exact]').fill('300');assert.equal(await current(),300);assert.match(await details.locator('summary').textContent(),/300%/);await details.locator('[data-swipe-sensitivity-reset]').tap();assert.equal(await current(),100);await pause.locator('#resume').tap();
+   const details=pause.locator('.arena-pause-sensitivity');assert.equal(await details.getAttribute('open'),null);await details.locator('summary').tap();await details.locator('[data-swipe-sensitivity-exact]').fill('0');assert.equal(await current(),0);assert.match(await details.locator('summary').textContent(),/0%/);await details.locator('[data-swipe-sensitivity-exact]').fill('300');assert.equal(await current(),300);assert.match(await details.locator('summary').textContent(),/300%/);await details.locator('[data-swipe-sensitivity-reset]').tap();assert.equal(await current(),100);await pause.locator('#resume').tap();
    console.log('V146 EDITOR + PAUSE SAVE/CANCEL/RESET/RELOAD PASS',JSON.stringify(viewport));
    if(play){
     await p.evaluate(()=>{window.hits=[];Arena.on('shot',e=>{if(e.slot===0)hits.push(e)})});
@@ -84,7 +84,7 @@ window.qaStageIncoming=kind=>{
   }
   const desktop=await browser.newPage({viewport:{width:1200,height:800}});await desktop.goto('http://127.0.0.1:'+srv.address().port+'/?lite=1');await desktop.waitForFunction(()=>window.ArenaCareer&&window.ArenaSwipeMode);
   await desktop.locator('#arena-career [data-view=settings]').first().click();const control=desktop.locator('#arena-career [data-swipe-sensitivity]');await control.waitFor({state:'visible'});
-  await control.evaluate(el=>{el.value='75';el.dispatchEvent(new Event('input',{bubbles:true}));});assert.equal(await desktop.evaluate(()=>ArenaSwipeMode.getSwipeSensitivity()),75);await desktop.reload();await desktop.waitForFunction(()=>window.ArenaSwipeMode);assert.equal(await desktop.evaluate(()=>ArenaSwipeMode.getSwipeSensitivity()),75);await desktop.close();
+  await control.evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}));});assert.equal(await desktop.evaluate(()=>ArenaSwipeMode.getSwipeSensitivity()),0);await desktop.reload();await desktop.waitForFunction(()=>window.ArenaSwipeMode);assert.equal(await desktop.evaluate(()=>ArenaSwipeMode.getSwipeSensitivity()),0);await desktop.close();
   console.log('V141 DESKTOP SETTINGS SAVE/RELOAD PASS');
   console.log('V146 SENSITIVITY REAL EDITOR AND CONTACT PASS',native);
  }finally{await browser.close();srv.close()}

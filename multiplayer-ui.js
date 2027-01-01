@@ -171,7 +171,10 @@
   const deepCode=roomCode(new URLSearchParams(location.search).get('room'));
   if(deepCode){
     setInvite(deepCode);
-    const openInvite=()=>setTimeout(()=>window.ArenaMultiplayer.open({inviteCode:deepCode}),0);
+    const openInvite=()=>{
+      const show=()=>setTimeout(()=>window.ArenaMultiplayer.open({inviteCode:deepCode}),0);
+      if(document.body.classList.contains('arena-booting'))window.addEventListener('arena-boot-ready',show,{once:true});else show();
+    };
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',openInvite,{once:true});else openInvite();
   }
 })();

@@ -491,3 +491,6 @@
 #arena-career .ac-more-opts[open] summary::after{content:'▴'}
 #arena-career .ac-home-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(max-width:640px){#arena-career .ac-card .ac-grid{grid-template-columns:1fr 1fr}}
+
+/* The actual release identifier, not an asset cache-query version. */
+#arena-career .ac-release{display:inline-flex;align-items:center;vertical-align:middle;margin-left:4px;padding:1px 5px;border:1px solid #b9fa6856;border-radius:4px;color:#caff91;background:#10282a;font-size:10px;font-weight:850;letter-spacing:.07em;line-height:1.4;white-space:nowrap}

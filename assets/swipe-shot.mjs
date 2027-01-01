@@ -1,4 +1,4 @@
-import {DEFAULT_SWIPE_SENSITIVITY,loadSwipeSensitivity,saveSwipeSensitivity,calibrateSwipeLength,createSwipeSensitivityPanel} from './swipe-sensitivity.mjs?v=146';
+import {DEFAULT_SWIPE_SENSITIVITY,loadSwipeSensitivity,saveSwipeSensitivity,calibrateSwipeLength,createSwipeSensitivityPanel} from './swipe-sensitivity.mjs?v=151';
 import {swipeVelocity,swipeTempo,swipeSpeedBand} from './swipe-intent.mjs?v=145';
 import {createSwipeDistanceMeter} from './swipe-distance-meter.mjs?v=145';
 import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,swipeTrailLift,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=136';

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const packageFile=JSON.parse(fs.readFileSync(new URL('../package.json',import.meta.url)));
+const lock=JSON.parse(fs.readFileSync(new URL('../package-lock.json',import.meta.url)));
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),career=fs.readFileSync(new URL('../career.js',import.meta.url),'utf8');
+const release=packageFile.version.split('.')[1];
+assert.equal(html.match(/data-arena-release="(\d+)"/)?.[1],release);
+assert.equal(lock.version,packageFile.version);
+assert.equal(lock.packages[''].version,packageFile.version);
+assert.ok(html.includes('data-arena-version')&&!/ARENA V\d+/.test(html));
+assert.ok(career.includes('arena?.releaseVersion')&&career.includes('ac-release'));
+console.log('Arena release number synced:',release);
