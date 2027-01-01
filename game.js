@@ -2961,6 +2961,22 @@ function requestOnlineRestart(){
 }
 function togglePause(){if(broadcastLock||runtimeSimulationBlocked())return;if(network){if(['flight','ready','point','ending','nextgame','interval'].includes(phase))setOnlineOptions(!onlineMenuOpen);return;}if(!['flight','ready','point','ending','nextgame','interval','recovery'].includes(phase))return;if(webglRecovery==='lost'||webglRecovery==='restoring')return;resetWebglRecovery();paused=!paused;if(paused)resetCinematics();$('pauseOverlay').classList.toggle('hidden',!paused);clearMovement();score();arenaEmit('pause',{matchId,paused});}
 $('start').onclick=()=>{broadcastOptions={intro:true,replay:true};begin();};$('retry').onclick=()=>{broadcastOptions.intro=false;return network?requestOnlineRestart():begin();};$('menu').onclick=menu;$('quit').onclick=menu;$('restart').onclick=()=>{broadcastOptions.intro=false;return network?requestOnlineRestart():begin();};$('resume').onclick=togglePause;$('pause').onclick=togglePause;$('roomOptions').onclick=()=>{if(network&&onlineMenuOpen)window.ArenaMultiplayer?.open({fromMatch:true});};
+// Resume only on a deliberate backdrop click/tap, never while interacting
+// with the menu, dragging a setting, or waiting for graphics recovery.
+const pauseBackdrop=$('pauseOverlay');
+let pauseBackdropPress=null;
+pauseBackdrop.addEventListener('pointerdown',e=>{
+ pauseBackdropPress=e.target===pauseBackdrop&&e.isPrimary&&e.button===0?{x:e.clientX,y:e.clientY}:null;
+});
+pauseBackdrop.addEventListener('pointercancel',()=>{pauseBackdropPress=null;});
+pauseBackdrop.addEventListener('click',e=>{
+ const press=pauseBackdropPress;pauseBackdropPress=null;
+ if(e.target!==pauseBackdrop||!press||Math.hypot(e.clientX-press.x,e.clientY-press.y)>12||
+    pauseBackdrop.classList.contains('hidden')||$('resume').disabled||
+    !(paused||onlineMenuOpen)||document.querySelector('dialog[open],#arena-layout-editor:not([hidden])'))return;
+ e.preventDefault();e.stopPropagation();
+ togglePause();
+});
 chargeControl($('serve'),power=>{if(!paused&&phase==='ready'&&humanServing())hit('clear',power);});
 function setAssist(value){const changed=assist!==!!value;assist=!!value;if(changed&&assist)clearJoystick();if(!assist){cancelAutoReach();human.autoLungeUntil=human.impactHoldUntil=0;}$('assist').setAttribute('aria-pressed',String(assist));$('assist').innerHTML='AUTO FOOTWORK <b>'+(assist?'ON':'OFF')+'</b>';$('landingHint').textContent=assist?'Auto footwork on':'Manual footwork';}
 $('assist').onclick=()=>{if(guidedLesson&&guidedLesson.step<3){message('Manual controls during lesson');return;}setAssist(!assist);message(assist?'Auto footwork enabled':'Manual footwork enabled');};
