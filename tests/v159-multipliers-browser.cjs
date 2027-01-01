@@ -45,12 +45,18 @@ window.qaStageIncoming=kind=>{
    const get=()=>p.evaluate(()=>ArenaSwipeMode.getSwipeMultipliers()),keys=['length','velocity','lengthPower','velocityPower','power','aim','launch'];
    const set=async (key,v)=>{const el=editor.locator('[data-swipe-multiplier-exact="'+key+'"]');await el.fill(String(v));assert.equal(+await editor.locator('[data-swipe-multiplier="'+key+'"]').inputValue(),v);};
    const defaults=await get();assert(keys.every(k=>defaults[k]===1));await open();assert.equal(await editor.locator('[data-swipe-multiplier]').count(),7);
+   for(const attr of ['data-swipe-multiplier','data-swipe-multiplier-exact']){
+    const length=editor.locator('['+attr+'=length]');
+    assert.equal(await length.getAttribute('min'),'0');assert.equal(await length.getAttribute('max'),'1');assert.equal(await length.getAttribute('step'),'.01');
+    for(const key of keys.filter(k=>k!=='length'))assert.equal(await editor.locator('['+attr+'='+key+']').getAttribute('max'),key==='launch'?'1.5':'10');
+   }
+   await set('length',0);await set('length',.01);await set('length',1);
    for(const k of keys)await set(k,.5);
    assert.deepEqual(await get(),defaults);await close('cancel');assert.deepEqual(await get(),defaults);
    await open();for(const k of keys)await set(k,.6);await close('save');assert(Object.values(await get()).every(v=>v===.6));
    await p.reload();await p.waitForFunction(()=>window.ArenaSwipeMode&&window.ArenaCareer);assert(Object.values(await get()).every(v=>v===.6));
    await open();await editor.locator('[data-swipe-multiplier-reset-all]').tap();for(const k of keys)assert.equal(+await editor.locator('[data-swipe-multiplier="'+k+'"]').inputValue(),1);await close('save');assert.deepEqual(await get(),defaults);
-   await p.evaluate(()=>qaStageServe());await p.locator('#pause').click();const pause=p.locator('#pauseOverlay .arena-pause-sensitivity');await pause.locator('summary').first().tap();await pause.locator('[data-swipe-multipliers] summary').tap();await pause.locator('[data-swipe-multiplier-exact=launch]').fill('0.85');assert.equal((await get()).launch,.85);await pause.locator('[data-swipe-multiplier-reset=launch]').tap();assert.equal((await get()).launch,1);await p.locator('#resume').tap();
+   await p.evaluate(()=>qaStageServe());await p.locator('#pause').click();const pause=p.locator('#pauseOverlay .arena-pause-sensitivity');await pause.locator('summary').first().tap();await pause.locator('[data-swipe-multipliers] summary').tap();assert.equal(await pause.locator('[data-swipe-multiplier=length]').getAttribute('max'),'1');assert.equal(await pause.locator('[data-swipe-multiplier-exact=length]').getAttribute('max'),'1');await pause.locator('[data-swipe-multiplier-exact=launch]').fill('0.85');assert.equal((await get()).launch,.85);await pause.locator('[data-swipe-multiplier-reset=launch]').tap();assert.equal((await get()).launch,1);await p.locator('#resume').tap();
    console.log('V159 editor save/cancel/reset/reload and pause PASS',viewport);
    if(viewport.width>viewport.height){
     await p.evaluate(()=>Arena.on('shot',e=>{if(e.slot===0)hits.push(e)}));

@@ -2,7 +2,7 @@
 // power, control geometry, and network rules. The calibrated length is
 // already part of every measured rally/serve packet.
 import {rallyTargetDepth} from '../server/rally-context.mjs?v=145';
-import {sanitizeMultiplier} from './swipe-multipliers.mjs?v=159';
+import {sanitizeMultiplier,MAX_LENGTH_MULTIPLIER} from './swipe-multipliers.mjs?v=161';
 export const SWIPE_SENSITIVITY_STORE='arena.swipe-sensitivity.v2';
 export const SWIPE_POWER_SENSITIVITY_STORE='arena.swipe-power-sensitivity.v1';
 export const SWIPE_VELOCITY_SENSITIVITY_STORE='arena.swipe-velocity-sensitivity.v1';
@@ -51,7 +51,7 @@ export function calibrateVelocityPower(speed,sensitivity=DEFAULT_SWIPE_SENSITIVI
 // the existing calibrated-length/network/physical overhit ceiling.
 export function calibrateSwipeLength(raw,sensitivity=DEFAULT_SWIPE_SENSITIVITY,multiplier=1){
  const l=Math.max(0,Math.min(1.25,Number.isFinite(raw)?raw:0)),s=sanitizeSwipeSensitivity(sensitivity)/100;
- return Math.min(1.25,(s>1?l*s:l<=1?s*l+(1-s)*l**3:l)*sanitizeMultiplier(multiplier));
+ return Math.min(1.25,(s>1?l*s:l<=1?s*l+(1-s)*l**3:l)*sanitizeMultiplier(multiplier,MAX_LENGTH_MULTIPLIER));
 }
 // Power is independently calibrated on the normalized effort before its
 // stamina ceiling is applied; no power setting changes the rally length.

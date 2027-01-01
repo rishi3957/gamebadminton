@@ -1,8 +1,9 @@
 // Direct gain stages, independent of persisted swipe sensitivity values.
 // 1× preserves the original calibration, including the minimum hit power.
 export const MULTIPLIER_STORE='arena.swipe-multipliers.v1';
+export const MAX_LENGTH_MULTIPLIER=1;
 export const MULTIPLIER_FIELDS=Object.freeze([
- ['length','Length target','Target distance after length sensitivity',10],
+ ['length','Length target','Target distance after length sensitivity',MAX_LENGTH_MULTIPLIER],
  ['velocity','Swipe velocity','Calibrated speed and shot selection',10],
  ['lengthPower','Length → power','Power contributed by stroke length',10],
  ['velocityPower','Velocity → power','Power contributed by swipe speed',10],

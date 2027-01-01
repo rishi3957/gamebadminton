@@ -12,6 +12,14 @@ const edited={length:.9,velocity:.5,lengthPower:.8,velocityPower:.3,power:.7,aim
 assert.deepEqual(saveSwipeMultipliers(edited,storage),edited);assert.deepEqual(loadSwipeMultipliers(storage),edited);
 assert.equal(sanitizeMultipliers({launch:999}).launch,1.5);assert.equal(sanitizeMultipliers({length:-5}).length,0);
 assert.equal(sanitizeMultipliers({velocity:NaN}).velocity,1);
+assert.equal(sanitizeMultipliers({length:5}).length,1);
+assert.equal(sanitizeMultipliers({length:3,velocity:3,lengthPower:3,velocityPower:3,power:3,aim:3,launch:3}).velocity,3);
+assert.equal(calibrateSwipeLength(.5,100,3),.5);
+assert.equal(calibrateSwipeLength(.5,100,0),0);
+assert.equal(calibrateSwipeLength(.5,100,.01),.005);
+storage.m.set('arena.swipe-multipliers.v1',JSON.stringify({length:5,velocity:3}));
+assert.equal(loadSwipeMultipliers(storage).length,1);
+assert.equal(loadSwipeMultipliers(storage).velocity,3);
 for(const [width,height] of [[390,844],[844,390],[320,640],[1200,800]]){
  const d=swipeDeadZone(width,height)+.55*(Math.max(160,Math.min(width,height)*.55)-swipeDeadZone(width,height));
  const opt={width,height,velocity:1.7};const base=swipePower(d,opt);

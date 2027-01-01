@@ -1,5 +1,5 @@
-import {DEFAULT_SWIPE_SENSITIVITY,loadSwipeSensitivity,saveSwipeSensitivity,calibrateSwipeLength,calibrateSwipePowerEffort,createSwipeSensitivityPanel,loadSwipePowerSensitivity,saveSwipePowerSensitivity,loadSwipeVelocitySensitivity,saveSwipeVelocitySensitivity,loadSwipeVelocityPowerSensitivity,saveSwipeVelocityPowerSensitivity,calibrateSwipeVelocity,calibrateVelocityPower} from './swipe-sensitivity.mjs?v=159';
-import {DEFAULT_MULTIPLIERS,loadSwipeMultipliers,saveSwipeMultipliers,sanitizeMultipliers,sanitizeMultiplier,createSwipeMultiplierPanel} from './swipe-multipliers.mjs?v=159';
+import {DEFAULT_SWIPE_SENSITIVITY,loadSwipeSensitivity,saveSwipeSensitivity,calibrateSwipeLength,calibrateSwipePowerEffort,createSwipeSensitivityPanel,loadSwipePowerSensitivity,saveSwipePowerSensitivity,loadSwipeVelocitySensitivity,saveSwipeVelocitySensitivity,loadSwipeVelocityPowerSensitivity,saveSwipeVelocityPowerSensitivity,calibrateSwipeVelocity,calibrateVelocityPower} from './swipe-sensitivity.mjs?v=161';
+import {DEFAULT_MULTIPLIERS,loadSwipeMultipliers,saveSwipeMultipliers,sanitizeMultipliers,sanitizeMultiplier,createSwipeMultiplierPanel} from './swipe-multipliers.mjs?v=161';
 import {swipeVelocity,swipeTempo,swipeSpeedBand} from './swipe-intent.mjs?v=159';
 import {createSwipeDistanceMeter} from './swipe-distance-meter.mjs?v=155';
 import {createSwipeMotionMeters} from './swipe-motion-meters.mjs?v=159';

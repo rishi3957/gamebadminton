@@ -12,7 +12,7 @@ Settings, Pause → Swipe sensitivity, and Customize Touch Controls now expose a
 | Lateral aim | Scales left/right aim, without changing gesture direction or extending court limits. |
 | Shuttle launch | Scales actual solved launch velocity and re-integrates gravity/drag at the same angle. This is intentionally not target-corrected after scaling. |
 
-Input factors accept 0–10×. Shuttle launch accepts 0–1.5× offline; the casual room host validates it to 0–1× for fairness. The multiplier applies to a captured swipe on release, including swipe serves, and not to AI, button-only shots or legacy packets. A weak stroke can still hit the net or land short; overhits can still fault.
+As of V161, Length target accepts 0–1× in 0.01× steps (previously saved higher values are clamped to 1×). The other input factors accept 0–10×. Shuttle launch accepts 0–1.5× offline; the casual room host validates it to 0–1× for fairness. The multiplier applies to a captured swipe on release, including swipe serves, and not to AI, button-only shots or legacy packets. A weak stroke can still hit the net or land short; overhits can still fault.
 
 ## Example
 The deterministic 108%-length, 58%-power clear from 2.35m at midcourt targets 7.23m beyond the net and goes out. Length 0.90× targets 6.51m (in). Alternatively, actual launch 0.85× at the same original aiming gesture reduces 158km/h to 135km/h and lands around 6.54m (in). These are specific physical contact examples, not guaranteed results for every shot or timing.
