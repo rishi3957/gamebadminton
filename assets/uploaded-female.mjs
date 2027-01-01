@@ -401,9 +401,22 @@ function fingers(viz,pressure,live=false){
 // A canonical geometry-only pose source runs the existing V113 athlete
 // updater. It is invisible, never a second match actor or an extra draw.
 export function makeUploadedFemale(template,actor,driverTemplate,color,scale=.98,number='07'){return makeRetargetedAthlete(template,actor,driverTemplate,color,scale,number,{modelId:'uploaded-female',boneScale:.01});}
+// Hidden pose drivers need the bone tree, racket transform and real sole
+// probes, not a second full avatar/racket mesh hierarchy. Keep any node
+// with children (e.g. embedded bones) and exact shoe sampling geometry.
+// Recovery props are generated later and mirrored to the visible source.
+function stripHiddenDriverMeshes(driver){
+ const keep=new Set(Object.values(driver.soleProbe?.rigid||{}).flat()),remove=[];
+ driver.group.traverse(o=>{if(o.isMesh&&!o.children.length&&!keep.has(o))remove.push(o);});
+ for(const o of remove){o.removeFromParent();o.geometry.dispose();}
+ // The skin-only digit branches are not used by the canonical wrist/sole/
+ // contact solver; scalar hand-pose channels still animate the detached refs.
+ for(const hand of [driver.procedural?.model?.rightHandRig,driver.procedural?.model?.leftHandRig])hand?.frame?.removeFromParent();
+ driver.skeletons.clear();driver.hiddenMeshCount=remove.length;
+}
 export function makeRetargetedAthlete(template,actor,driverTemplate,color,scale=.98,number='07',config={}){
  const modelId=config.modelId||'uploaded-female',sourceYaw=config.sourceYaw??Math.PI,displayName=modelId==='uploaded-female'?'UploadedFemale':modelId;
- const driver=makeProAthlete(driverTemplate,actor,color,scale,number,'procedural');driver.group.visible=false;driver.group.name=displayName+'.PoseDriver';
+ const driver=makeProAthlete(driverTemplate,actor,color,scale,number,'procedural');driver.group.visible=false;driver.group.name=displayName+'.PoseDriver';stripHiddenDriverMeshes(driver);
  const group=new THREE.Group();group.name=displayName+'.SourceRig';group.rotation.y=sourceYaw;const factor=1.82*scale/(template.playerNewHeight||1.8995);group.scale.setScalar(factor);actor.root.add(group);
  const rig=clone(template.scene);group.add(rig);rig.position.y-=template.playerNewFloor??-.95164;const {raw,bones}=bindMap(rig);
  const skeletons=new Set(),meshes=[];rig.traverse(o=>{if(o.isSkinnedMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;skeletons.add(o.skeleton);meshes.push(o);}});
@@ -415,18 +428,20 @@ export function makeRetargetedAthlete(template,actor,driverTemplate,color,scale=
  const viz={uploadedFemale:modelId==='uploaded-female',retargetedModel:modelId,playerNewState,driver,group,rig,model:rig,bones,rest,lengths,racket,racketMaterial:racket.userData.frameMaterial,skeletons,scale:factor*(config.boneScale??.01),contactQARows:[],motions:{},sportsMotion:null,soleProbe:null,handMorph:null,tints:[],appearanceTints:[],visualStroke:'ready'};
  if(config.fingerMode==='full')playerNewState.fingerAxes=fullFingerAxes(raw);installGrip(viz);actor.body.visible=false;return viz;
 }
-function transformFromDriver(viz,k){const {driver,offsets}=viz.playerNewState;return driver.bones[k].getWorldQuaternion(Q()).multiply(offsets[k]);}
+const driverPosition=o=>V().setFromMatrixPosition(o.matrixWorld);
+function driverQuaternion(o){const q=Q();o.matrixWorld.decompose(V(),q,V());return q;}
+function transformFromDriver(viz,k){const {driver,offsets}=viz.playerNewState;return driverQuaternion(driver.bones[k]).multiply(offsets[k]);}
 function shiftGroup(viz,worldShift){viz.group.position.add(worldShift.clone().applyQuaternion(viz.group.parent.getWorldQuaternion(Q()).invert()));viz.group.updateMatrixWorld(true);}
-function driverPole(a,b,c){const base=W(a),dir=W(c).sub(base).normalize(),el=W(b).sub(base);return el.addScaledVector(dir,-el.dot(dir)).normalize();}
+function driverPole(a,b,c){const base=driverPosition(a),dir=driverPosition(c).sub(base).normalize(),el=driverPosition(b).sub(base);return el.addScaledVector(dir,-el.dot(dir)).normalize();}
 function retarget(viz,actor,info={},impact=false,walkout=false){
  const s=viz.playerNewState,d=s.driver,b=viz.bones,db=d.bones,F=frame(actor.root);
  reset(viz);viz.group.position.set(0,0,0);viz.group.rotation.set(0,s.config?.sourceYaw??Math.PI,0);actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);
  for(const k of ['Hips','Spine','Chest','Neck','Head'])worldQ(b[k],transformFromDriver(viz,k));
  // Match the driver centre of mass using a visual group translation;
  // rest/bind positions and the authoritative actor root never change.
- shiftGroup(viz,W(db.Hips).sub(W(b.Hips)));
+ shiftGroup(viz,driverPosition(db.Hips).sub(W(b.Hips)));
  const footGoals={};
- for(const side of ['Left','Right']){const n=side+'Foot',p=W(db[n]);p.y+=s.datum[side]-s.driverDatum[side];footGoals[side]=p;}
+ for(const side of ['Left','Right']){const n=side+'Foot',p=driverPosition(db[n]);p.y+=s.datum[side]-s.driverDatum[side];footGoals[side]=p;}
  // Keep both target ankles reachable: proportions can differ slightly
  // from the canonical driver, but no source segment is stretched.
  let lower=0;for(const side of ['Left','Right']){const h=W(b[side+'UpperLeg']),p=footGoals[side],l=viz.lengths[side+'LowerLeg']+viz.lengths[side+'Foot']-.004,xz=Math.hypot(p.x-h.x,p.z-h.z);if(xz<l)lower=Math.min(lower,p.y+Math.sqrt(l*l-xz*xz)-h.y);}
@@ -455,8 +470,8 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  fit();
  if(entranceGuides){const adjustment=walkoutSolePelvisAdjustment(viz,entranceGuides,info.walkoutSample);if(Math.abs(adjustment)>.0001){shiftGroup(viz,V(0,adjustment,0));fit();}}
  const armPole=side=>{const a=side+'UpperArm',l=side+'LowerArm',h=side+'Hand',p=driverPole(db[a],db[l],db[h]);return p.lengthSq()>.1?p:F.right.clone().multiplyScalar(side==='Right'?1:-1).add(V(0,-.5,0));};
- const offTarget=W(db.LeftHand),offPole=armPole('Left');if(readyGain>0)offTarget.lerp(W(b.LeftUpperArm).addScaledVector(F.right,-.145).addScaledVector(F.forward,.30).add(V(0,-.245,0)),readyGain);limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',offTarget,offPole);worldQ(b.LeftHand,transformFromDriver(viz,'LeftHand'));
- const handTarget=W(db.RightHand),tipTarget=d.racket.localToWorld(V(0,.63,0)),pole=armPole('Right'),stroke=d.visualStroke||actor.stroke;
+ const offTarget=driverPosition(db.LeftHand),offPole=armPole('Left');if(readyGain>0)offTarget.lerp(W(b.LeftUpperArm).addScaledVector(F.right,-.145).addScaledVector(F.forward,.30).add(V(0,-.245,0)),readyGain);limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',offTarget,offPole);worldQ(b.LeftHand,transformFromDriver(viz,'LeftHand'));
+ const handTarget=driverPosition(db.RightHand),tipTarget=V(0,.63,0).applyMatrix4(d.racket.matrixWorld),pole=armPole('Right'),stroke=d.visualStroke||actor.stroke;
  if(readyGain>0){const guide=W(b.RightUpperArm).addScaledVector(F.right,.105).addScaledVector(F.forward,.36).add(V(0,-.23,0));handTarget.lerp(guide,readyGain);tipTarget.lerp(guide.clone().addScaledVector(F.right,-.10).addScaledVector(F.forward,.37).add(V(0,.29,0)),readyGain);}
  if(serving){const g=serveRacketGuide(info.shuttle,W(b.RightUpperArm),F.right,F.forward,W(b.RightHand).distanceTo(viz.racket.localToWorld(V(0,.63,0))),viz.lengths.RightLowerArm+viz.lengths.RightHand,info.serveCharge,stroke==='flickServe');handTarget.copy(g.hand);tipTarget.copy(g.tip);pole.copy(g.pole);}
  let wrist=limb(viz,'RightUpperArm','RightLowerArm','RightHand',handTarget,pole),tip=tipTarget,solved=null;
@@ -469,7 +484,7 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
   if(clearance([W(b.RightUpperArm),W(b.RightLowerArm),wrist,actualTip],obs)<.003){for(const k of [0,.28,.60,1]){const t=actualTip.clone().lerp(F.at([.66,.87,.14]),k),r=contactSolve(viz,t,wrist,tip,pole,F,stroke,false);if(Number.isFinite(r.clearance)&&r.clearance>=0){aim(b.RightUpperArm,b.RightLowerArm,r.e);aim(b.RightLowerArm,b.RightHand,r.w);wrist=W(b.RightHand);tip=r.tip;break;}}}
  }
  // Match the existing driver's string plane as well as its trajectory.
- const normal=V(0,0,1).applyQuaternion(d.racket.getWorldQuaternion(Q()));
+ const normal=V(0,0,1).applyQuaternion(driverQuaternion(d.racket));
  // Keep the base racket pose while orientRacket solves the wrist, so rotating/twisting
  // the racket in the Locker NEVER twists the wrist bone!
  if(viz.playerNewState?.racketBasePos)setRacketPoseRaw(viz,{x:0,y:0,z:0},{x:0,y:0,z:0});

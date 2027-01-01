@@ -1,4 +1,5 @@
 import * as THREE from './three.module.min.js';
+import {createFramePacer,frameTarget} from './assets/frame-pacing.mjs?v=168';
 import {RIVAL_PROFILES,rivalProfile,rivalShotBias,rivalShotTime,rivalReaction} from './server/rival-profiles.mjs?v=158';
 import {createGamepadInput,radialStick,sanitizeStickAim} from './assets/gamepad-controls.mjs?v=158';
 import('./assets/model-cache.mjs?v=167').then(m=>m.pruneRetiredModels()).catch(()=>{});
@@ -27,7 +28,8 @@ const useLite=new URLSearchParams(location.search).has('lite');
 // Choose the device budget once, before allocating WebGL or starting a match.
 const androidDevice=/Android/i.test(navigator.userAgent||'')||navigator.userAgentData?.platform==='Android';
 const constrainedAndroid=androidDevice&&((navigator.deviceMemory>0&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency>0&&navigator.hardwareConcurrency<=4));
-const presentationHz=()=>androidDevice&&(constrainedAndroid||qualityMode!=='high')?30:60;
+const requestedFPS=Number(new URLSearchParams(location.search).get('fps'));
+const presentationHz=()=>frameTarget({android:androidDevice,constrained:constrainedAndroid,requested:requestedFPS});
 // Graphics are selected before each match, then locked for the full match.
 // High uses a safe starting pixel budget and never changes tier in play.
 const readDeviceScale=()=>Math.min(2,Math.max(1,window.devicePixelRatio||1));
@@ -1394,11 +1396,11 @@ function paintChargeGauge(power){
  const gauge=$('chargeGauge');if(power==null){if(!gauge.hidden)gauge.hidden=true;return;}
  // Display charge in the fixed right HUD dock, never next to the athlete.
  // The swipe meter owns the same slot during a swipe, not a second cue.
- gauge.hidden=false;gauge.dataset.swipe=String(activeCharge?.owner===swipeOwner);
+ if(gauge.hidden)gauge.hidden=false;const swipe=String(activeCharge?.owner===swipeOwner);if(gauge.dataset.swipe!==swipe)gauge.dataset.swipe=swipe;
  const width=Math.round(power*100)+'%',zone=powerPresentation(power);
- $('chargeGaugeFill').style.width=width;$('chargeGaugeFill').style.height=width;$('chargeGaugeNeedle').style.bottom=width;
+ const fill=$('chargeGaugeFill'),needle=$('chargeGaugeNeedle');if(fill.style.width!==width)fill.style.width=width;if(fill.style.height!==width)fill.style.height=width;if(needle.style.bottom!==width)needle.style.bottom=width;
  setText('chargeGaugeLabel','POWER');
- setText('chargeGaugeText',width);setText('chargeGaugeZone',zone.label);gauge.dataset.zone=zone.key;gauge.setAttribute('aria-valuenow',String(Math.round(power*100)));
+ setText('chargeGaugeText',width);setText('chargeGaugeZone',zone.label);if(gauge.dataset.zone!==zone.key)gauge.dataset.zone=zone.key;const value=String(Math.round(power*100));if(gauge.getAttribute('aria-valuenow')!==value)gauge.setAttribute('aria-valuenow',value);
 }
 // Feedback is an actual-contact event, never an idle power classification
 // or a queued/dry swing. The host records it by hitter slot for online guests.
@@ -2491,7 +2493,7 @@ function protectActionMarker(active,elapsed,snap,eligible,safeX=.76){
 }
 function updateCamera(dt,snap=false){
  camAccumulator+=dt;if(!renderer&&!snap&&camAccumulator<.085)return;
- const elapsed=snap?.16:Math.max(.016,camAccumulator);camAccumulator=0;
+ const elapsed=snap?.16:Math.max(.001,camAccumulator);camAccumulator=0;
  camera.position.sub(markerCameraOffset).sub(broadcastCameraOffset);markerCameraOffset.set(0,0,0);broadcastCameraOffset.set(0,0,0);
  const narrow=camera.aspect<.95,wide=mobileUI&&camera.aspect>1.3,d=(narrow?Math.max(1.02,(mode==='doubles'?.84:.75)/camera.aspect):1)*(wide?1.10:1);
  const presets={behind:{y:3.75,z:9.65,yaw:0,follow:.78,look:1.35},action:{y:3.94,z:12.60,yaw:0,follow:.49,look:.89},tv:{y:8.8,z:16.5,yaw:-Math.PI/2,follow:0},high:{y:18.5,z:4.4,yaw:0,follow:0,look:.3},free:{y:8.4,z:14.9,yaw:-.66,follow:.15}};
@@ -2629,10 +2631,10 @@ function setSceneDetail(){const low=qualityMode==='low'||(qualityMode==='auto'&&
  for(const o of crowdFull)o.visible=!photo&&!low;for(const o of crowdPerformance)o.visible=!photo&&low;for(const o of crowdPhoto)o.visible=photo;for(const o of premiumDetail)o.visible=!low;stadiumArchitecture?.detail(photo,low);
  if(renderer&&premiumMaps){
   // Keep Auto geometry budget, but retain authentic surface maps and reflections.
-  const detailed=qualityMode!=='low';if(detailed&&!stadiumReflection&&stadiumReflectionFactory)stadiumReflection=stadiumReflectionFactory();
+  const detailed=qualityMode!=='low',reflectionDetail=detailed&&(!androidDevice||qualityMode==='high');if(reflectionDetail&&!stadiumReflection&&stadiumReflectionFactory)stadiumReflection=stadiumReflectionFactory();
   const map=(m,key,value)=>{if(m[key]!==value){m[key]=value;m.needsUpdate=true;}};
-  map(M.court,'roughnessMap',detailed?premiumMaps.courtRoughness:null);map(M.outer,'normalMap',detailed?premiumMaps.outerNormal:null);map(M.floor,'normalMap',detailed?premiumMaps.walkNormal:null);M.outer.normalScale.set(.18,.18);M.floor.normalScale.set(.20,.20);
-  for(const [m,intensity] of [[M.court,.38],[M.outer,.32],[M.floor,.44],[postMaterial,.72],[M.line,.16]]){map(m,'envMap',detailed?stadiumReflection:null);m.envMapIntensity=intensity;}
+  map(M.court,'roughnessMap',reflectionDetail?premiumMaps.courtRoughness:null);map(M.outer,'normalMap',reflectionDetail?premiumMaps.outerNormal:null);map(M.floor,'normalMap',reflectionDetail?premiumMaps.walkNormal:null);M.outer.normalScale.set(.18,.18);M.floor.normalScale.set(.20,.20);
+  for(const [m,intensity] of [[M.court,.38],[M.outer,.32],[M.floor,.44],[postMaterial,.72],[M.line,.16]]){map(m,'envMap',reflectionDetail?stadiumReflection:null);m.envMapIntensity=intensity;}
   M.court.normalScale.set(detailed?.32:.20,detailed?.32:.20);M.court.roughness=detailed?.56:.62;
   M.outer.roughness=detailed?.54:.62;M.floor.roughness=detailed?.48:.58;
  }
@@ -2669,7 +2671,7 @@ function unlockMatchGraphics(){
 // Keep the frame sampler for diagnostics; frame drops must never switch
 // the real scene, render scale, or renderer.
 
-const profileEnabled=new URLSearchParams(location.search).has("profile");const frameProfiles=[];
+const profileEnabled=new URLSearchParams(location.search).has('perf')||new URLSearchParams(location.search).has("profile");const phonePerf=new URLSearchParams(location.search).has('perf'),frameProfiles=[];
 // Read-only gait QA: one sample after EVERY fixed simulation pose update,
 // plus one after each actually rendered frame. No normal-mode allocation.
 const gaitQAEnabled=new URLSearchParams(location.search).has('gaitqa');
@@ -2683,7 +2685,10 @@ function recordGaitQA(kind,now){
 }
 
 let activeProjectedShadows=false,activePhysicalShadows=false;
-function configureArenaCast(pro){pro?.group?.traverse(o=>{if((o.isSkinnedMesh||pro?.procedural&&o.isMesh)&&!o.material?.transparent){o.castShadow=true;o.receiveShadow=true;}});}
+let liveMatrixTraversal=false;
+const guardedMatrixBranches=new WeakSet();
+function guardMatrixBranch(o){if(!androidDevice||!o||guardedMatrixBranches.has(o))return;guardedMatrixBranches.add(o);const original=o.updateMatrixWorld;o.updateMatrixWorld=function(force){if(liveMatrixTraversal&&!this.visible)return;return original.call(this,force);};}
+function configureArenaCast(pro){if(pro?.group?.parent){guardMatrixBranch(pro.group.parent);for(const child of pro.group.parent.children)guardMatrixBranch(child);}pro?.group?.traverse(o=>{if((o.isSkinnedMesh||pro?.procedural&&o.isMesh)&&!o.material?.transparent){o.castShadow=true;o.receiveShadow=true;}});}
 function updatePhysicalShadows(now,force=false){
  if(!renderer)return;
  // Physical skinned-mesh shadows on explicit HIGH; Auto uses the
@@ -2747,8 +2752,9 @@ function paintLiveCourt(){
   try{if(drawConfirmedImpact())return;}
   catch(error){if(webglContextLost||renderer.getContext().isContextLost())throw error;graphicsFailure('winning highlight',error);resetCinematics();restoreRendererState();}
  }
- renderer.render(scene,camera);
+ renderLiveScene();
 }
+function renderLiveScene(){liveMatrixTraversal=true;try{renderer.render(scene,camera);}finally{liveMatrixTraversal=false;}}
 // If the main renderer repeatedly fails despite state reset, the existing
 // context may own invalid GPU resources. Rebuild it at most once per match,
 // only after five consecutive failed primary+retry frames. Never force a
@@ -2826,7 +2832,7 @@ function renderFrame(now,raw){
    // the same scene immediately. Transient exceptions never enter the
    // match-wide pause/retry loop or cancel a user's active swipe.
    graphicsFailure('render attempt',error);runtimeStatus.graphicsRetries++;
-   resetCinematics();restoreRendererState();renderer.render(scene,camera);
+   resetCinematics();restoreRendererState();renderLiveScene();
   }
   if(renderer.getContext().isContextLost()){pauseForWebglLoss();if(network)showRenderRecovery();return;}
   runtimeStatus.presentedFrames++;resetRenderRecovery();finishWebglRecovery();
@@ -2863,10 +2869,10 @@ function hostRuntimeWatchdog(){
 function startHostHeartbeat(){if(!hostHeartbeat)hostHeartbeat=setInterval(hostRuntimeWatchdog,100);}
 function stopHostHeartbeat(){if(hostHeartbeat){clearInterval(hostHeartbeat);hostHeartbeat=0;}}
 // High-refresh displays can submit twice as many shadow + main passes as
-// needed. Bound GPU work at 60 Hz (30 for Android Auto/Low or constrained hardware),
+// needed. Bound GPU work at 60 Hz (30 for constrained devices or explicit comparison),
 // independent of the fixed 60 Hz simulation and graphics quality. No adaptive
 // tier or resolution switching during a match.
-let nextPresentationAt=0,coveredMenuKey='',coveredMenuWarmFrames=0;
+const framePacer=createFramePacer();let coveredMenuKey='',coveredMenuWarmFrames=0,presentationDt=0;
 // The full-screen career layer is opaque. Do not keep drawing the hidden
 // court, skinned shadows and stadium underneath it. Warm the scene after a
 // model/preset change before idling; explicit Locker/intro/replay previews
@@ -2876,23 +2882,22 @@ function coveredCareerMenu(){
  return phase==='menu'&&!network&&layer?.isConnected===true&&layer.hidden===false;
 }
 function presentationDue(now){
- if(document.hidden||phase==='menu'&&document.body.classList.contains('arena-booting'))return false;
+ if(document.hidden||phase==='menu'&&document.body.classList.contains('arena-booting')){framePacer.reset();return false;}
  const covered=coveredCareerMenu();
  if(!covered){coveredMenuKey='';coveredMenuWarmFrames=0;}
  if(runtimeStatus.recovering||webglRecovery==='restoring')return true;
  if(covered){
   const key=[proModelStatus,humanVariant,qualityMode,renderScale].join('|');
-  if(key!==coveredMenuKey){coveredMenuKey=key;coveredMenuWarmFrames=0;}
-  if(!renderer||coveredMenuWarmFrames>=8)return false;
+  if(key!==coveredMenuKey){coveredMenuKey=key;coveredMenuWarmFrames=0;framePacer.reset();}
+  if(!renderer||coveredMenuWarmFrames>=8){framePacer.reset();return false;}
  }
  if(!renderer)return true;
- if(now+.6<nextPresentationAt)return false;
- const period=1000/presentationHz();nextPresentationAt=now-nextPresentationAt>period*2?now+period:nextPresentationAt+period;
+ if(!framePacer.due(now,presentationHz()))return false;
  if(covered)coveredMenuWarmFrames++;
  return true;
 }
 function tick(now){
- const profStart=profileEnabled?performance.now():0;const frameTime=Math.max(last,now);let raw=(frameTime-last)/1000;last=frameTime;const dt=Math.min(.10,Math.max(0,raw));let profSim=profStart,profCamera=profStart,presented=false;
+ const profStart=profileEnabled?performance.now():0;const frameTime=Math.max(last,now);let raw=(frameTime-last)/1000;last=frameTime;const dt=Math.min(.10,Math.max(0,raw));let profSim=profStart,profCamera=profStart,presented=false;presentationDt=Math.min(.10,presentationDt+dt);
  try{
   runtimeStatus.stage='context';if(renderer&&!webglContextLost&&renderer.getContext().isContextLost())pauseForWebglLoss();
   runtimeStatus.stage='controller';gamepadInput?.poll(now);
@@ -2904,22 +2909,31 @@ function tick(now){
    sendHostFrame();
   }
   profSim=profileEnabled?performance.now():0;
-  runtimeStatus.stage='camera/HUD';try{
-   updateCamera(dt);paintMotionHud(now);const charge=activeCharge||keyboardCharge||gamepadInput?.charge||(mouseGesture&&!mouseGesture.dragged?mouseGesture:null);
+  const due=presentationDue(now);runtimeStatus.stage='camera/HUD';try{
+   if(due){updateCamera(presentationDt);paintMotionHud(now);presentationDt=0;}const charge=activeCharge||keyboardCharge||gamepadInput?.charge||(mouseGesture&&!mouseGesture.dragged?mouseGesture:null);
    if(charge&&!paused&&['flight','ready'].includes(phase)){if(phase==='ready'&&humanServing()&&!network)setText('shotGrade','SERVE READY');const power=charge.powerAt?charge.powerAt(performance.now()):chargePower(performance.now()-charge.started,false);charge.onPower?.(power);paintPower(power);paintChargeGauge(power);}else paintChargeGauge(null);
   }catch(error){reportRuntimeFailure('camera/HUD',error);}
-  profCamera=profileEnabled?performance.now():0;runtimeStatus.stage='render';if(presentationDue(now)){presented=true;renderFrame(now,raw);}
+  profCamera=profileEnabled?performance.now():0;runtimeStatus.stage='render';if(due){presented=true;renderFrame(now,raw);}
  }catch(error){reportRuntimeFailure(runtimeStatus.stage,error);}
  finally{
   runtimeStatus.stage='idle';runtimeStatus.frames++;runtimeStatus.lastFrameAt=Math.round(performance.now());
   requestAnimationFrame(tick);
-  if(profileEnabled){frameProfiles.push({frame:raw*1000,simulation:profSim-profStart,camera:profCamera-profSim,render:performance.now()-profCamera,calls:renderer?.info.render.calls??0,triangles:renderer?.info.render.triangles??0,scale:renderScale});if(frameProfiles.length>480)frameProfiles.shift();}
+  if(profileEnabled){frameProfiles.push({frame:raw*1000,presented,simulation:profSim-profStart,camera:profCamera-profSim,render:performance.now()-profCamera,calls:renderer?.info.render.calls??0,triangles:renderer?.info.render.triangles??0,scale:renderScale});if(frameProfiles.length>480)frameProfiles.shift();}
   // Do not use cheap hidden-menu RAF callbacks to overestimate GPU ability.
   if(presented||!coveredCareerMenu())smoothed=smoothed*.96+Math.min(120,1/Math.max(raw,.001))*.04;
  }
 }
 let fpsLastAt=performance.now(),fpsLastPresented=runtimeStatus.presentedFrames;
-let fpsInterval=setInterval(()=>{const now=performance.now(),fps=renderer?(runtimeStatus.presentedFrames-fpsLastPresented)*1000/Math.max(1,now-fpsLastAt):smoothed;fpsLastAt=now;fpsLastPresented=runtimeStatus.presentedFrames;$('fps').textContent=Math.round(fps)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
+let phonePerfPanel=null,phonePerfLastFrames=0;
+if(phonePerf){phonePerfPanel=document.createElement('pre');phonePerfPanel.id='arena-phone-perf';Object.assign(phonePerfPanel.style,{position:'absolute',left:'50%',bottom:'6px',transform:'translateX(-50%)',margin:'0',padding:'5px 8px',background:'#051521e8',color:'#e8ffcc',border:'1px solid #7cbf9e',borderRadius:'6px',zIndex:'20',font:'700 10px/1.25 monospace',pointerEvents:'none',whiteSpace:'pre',maxWidth:'96%'});stage.append(phonePerfPanel);}
+function paintPhonePerf(now,fps,windowMs){
+ if(!phonePerfPanel)return;const sample=frameProfiles.slice(-Math.max(1,Math.round((runtimeStatus.frames-phonePerfLastFrames))));phonePerfLastFrames=runtimeStatus.frames;
+ const percentile=(rows,key)=>{const n=rows.map(x=>x[key]).sort((a,b)=>a-b);return n.length?n[Math.floor((n.length-1)*.95)].toFixed(1):'—';};
+ const drawn=sample.filter(x=>x.presented),callbackHz=Math.round(sample.length*1000/Math.max(1,windowMs));const g=renderer?.info.render;
+ phonePerfPanel.hidden=phase==='menu';phonePerfPanel.textContent=`V168 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | sim ${percentile(sample,'simulation')}ms | submit ${percentile(drawn,'render')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
+}
+
+let fpsInterval=setInterval(()=>{const now=performance.now(),fps=renderer?(runtimeStatus.presentedFrames-fpsLastPresented)*1000/Math.max(1,now-fpsLastAt):smoothed;const windowMs=now-fpsLastAt;fpsLastAt=now;fpsLastPresented=runtimeStatus.presentedFrames;paintPhonePerf(now,fps,windowMs);$('fps').textContent=Math.round(fps)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
 // The renderer itself reinitializes Three.js resources after a context restore.
 // Offline gameplay must not award invisible points while the GPU is unavailable.
 function paintWebglRecovery(){
@@ -3829,21 +3843,21 @@ async function switchAthleteModel(model,{initial=false}={}){
   if(!humanVariants[model]){
    const style=courtStyleFor(model);
    if(model==='uploaded-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=197');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=198');
     uploadedFemaleAppearance??=await import('./assets/uploaded-female-appearance.mjs?v=126');
     const template=await uploadedFemaleModule.loadUploadedFemale();configureAthleteTemplate(template);
     const viz=uploadedFemaleModule.makeUploadedFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
    }else if(model==='blender-male'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=197');
-    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=167');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=198');
+    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=168');
     const template=await blenderMaleModule.loadBlenderMale();configureAthleteTemplate(template);
     const viz=blenderMaleModule.makeBlenderMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderMaleModule.applyBlenderMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='blender-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=197');
-    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=167');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=198');
+    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=168');
     const template=await blenderFemaleModule.loadBlenderFemale();configureAthleteTemplate(template);
     const viz=blenderFemaleModule.makeBlenderFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderFemaleModule.applyBlenderFemaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
@@ -3967,9 +3981,9 @@ async function prepareProAthletes(){
   window.ArenaBoot?.stage(4,'Loading opponent and doubles athletes…');
   // Upgrade AI opponents & doubles partner from old procedural rig to real 3D Blender athletes!
   try{
-   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=197');
-   blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=167');
-   blenderFemaleModule??=await import('./assets/blender-female.mjs?v=167');
+   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=198');
+   blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=168');
+   blenderFemaleModule??=await import('./assets/blender-female.mjs?v=168');
    const [bmTpl,bfTpl]=await Promise.all([blenderMaleModule.loadBlenderMale(),blenderFemaleModule.loadBlenderFemale()]);
    configureAthleteTemplate(bmTpl);configureAthleteTemplate(bfTpl);rivalFemaleTemplate=bfTpl;
    const oppDefs=[

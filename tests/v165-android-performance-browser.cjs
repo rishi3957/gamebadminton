@@ -34,7 +34,7 @@ window.mobilePerfFrames=()=>{const snapshot=nextPresentationAt;nextPresentationA
    const steady=await p.evaluate(()=>mobilePerfQA());
    const frameQuota=await p.evaluate(()=>mobilePerfFrames());
    if(!baseline){
-    assert.equal(begin.g.androidDevice,android);assert.equal(begin.g.presentationHz,['budget','android'].includes(device)?30:60);
+    assert.equal(begin.g.androidDevice,android);assert.equal(begin.g.presentationHz,device==='budget'?30:60);
     assert.ok(frameQuota>= (['budget','android'].includes(device)?29:59)&&frameQuota<=(['budget','android'].includes(device)?31:61),String(frameQuota));
     assert.equal(begin.msaa,!android);assert.ok(begin.g.locked);
     assert.equal(begin.g.scale,device==='budget'?.85:device==='high'?1.5:1);
