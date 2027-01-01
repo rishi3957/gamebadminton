@@ -902,3 +902,14 @@ body.mobile-landscape #powerDock{--dock-assist-width:79px;--dock-assist-height:3
 
 /* Broadcast vignette & cinema depth frame (render-only, zero hit on FPS). */
 #stage::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse 78% 72% at 50% 48%,transparent 52%,rgba(4,9,16,.40) 100%)}
+
+/* V158: official score context uses the existing broadcast HUD, not a new
+   floating banner. Fixed-width names preserve editable scorebox geometry. */
+.scoreboard .side small[id$="Name"]{max-width:94px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;letter-spacing:.45px}
+.scoreboard #skillLabel[data-pressure]:not([data-pressure=""]){color:#ffdb85;letter-spacing:.15px;font-size:8px;white-space:nowrap}
+@media(max-width:480px){.scoreboard .side small[id$="Name"]{max-width:58px;font-size:9px;letter-spacing:0}}
+
+#arenaVenueCaption{font-size:10px;font-weight:800;color:#b9d6e2;max-width:105px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #arenaVenueCaption[hidden]{display:none!important}
+@media(max-width:480px){#arenaVenueCaption{max-width:66px;font-size:9px}}
+
+.scoreboard #skillLabel[data-pressure-side="0"]{color:#d8ff91}.scoreboard #skillLabel[data-pressure-side="1"]{color:#ffba9e}

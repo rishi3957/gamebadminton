@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {matchPressure,boardScoreModel,endReactionEnvelope,LIVE_CAMERA_ORDER} from '../assets/broadcast-presentation.mjs';
+import {isGameWon} from '../server/match-rules.js';
+const pressure=(points,gamesWon=[0,0],games=1,target=21,mode='singles')=>matchPressure({points,gamesWon,games,target,mode,isGameWon});
+assert.equal(pressure([20,18]).label,'MATCH POINT');
+assert.deepEqual(pressure([18,20]),{label:'MATCH POINT',side:1});
+assert.equal(pressure([20,20]).label,'DEUCE');
+assert.equal(pressure([28,29]).label,'MATCH POINT');
+assert.equal(pressure([29,29]).label,'MATCH POINT'); // first to 30
+assert.equal(pressure([20,18],[0,0],3).label,'GAME POINT');
+assert.equal(pressure([20,18],[1,0],3).label,'MATCH POINT');
+assert.equal(pressure([21,19],[1,0],3).label,'GAME COMPLETE');
+assert.equal(pressure([21,19],[2,0],3).label,'MATCH COMPLETE');
+assert.equal(pressure([20,18],[0,0],1,21,'practice').label,'');
+assert.equal(new Set(LIVE_CAMERA_ORDER).size,5);
+const points=[13,16],data=boardScoreModel({points,gamesWon:[1,0],target:21,games:3,mode:'singles',isGameWon,labels:['YOU','Mira'],server:1,gameNumber:2,venue:'Jakarta',rally:19,topSmash:192.6});
+assert.deepEqual(data.points,points);assert.deepEqual(data.names,['YOU','MIRA']);assert.equal(data.venue,'JAKARTA');assert.equal(data.rally,19);assert.equal(data.topSmash,193);assert.equal(data.server,1);
+data.points[0]=21;assert.equal(points[0],13);
+assert.equal(endReactionEnvelope(1.6),0);assert.ok(endReactionEnvelope(.9)>.99);assert.equal(endReactionEnvelope(.9,{reduced:true}),0);
+console.log('V158 broadcast state, capped deuce and best-of-three pressure pass');

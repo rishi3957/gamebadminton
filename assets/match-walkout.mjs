@@ -48,29 +48,31 @@ export function walkoutCamera(seconds,gamePosition,gameLook,gameFov,aspect=2.13)
  const t=clamp(seconds,0,WALKOUT_SECONDS);
  if(t>=WALKOUT_SECONDS)return {position:gamePosition.slice(),look:gameLook.slice(),fov:gameFov};
 
- // 3-Phase TV Broadcast / badmintongo.live Intro Choreography:
- // Phase 1 (0.0 – 2.8s): Tight FRONT-FACING hero tracking shot of Player 1 walking out (frame_02.jpg!)
+ // Original three-beat broadcast: home athlete, away athlete, shared court.
+ // Phase 1 is a full-body hero tracking shot, not a cut-off waist crop.
  if(t<2.8){
   const p=sampleWalkout(t,0,{x:0,z:4,yaw:0});
   const fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);
   // Subtle right-hand broadcast offset so player fills center-left with arena depth behind
   const rx=Math.cos(p.yaw),rz=-Math.sin(p.yaw);
-  const dist=lerp(2.75,3.25,ramp(t,0,2.8));
+  const dist=lerp(3.10,3.40,ramp(t,0,2.8));
   const position=[p.position[0]+fx*dist+rx*.35,lerp(1.48,1.58,ramp(t,0,2.8)),p.position[1]+fz*dist+rz*.35];
-  const look=[p.position[0],1.26,p.position[1]];
-  return {position,look,fov:aspect<1.4?48:40};
+  const look=[p.position[0],.99,p.position[1]];
+  return {position,look,fov:aspect<1.4?49:44};
  }
 
- // Phase 2 (2.8 – 5.6s): Dynamic FRONT-FACING spotlight cut on Opponent's OWN side of the net (zero net obstruction!)
+ // Phase 2: spotlight the opponent from their own half; arc laterally as
+ // they approach the net so the camera never collapses into their chest.
  if(t<5.6){
   const p=sampleWalkout(t,1,{x:0,z:-4,yaw:Math.PI});
   const fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);
   const rx=Math.cos(p.yaw),rz=-Math.sin(p.yaw);
-  const dist=lerp(2.45,2.75,ramp(t,2.8,5.6));
-  const cz=Math.min(-0.62,p.position[1]+fz*dist+rz*.32);
-  const position=[p.position[0]+fx*dist*.85-rx*.48,lerp(1.44,1.56,ramp(t,2.8,5.6)),cz];
-  const look=[p.position[0],1.26,p.position[1]];
-  return {position,look,fov:aspect<1.4?48:42};
+  const dist=lerp(3.15,3.40,ramp(t,2.8,5.6)),wantedZ=fz*dist+rz*.32;
+  const dz=Math.min(-.62-p.position[1],wantedZ),wantedX=fx*dist-rx*.48;
+  const dx=(wantedX<0?-1:1)*Math.sqrt(Math.max(.16,dist*dist-dz*dz));
+  const position=[p.position[0]+dx,lerp(1.42,1.56,ramp(t,2.8,5.6)),p.position[1]+dz];
+  const look=[p.position[0],.99,p.position[1]];
+  return {position,look,fov:aspect<1.4?49:44};
  }
 
  // Phase 3 (5.6 – 10.05s): Dramatic wide stadium crane sweep -> seamless swoop into live game camera
