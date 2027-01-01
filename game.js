@@ -2780,15 +2780,33 @@ function stopHostHeartbeat(){if(hostHeartbeat){clearInterval(hostHeartbeat);host
 // High-refresh displays can submit twice as many shadow + main passes as
 // needed. Bound GPU work at 60 Hz, independent of the simulation clock and
 // independent of graphics quality. No adaptive tier or resolution switching.
-let nextPresentationAt=0;
+let nextPresentationAt=0,coveredMenuKey='',coveredMenuWarmFrames=0;
+// The full-screen career layer is opaque. Do not keep drawing the hidden
+// court, skinned shadows and stadium underneath it. Warm the scene after a
+// model/preset change before idling; explicit Locker/intro/replay previews
+// render themselves and are not throttled by this live-court scheduler.
+function coveredCareerMenu(){
+ const layer=document.getElementById('arena-career');
+ return phase==='menu'&&!network&&layer?.isConnected===true&&layer.hidden===false;
+}
 function presentationDue(now){
  if(document.hidden||phase==='menu'&&document.body.classList.contains('arena-booting'))return false;
- if(!renderer||runtimeStatus.recovering||webglRecovery==='restoring')return true;
+ const covered=coveredCareerMenu();
+ if(!covered){coveredMenuKey='';coveredMenuWarmFrames=0;}
+ if(runtimeStatus.recovering||webglRecovery==='restoring')return true;
+ if(covered){
+  const key=[proModelStatus,humanVariant,qualityMode,renderScale].join('|');
+  if(key!==coveredMenuKey){coveredMenuKey=key;coveredMenuWarmFrames=0;}
+  if(!renderer||coveredMenuWarmFrames>=8)return false;
+ }
+ if(!renderer)return true;
  if(now+.6<nextPresentationAt)return false;
- const period=1000/60;nextPresentationAt=now-nextPresentationAt>period*2?now+period:nextPresentationAt+period;return true;
+ const period=1000/60;nextPresentationAt=now-nextPresentationAt>period*2?now+period:nextPresentationAt+period;
+ if(covered)coveredMenuWarmFrames++;
+ return true;
 }
 function tick(now){
- const profStart=profileEnabled?performance.now():0;const frameTime=Math.max(last,now);let raw=(frameTime-last)/1000;last=frameTime;const dt=Math.min(.10,Math.max(0,raw));let profSim=profStart,profCamera=profStart;
+ const profStart=profileEnabled?performance.now():0;const frameTime=Math.max(last,now);let raw=(frameTime-last)/1000;last=frameTime;const dt=Math.min(.10,Math.max(0,raw));let profSim=profStart,profCamera=profStart,presented=false;
  try{
   runtimeStatus.stage='context';if(renderer&&!webglContextLost&&renderer.getContext().isContextLost())pauseForWebglLoss();
   runtimeStatus.stage='simulation';
@@ -2803,13 +2821,14 @@ function tick(now){
    updateCamera(dt);paintMotionHud(now);const charge=activeCharge||keyboardCharge||(mouseGesture&&!mouseGesture.dragged?mouseGesture:null);
    if(charge&&!paused&&['flight','ready'].includes(phase)){if(phase==='ready'&&humanServing()&&!network)setText('shotGrade','SERVE READY');const power=charge.powerAt?charge.powerAt(performance.now()):chargePower(performance.now()-charge.started,false);charge.onPower?.(power);paintPower(power);paintChargeGauge(power);}else paintChargeGauge(null);
   }catch(error){reportRuntimeFailure('camera/HUD',error);}
-  profCamera=profileEnabled?performance.now():0;runtimeStatus.stage='render';if(presentationDue(now))renderFrame(now,raw);
+  profCamera=profileEnabled?performance.now():0;runtimeStatus.stage='render';if(presentationDue(now)){presented=true;renderFrame(now,raw);}
  }catch(error){reportRuntimeFailure(runtimeStatus.stage,error);}
  finally{
   runtimeStatus.stage='idle';runtimeStatus.frames++;runtimeStatus.lastFrameAt=Math.round(performance.now());
   requestAnimationFrame(tick);
   if(profileEnabled){frameProfiles.push({frame:raw*1000,simulation:profSim-profStart,camera:profCamera-profSim,render:performance.now()-profCamera,calls:renderer?.info.render.calls??0,triangles:renderer?.info.render.triangles??0,scale:renderScale});if(frameProfiles.length>480)frameProfiles.shift();}
-  smoothed=smoothed*.96+Math.min(120,1/Math.max(raw,.001))*.04;
+  // Do not use cheap hidden-menu RAF callbacks to overestimate GPU ability.
+  if(presented||!coveredCareerMenu())smoothed=smoothed*.96+Math.min(120,1/Math.max(raw,.001))*.04;
  }
 }
 let fpsLastAt=performance.now(),fpsLastPresented=runtimeStatus.presentedFrames;

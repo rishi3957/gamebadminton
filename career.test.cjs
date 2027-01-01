@@ -108,13 +108,18 @@ assert.equal(e.chooseAppearance(appearance,'skinColor',null),true);
 assert.equal(appearance.cosmetics.skinColor,null);
 const legacy=e.fresh();delete legacy.cosmetics.skinColor;delete legacy.cosmetics.hairColor;delete legacy.cosmetics.shortsColor;
 e.save(legacy,storage);assert.equal(e.restore(storage).cosmetics.skinColor,null);
-assert.deepEqual(e.previewOptions({previewYaw:999,previewZoom:0}),{yawDegrees:180,zoom:.8});
-assert.deepEqual(e.previewOptions({previewYaw:-90,previewZoom:1.3}),{yawDegrees:-90,zoom:1.3});
-assert.deepEqual(e.previewOptions({previewYaw:'90',previewZoom:NaN}),{yawDegrees:0,zoom:1});
+// Preview now includes the real grip/wrist/racket calibration; validate its
+// defaults as well as the original yaw and zoom bounds.
+const previewDefaults={yawDegrees:0,zoom:1,grip:1,wrist:0,wristX:0,wristY:0,wristZ:0,thumbX:0,thumbY:0,thumbZ:0,racketX:0,racketY:0,racketZ:0,racketRX:0,racketRY:0,racketRZ:0,panX:0,panY:0,showRacket:true};
+assert.deepEqual(e.previewOptions({}),previewDefaults);
+assert.deepEqual(e.previewOptions({previewYaw:999,previewZoom:0}),{...previewDefaults,yawDegrees:180,zoom:.8});
+assert.deepEqual(e.previewOptions({previewGrip:9,previewWrist:220,previewRacketX:-900,previewPanY:2,hideRacket:true}),{...previewDefaults,grip:1.5,wrist:180,wristX:180,racketX:-80,panY:.9,showRacket:false});
+assert.deepEqual(e.previewOptions({previewYaw:-90,previewZoom:1.3}),{...previewDefaults,yawDegrees:-90,zoom:1.3});
+assert.deepEqual(e.previewOptions({previewYaw:'90',previewZoom:NaN}),previewDefaults);
 e.savePrefs({...prefs,previewYaw:90,previewZoom:1.25},storage);
-assert.deepEqual(e.previewOptions(e.restorePrefs(storage)),{yawDegrees:90,zoom:1.25});
+assert.deepEqual(e.previewOptions(e.restorePrefs(storage)),{...previewDefaults,yawDegrees:90,zoom:1.25});
 storage[e.PREF_KEY]=JSON.stringify({previewYaw:999,previewZoom:'1.2'});
-assert.deepEqual(e.previewOptions(e.restorePrefs(storage)),{yawDegrees:0,zoom:1});
+assert.deepEqual(e.previewOptions(e.restorePrefs(storage)),previewDefaults);
 console.log('LOCKER PASS: free validated palettes, old-save migration, original resets, bounded persistent preview');
 // Real session filters are exclusive (cup singles is not duplicated in quick singles).
 const historyFixture=[{mode:'singles',source:'quick'},{mode:'singles',source:'cup'},{mode:'doubles',source:'quick'},{mode:'practice',source:'training'}];
