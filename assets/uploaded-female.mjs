@@ -8,6 +8,7 @@ import {loadCachedModel} from './model-cache.mjs?v=103';
 import {clone} from './vendor/SkeletonUtils.js';
 import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=126';
 import {serveRacketGuide,sourceServePinch} from './serve-stance.mjs?v=123';
+import {alignSourceSole,sourceSoleHeight} from './source-leg-ik.mjs?v=158';
 import {readyPelvisCorrection} from './body-balance.js?v=122';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
 import {poseWalkout,rememberWalkout,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,fitWalkoutLeg,walkoutSolePelvisAdjustment} from './match-walkout.mjs?v=123';
@@ -26,6 +27,7 @@ function aim(b,c,target){const origin=W(b),a=W(c).sub(origin),d=target.clone().s
 function solveTwo(start,target,a,b,pole){const dir=target.clone().sub(start),raw=dir.length();if(raw<1e-6)dir.set(0,-1,0);else dir.multiplyScalar(1/raw);const d=clamp(raw,Math.abs(a-b)+.002,a+b-.002),p=pole.clone().addScaledVector(dir,-pole.dot(dir));if(p.lengthSq()<1e-9)p.set(0,0,1).addScaledVector(dir,-dir.z);if(p.lengthSq()<1e-9)p.set(1,0,0).addScaledVector(dir,-dir.x);p.normalize();const x=(a*a-b*b+d*d)/(2*d);return[start.clone().addScaledVector(dir,x).addScaledVector(p,Math.sqrt(Math.max(0,a*a-x*x))),start.clone().addScaledVector(dir,d)];}
 function limb(v,a,b,c,target,pole){const o=v.bones,j=solveTwo(W(o[a]),target,v.lengths[b],v.lengths[c],pole);aim(o[a],o[b],j[0]);aim(o[b],o[c],j[1]);return W(o[c]);}
 function frame(root){const yaw=root.rotation.y,right=V(Math.cos(yaw),0,-Math.sin(yaw)),forward=V(-Math.sin(yaw),0,-Math.cos(yaw));return{right,forward,at:(p)=>root.position.clone().addScaledVector(right,p[0]).add(V(0,p[1],0)).addScaledVector(forward,p[2]),dir:p=>right.clone().multiplyScalar(p[0]).add(V(0,p[1],0)).addScaledVector(forward,p[2]),unpoint:p=>{const d=p.clone().sub(root.position);return[d.dot(right),d.y,d.dot(forward)]}};}
+const lockerGrip=(viz,name)=>viz.playerNewState?.localGrip&&typeof window!=='undefined'?window[name]:undefined;
 function installGrip(viz){
  const {raw}=viz.playerNewState,hand=viz.bones.RightHand,scale=hand.getWorldScale(V()).x||1;
  // 1. Permanent Blender RacketSocket support: if exported with a RacketSocket
@@ -115,11 +117,11 @@ function setRacketPoseRaw(viz,off,re){
 }
 function applyRacketOffset(viz){
  const s=viz.playerNewState;if(!s?.racketBasePos)return;
- const offRaw=(typeof window!=='undefined'&&window.__arenaRacketOffset)||null;
- const reRaw=(typeof window!=='undefined'&&window.__arenaRacketEuler)||null;
+ const offRaw=(lockerGrip(viz,'__arenaRacketOffset'))||null;
+ const reRaw=(lockerGrip(viz,'__arenaRacketEuler'))||null;
  const targetOff={x:offRaw&&Number.isFinite(offRaw.x)?offRaw.x:0,y:offRaw&&Number.isFinite(offRaw.y)?offRaw.y:0,z:offRaw&&Number.isFinite(offRaw.z)?offRaw.z:0};
  const targetRe={x:reRaw&&Number.isFinite(reRaw.x)?reRaw.x:0,y:reRaw&&Number.isFinite(reRaw.y)?reRaw.y:0,z:reRaw&&Number.isFinite(reRaw.z)?reRaw.z:0};
- const stopOnHandle=!(typeof window!=='undefined'&&(window.__arenaGripCollide===false||window.__arenaFreeRacketDrag===true));
+ const stopOnHandle=!((lockerGrip(viz,'__arenaGripCollide')===false||lockerGrip(viz,'__arenaFreeRacketDrag')===true));
  if(!stopOnHandle){
   setRacketPoseRaw(viz,targetOff,targetRe);
   s.lastSafeRacketOffset=targetOff;s.lastSafeRacketEuler=targetRe;return;
@@ -152,7 +154,7 @@ function rot(b,pitch=0,yaw=0,roll=0){b.quaternion.multiply(Q().setFromEuler(new 
 function orientRacket(viz,wrist,target,F,impulse,roll=0,exact=false,serving=false){
  const b=viz.bones.RightHand,r=viz.racket,s=viz.playerNewState,axis=target.clone().sub(wrist).normalize();if(axis.lengthSq()<.5)return;
  const gripTip=r.position.clone().add(V(0,.63,0).multiplyScalar(r.scale.x).applyQuaternion(r.quaternion)).normalize(),normal=V(0,0,1).applyQuaternion(r.quaternion),q0=b.getWorldQuaternion(Q());
- const base=Q().setFromUnitVectors(gripTip.clone().applyQuaternion(q0),axis).multiply(q0),goal=(impulse?.lengthSq()>1e-8?impulse:F.forward).clone().normalize(),fore=wrist.clone().sub(W(viz.bones.RightLowerArm)).normalize();
+ const seed=s.handQ??q0,base=Q().setFromUnitVectors(gripTip.clone().applyQuaternion(seed),axis).multiply(seed),goal=(impulse?.lengthSq()>1e-8?impulse:F.forward).clone().normalize(),fore=wrist.clone().sub(W(viz.bones.RightLowerArm)).normalize();
  goal.addScaledVector(axis,-goal.dot(axis)).normalize();if(goal.lengthSq()<.5)goal.copy(F.right);
  let best=base,cost=Infinity;for(let i=-12;i<=12;i++){const q=Q().setFromAxisAngle(axis,i*Math.PI/12+roll*.28).multiply(base),n=normal.clone().applyQuaternion(q),finger=V(0,1,0).applyQuaternion(q),bend=fore.angleTo(finger),score=(1-Math.abs(n.dot(goal)))*(exact?2.8:.64)+Math.max(0,bend-1.15)**2*3+bend*.16+(s.handQ?.angleTo(q)??q0.angleTo(q))*(exact?.18:serving?.15:.62)+(serving?1.1*bend+8*Math.max(0,bend-.72)**2:0);if(score<cost){best=q;cost=score;}}
  s.handQ=best.clone();worldQ(b,best);
@@ -208,7 +210,7 @@ function fullGripThumb(viz,gripAmount=1){
   a.updateMatrixWorld(true);
  }
  // Also prevent thumb from tunneling into the handle during grip close.
- const stopOnHandle=!(typeof window!=='undefined'&&(window.__arenaGripCollide===false||window.__arenaFreeRacketDrag===true));
+ const stopOnHandle=!((lockerGrip(viz,'__arenaGripCollide')===false||lockerGrip(viz,'__arenaFreeRacketDrag')===true));
  if(stopOnHandle&&ga>0&&thumbTouchesHandle(viz,raw)){
   const qaG=a.quaternion.clone(),qbG=b.quaternion.clone(),qcG=c.quaternion.clone();
   const steps=14;let lastSafe=0;
@@ -222,13 +224,13 @@ function fullGripThumb(viz,gripAmount=1){
   a.quaternion.copy(qa0).slerp(qaG,lastSafe);b.quaternion.copy(qb0).slerp(qbG,lastSafe);c.quaternion.copy(qc0).slerp(qcG,lastSafe);
   a.updateMatrixWorld(true);
  }
- const te=(typeof window!=='undefined'&&window.__arenaThumbEuler)||null;
- const tTip=(typeof window!=='undefined'&&Number.isFinite(window.__arenaThumbTipBend))?window.__arenaThumbTipBend:0;
- const tb=(typeof window!=='undefined'&&window.__arenaThumbBones)||null;
+ const te=(lockerGrip(viz,'__arenaThumbEuler'))||null;
+ const tTip=(Number.isFinite(lockerGrip(viz,'__arenaThumbTipBend')))?lockerGrip(viz,'__arenaThumbTipBend'):0;
+ const tb=(lockerGrip(viz,'__arenaThumbBones'))||null;
  {const D=Math.PI/180;if(tb&&tb.t1){rot(a,tb.t1*D,0,0);a.updateMatrixWorld(true);}if(tTip!==0||tb&&tb.t2){rot(b,(tTip*0.55+(tb?.t2||0))*D,0,0);b.updateMatrixWorld(true);}if(tTip!==0||tb&&tb.t3){rot(c,(tTip*0.85+(tb?.t3||0))*D,0,0);c.updateMatrixWorld(true);}}
  if(te&&(te.x||te.y||te.z)){
   const D=Math.PI/180,tx=(te.x||0)*D,ty=(te.y||0)*D,tz=(te.z||0)*D;
-  const stopOnHandle=!(typeof window!=='undefined'&&(window.__arenaGripCollide===false||window.__arenaFreeRacketDrag===true));
+  const stopOnHandle=!((lockerGrip(viz,'__arenaGripCollide')===false||lockerGrip(viz,'__arenaFreeRacketDrag')===true));
   const baseQ=a.quaternion.clone();
   viz.racket?.updateMatrixWorld?.(true);
   if(stopOnHandle){
@@ -312,13 +314,13 @@ function fingers(viz,pressure){
   // Using the same curl for all four drives its distal joint THROUGH
   // the grip. Individual flex values fit the actual hand/racket radius.
   const grasp={Index:[.73,.28,.39],Middle:[1.02,.91,.76],Ring:[1.16,.92,.62],Pinky:[1.06,.91,.52]};
-  const liveGrip=(typeof window!=='undefined'&&Number.isFinite(window.__arenaFingerCurl))?window.__arenaFingerCurl:null;
+  const liveGrip=(Number.isFinite(lockerGrip(viz,'__arenaFingerCurl')))?lockerGrip(viz,'__arenaFingerCurl'):null;
   const rightOpen=liveGrip!==null?liveGrip:(viz.retargetedModel==='blender-female'?1.5:1.0);
-  const perFinger=(typeof window!=='undefined'&&window.__arenaFingerScale)||null;
-  const palmSpread=(typeof window!=='undefined'&&Number.isFinite(window.__arenaPalmSpread))?clamp(window.__arenaPalmSpread,-1,1):0;
-  const knuckleEuler=(typeof window!=='undefined'&&window.__arenaKnuckleEuler)||null;
-  const knucklePalm=(typeof window!=='undefined'&&Number.isFinite(window.__arenaKnucklePalm))?window.__arenaKnucklePalm:0;
-  const stopOnHandle=!(typeof window!=='undefined'&&(window.__arenaGripCollide===false||window.__arenaFreeRacketDrag===true));
+  const perFinger=(lockerGrip(viz,'__arenaFingerScale'))||null;
+  const palmSpread=(Number.isFinite(lockerGrip(viz,'__arenaPalmSpread')))?clamp(lockerGrip(viz,'__arenaPalmSpread'),-1,1):0;
+  const knuckleEuler=(lockerGrip(viz,'__arenaKnuckleEuler'))||null;
+  const knucklePalm=(Number.isFinite(lockerGrip(viz,'__arenaKnucklePalm')))?lockerGrip(viz,'__arenaKnucklePalm'):0;
+  const stopOnHandle=!((lockerGrip(viz,'__arenaGripCollide')===false||lockerGrip(viz,'__arenaFreeRacketDrag')===true));
   const spreadFan={Index:.18,Middle:.05,Ring:-.08,Pinky:-.20};
   const D=Math.PI/180;
   viz.racket?.updateMatrixWorld?.(true);
@@ -363,7 +365,7 @@ function fingers(viz,pressure){
     f.b.quaternion.multiply(Q().setFromAxisAngle(f.axis,angle));
    }
   }
-  const thumbMul=(typeof window!=='undefined'&&window.__arenaFingerScale&&Number.isFinite(window.__arenaFingerScale.Thumb))?window.__arenaFingerScale.Thumb:1;
+  const thumbMul=(lockerGrip(viz,'__arenaFingerScale')&&Number.isFinite(lockerGrip(viz,'__arenaFingerScale').Thumb))?lockerGrip(viz,'__arenaFingerScale').Thumb:1;
   viz.bones.RightHand.updateMatrixWorld(true);fullGripThumb(viz,rightOpen*thumbMul);return;
  }
  for(const side of ['Right','Left'])for(const digit of ['Index','Thumb'])for(let i=1;i<=3;i++){const b=raw[side+'Hand'+digit+i];if(!b)continue;const a=side==='Right'?pressure:.15;rot(b,(digit==='Thumb'?.34:1.05)*a,0,0);}}
@@ -380,7 +382,7 @@ export function makeRetargetedAthlete(template,actor,driverTemplate,color,scale=
  const aliases=Object.keys(driver.bones).filter(k=>bones[k]),offsets={};for(const k of aliases)offsets[k]=driver.bones[k].getWorldQuaternion(Q()).invert().multiply(bones[k].getWorldQuaternion(Q()));
  const datum={},driverDatum={};for(const side of ['Left','Right']){datum[side]=W(bones[side+'Foot']).y-actor.root.position.y;driverDatum[side]=W(driver.bones[side+'Foot']).y-actor.root.position.y;}
  const racket=createBadmintonRacket({frameColor:color,gripColor:'#f5f4ec'});racket.name=displayName+'.Racket';racket.userData.frameMaterial=racket.userData.materials.frame;bones.RightHand.add(racket);
- const playerNewState={raw,meshes,driver,offsets,datum,driverDatum,handQ:null,lastContact:null,impactSequence:0,config:{...config,modelId,sourceYaw}};
+ const playerNewState={raw,meshes,driver,offsets,datum,driverDatum,localGrip:actor.label==='YOU',handQ:null,lastContact:null,impactSequence:0,config:{...config,modelId,sourceYaw}};
  const viz={uploadedFemale:modelId==='uploaded-female',retargetedModel:modelId,playerNewState,driver,group,rig,model:rig,bones,rest,lengths,racket,racketMaterial:racket.userData.frameMaterial,skeletons,scale:factor*(config.boneScale??.01),contactQARows:[],motions:{},sportsMotion:null,soleProbe:null,handMorph:null,tints:[],appearanceTints:[],visualStroke:'ready'};
  if(config.fingerMode==='full')playerNewState.fingerAxes=fullFingerAxes(raw);installGrip(viz);actor.body.visible=false;return viz;
 }
@@ -414,7 +416,13 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
   const guides=entranceGuides=['Left','Right'].map((side,i)=>{const g=footGuide(info.walkoutSample,i===0,s.datum[side]);footGoals[side]=g.target;return g;});
   shiftGroup(viz,V(0,uprightWalkoutHeight(viz,guides,info.walkoutSample),0));
  }else if(lower<-.001)shiftGroup(viz,V(0,Math.max(-.20,lower),0));
- const fit=()=>{for(const side of ['Left','Right']){if(entranceGuides){fitWalkoutLeg(viz,side,entranceGuides[side==='Left'?0:1],info.walkoutSample);continue;}const a=side+'UpperLeg',l=side+'LowerLeg',f=side+'Foot',pole=driverPole(db[a],db[l],db[f]);limb(viz,a,l,f,footGoals[side],pole.lengthSq()>.1?pole:F.forward);worldQ(b[f],transformFromDriver(viz,f));}};
+ const fit=()=>{for(const [i,side] of ['Left','Right'].entries()){
+  if(entranceGuides){fitWalkoutLeg(viz,side,entranceGuides[i],info.walkoutSample);continue;}
+  const a=side+'UpperLeg',l=side+'LowerLeg',f=side+'Foot',pole=driverPole(db[a],db[l],db[f]),shoeQ=transformFromDriver(viz,f),lock=actor.footTargets?.[i],grounded=!(actor.motion?.jump>0);
+  const planted=grounded&&(lock&&!lock.swing||side==='Right'&&d.reachVisual?.leadAnchor),low=grounded&&footGoals[side].y-actor.root.position.y<.27;
+  const floor=planted?.005:low?Math.max(.005,sourceSoleHeight(d,side)):NaN;
+  alignSourceSole(viz,side,footGoals[side],pole.lengthSq()>.1?pole:F.forward,F.right,shoeQ,floor);
+ }};
  fit();
  if(entranceGuides){const adjustment=walkoutSolePelvisAdjustment(viz,entranceGuides,info.walkoutSample);if(Math.abs(adjustment)>.0001){shiftGroup(viz,V(0,adjustment,0));fit();}}
  const armPole=side=>{const a=side+'UpperArm',l=side+'LowerArm',h=side+'Hand',p=driverPole(db[a],db[l],db[h]);return p.lengthSq()>.1?p:F.right.clone().multiplyScalar(side==='Right'?1:-1).add(V(0,-.5,0));};
@@ -438,8 +446,8 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  if(viz.playerNewState?.racketBasePos)setRacketPoseRaw(viz,{x:0,y:0,z:0},{x:0,y:0,z:0});
  orientRacket(viz,wrist,tip,F,normal,0,impact,serving);
  applyRacketOffset(viz);
- const we=(typeof window!=='undefined'&&window.__arenaWristEuler)||null;
- const liveWrist=(typeof window!=='undefined'&&Number.isFinite(window.__arenaWristAngle))?window.__arenaWristAngle:0;
+ const we=(lockerGrip(viz,'__arenaWristEuler'))||null;
+ const liveWrist=(Number.isFinite(lockerGrip(viz,'__arenaWristAngle')))?lockerGrip(viz,'__arenaWristAngle'):0;
  const wx=we&&Number.isFinite(we.x)?we.x:liveWrist,wy=we&&Number.isFinite(we.y)?we.y:0,wz=we&&Number.isFinite(we.z)?we.z:0;
  if(wx!==0||wy!==0||wz!==0){const D=Math.PI/180;rot(b.RightHand,wx*D,wy*D,wz*D);b.RightHand.updateMatrixWorld(true);}
  fingers(viz,d.gripPressure??.8);
@@ -458,6 +466,8 @@ function mirrorRecoveryProps(viz){
 }
 export function updateUploadedFemale(viz,actor,dt,info){
  const s=viz.playerNewState,d=s.driver,impact=actor.swing>0&&actor.swingMode==='contact'&&actor.contactPos&&actor.swingAge<.10&&s.lastContact!==actor.contactPos;
+ if(!s.lastRoot||Math.hypot(actor.x-s.lastRoot.x,actor.z-s.lastRoot.z)>1.05||s.lastPhase!=='ready'&&info.phase==='ready')s.handQ=null;
+ s.lastRoot={x:actor.x,z:actor.z};s.lastPhase=info.phase;
  // If visiting Locker after another model, reattach hidden driver only
  // to this actor; no previous athlete variant's own runtime is reused.
  if(d.group.parent!==actor.root)actor.root.add(d.group);d.group.visible=false;
