@@ -1,9 +1,9 @@
 /* Shared browser/referee numeric match rules. No DOM, renderer, or wall-clock.
    Control state and random decisions are passed by the caller. */
-import {solveTrajectory,solveBackhandSmash,launchTrajectory,samplePosition,tuneTouchDurationPure,netCrossingPosition} from './shuttle-physics.js';
+import {solveTrajectory,solveBackhandSmash,launchTrajectory,samplePosition,tuneTouchDurationPure,netCrossingPosition} from './shuttle-physics.js?v=158';
 import {rallyTargetDepth} from './rally-context.mjs?v=145';
 export {rallyContactContext,contextualRallyStroke,rallyTacticBias,RALLY_LABELS,swipeSpeedBand,rallyTargetDepth,rallyTargetZone,rallyStrokeDurationScale,rallyStrokeEnergyScale,spinNetWobble} from './rally-context.mjs?v=145';
-export {netExchangeContext,netEscapeDuration,netExchangeBias,netTacticalPool} from './ai-net-tactics.mjs?v=136';
+export {netExchangeContext,netEscapeDuration,netExchangeBias,netTacticalPool} from './ai-net-tactics.mjs?v=158';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const HIT_ZONE_RADIUS=.60;
 export const GROUND_CONTACT_HEIGHT=2.42;

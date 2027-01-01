@@ -1,4 +1,4 @@
-import {solveTrajectory,netCrossingPosition,tuneTouchDurationPure,legalLandingPure} from './shuttle-physics.js';
+import {solveTrajectory,netCrossingPosition,tuneTouchDurationPure,legalLandingPure} from './shuttle-physics.js?v=158';
 
 const frontShot=shot=>shot==='drop'||shot==='net';
 const depth=p=>Math.abs(p.z);

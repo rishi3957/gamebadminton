@@ -1,5 +1,5 @@
 import * as THREE from './three.module.min.js';
-import {RIVAL_PROFILES,rivalProfile,rivalShotBias,rivalShotTime,rivalReaction} from './server/rival-profiles.mjs';
+import {RIVAL_PROFILES,rivalProfile,rivalShotBias,rivalShotTime,rivalReaction} from './server/rival-profiles.mjs?v=158';
 import {createGamepadInput,radialStick,sanitizeStickAim} from './assets/gamepad-controls.mjs?v=158';
 import('./assets/model-cache.mjs?v=103').then(m=>m.pruneRetiredModels()).catch(()=>{});
 let createRacketRibbon=null,clearRacketRibbon=()=>{},updateRacketRibbon=()=>{},proxyWhipClock=null;
@@ -14,9 +14,9 @@ import {actionOrbitGoal,advanceActionOrbit,actionDepthFollow,landscapeSinglesFra
 import {cameraRetreat,winningOpportunity,provablyUnreachable,eligibleImpactSlowMotion,slowClockStep} from './assets/cinematic-camera.mjs?v=86';
 import {LIVE_CAMERA_LABELS,LIVE_CAMERA_ORDER,matchPressure,boardScoreModel,paintBroadcastBoard,endReactionEnvelope} from './assets/broadcast-presentation.mjs?v=158';
 import {RESULT_COLORS,landingPresentation,athleteState,releasePresentation,chipPlacement,ARENA_LIGHTING as lightRig,lightGroundSlope,createCourtOcclusion} from './assets/court-presentation.js?v=219';
-import {solveTrajectory,solveBackhandSmash,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason,tryTapeGraze,velocityAtPosition,TAPE_GRAZE_HEIGHT} from './server/shuttle-physics.js?v=86';
+import {solveTrajectory,solveBackhandSmash,samplePosition,netCrossingPosition,tuneTouchDurationPure,legalLandingPure,landingFaultReason,tryTapeGraze,velocityAtPosition,TAPE_GRAZE_HEIGHT} from './server/shuttle-physics.js?v=158';
 import {visualFootTarget,solveBentLeg,visualStrokeFootTarget,athleticFootOrder,visualGazeAngles,visualServeArm,visualSplitTargets,sampleBackhandPivotFoot,automaticVisualFootwork} from './server/footwork-visual.js?v=86';
-import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,serviceStancePosition,constrainServiceStance,servicePartnerObstructs,servicePartnerClearPosition,serviceCountdown,SERVICE_LIMIT_SECONDS,SERVICE_COUNTDOWN_SECONDS,doublesServiceCourtActor,isGameWon,planShot,swipeServeShot,swipeServePowerGrade,swipeServeProfile,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer,localFatigueSpeed,localFatigueReach,localMovementCost,localStrokeCost,localFatigueSeverity,localFormatMultiplier,localFatigueAcceleration,localFatigueRecovery,localActionCost,localExhaustedShot,localBoosterAllocation,localBoosterCooldown,localBoosterAvailable,localBoosterEnergy,localShouldUseBooster,isTrickStroke,isRescueTrick,isDeceptiveTrick,deceptiveTrickEligible,trickChance,emergencyTrick,highBackhandContact,chooseSmartButton,isSmartButton,chooseAutomaticReach,REACH_SPEED,incomingFlightRate,rallyContactContext,contextualRallyStroke,rallyTacticBias,RALLY_LABELS,rallyTargetDepth,rallyStrokeDurationScale,rallyStrokeEnergyScale,spinNetWobble,netExchangeContext,netEscapeDuration,netExchangeBias,netTacticalPool} from './server/match-rules.js?v=155';
+import {HIT_ZONE_RADIUS,timingQuality,contactTimingGrade,moveActor,planInterception,atContactMarker,contactEligible,serviceSign,servicePositionLegal,serviceStancePosition,constrainServiceStance,servicePartnerObstructs,servicePartnerClearPosition,serviceCountdown,SERVICE_LIMIT_SECONDS,SERVICE_COUNTDOWN_SECONDS,doublesServiceCourtActor,isGameWon,planShot,swipeServeShot,swipeServePowerGrade,swipeServeProfile,markerFeedback,contactHeight,GROUND_CONTACT_HEIGHT,manualReleaseBuffer,localFatigueSpeed,localFatigueReach,localMovementCost,localStrokeCost,localFatigueSeverity,localFormatMultiplier,localFatigueAcceleration,localFatigueRecovery,localActionCost,localExhaustedShot,localBoosterAllocation,localBoosterCooldown,localBoosterAvailable,localBoosterEnergy,localShouldUseBooster,isTrickStroke,isRescueTrick,isDeceptiveTrick,deceptiveTrickEligible,trickChance,emergencyTrick,highBackhandContact,chooseSmartButton,isSmartButton,chooseAutomaticReach,REACH_SPEED,incomingFlightRate,rallyContactContext,contextualRallyStroke,rallyTacticBias,RALLY_LABELS,rallyTargetDepth,rallyStrokeDurationScale,rallyStrokeEnergyScale,spinNetWobble,netExchangeContext,netEscapeDuration,netExchangeBias,netTacticalPool} from './server/match-rules.js?v=158';
 let resolveSwipeStroke=null;
 const $=id=>document.getElementById(id);
 let canvas=$('court'); const stage=$('stage');
@@ -3112,9 +3112,9 @@ const swipeAvailable=typeof document.querySelector('.touch-shots')?.append==='fu
 // A delayed release belongs to exactly one service opportunity, including
 // guest snapshots where the same server may serve again after a scored point.
 const swipeServiceTurn=()=>[matchId,gameNumber,points.join(':'),network?.role==='guest'?guestServerSlot:players.indexOf(serverActor()),mode==='practice'?practiceFeeds:completedPoints].join('|');
-if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=145')).resolveSwipeStroke;
+if(swipeAvailable)resolveSwipeStroke=(await import('./assets/swipe-intent.mjs?v=158')).resolveSwipeStroke;
 document.addEventListener('arena:shot-input',e=>{if(e.detail?.mode==='swipe'&&queuedSmartIntent){queued=null;queuedTechnique=null;queuedSmartIntent=null;}syncTouchLabels();});
-const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=157')).installSwipeShotMode({
+const swipeMode=swipeAvailable?(await import('./assets/swipe-shot.mjs?v=158')).installSwipeShotMode({
  canSwitch:()=>phase==='menu'||phase==='result'||!broadcastLock&&(paused||mode==='practice'&&!network&&!guidedLesson),
  tricksAvailable:trickInputAvailable,
  begin:()=>canControl()&&!broadcastLock&&!activeCharge&&(phase==='flight'||phase==='ready'&&(humanServing()||trickInputAvailable()))?{matchId,phase,flight,point:completedPoints,feed:practiceFeeds,guestSide:guestFlightSide,serving:phase==='ready'&&humanServing(),serviceTurn:phase==='ready'&&humanServing()?swipeServiceTurn():null,fixedServe:false,localFatigue:!network,trickEligible:trickInputAvailable()&&(phase==='flight'||!humanServing())}:null,
@@ -3141,8 +3141,9 @@ if(swipeMode)inputResetters.add(swipeMode.cancel);
 let touchAim={x:0,z:0},touchAimPointer=null;
 const padAimWorld=axis=>Math.hypot(axis.x,axis.z)>.001?{x:clamp(axis.x*Math.cos(actualYaw)+axis.z*Math.sin(actualYaw),-1,1),depth:clamp(-(axis.z*Math.cos(actualYaw)-axis.x*Math.sin(actualYaw)),-1,1)}:null;
 const touchStickAim=()=>smartButtonsEnabled()?padAimWorld(touchAim):null;
-const padCss=document.createElement('link');padCss.rel='stylesheet';padCss.href='./assets/gamepad-controls.css?v=158';padCss.addEventListener('load',()=>window.ArenaTouchLayout?.apply?.());document.head.append(padCss);
-const padStatus=document.createElement('div');padStatus.id='arena-controller-status';padStatus.hidden=true;padStatus.setAttribute('role','status');stage.append(padStatus);
+const controllerDOM=typeof stage.append==='function'&&typeof document.head?.append==='function';
+const padCss=document.createElement('link');padCss.rel='stylesheet';padCss.href='./assets/gamepad-controls.css?v=158';padCss.addEventListener('load',()=>window.ArenaTouchLayout?.apply?.());if(controllerDOM)document.head.append(padCss);
+const padStatus=document.createElement('div');padStatus.id='arena-controller-status';padStatus.hidden=true;padStatus.setAttribute('role','status');if(controllerDOM)stage.append(padStatus);
 gamepadInput=createGamepadInput({
  canControl:()=>canControl()&&!broadcastLock&&!runtimeSimulationBlocked()&&!document.hidden&&document.hasFocus(),
  canPause:()=>!broadcastLock&&!runtimeSimulationBlocked()&&!document.hidden&&document.hasFocus()&&!document.querySelector('dialog[open]')&&['flight','ready','point','ending','nextgame','interval','recovery'].includes(phase),
@@ -3157,9 +3158,9 @@ gamepadInput=createGamepadInput({
 inputResetters.add(()=>gamepadInput.reset());
 const AIM_STORE='arena.touch-aim.v1';
 let touchAimEnabled=false;try{touchAimEnabled=localStorage.getItem(AIM_STORE)==='true';}catch{}
-const aimStick=document.createElement('div');aimStick.id='aimStick';aimStick.className='arena-aim-stick';aimStick.setAttribute('role','group');aimStick.setAttribute('aria-label','Right analog aiming stick');aimStick.innerHTML='<i class="aim-depth">DEEP ▲</i><i class="aim-left">◀</i><i class="aim-right">▶</i><i class="aim-short">▼ SHORT</i><div class="arena-aim-knob">AIM</div>';document.querySelector('.mobile-controls').append(aimStick);
+const aimStick=document.createElement('div');aimStick.id='aimStick';aimStick.className='arena-aim-stick';aimStick.setAttribute('role','group');aimStick.setAttribute('aria-label','Right analog aiming stick');aimStick.innerHTML='<i class="aim-depth">DEEP ▲</i><i class="aim-left">◀</i><i class="aim-right">▶</i><i class="aim-short">▼ SHORT</i><div class="arena-aim-knob">AIM</div>';if(controllerDOM)document.querySelector('.mobile-controls')?.append(aimStick);
 const aimKnob=aimStick.querySelector('.arena-aim-knob');
-function clearTouchAim(){const id=touchAimPointer;touchAimPointer=null;touchAim={x:0,z:0};delete aimStick.dataset.aimLatched;aimKnob.style.transform='translate(-50%,-50%)';if(id!==null&&aimStick.hasPointerCapture?.(id))try{aimStick.releasePointerCapture(id)}catch{}}
+function clearTouchAim(){const id=touchAimPointer;touchAimPointer=null;touchAim={x:0,z:0};if(aimStick.dataset)delete aimStick.dataset.aimLatched;if(aimKnob?.style)aimKnob.style.transform='translate(-50%,-50%)';if(id!==null&&aimStick.hasPointerCapture?.(id))try{aimStick.releasePointerCapture(id)}catch{}}
 function positionTouchAim(event){const r=aimStick.getBoundingClientRect(),radius=Math.max(1,Math.min(r.width,r.height)*.36);touchAim=radialStick((event.clientX-r.left-r.width/2)/radius,(event.clientY-r.top-r.height/2)/radius,.12);aimKnob.style.transform='translate(calc(-50% + '+(touchAim.x*Math.min(22,radius*.72))+'px),calc(-50% + '+(touchAim.z*Math.min(22,radius*.72))+'px))';}
 aimStick.addEventListener('pointerdown',event=>{if(!canControl()||broadcastLock||!smartButtonsEnabled()||touchAimPointer!==null)return;event.preventDefault();touchAimPointer=event.pointerId;aimStick.setPointerCapture?.(event.pointerId);positionTouchAim(event);});
 aimStick.addEventListener('pointermove',event=>{if(event.pointerId===touchAimPointer){event.preventDefault();positionTouchAim(event);}});
@@ -3171,7 +3172,7 @@ function setTouchAim(value){touchAimEnabled=!!value;try{localStorage.setItem(AIM
 document.addEventListener('arena:shot-input',syncTouchAim);
 function mountPadPrefs(root){if(!root||root.querySelector('.arena-controller-prefs'))return;const details=document.createElement('details');details.className='arena-controller-prefs';details.innerHTML='<summary>Controller & dual-stick controls</summary><p>Standard USB / Bluetooth controller</p><dl><dt>Left stick / D-pad</dt><dd>Move</dd><dt>Right stick</dt><dd>Direction + depth (aim)</dd><dt>A / Cross</dt><dd>Attack / flick serve</dd><dt>X / Square</dt><dd>Defend / short serve</dd><dt>B / Circle</dt><dd>Smash</dd><dt>Y / Triangle</dt><dd>Jump</dd><dt>LB / L1 · RB / R1</dt><dd>Split step · Sprint</dd><dt>LT / L2 · RT / R2</dt><dd>Lunge · Dive</dd><dt>Start / Options</dt><dd>Pause / resume</dd></dl><p>Hold a shot button to charge; release to hit. Keyboard and swipe stay available.</p><label><input type="checkbox" data-arena-touch-aim> Optional right aim stick (touch Buttons mode)</label><small>In Buttons mode, drag AIM and release, then release a shot button; the target is held for that shot. Up = deep, down = short. Tap centre to clear.</small>';root.append(details);const checkbox=details.querySelector('input');checkbox.checked=touchAimEnabled;checkbox.onchange=()=>setTouchAim(checkbox.checked);}
 function syncPadPrefs(){const career=document.querySelector('#arena-career');if(career){const controls=[...career.querySelectorAll('.ac-card')].find(e=>e.querySelector('h2')?.textContent==='Controls');mountPadPrefs(controls);}mountPadPrefs(document.querySelector('#pauseOverlay .panel'));}
-syncPadPrefs();let padPrefsObserver=null;function observePadPrefs(){const career=document.querySelector('#arena-career');if(!career)return false;if(!padPrefsObserver){padPrefsObserver=new MutationObserver(syncPadPrefs);padPrefsObserver.observe(career,{childList:true,subtree:true});syncPadPrefs();}return true;}if(!observePadPrefs()){const pending=new MutationObserver(()=>{if(observePadPrefs())pending.disconnect();});pending.observe(document.body,{childList:true});}syncTouchAim();
+let padPrefsObserver=null;function observePadPrefs(){const career=document.querySelector('#arena-career');if(!career)return false;if(!padPrefsObserver){padPrefsObserver=new MutationObserver(syncPadPrefs);padPrefsObserver.observe(career,{childList:true,subtree:true});syncPadPrefs();}return true;}if(controllerDOM){syncPadPrefs();if(!observePadPrefs()&&typeof MutationObserver==='function'){const pending=new MutationObserver(()=>{if(observePadPrefs())pending.disconnect();});pending.observe(document.body,{childList:true});}syncTouchAim();}
 window.ArenaController={getState:()=>({connected:gamepadInput.connected,move:gamepadInput.move,aim:gamepadInput.aim,charging:gamepadInput.charge?.action??null,touchAimEnabled,touchAim:{...touchAim}}),setTouchAim};
 
 document.addEventListener('arena:shot-input',()=>{paintTrainingCoach();if(guidedLesson)paintLesson(true);});
@@ -3194,7 +3195,7 @@ document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{selectedMode=
 $('difficulty').onchange=()=>{difficulty=+$('difficulty').value;score();};
 function toggleDesktopControls(){if(mobileUI)return;const compact=document.body.classList.toggle('desktop-immersive');$('desktopControlToggle').setAttribute('aria-pressed',String(!compact));$('desktopControlToggle').textContent=compact?'KEYS':'HIDE KEYS';resize();}
 $('desktopControlToggle').onclick=toggleDesktopControls;$('desktopBhToggle').onclick=toggleBackhandMode;
-function paintCameraControls(){const label=LIVE_CAMERA_LABELS[cameraMode]||'Action';for(const opt of $('cameraMode').options)if(Object.hasOwn(LIVE_CAMERA_LABELS,opt.value))opt.textContent=LIVE_CAMERA_LABELS[opt.value];$('centerCam').title='Camera: '+label+' · next view';$('centerCam').setAttribute('aria-label','Camera: '+label+'. Switch to next view');$('centerCam').textContent=({action:'ACT',behind:'REAR',free:'DIAG',tv:'SIDE',high:'TOP'})[cameraMode]||'CAM';$('cameraToggle').textContent='CAMERA: '+label.toUpperCase();}
+function paintCameraControls(){const label=LIVE_CAMERA_LABELS[cameraMode]||'Action';for(const opt of ($('cameraMode').options||[]))if(Object.hasOwn(LIVE_CAMERA_LABELS,opt.value))opt.textContent=LIVE_CAMERA_LABELS[opt.value];$('centerCam').title='Camera: '+label+' · next view';$('centerCam').setAttribute('aria-label','Camera: '+label+'. Switch to next view');$('centerCam').textContent=({action:'ACT',behind:'REAR',free:'DIAG',tv:'SIDE',high:'TOP'})[cameraMode]||'CAM';$('cameraToggle').textContent='CAMERA: '+label.toUpperCase();}
 function centerView(){viewYaw=0;viewTilt=0;cameraZoom=1;updateCamera(.16,true);message('CAMERA CENTERED');}
 function setLiveCameraMode(next){if(!Object.hasOwn(LIVE_CAMERA_LABELS,next)||broadcastLock||webglContextLost)return false;cameraMode=next;$('cameraMode').value=next;viewYaw=0;viewTilt=0;cameraZoom=1;actionOrbit=0;paintCameraControls();updateCamera(.016);return true;}
 function cycleLiveCamera(){return setLiveCameraMode(LIVE_CAMERA_ORDER[(LIVE_CAMERA_ORDER.indexOf(cameraMode)+1)%LIVE_CAMERA_ORDER.length]);}
@@ -3792,26 +3793,26 @@ async function switchAthleteModel(model,{initial=false}={}){
   if(!humanVariants[model]){
    const style=courtStyleFor(model);
    if(model==='uploaded-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=194');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=195');
     uploadedFemaleAppearance??=await import('./assets/uploaded-female-appearance.mjs?v=126');
     const template=await uploadedFemaleModule.loadUploadedFemale();configureAthleteTemplate(template);
     const viz=uploadedFemaleModule.makeUploadedFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
    }else if(model==='blender-male'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=194');
-    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=152');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=195');
+    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=158');
     const template=await blenderMaleModule.loadBlenderMale();configureAthleteTemplate(template);
     const viz=blenderMaleModule.makeBlenderMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderMaleModule.applyBlenderMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='blender-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=194');
-    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=152');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=195');
+    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=158');
     const template=await blenderFemaleModule.loadBlenderFemale();configureAthleteTemplate(template);
     const viz=blenderFemaleModule.makeBlenderFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderFemaleModule.applyBlenderFemaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='mixamo'){
-    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=123');
+    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=158');
     const template=await mixamoModule.loadMixamoAthlete();
     configureAthleteTemplate(template);
     const viz=mixamoModule.makeMixamoAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');
@@ -3930,9 +3931,9 @@ async function prepareProAthletes(){
   window.ArenaBoot?.stage(4,'Loading opponent and doubles athletes…');
   // Upgrade AI opponents & doubles partner from old procedural rig to real 3D Blender athletes!
   try{
-   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=194');
-   blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=152');
-   blenderFemaleModule??=await import('./assets/blender-female.mjs?v=152');
+   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=195');
+   blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=158');
+   blenderFemaleModule??=await import('./assets/blender-female.mjs?v=158');
    const [bmTpl,bfTpl]=await Promise.all([blenderMaleModule.loadBlenderMale(),blenderFemaleModule.loadBlenderFemale()]);
    configureAthleteTemplate(bmTpl);configureAthleteTemplate(bfTpl);rivalFemaleTemplate=bfTpl;
    const oppDefs=[
