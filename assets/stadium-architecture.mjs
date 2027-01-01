@@ -2,32 +2,52 @@
 // and lighting fixtures are independent of the regulation playing surface.
 // Geometry is static, instanced by material and confined to the off-court shell.
 export const STADIUMS=Object.freeze({
- delhi:{style:'timber-hall',label:'Timber exhibition hall',rows:3,sideStart:6.45,endStart:9.3,pitch:.88,rise:.43,occupancy:.71,roof:8.6,wall:0x958777,structure:0x6c4932,seat:0x765241,fascia:0x354c4f,light:0xffe6bc,background:0x473e39,sky:0xfff6e8,ambient:.82,key:.94,fill:1.13,rim:.83,signY:4.0,boardY:5.5,backZ:-13.22},
+ delhi:{style:'grand-ring-arena',label:'Grand ring tournament arena',rows:5,sideStart:6.75,endStart:9.25,pitch:.83,rise:.47,occupancy:.96,roof:12.8,wall:0x252323,structure:0x49525a,seat:0x343637,fascia:0x182a3b,light:0xffe7bb,background:0x18222c,sky:0xffefde,ambient:.91,key:1.04,fill:.91,rim:1.14,signY:3.4,boardY:5.10,backZ:-16.45},
  jakarta:{style:'championship-bowl',label:'Packed championship cauldron',rows:7,sideStart:6.8,endStart:9.1,pitch:.84,rise:.62,occupancy:.98,roof:12.2,wall:0x25191f,structure:0x56313c,seat:0x6e293c,fascia:0x5a1c2a,light:0xffd5c7,background:0x23141f,sky:0xe7f4e6,ambient:.77,key:1.04,fill:.86,rim:1.18,signY:5.72,boardY:7.0,backZ:-15.32},
  seoul:{style:'skybox-arena',label:'Multi-tier broadcast arena',rows:4,sideStart:7.05,endStart:9.4,pitch:.97,rise:.55,occupancy:.87,roof:11.7,wall:0x25364d,structure:0x5b7189,seat:0x355575,fascia:0x1b263e,light:0x9cdefe,background:0x17314a,sky:0xe8f5ff,ambient:.92,key:1.02,fill:.96,rim:1.15,signY:4.95,boardY:6.5,backZ:-14.15},
- tokyo:{style:'daylight-pavilion',label:'Daylit glass and white-steel pavilion',rows:2,sideStart:6.8,endStart:9.6,pitch:1.03,rise:.44,occupancy:.67,roof:10.8,wall:0xb3c2c6,structure:0xd2dde1,seat:0x556879,fascia:0x493f53,light:0xe8f9ff,background:0x8eafc2,sky:0xe5f9ff,ambient:1.25,key:.89,fill:1.31,rim:.72,signY:3.55,boardY:5.08,backZ:-13.3},
+ tokyo:{style:'japan-championship-dome',label:'Japanese championship dome',rows:6,sideStart:6.8,endStart:9.35,pitch:.82,rise:.56,occupancy:.97,roof:13.2,wall:0x222a37,structure:0x596779,seat:0x27364e,fascia:0x381d32,light:0xeaf6ff,background:0x182334,sky:0xe5f2ff,ambient:.86,key:1.04,fill:.94,rim:1.20,signY:3.16,boardY:5.65,backZ:-16.05},
  alpine:{style:'lakeside-open',label:'Alpine lakeside outdoor court',rows:2,sideStart:7.2,endStart:10.0,pitch:.85,rise:.30,occupancy:.49,roof:0,wall:0x667f78,structure:0x6c7164,seat:0x728a80,fascia:0x314e4d,light:0xd7f4e7,background:0x89b7cb,sky:0xe5f7ff,ambient:1.75,key:1.05,fill:1.32,rim:.52,signY:1.72,boardY:2.80,backZ:-10.1},
  coast:{style:'coastal-boardwalk',label:'Coastal boardwalk outdoor court',rows:1,sideStart:7.1,endStart:10.1,pitch:.9,rise:.22,occupancy:.43,roof:0,wall:0xe0c39d,structure:0xc6a47d,seat:0xcdb491,fascia:0x2c7882,light:0xffeccb,background:0x8ed0e4,sky:0xeaf9ff,ambient:1.65,key:.99,fill:1.28,rim:.62,signY:1.56,boardY:2.7,backZ:-10.3}
 });
 const rng=n=>{let s=n>>>0;return()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);};
-export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial}={}){
+export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial,premiumCrowdMaterial}={}){
  const p=STADIUMS[id];if(!p)throw Error('Unknown venue');
  const groups=Array.from({length:4},()=>new THREE.Group());groups.forEach((g,i)=>g.name=`Venue:${id}:${['west','east','end','roof'][i]}`);
- const [west,east,end,roof]=groups,ownedMaterials=new Set(),ownedGeometry=new Set(),batches=new Map(),portraits=[],figures=[];
+ const [west,east,end,roof]=groups,ownedMaterials=new Set(),ownedGeometry=new Set(),ownedTextures=new Set(),batches=new Map(),portraits=[],figures=[];
+ const premiumVenue=id==='delhi'||id==='tokyo',premiumRows=premiumVenue&&!!premiumCrowdMaterial;
  const makeMat=(color,basic=false)=>{const m=basic?new THREE.MeshBasicMaterial({color,toneMapped:false}):new THREE.MeshLambertMaterial({color});ownedMaterials.add(m);return m;};
- const wall=makeMat(p.wall),frame=makeMat(p.structure),seat=makeMat(p.seat),fascia=makeMat(p.fascia),dark=makeMat(0x101922),tread=makeMat(id==='tokyo'?0x82939e:0x52606b),lamp=makeMat(p.light,true),accent=makeMat(id==='delhi'?0xf4bc70:id==='jakarta'?0xf15a73:id==='seoul'?0x65c7ff:id==='alpine'?0xb8dba7:id==='coast'?0xffd3a3:0xe1a1ab,true),glass=makeMat(id==='tokyo'?0x9dc9df:0x4c7da4,true),white=makeMat(0xb9c5ca);
+ const wall=makeMat(p.wall),frame=makeMat(p.structure),seat=makeMat(p.seat),fascia=makeMat(p.fascia),dark=makeMat(0x101922),tread=makeMat(id==='tokyo'?0x485361:id==='delhi'?0x514f4d:0x52606b),lamp=makeMat(p.light,true),accent=makeMat(id==='delhi'?0xf1b75d:id==='jakarta'?0xf15a73:id==='seoul'?0x65c7ff:id==='alpine'?0xb8dba7:id==='coast'?0xffd3a3:0xf15b66,true),glass=makeMat(id==='tokyo'?0x9dc9df:0x4c7da4,true),white=makeMat(0xb9c5ca);
  const shapeBatches=new Map();const cube=new THREE.BoxGeometry(1,1,1);ownedGeometry.add(cube);const obj=new THREE.Object3D(),a=new THREE.Vector3(),b=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),col=new THREE.Color();
  const add=(g,m,x,y,z,w,h,d,rx=0,ry=0,rz=0,tint)=>{let byMat=batches.get(g);if(!byMat)batches.set(g,byMat=new Map());let arr=byMat.get(m);if(!arr)byMat.set(m,arr=[]);obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz);obj.scale.set(w,h,d);obj.updateMatrix();arr.push({matrix:obj.matrix.clone(),tint});};
  const beam=(g,m,x1,y1,z1,x2,y2,z2,w,d=w)=>{let byMat=batches.get(g);if(!byMat)batches.set(g,byMat=new Map());let arr=byMat.get(m);if(!arr)byMat.set(m,arr=[]);a.set(x1,y1,z1);b.set(x2,y2,z2);obj.position.copy(a).add(b).multiplyScalar(.5);b.sub(a);obj.quaternion.setFromUnitVectors(up,b.clone().normalize());obj.scale.set(w,b.length(),d);obj.updateMatrix();arr.push({matrix:obj.matrix.clone()});};
- const random=rng(124+Object.keys(STADIUMS).indexOf(id)*99);let seats=0,people=0;
+ const random=rng(124+Object.keys(STADIUMS).indexOf(id)*99);let seats=0,people=0,premiumRowCount=0;
  // Each stand block has its own depth, inclination, capacity and sightline.
  // The portrait atlas is the game's existing original art, not an external asset.
  function stand(shell,x,z,yaw,width,rows,base=0,step=p.pitch,rise=p.rise){
   const g=new THREE.Group();g.position.set(x,base,z);g.rotation.y=yaw;shell.add(g);const pts=[],uv=[],colors=[],indices=[],peopleHere=[];
-  const n=Math.max(3,Math.floor(width/.71));
+  const n=Math.max(3,Math.floor(width/.71)),rowVertices=[],rowUvs=[],rowIndices=[];
   for(let r=0;r<rows;r++){
    const depth=(r+.5)*step,top=.30+r*rise;
    add(g,tread,0,top/2,-depth,width,top,step*.99);add(g,frame,0,top-.045,-depth+step*.48,width,.09,.05);
+   if(premiumVenue){
+    // Real stair nosings, stainless rails and illuminated steps are separate
+    // geometry. Ranks remain separated by the physical pitch/rise of the stand.
+    add(g,fascia,0,top-.085,-depth+step*.49,width,.12,.022);
+    for(const u of [-width/2+.12,width/2-.12]){add(g,frame,u,top+.41,-depth,.035,.82,.04);if(r%2===0)add(g,accent,u,top+.018,-depth+step*.40,.06,.025,.19);}
+   }
+   if(premiumRows){
+    premiumRowCount++;const crop=(r+Math.round(Math.abs(x+z)*2))%4, bounds=id==='delhi'?[1,126,249,373,489]:[514,641,761,881,1009];
+    // The photo is a row of seated heads/upper bodies, not a whole wall.
+    // One independently positioned quad per row, with actual steps and
+    // seat bottoms. Reverse adjacent blocks to suppress obvious repeats.
+    const bot=1-(bounds[crop+1]-2)/1024,topUV=1-(bounds[crop]+2)/1024;
+    const parts=Math.ceil(width/11.2),piece=(width-.25)/parts,cz=-depth+.18;
+    for(let part=0;part<parts;part++){
+     const span=Math.min(.95,piece/11.6),a0=.009+(.975-span)*((r*37+part*23+Math.abs(Math.round((x+z)*11)))%100)/99,a1=a0+span,flip=(part+r+Math.round(Math.abs(x+z)))%2,u0=flip?a1:a0,u1=flip?a0:a1,n0=rowVertices.length/3,left=-(width-.25)/2+part*piece;
+     rowVertices.push(left,top+.12,cz,left+piece,top+.12,cz,left+piece,top+1.03,cz,left,top+1.03,cz);
+     rowUvs.push(u0,bot,u1,bot,u1,topUV,u0,topUV);rowIndices.push(n0,n0+1,n0+2,n0,n0+2,n0+3);
+    }
+   }
    for(let i=0;i<n;i++){
     if(n>8&&(i===Math.floor(n/2)||i===1&&r%3===0))continue;
     const u=(i-(n-1)/2)*.71;
@@ -41,29 +61,61 @@ export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial}={
   }
   add(g,fascia,0,.19,.048,width,.38,.12);add(g,accent,0,.40,.105,width,.025,.025);
   for(let u=-width/2+.25;u<width/2;u+=1.8)add(g,frame,u,.65,.04,.045,.54,.046);add(g,frame,0,.92,.04,width,.045,.055);
-  if(atlasMaterial&&pts.length){const geo=new THREE.BufferGeometry();ownedGeometry.add(geo);geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeBoundingSphere();const m=new THREE.Mesh(geo,atlasMaterial);g.add(m);portraits.push(m);}
-  if(peopleHere.length){const torso=makeMat(0xffffff),skin=makeMat(0xffffff);const shirts=[0x47697d,0x954f52,0xa7a77b,0x568179,0xc1c6c5,0x576289];for(const [cx,top,z,k] of peopleHere){add(g,torso,cx,top+.62,z-.07,.30,.43,.22,0,0,0,shirts[k%shirts.length]);add(g,skin,cx,top+.95,z-.035,.16,.19,.16,0,0,0,[0xc29070,0xa97555,0xe1b99c,0x78513d][k%4]);}figures.push({g,materials:[torso,skin]});}
+  if(premiumRows&&rowVertices.length){const geo=new THREE.BufferGeometry();ownedGeometry.add(geo);geo.setAttribute('position',new THREE.Float32BufferAttribute(rowVertices,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(rowUvs,2));geo.setIndex(rowIndices);geo.computeBoundingSphere();const m=new THREE.Mesh(geo,premiumCrowdMaterial);m.name='PremiumIndependentCrowdRows';g.add(m);}
+  if(!premiumRows&&atlasMaterial&&pts.length){const geo=new THREE.BufferGeometry();ownedGeometry.add(geo);geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeBoundingSphere();const m=new THREE.Mesh(geo,atlasMaterial);g.add(m);portraits.push(m);}
+  if(!premiumRows&&peopleHere.length){const torso=makeMat(0xffffff),skin=makeMat(0xffffff);const shirts=[0x47697d,0x954f52,0xa7a77b,0x568179,0xc1c6c5,0x576289];for(const [cx,top,z,k] of peopleHere){add(g,torso,cx,top+.62,z-.07,.30,.43,.22,0,0,0,shirts[k%shirts.length]);add(g,skin,cx,top+.95,z-.035,.16,.19,.16,0,0,0,[0xc29070,0xa97555,0xe1b99c,0x78513d][k%4]);}figures.push({g,materials:[torso,skin]});}
   return g;
  }
  function display(g,x,y,z,w,h,texture){add(g,dark,x,y,z-.07,w+.25,h+.19,.15);if(!texture)return;const mat=new THREE.MeshBasicMaterial({map:texture,toneMapped:false});ownedMaterials.add(mat);const geo=new THREE.PlaneGeometry(w,h);ownedGeometry.add(geo);const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z+.02);g.add(m);return m;}
  function opening(g,x,y,z,w,h){add(g,dark,x,y+h/2,z,w,h,.16);for(const s of [-1,1])add(g,frame,x+s*(w/2+.08),y+h/2,z+.13,.17,h+.22,.2);add(g,frame,x,y+h+.11,z+.13,w+.36,.22,.2);add(g,accent,x,y+h+.23,z+.23,w+.18,.035,.035);}
+ // Original event LED art: one shared repeating raster for all arena ribbons,
+ // separate from the live scoreboard and the photo crowd material.
+ let ribbonMaterial=null,portalMaterial=null;
+ if(premiumVenue&&typeof document!=='undefined'){
+  function canvasMaterial(w,h,draw){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;draw(canvas.getContext('2d'),w,h);const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;ownedTextures.add(map);const material=new THREE.MeshBasicMaterial({map,toneMapped:false,side:THREE.DoubleSide});ownedMaterials.add(material);return material;}
+  const gold=id==='delhi',city=gold?'DELHI':'TOKYO',title=gold?'RIVERFRONT OPEN':'PACIFIC RALLY MASTERS',glow=gold?'#e8b96a':'#ee6471';
+  ribbonMaterial=canvasMaterial(1024,128,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,gold?'#182c3d':'#3e1429');g.addColorStop(.48,gold?'#111e2c':'#2b1425');g.addColorStop(1,'#101b26');c.fillStyle=g;c.fillRect(0,0,w,h);c.fillStyle=glow;c.fillRect(0,1,w,4);c.fillRect(0,h-6,w,3);c.textBaseline='middle';c.textAlign='center';c.font='900 47px Arial';c.fillStyle='#f4f5f4';c.fillText(city+'  •  '+title,w/2,52,w-42);c.font='700 23px Arial';c.fillStyle=glow;c.fillText('ONLYBADMINTON ARENA  /  WORLD COURT',w/2,100,w-30);for(let y=8;y<h-9;y+=4){c.fillStyle='rgba(255,255,255,.026)';c.fillRect(0,y,w,1);}});
+  portalMaterial=canvasMaterial(1024,160,(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,gold?'#15293b':'#851c39');g.addColorStop(.5,gold?'#364b5c':'#4a182d');g.addColorStop(1,gold?'#142538':'#851c39');c.fillStyle=g;c.fillRect(0,0,w,h);c.strokeStyle=glow;c.lineWidth=7;c.strokeRect(6,6,w-12,h-12);c.fillStyle='#ffffff';c.textAlign='center';c.textBaseline='middle';c.font='900 68px Arial';c.fillText(city+'  ·  '+title,w/2,68,w-42);c.font='700 23px Arial';c.fillStyle=glow;c.fillText('PLAYER ENTRY  /  COURT 01',w/2,122);});
+ }
+ function ribbon(g,x,y,z,w,h,yaw=0,portal=false){const m=portal?portalMaterial:ribbonMaterial;if(!m)return;const geo=new THREE.PlaneGeometry(w,h);ownedGeometry.add(geo);const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.rotation.y=yaw;g.add(o);}
+ function portal(g,z,w,h){opening(g,0,0,z,w,h);const bronze=makeMat(id==='delhi'?0xb38b52:0xd7dbe3);for(const s of [-1,1]){add(g,fascia,s*(w/2+.28),h*.49,z+.18,.38,h+.28,.28);add(g,accent,s*(w/2+.43),h*.49,z+.34,.04,h+.19,.055);add(g,bronze,s*(w/2+.07),h*.49,z+.33,.08,h+.12,.065);}add(g,fascia,0,h+.47,z+.18,w+1.04,.50,.3);ribbon(g,0,h+.47,z+.35,w+.82,.39,0,true);}
+ function fasciaBand(g,x,y,z,w,yaw=0){const depth=.24,hh=.66;add(g,fascia,x,y,z,w,hh,depth,0,yaw);const frontX=x+Math.sin(yaw)*.14,frontZ=z+Math.cos(yaw)*.14;ribbon(g,frontX,y,frontZ,w-.08,.53,yaw);add(g,accent,frontX,y+.34,frontZ,w,.035,.055,0,yaw);add(g,frame,x,y+.50,z,w,.055,.08,0,yaw);}
  // Side & rear stands differ physically: shallow hall, steep end-filled bowl,
  // twin terraces with suites, or scattered courtside pavilion blocks.
  for(const [s,g] of [[-1,west],[1,east]]){
   const x=s*p.sideStart,yaw=-s*Math.PI/2;
-  if(id==='delhi'){for(const z of [-4.9,4.9])stand(g,x,z,yaw,8.2,p.rows);}
+  if(id==='delhi'){for(const z of [-4.9,4.9])stand(g,x,z,yaw,8.6,p.rows);stand(g,s*10.65,0,yaw,19.6,4,3.6,.83,.46);}
   if(id==='jakarta'){stand(g,x,0,yaw,18.8,p.rows);}
   if(id==='seoul'){stand(g,x,0,yaw,17.8,p.rows);stand(g,x+s*2.90,0,yaw,20.0,3,4.8,.85,.48);}
-  if(id==='tokyo'){for(const z of [-6.0,0,6.0])stand(g,x,z,yaw,4.7,p.rows);}
+  if(id==='tokyo'){stand(g,x,0,yaw,19.0,p.rows);for(const z of [-5.6,5.6])stand(g,s*12.1,z,yaw,9.8,3,4.6,.84,.52);}
  }
  if(id==='delhi'){
-  for(const x of [-6.2,6.2])stand(end,x,-p.endStart,0,8,3);opening(end,0,0,p.backZ+.19,3.8,2.65);
-  add(end,wall,0,4.2,p.backZ,25,8.4,.26);
-  for(let x=-11.8;x<12;x+=.56)if(Math.abs(x)>5.3)add(end,frame,x,5.6,p.backZ+.21,.13,4.5,.14);
-  for(const [s,g] of [[-1,west],[1,east]]){add(g,wall,s*10.2,4.25,0,.3,8.5,28);for(let z=-12;z<=12;z+=2.4){add(g,frame,s*9.99,4.1,z,.23,8.2,.22);add(g,glass,s*9.94,6.5,z+.9,.065,2.1,1.38);add(g,frame,s*9.86,6.5,z+.9,.08,.095,1.38);}}
-  // Repeating laminated timber arches with shallow vaulted ceiling.
-  for(let z=-12;z<=12;z+=3.1){for(let j=0;j<8;j++){const x=-10+j*2.5,xx=x+2.5,y=7.6+2.1*(1-(x/10)**2),yy=7.6+2.1*(1-(xx/10)**2);beam(roof,frame,x,y,z,xx,yy,z,.20,.34);}for(const s of [-1,1])add(roof,lamp,s*4.8,8.65,z,1.45,.055,.35);}
-  add(roof,wall,0,10.0,0,22,.25,28);
+  // A compact premium two-deck arena, noticeably different from Tokyo's
+  // steep single bowl: bronze fascia, curved roof ring, split lower blocks.
+  stand(end,0,-p.endStart,0,6.5,p.rows);for(const x of [-8.05,8.05])stand(end,x,-p.endStart,0,4.8,p.rows);
+  stand(end,0,-13.6,0,23.0,4,3.65,.83,.46);
+  add(end,wall,0,6.2,-17.25,29,12.4,.35);
+  // Two side concourse entrances frame a continuous central fan bank.
+  for(const x of [-4.53,4.53]){const entry=new THREE.Group();entry.position.x=x;end.add(entry);portal(entry,-10.46,1.63,1.98);}
+  for(const s of [-1,1]){
+   // Concrete aisle portals and illuminated stairways in the lower gap.
+   for(let k=0;k<5;k++){add(end,tread,s*4.52,.17+k*.47,-9.43-k*.83,.48,.34,.76);add(end,accent,s*4.52,.35+k*.47,-9.12-k*.83,.46,.025,.035);}
+   fasciaBand(end,s*7.0,3.27,-13.20,9.7);
+   const g=s<0?west:east,yaw=-s*Math.PI/2;
+   add(g,wall,s*14.35,6.2,0,.35,12.4,32);
+   for(const z of [-5.0,5.0])fasciaBand(g,s*10.48,3.25,z,9.55,yaw);
+   // Narrow pilasters and dark glazed sponsor boxes behind the upper balcony.
+   for(let z=-12;z<=12;z+=3){add(g,frame,s*14.08,7.3,z,.18,7.7,.23);add(g,fascia,s*13.76,6.55,z+.8,.18,1.12,1.94);add(g,lamp,s*13.60,7.07,z+.8,.045,.07,1.69);}
+  }
+  // Large event centre LED, supported by the cross-venue ring, not a floating
+  // screen. Scoreboard stays in the actual active match state.
+  add(end,fascia,0,4.45,-13.36,7.4,2.35,.28);
+  add(end,accent,0,3.28,-13.17,7.4,.055,.07);
+  for(let x=-10.8;x<=10.8;x+=3.6){add(end,frame,x,8.4,-16.98,.19,6.9,.25);add(end,fascia,x,7.35,-16.76,2.9,1.2,.14);add(end,lamp,x,7.91,-16.63,2.6,.065,.055);}
+  // Suspended elliptical bronze architectural ring and real light arrays.
+  for(let j=0;j<28;j++){const t=j*Math.PI/14,u=(j+1)*Math.PI/14;beam(roof,frame,11.5*Math.cos(t),9.6,13.6*Math.sin(t),11.5*Math.cos(u),9.6,13.6*Math.sin(u),.24,.39);beam(roof,accent,11.45*Math.cos(t),9.36,13.55*Math.sin(t),11.45*Math.cos(u),9.36,13.55*Math.sin(u),.055,.11);}
+  for(let z=-12;z<=12;z+=3.5){for(const s of [-1,1]){beam(roof,frame,s*13.9,11.6,z,s*4.0,9.6,z,.18,.23);for(let i=0;i<4;i++)add(roof,lamp,s*(4.7+i*.50),9.24,z,.39,.08,.42);}}
+  add(roof,wall,0,12.7,0,30,.22,33);
  }else if(id==='jakarta'){
   for(const x of [-6.15,6.15])stand(end,x,-p.endStart,0,9.0,p.rows);opening(end,0,0,-10.4,3.0,2.6);add(end,fascia,0,3.02,-10.36,3.42,.55,.16);add(end,accent,0,3.29,-10.24,3.42,.055,.035);add(end,wall,0,6.0,p.backZ-.24,28,12,.32);
   for(const s of [-1,1]){const g=s<0?west:east;add(g,wall,s*13.1,6.1,0,.36,12.2,33);for(let z=-11.0;z<=11;z+=4.4){add(g,frame,s*12.85,7.7,z,.28,8.3,.31);add(g,accent,s*12.61,6.95,z,.07,.13,3.4);add(g,fascia,s*11.9,9.0,z,.10,2.1,1.65);add(g,lamp,s*11.78,9.1,z,.035,.18,1.24);}}
@@ -86,15 +138,34 @@ export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial}={
   for(let i=0;i<20;i++){const t=i*Math.PI/10,u=(i+1)*Math.PI/10;beam(roof,frame,9.5*Math.cos(t),9.4,12*Math.sin(t),9.5*Math.cos(u),9.4,12*Math.sin(u),.30,.45);beam(roof,lamp,9.5*Math.cos(t),9.16,12*Math.sin(t),9.5*Math.cos(u),9.16,12*Math.sin(u),.085,.21);}
   for(let z=-10;z<=10;z+=5)beam(roof,frame,-12.5,11,z,12.5,11,z,.17,.17);
  }else if(id==='tokyo'){
-  // Open daylight clerestory: atrium panels, diagonal structural white-steel
-  // braces and a deep central portal. Faux sky glass needs no reflection pass.
-  for(const x of [-6.4,6.4])stand(end,x,-p.endStart,0,7.7,2);
-  add(end,wall,0,4.5,p.backZ-.23,26,9,.25);opening(end,0,0,p.backZ+.05,5.0,2.75);
-  for(let x=-10.8;x<=10.8;x+=2.4){add(end,glass,x,6.85,p.backZ+.02,2.24,3.3,.07);add(end,frame,x+1.12,6.85,p.backZ+.11,.15,3.5,.14);beam(end,frame,x-1.06,5.25,p.backZ+.16,x+1.06,8.45,p.backZ+.16,.12);}
-  for(const [s,g] of [[-1,west],[1,east]]){
-   add(g,wall,s*10.1,4.6,0,.3,9.2,29);for(let z=-12;z<=12;z+=2.8){add(g,glass,s*9.9,6.0,z,.06,5.3,2.55);add(g,frame,s*9.81,4.7,z+1.29,.14,8.95,.16);beam(g,frame,s*9.78,3.35,z-1.26,s*9.78,8.60,z+1.26,.12);}
+  // Steeper bowl with red entry blades, dark blue spectator decks and
+  // white steel roof trusses. The centre portal sits in a real seating gap.
+  for(const x of [-6.45,6.45])stand(end,x,-p.endStart,0,9.0,p.rows);
+  stand(end,0,-14.25,0,24,3,4.65,.80,.48);
+  add(end,wall,0,6.5,-17.35,29,13,.32);portal(end,-10.50,3.45,2.54);
+  const vermilion=makeMat(0x8e293f),ivory=makeMat(0xd8e0e8);
+  for(const s of [-1,1]){
+   const g=s<0?west:east,yaw=-s*Math.PI/2;
+   add(g,wall,s*15.0,6.6,0,.35,13.2,33);
+   // Strong vertical lighting ribs and upper hospitality face create a
+   // recognizable Japanese tournament broadcast atmosphere.
+   for(const z of [-8.8,-2.9,2.9,8.8]){add(g,vermilion,s*11.75,3.8,z,.18,1.85,.25);add(g,accent,s*11.58,3.8,z,.035,1.80,.055);add(g,ivory,s*11.52,3.75,z+.19,.065,1.64,.075);}
+   for(const z of [-5.4,5.4])fasciaBand(g,s*12.0,4.22,z,9.9,yaw);
+   for(let z=-11;z<=11;z+=3.1){add(g,frame,s*14.77,7.6,z,.20,8.4,.24);add(g,fascia,s*14.57,6.9,z+.8,.15,1.06,2.30);add(g,glass,s*14.49,6.93,z+.8,.04,.76,2.10);}
+   fasciaBand(end,s*7.4,4.16,-13.94,9.8);
+   // White/crimson light pylons frame the centre without obstructing play.
+   for(let i=0;i<3;i++){const x=s*(2.2+i*.37);add(end,vermilion,x,2.08,-10.48,.23,4.06,.27);add(end,accent,x,2.08,-10.29,.048,3.96,.046);}
   }
-  for(let z=-12;z<=12;z+=3.0){beam(roof,frame,-10,8.8,z,0,11.1,z,.22,.26);beam(roof,frame,0,11.1,z,10,8.8,z,.22,.26);beam(roof,frame,-10,8.6,z,10,8.6,z,.12,.14);for(const s of [-1,1]){add(roof,lamp,s*3.3,8.49,z,.8,.065,1.05);add(roof,glass,s*5,9.96,z+1.45,10,.07,2.65,0,0,-s*.226);}}
+  add(end,fascia,0,4.75,-13.97,7.8,2.10,.31);add(end,accent,0,5.84,-13.78,7.8,.055,.055);
+  // Original white banners with a crimson disk motif, integrated as textile
+  // standards above stands, no external logos or copyrighted art.
+  if(typeof document!=='undefined'){
+   const c=document.createElement('canvas');c.width=192;c.height=256;const ctx=c.getContext('2d');ctx.fillStyle='#e8eef2';ctx.fillRect(0,0,192,256);ctx.fillStyle='#ba344c';ctx.beginPath();ctx.arc(96,106,48,0,Math.PI*2);ctx.fill();ctx.fillStyle='#7a243b';ctx.fillRect(0,216,192,12);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;ownedTextures.add(tex);const mat=new THREE.MeshBasicMaterial({map:tex,toneMapped:false});ownedMaterials.add(mat);
+   for(const x of [-10,-7,7,10]){const geo=new THREE.PlaneGeometry(1.1,1.55);ownedGeometry.add(geo);const banner=new THREE.Mesh(geo,mat);banner.position.set(x,7.35,-16.92);end.add(banner);}
+  }
+  for(let z=-12.5;z<=12.5;z+=3.55){beam(roof,ivory,-14.4,11.6,z,0,13.05,z,.15,.21);beam(roof,ivory,0,13.05,z,14.4,11.6,z,.15,.21);beam(roof,frame,-14.4,10.8,z,14.4,10.8,z,.17,.22);for(const s of [-1,1])for(let k=0;k<5;k++)add(roof,lamp,s*(3.8+k*.47),10.58,z,.37,.075,.45);}
+  add(roof,wall,0,13.15,0,31,.22,34);
+
  }
 
  if(id==='alpine'||id==='coast'){
@@ -139,15 +210,15 @@ export function buildStadium(THREE,id,{signTexture,boardTexture,atlasMaterial}={
    for(const x of [-9.1,9.1]){beam(end,frame,x,0,-12.9,x,2.25,-12.9,.06);shape(end,canopy,umbrella[x<0?1:2],x,2.32,-12.9,1.45,.48,1.45);}
   }
  }
- const screenZ=id==='seoul'?-12.28:p.backZ+.24;
+ const screenZ=id==='delhi'?-13.18:id==='tokyo'?-13.78:id==='seoul'?-12.28:p.backZ+.24;
  if(id==='alpine'||id==='coast')for(const x of [-1.60,1.60])add(end,frame,x,1.58,screenZ-.07,.085,3.16,.10);
- display(end,0,id==='seoul'?3.65:p.signY,screenZ,id==='jakarta'?10.4:(id==='alpine'||id==='coast')?4.6:8.9,(id==='alpine'||id==='coast')?.48:1.04,signTexture);
- const scoreboard=display(end,0,id==='seoul'?6.85:p.boardY,screenZ+.02,id==='seoul'?7.6:(id==='alpine'||id==='coast')?3.5:6.1,(id==='alpine'||id==='coast')?.72:1.36,boardTexture);
+ display(end,0,id==='seoul'?3.65:id==='delhi'?3.90:id==='tokyo'?4.46:p.signY,screenZ,id==='jakarta'?10.4:premiumVenue?7.0:(id==='alpine'||id==='coast')?4.6:8.9,(id==='alpine'||id==='coast')?.48:1.04,signTexture);
+ const scoreboard=display(end,0,id==='seoul'?6.85:id==='delhi'?5.12:id==='tokyo'?5.55:p.boardY,screenZ+.02,id==='seoul'?7.6:(id==='alpine'||id==='coast')?3.5:6.1,(id==='alpine'||id==='coast')?.72:1.36,boardTexture);
  // GPU-efficient one draw per material per block (no new per-frame work).
  for(const [g,byGeo] of shapeBatches)for(const [geo,byMat] of byGeo)for(const [mat,list] of byMat){const o=new THREE.InstancedMesh(geo,mat,list.length);list.forEach((m,i)=>o.setMatrixAt(i,m));o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();g.add(o);}
  const fallbackMeshes=[];for(const [g,materials] of batches)for(const [m,list] of materials){const o=new THREE.InstancedMesh(cube,m,list.length);let colored=false;list.forEach((e,i)=>{o.setMatrixAt(i,e.matrix);if(e.tint!==undefined){o.setColorAt(i,col.setHex(e.tint));colored=true;}});if(colored){for(let i=0;i<list.length;i++)if(list[i].tint===undefined)o.setColorAt(i,col.setHex(0xffffff));o.instanceColor.needsUpdate=true;}o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();g.add(o);if(figures.some(f=>f.g===g&&f.materials.includes(m)))fallbackMeshes.push(o);}
  function detail(photo){for(const m of portraits)m.visible=!!photo;for(const m of fallbackMeshes)m.visible=!photo;}
  detail(false);
- function dispose(){for(const g of groups)g.removeFromParent();for(const g of groups)g.traverse(o=>{if(o.isInstancedMesh)o.dispose();});for(const g of ownedGeometry)g.dispose();for(const m of ownedMaterials)m.dispose();}
- return {groups,detail,dispose,scoreboard,stats:{style:p.style,seats,people,roof:p.roof,rows:p.rows,architecture:groups.reduce((n,g)=>{g.traverse(o=>{if(o.isInstancedMesh)n+=o.count;});return n;},0)}};
+ function dispose(){for(const g of groups)g.removeFromParent();for(const g of groups)g.traverse(o=>{if(o.isInstancedMesh)o.dispose();});for(const g of ownedGeometry)g.dispose();for(const m of ownedMaterials)m.dispose();for(const t of ownedTextures)t.dispose();}
+ return {groups,detail,dispose,scoreboard,stats:{style:p.style,seats,people,premiumRows:premiumRowCount,roof:p.roof,rows:p.rows,architecture:groups.reduce((n,g)=>{g.traverse(o=>{if(o.isInstancedMesh)n+=o.count;});return n;},0)}};
 }

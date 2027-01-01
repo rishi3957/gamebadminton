@@ -873,3 +873,29 @@ body.mobile-landscape #powerDock{--dock-assist-width:79px;--dock-assist-height:3
 .training-drill-select{pointer-events:auto;touch-action:manipulation;min-width:0;max-width:100%;flex:1;padding:4px 5px;background:#1e403d;color:#dfffbb;border:1px solid #88b48b;border-radius:6px;font:750 16px/1.15 system-ui,sans-serif;cursor:pointer}
 .training-drill-select option{background:#17343c;color:#f1fbef}
 @media(max-height:360px) and (orientation:landscape){.training-drill-select{font-size:13px;padding:3px 4px}}
+
+/* A compact in-court venue selector, independent of the playing surface.
+   Header placement means its touch gestures can never be shot swipes. */
+.court-stadium-picker{position:relative;display:flex;align-items:center;flex:0 0 auto;gap:6px;padding:0 7px;border:1px solid #465b6b;background:#172733;border-radius:8px;height:34px;color:#b7c9d1;white-space:nowrap}
+.court-stadium-picker[hidden]{display:none!important}
+.stadium-picker-label{font-size:9px;font-weight:800;letter-spacing:.55px}
+.court-stadium-picker select{appearance:auto;color:#edf8f7;background:transparent;border:0;max-width:125px;font-size:12px;font-weight:750;min-width:86px;padding:4px 1px;cursor:pointer}
+.court-stadium-picker select option{color:#edf8f7;background:#172733}
+.court-stadium-picker select:disabled{opacity:.65;cursor:default}
+.court-stadium-picker.is-pending{border-color:#e8b96a}
+.stadium-picker-status{position:absolute;left:50%;top:calc(100% + 3px);transform:translateX(-50%);font-size:10px;font-weight:800;line-height:1.1;padding:3px 6px;background:#182430;color:#f7d49a;border-radius:4px;z-index:8;pointer-events:none;white-space:nowrap}
+.stadium-picker-status:empty{display:none}
+@media(max-width:740px), (max-height:500px) and (orientation:landscape){
+ .court-stadium-picker{height:27px;padding:0 4px;gap:0}
+ .court-stadium-picker select{font-size:11px;min-width:68px;max-width:102px;padding:2px 0}
+ .stadium-picker-label{display:none}
+}
+@media(max-width:470px){
+ body.arena-stadium-active header .brand{gap:3px;min-width:0}
+ body.arena-stadium-active header .brand b{font-size:10px;letter-spacing:0}
+ body.arena-stadium-active header .brand span{display:none}
+ body.arena-stadium-active header .badge{font-size:8px;letter-spacing:0;gap:2px}
+ body.arena-stadium-active .court-stadium-picker select{width:78px;min-width:0;max-width:78px;font-size:10px}
+ body.arena-stadium-active header{gap:4px;padding-inline:5px}
+}
+@media(max-width:345px){body.arena-stadium-active header .badge{display:none}}
