@@ -1,3 +1,4 @@
+import {DEFAULT_SWIPE_SENSITIVITY,loadSwipeSensitivity,saveSwipeSensitivity,calibrateSwipeLength,createSwipeSensitivityPanel} from './swipe-sensitivity.mjs?v=141';
 import {swipeVelocity,swipeTempo,swipeSpeedBand} from './swipe-intent.mjs?v=139';
 import {createSwipeDistanceMeter} from './swipe-distance-meter.mjs?v=139';
 import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,swipeTrailLift,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=139';
@@ -49,11 +50,11 @@ export function serveSwipeDeadZone(width,height){return clamp(viewportSize(width
 // room for overhitting. Coordinates stay independent of DPR and graphics tier.
 // 60% fine-control sensitivity at the short end, rising progressively
 // so a full-length gesture can still span the entire 13.4 m court.
-export const SWIPE_FINE_SENSITIVITY=.60;
-export function swipeLength(distance,width,height,serving=false){
+export const SWIPE_FINE_SENSITIVITY=DEFAULT_SWIPE_SENSITIVITY/100;
+export function swipeLength(distance,width,height,serving=false,sensitivity=DEFAULT_SWIPE_SENSITIVITY){
  const size=viewportSize(width,height),dead=serving?serveSwipeDeadZone(width,height):swipeDeadZone(width,height);
  const raw=clamp(((Number.isFinite(distance)?distance:0)-dead)/(Math.max(160,size*.55)-dead),0,1.25);
- return raw<=1?SWIPE_FINE_SENSITIVITY*raw+(1-SWIPE_FINE_SENSITIVITY)*raw**3:raw;
+ return calibrateSwipeLength(raw,sensitivity);
 }
 export function swipePower(distance,{width=360,height=640,stamina=100,serving=false,fixedServe=false,localFatigue=false,velocity=null}={}){
  // Local serves use the same distance scale, independent of stamina.
@@ -114,6 +115,9 @@ export function installSwipeShotMode(actions){
  function paintDesktopBH(){body.dataset.desktopBhVisible=String(desktopBh);const el=doc.querySelector('#desktopBhToggle');if(el){el.inert=!desktopBh;el.tabIndex=desktopBh?0:-1;el.setAttribute('aria-hidden',String(!desktopBh));}}
  paintDesktopBH();applyTrailStyle(trail,trailSettings);
  function setDesktopBH(value){desktopBh=value===true;try{localStorage.setItem(BH_STORE,String(desktopBh));}catch{}paintDesktopBH();for(const e of doc.querySelectorAll('[data-desktop-bh-visible]'))if(e.tagName==='INPUT')e.checked=desktopBh;if(!desktopBh)doc.dispatchEvent(new CustomEvent('arena:manual-backhand-hidden'));}
+ let swipeSensitivity=loadSwipeSensitivity();
+ const sensitivityPanels=new Map();
+ function setSwipeSensitivity(value){swipeSensitivity=saveSwipeSensitivity(value);for(const [root,panel] of sensitivityPanels){if(!root.isConnected){sensitivityPanels.delete(root);continue;}panel.set(swipeSensitivity);}return swipeSensitivity;}
  function setTrailSettings(value){trailSettings=saveTrail(value);applyTrailStyle(trail,trailSettings);for(const [root,panel] of trailPanels){if(!root.isConnected){trailPanels.delete(root);continue;}panel.set(trailSettings);}return {...trailSettings};}
  const trailCore=trail.querySelector('.swipe-trail-core'),trailGlow=trail.querySelector('.swipe-trail-glow'),trailHead=trail.querySelector('.swipe-trail-head'),trailTip=trail.querySelector('.swipe-trail-tip');
  function clearTrail(){clearTimeout(trailTimer);trailTimer=null;trail.dataset.visible='false';trail.dataset.fade='false';trail.dataset.points='';trailPoints=[];trailRect=null;for(const el of [trailCore,trailGlow,trailHead])el.setAttribute('d','');}
@@ -274,7 +278,7 @@ export function installSwipeShotMode(actions){
   if(e.cancelable&&!(state.serving&&e.pointerType==='mouse'))e.preventDefault();
   const width=stage.clientWidth||window.innerWidth,height=stage.clientHeight||window.innerHeight;
   const downAt=gestureTime(e),eligible=tricksAvailable()&&(state.trickEligible??state.localFatigue)&&!state.serving&&['touch','mouse'].includes(e.pointerType),tapArmed=!!(eligible&&lastTap&&actions.valid(lastTap.state)&&trickTapMatches(lastTap,{time:downAt,x:e.clientX,y:e.clientY},{width,height}));
-  clearTap();clearMeter();gesture={id:e.pointerId,pointerType:e.pointerType,touchIdentifier:null,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,distance:0,aim:null,firstMove:null,lastMove:null,travelMs:0,moves:0,velocity:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:state.serving?serveSwipeDeadZone(width,height):swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,requestedTrickType:null,trickMotionAt:null,peakDistance:0,servePeak:null,vectorX:0,vectorY:0};if(e.pointerType==='touch')matchNativeTouch(gesture);feedback.dataset.deadZone=String(gesture.deadZone);startTrail(e.clientX,e.clientY);display(null);
+  clearTap();clearMeter();gesture={id:e.pointerId,pointerType:e.pointerType,touchIdentifier:null,x:e.clientX,y:e.clientY,type:null,started:0,state,width,height,sensitivity:swipeSensitivity,distance:0,aim:null,firstMove:null,lastMove:null,travelMs:0,moves:0,velocity:0,lastX:e.clientX,lastY:e.clientY,soft:false,deadZone:state.serving?serveSwipeDeadZone(width,height):swipeDeadZone(width,height),downAt,eligible,tapArmed,trickRequested:tapArmed,requestedTrickType:null,trickMotionAt:null,peakDistance:0,servePeak:null,vectorX:0,vectorY:0};if(e.pointerType==='touch')matchNativeTouch(gesture);feedback.dataset.deadZone=String(gesture.deadZone);startTrail(e.clientX,e.clientY);display(null);
   if(tapArmed){guide.textContent=guideArmed;actions.armTrick?.(true,state,null);}
   else if(eligible){const g=gesture;holdTimer=setTimeout(()=>{if(gesture===g&&g.trickMotionAt===null&&actions.valid(g.state)){guide.textContent=guideArmed;actions.armTrick?.(true,g.state,null);}},TRICK_GESTURE.holdMs)}
   try{surface.setPointerCapture(e.pointerId)}catch{}
@@ -292,7 +296,7 @@ export function installSwipeShotMode(actions){
    g.travelMs+=g.moves===0?clamp(elapsed,16,85):clamp(elapsed,8,140);
    g.firstMove??=now;g.lastMove=now;g.moves++;g.lastX=e.clientX;g.lastY=e.clientY;
   }
-  g.velocity=swipeVelocity(g.distance,g.travelMs,g.width,g.height);g.length=swipeLength(g.distance,g.width,g.height,g.state.serving);
+  g.velocity=swipeVelocity(g.distance,g.travelMs,g.width,g.height);g.length=swipeLength(g.distance,g.width,g.height,g.state.serving,g.sensitivity);
   g.vectorX=dx;g.vectorY=dy;
   if(g.state.serving){
    // A genuine service stroke can curl or recoil before the finger lifts.
@@ -301,7 +305,7 @@ export function installSwipeShotMode(actions){
    if(g.distance>=g.deadZone&&(!g.servePeak||g.distance>g.servePeak.distance)){
     g.servePeak={distance:g.distance,aim:g.aim,elevation:g.elevation,downward:g.downward,velocity:g.velocity,vectorX:dx,vectorY:dy};
    }
-   if(g.servePeak&&g.distance<Math.max(g.deadZone,g.servePeak.distance*.50)){Object.assign(g,g.servePeak);g.length=swipeLength(g.distance,g.width,g.height,g.state.serving);}
+   if(g.servePeak&&g.distance<Math.max(g.deadZone,g.servePeak.distance*.50)){Object.assign(g,g.servePeak);g.length=swipeLength(g.distance,g.width,g.height,g.state.serving,g.sensitivity);}
   }
   const tempo=swipeTempo(g.velocity);g.soft=tempo==='soft';g.fastAttack=tempo==='fast';
  }
@@ -409,13 +413,15 @@ export function installSwipeShotMode(actions){
  function addEntry(root){
   if(!root||root.querySelector('[data-arena-shot-input]'))return;
   const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref';
-  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Free swipe gestures (default)</option><option value="buttons">Buttons</option></select><small>Swipe anywhere on the free court. Short/slow touch: drop/net; long ↑ clear/lift, fast → drive or ↓ smash when high, ← backhand clear/drive. Fast diagonals clear/lift or drive; slow diagonals drop/net. Aim by angling the swipe. Swipe length sets travel from the actual contact point (100% = full 13.4 m court); speed controls power. From the rear court, a short swipe may not reach the net. The SWIPE meter shows travel meters and the intended target zone. Holding still does not charge. Shot technique adapts to shuttle height and side. For serve, swipe in any direction; the length sets travel from the held shuttle, speed changes pace, angle steers within the diagonal box. Short and medium gestures have gentler 60% fine-control sensitivity. Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
+  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Free swipe gestures (default)</option><option value="buttons">Buttons</option></select><small>Swipe anywhere on the free court. Short/slow touch: drop/net; long ↑ clear/lift, fast → drive or ↓ smash when high, ← backhand clear/drive. Fast diagonals clear/lift or drive; slow diagonals drop/net. Aim by angling the swipe. Swipe length sets travel from the actual contact point (100% = full 13.4 m court); speed controls power. From the rear court, a short swipe may not reach the net. The SWIPE meter shows travel meters and the intended target zone. Holding still does not charge. Shot technique adapts to shuttle height and side. For serve, swipe in any direction; the length sets travel from the held shuttle, speed changes pace, angle steers within the diagonal box. Adjust fine-control travel sensitivity in Controls Customization (60% default). Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
   const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
+  const sensitivityPanel=createSwipeSensitivityPanel(doc,swipeSensitivity,setSwipeSensitivity);sensitivityPanels.set(sensitivityPanel.root,sensitivityPanel);root.append(sensitivityPanel.root);
   const panel=createTrailSettingsPanel(doc,trailSettings,setTrailSettings);trailPanels.set(panel.root,panel);root.append(panel.root);
   const desktop=doc.createElement('label');desktop.className='arena-desktop-bh-pref';desktop.innerHTML='<input type="checkbox" data-desktop-bh-visible> Show manual BH button';desktop.querySelector('input').checked=desktopBh;desktop.querySelector('input').addEventListener('change',e=>setDesktopBH(e.target.checked));root.append(desktop);
  }
  function menus(){
   for(const root of trailPanels.keys())if(!root.isConnected)trailPanels.delete(root);
+  for(const root of sensitivityPanels.keys())if(!root.isConnected)sensitivityPanels.delete(root);
   const career=doc.querySelector('#arena-career');if(career){const card=[...career.querySelectorAll('.ac-card')].find(e=>e.querySelector('h2')?.textContent==='Controls');if(card)addEntry(card)}
   addEntry(doc.querySelector('#pauseOverlay .panel'));
  }
@@ -424,5 +430,5 @@ export function installSwipeShotMode(actions){
  const obs=new MutationObserver(()=>{if(!gesture)display(null);else display(gesture.type)});
  obs.observe(shots,{attributes:true,attributeFilter:['class']});
  const bh=doc.querySelector('#bhToggle');if(bh)obs.observe(bh,{attributes:true,attributeFilter:['aria-pressed']});
- const api={confirmDistance:(length,targetDepth,originDepth,serviceBack)=>{distanceMeter.paint(length,{targetDepth,originDepth,serviceBack});distanceMeter.commit();},getTrailSettings:()=>({...trailSettings}),setTrailSettings,defaultTrailSettings:()=>({...DEFAULT_TRAIL}),createTrailSettingsPanel:(initial,onChange)=>createTrailSettingsPanel(doc,initial,onChange),get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel,resetSelection,commitStroke,isReleasing:()=>releasing,isTrickArmed:()=>!!(gesture?.eligible&&actions.valid(gesture.state)&&(gesture.trickRequested||gesture.trickMotionAt===null&&performance.now()-gesture.downAt>=TRICK_GESTURE.holdMs))};window.ArenaSwipeMode=api;sync();return api;
+ const api={confirmDistance:(length,targetDepth,originDepth,serviceBack)=>{distanceMeter.paint(length,{targetDepth,originDepth,serviceBack});distanceMeter.commit();},getSwipeSensitivity:()=>swipeSensitivity,setSwipeSensitivity,defaultSwipeSensitivity:()=>DEFAULT_SWIPE_SENSITIVITY,createSwipeSensitivityPanel:(initial,onChange)=>createSwipeSensitivityPanel(doc,initial,onChange),getTrailSettings:()=>({...trailSettings}),setTrailSettings,defaultTrailSettings:()=>({...DEFAULT_TRAIL}),createTrailSettingsPanel:(initial,onChange)=>createTrailSettingsPanel(doc,initial,onChange),get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel,resetSelection,commitStroke,isReleasing:()=>releasing,isTrickArmed:()=>!!(gesture?.eligible&&actions.valid(gesture.state)&&(gesture.trickRequested||gesture.trickMotionAt===null&&performance.now()-gesture.downAt>=TRICK_GESTURE.holdMs))};window.ArenaSwipeMode=api;sync();return api;
 }

@@ -5,7 +5,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
 const root=path.resolve(__dirname,'..'),baseline=process.env.ARENA_BASELINE==='1',native=process.env.ARENA_NATIVE==='1';
 (async()=>{
  const srv=http.createServer((req,res)=>{const route=new URL(req.url,'http://localhost').pathname,f=path.resolve(root,'.'+(route==='/'?'/index.html':route));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();try{let d=baseline&&route==='/assets/swipe-shot.mjs'?cp.execFileSync('git',['show','583fb2a:assets/swipe-shot.mjs'],{cwd:root}):fs.readFileSync(f);
- if(route==='/game.js')d=d.toString().replaceAll('requestAnimationFrame(tick)','void 0')+`\nwindow.qaServeState=()=>({phase,matchId,server,serverSlot:players.indexOf(serverActor()),ready:humanServing(),serviceWait,points:points.slice(),flight:flight?{serve:flight.serve,from:flight.from,shot:flight.shot,duration:flight.duration,a:flight.a.toArray(),b:flight.b.toArray()}:null,activeCharge:!!activeCharge});window.qaStepToReady=()=>{for(let i=0;i<1000;i++){advanceSimulation(1/60);if(phase==='ready'||phase==='result')break;}return qaServeState();};`;
+ if(route==='/game.js')d=d.toString().replaceAll('requestAnimationFrame(tick)','void 0')+`\nwindow.qaServeState=()=>({phase,matchId,server,serverSlot:players.indexOf(serverActor()),ready:humanServing(),serviceWait,points:points.slice(),flight:flight?{serve:flight.serve,from:flight.from,shot:flight.shot,length:flight.swipeLength,duration:flight.duration,a:flight.a.toArray(),b:flight.b.toArray()}:null,activeCharge:!!activeCharge});window.qaStepToReady=()=>{for(let i=0;i<1000;i++){advanceSimulation(1/60);if(phase==='ready'||phase==='result')break;}return qaServeState();};`;
  res.setHeader('content-type',({'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary','.webp':'image/webp','.png':'image/png'})[path.extname(f)]||'application/octet-stream');res.end(d);}catch(e){res.writeHead(404).end();}});await new Promise(r=>srv.listen(0,'127.0.0.1',r));
  const browser=await chromium.launch({executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',headless:true,args:native?['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--in-process-gpu']:['--no-sandbox','--disable-webgl']});
  try{
@@ -32,6 +32,13 @@ const root=path.resolve(__dirname,'..'),baseline=process.env.ARENA_BASELINE==='1
   await start();a=await point();await down(a);await move({...a,x:a.x+4});await up();await result('tremor',0);
   if(touch){await down(a);await move({...a,y:a.y-85});await visibleTrail();await send('touchCancel',[]);await result('OS touch cancellation',0);}
   if(!baseline){
+   // The actual measured peak survives recoil and lost release at a custom
+   // sensitivity. Even a preference update mid-gesture affects only the
+   // next swipe, never the already active stroke.
+   await p.evaluate(()=>ArenaSwipeMode.setSwipeSensitivity(20));await start();a=await point();await down(a);await move({...a,y:a.y-85});await visibleTrail();await up();const low=await result('sensitivity low straight',1);
+   await start();a=await point();await down(a);await move({...a,y:a.y-85});await visibleTrail();await p.evaluate(()=>{ArenaSwipeMode.setSwipeSensitivity(100);window.suppressServePointerUp=true;});await move({...a,y:a.y-3,x:a.x+1});await up();const recoil=await result('sensitivity frozen on curved native release',1);assert.ok(Math.abs(recoil.state.flight.length-low.state.flight.length)<.002);
+   await start();a=await point();await down(a);await move({...a,y:a.y-85});await visibleTrail();await up();const high=await result('sensitivity high straight',1);assert.ok(high.state.flight.length>low.state.flight.length+.1);
+   await p.evaluate(()=>ArenaSwipeMode.setSwipeSensitivity(60));
    // No main-menu reset between repeated legal service opportunities.
    await p.evaluate(()=>{Arena.openMenu();Arena.startMatch({mode:'practice',drill:'shortServe',source:'training',shotTraining:true,footwork:'assist',seed:31,graphics:'low',broadcastIntro:'off'});ArenaCareer.hide();window.serves=[];window.suppressServePointerUp=false;});
    a=await point();await down(a);await move({...a,y:a.y-85});await visibleTrail();await p.evaluate(()=>window.suppressServePointerUp=true);await up();const first=await result('training native release',1);

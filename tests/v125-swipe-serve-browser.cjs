@@ -59,7 +59,8 @@ const native=process.env.ARENA_NATIVE==='1';
   const host=p,guestClient=await client(),guest=guestClient.page;let seq=0,packets=[];
   await guest.exposeFunction('relay',async input=>{const clean=sanitizeArenaInput({...input,seq:++seq},true);if(clean){const accepted=await host.evaluate(q=>Arena.receiveInput(1,q),clean);packets.push(clean);return accepted}});
   await guest.evaluate(()=>Arena.connectNetwork({role:'guest',localSlot:1,sendInput:relay}));
-  for(const [key,dx,slow] of [['guestWeak',-22,true],['guestSlow',-145,true],['guestFast',-145,false],['guestOver',-230,false]]){
+  for(const [key,dx,slow,sensitivity=60] of [['guestWeak',-22,true],['guestSlow',-145,true],['guestFast',-145,false],['guestOver',-230,false],['guestFineLow',-135,false,20],['guestFineHigh',-135,false,100]]){
+   await guest.evaluate(v=>ArenaSwipeMode.setSwipeSensitivity(v),sensitivity);
    await host.evaluate(()=>{Arena.openMenu();Arena.connectNetwork({role:'host',localSlot:0,remoteSlots:[1]})});
    await start(host,'singles','swipe',true);
    // Let the host perform a real weak serve and lose the point, so the guest serves legally.
@@ -69,9 +70,10 @@ const native=process.env.ARENA_NATIVE==='1';
    const n=packets.length;const held=await gesture(guest,guestClient.send,dx,0,slow);for(let i=0;i<40&&!packets.slice(n).some(q=>q.action==='shot');i++)await guest.waitForTimeout(25);const packet=packets.slice(n).find(q=>q.action==='shot');assert.ok(packet?.swipe?.serve&&Number.isFinite(packet.swipe.length),JSON.stringify(packets.slice(n)));assert.ok(Math.abs(held.power/100-packet.power)<.02);
    const after=await host.evaluate(()=>qaStep(1));const trace=await host.evaluate(()=>serveTrace);assert.equal(trace.slot,1);assert.equal(trace.power,packet.power);assert.equal(trace.length,packet.swipe.length);assert.ok(key==='guestOver'?!trace.legal&&trace.speed<=270:Math.abs(trace.depth-(trace.length*13.4-trace.origin))<.06,JSON.stringify(trace));assert.equal(trace.aim,1);assert.ok(Math.abs(trace.elevation)<1e-9);console.log('GUEST SWIPE SERVE',JSON.stringify({packet,trace}));results[key]=trace;
    await guest.evaluate(s=>Arena.applySnapshot(s),after);const contact=await guest.evaluate(()=>({shown:!document.querySelector('#contactFeedback').hidden,grade:document.querySelector('#contactFeedbackGrade').textContent,powerGrade:document.querySelector('#contactFeedbackPower').textContent,label:document.querySelector('#arena-swipe-feedback .swipe-name').textContent,targetDepth:+document.querySelector('#arena-swipe-distance-meter').dataset.targetDepth}));
-   assert.ok(contact.shown&&contact.grade==='SERVE HIT'&&contact.label==='SERVE',JSON.stringify(contact));assert.ok(Math.abs(contact.targetDepth-(trace.length*13.4-trace.origin))<.02,JSON.stringify(contact));assert.equal(contact.powerGrade,key==='guestWeak'?'NET / SHORT RISK':key==='guestOver'?'LONG SERVE RISK':'SERVE POWER');console.log('GUEST CONFIRMED SERVE',key,JSON.stringify(contact));
+   assert.ok(contact.shown&&contact.grade==='SERVE HIT'&&contact.label==='SERVE',JSON.stringify(contact));assert.ok(Math.abs(contact.targetDepth-(trace.length*13.4-trace.origin))<.02,JSON.stringify(contact));const desired=trace.length*13.4-trace.origin;assert.equal(contact.powerGrade,desired<1.958?'NET / SHORT RISK':desired>6.722?'LONG SERVE RISK':'SERVE POWER');console.log('GUEST CONFIRMED SERVE',key,JSON.stringify(contact));
   }
   assert.ok(Math.abs(results.guestFast.depth-results.guestSlow.depth)<.04&&results.guestFast.speed>results.guestSlow.speed);assert.ok(results.guestFast.power>results.guestSlow.power+.08);
+  assert.ok(results.guestFineHigh.length>results.guestFineLow.length+.17&&results.guestFineHigh.depth>results.guestFineLow.depth+2);assert.equal(await host.evaluate(()=>ArenaSwipeMode.getSwipeSensitivity()),60);
  }
  assert.deepEqual(errors,[]);console.log('V139 measured serve travel, position, sensitivity, guest and Buttons compatibility PASS');
  }finally{await browser.close();srv.close()}

@@ -92,3 +92,15 @@ body.mobile-ui .arena-desktop-bh-pref{display:none!important}
 
 #arena-swipe-distance-meter[data-band=short] .swipe-length-track i{background:#ffb477}
 #powerDock #arena-swipe-distance-meter[data-band=short] .swipe-length-zone{color:#ffc294}
+
+/* Compact travel calibration shared by Settings and Controls Customization. */
+.arena-swipe-sensitivity{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;margin:6px 0;padding:7px 9px;border:1px solid #5a7b8290;border-radius:9px;background:#102b354d;color:#e1f3ec;font:700 12px/1.2 system-ui,sans-serif;text-align:left}
+.arena-swipe-sensitivity label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 9px;min-width:0;grid-column:1/-1}
+.arena-swipe-sensitivity output{color:#befa68;font-weight:900;font-variant-numeric:tabular-nums}
+.arena-swipe-sensitivity input{width:100%;min-width:0;grid-column:1/-1;accent-color:#befa68;margin:0;touch-action:none}
+.arena-swipe-sensitivity small{font-size:10px;color:#bfd7cf;font-weight:600;line-height:1.25}
+.arena-swipe-sensitivity button{padding:4px 7px;min-height:26px;font:700 10px/1.15 system-ui,sans-serif;white-space:nowrap}
+#arena-layout-editor .arena-swipe-sensitivity{margin:4px 0;padding:4px 6px;font-size:10px}
+#arena-layout-editor .arena-swipe-sensitivity input{height:18px}
+#arena-layout-editor .arena-swipe-sensitivity small{font-size:9px}
+#arena-layout-editor .arena-swipe-sensitivity button{min-height:22px;padding:3px 5px;font-size:9px}
