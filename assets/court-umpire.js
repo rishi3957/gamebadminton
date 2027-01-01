@@ -4,7 +4,7 @@
 import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {loadCachedModel} from './model-cache.mjs?v=103';
-import {styleOfficialBody,decorateOfficial} from './official-attire.mjs?v=123';
+import {styleOfficialBody,decorateOfficial} from './official-attire.mjs?v=166';
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 // The exact checked-in, MIT-licensed seated mesh is shared by the high

@@ -2,8 +2,8 @@
  * primitives; no downloaded geometry, textures, brand art, or scripts.
  * Decorative only. The footprint is wholly outside the marked doubles court. */
 import * as THREE from '../three.module.min.js';
-import {loadSeatedOfficialTemplate,cloneSeatedOfficial} from './court-umpire.js?v=123';
-import {OFFICIAL_ATTIRE,officialRole} from './official-attire.mjs?v=123';
+import {loadSeatedOfficialTemplate,cloneSeatedOfficial} from './court-umpire.js?v=166';
+import {OFFICIAL_ATTIRE,officialRole} from './official-attire.mjs?v=166';
 export {OFFICIAL_ATTIRE};
 const Y=new THREE.Vector3(0,1,0), V=(...a)=>new THREE.Vector3(...a), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const standard=(color,roughness=.78,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});

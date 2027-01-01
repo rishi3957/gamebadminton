@@ -8,8 +8,12 @@ export const OFFICIAL_ATTIRE=Object.freeze({
  technical:Object.freeze({coat:0x727e85,trousers:0x273343,tie:0x3ba7a6,accent:0x83e2d7,label:'TECHNICAL',cap:false,lite:'#727e85'}),
  line:Object.freeze({coat:0x78b4ce,trousers:0x26374d,tie:0x25465e,accent:0xe6f3fb,label:'LINE OFFICIAL',cap:true,lite:'#78b4ce'}),
 });
+const COACH_ATTIRE=Object.freeze({
+ coachHome:Object.freeze({coat:0x17636a,trousers:0x223d4d,tie:0x88c9c4,accent:0x88c9c4,label:'COACH',cap:false,lite:'#17636a'}),
+ coachAway:Object.freeze({coat:0xa36b28,trousers:0x604323,tie:0xe6c58f,accent:0xe6c58f,label:'COACH',cap:false,lite:'#a36b28'}),
+});
 export const officialRole=index=>index===2?'service':index===5?'technical':'line';
-export const getOfficialAttire=role=>OFFICIAL_ATTIRE[role]||OFFICIAL_ATTIRE.umpire;
+export const getOfficialAttire=role=>OFFICIAL_ATTIRE[role]||COACH_ATTIRE[role]||OFFICIAL_ATTIRE.umpire;
 // The original atlas has separate outer trouser panels above y=.43 and
 // sleeves below that line, central jacket panels and white shirt/cuffs,
 // bottom tie islands and outer hands. Re-map only textile diffuse color
@@ -23,7 +27,7 @@ export function styleOfficialBody(material,role,skin=0xffffff){
   shader.uniforms.staffTrousers={value:new THREE.Color(style.trousers)};
   shader.uniforms.staffTie={value:new THREE.Color(style.tie)};
   shader.uniforms.staffSkin={value:new THREE.Color(skin)};
-  shader.uniforms.staffSportCollar={value:role==='line'?1:0};
+  shader.uniforms.staffSportCollar={value:(role==='line'||String(role).startsWith('coach'))?1:0};
   shader.fragmentShader=shader.fragmentShader.replace('void main() {',`uniform vec3 staffCoat;
 uniform vec3 staffTrousers;
 uniform vec3 staffTie;

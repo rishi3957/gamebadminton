@@ -1,6 +1,7 @@
 /* Original pre-match walk-out choreography. This module operates on visual
  * transforms only; it never reads or writes the authoritative match clock. */
 import * as THREE from '../three.module.min.js';
+import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 export const WALKOUT_SECONDS=10.05;
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),Y=V(0,1,0);
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -384,25 +385,34 @@ export function dressNativeCoach(coach,side){if(!coach?.pro)return;
   coach.root.userData.attire={role:'coach',color:side===1?'#17636a':'#a36b28',label:'COACH'};
  }
 }
+// The gate, chair and carried kit each move as a group. Merge static
+// local meshes that share a material so their silhouettes, UVs and colors
+// are unchanged but each material submits only one draw call.
+function batchWalkoutProp(group){
+ const groups=new Map();for(const o of [...group.children])if(o.isMesh&&!o.material.transparent&&!Array.isArray(o.material)){const list=groups.get(o.material)||[];list.push(o);groups.set(o.material,list);}
+ for(const [material,list] of groups){if(list.length<2)continue;const geometries=list.map(o=>{o.updateMatrix();return o.geometry.clone().applyMatrix4(o.matrix);}),merged=mergeGeometries(geometries);geometries.forEach(g=>g.dispose());if(!merged)continue;
+  for(const o of list){group.remove(o);o.geometry.dispose();}merged.computeBoundingSphere();group.add(new THREE.Mesh(merged,material));
+ }
+}
 function buildGate(parent,side,color){const gate=new THREE.Group(),wall=standard(0x071522),frame=standard(0x26394a,.42,.18),led=luminous(color);gate.position.set(-side*5.70,0,side*1.55);gate.rotation.y=side*Math.PI/2;parent.add(gate);
  // At local z=-.10 the dark tunnel recess covers the existing court apron
  // fascia. The open front is toward the playing area: no collision geometry.
  const back=box(gate,wall,0,1.05,-.08,1.83,2.15,.11);for(const x of [-.98,.98]){box(gate,frame,x,1.10,.04,.13,2.20,.22);box(gate,led,x,1.11,.16,.045,2.04,.025);}box(gate,frame,0,2.16,.04,2.09,.22,.27);box(gate,led,0,2.06,.18,1.80,.035,.025);box(gate,frame,0,2.34,.02,2.09,.18,.27);label(gate,side===1?'HOME  /  PLAYER ENTRY':'RIVAL  /  PLAYER ENTRY',side===1?'#c5f576':'#f49c77',0,2.33,.17,1.92,.16);
  // Directional LED strips along the first step, visually anchored to floor.
  for(const x of [-.87,.87])box(gate,led,x,.037,.33,.035,.02,.55);
- return {gate,led,frame,back};}
+ batchWalkoutProp(gate);return {gate,led,frame,back};}
 function buildChair(parent,side){const chair=new THREE.Group(),pad=standard(0x20394a,.67),steel=standard(0x637384,.35,.6),edge=standard(0x152936);chair.position.set(-side*3.91,0,side*4.57);chair.rotation.y=-side*Math.PI/2;parent.add(chair);
- box(chair,pad,0,.45,0,.46,.10,.43);box(chair,pad,0,.69,.20,.46,.39,.085);for(const x of [-.19,.19]){line(chair,steel,[x,.08,.17],[x,.43,.17]);line(chair,steel,[x,.08,-.17],[x,.43,-.17]);line(chair,steel,[x,.46,.18],[x,.88,.21]);line(chair,steel,[x,.43,-.17],[x,.43,.17]);}box(chair,edge,0,.11,0,.39,.035,.36);return chair;}
+ box(chair,pad,0,.45,0,.46,.10,.43);box(chair,pad,0,.69,.20,.46,.39,.085);for(const x of [-.19,.19]){line(chair,steel,[x,.08,.17],[x,.43,.17]);line(chair,steel,[x,.08,-.17],[x,.43,-.17]);line(chair,steel,[x,.46,.18],[x,.88,.21]);line(chair,steel,[x,.43,-.17],[x,.43,.17]);}box(chair,edge,0,.11,0,.39,.035,.36);batchWalkoutProp(chair);return chair;}
 function buildBag(parent,side){const bag=new THREE.Group(),fabric=standard(side===1?0x1f3b45:0x43313b,.90),trim=standard(0x0b1720,.80),accent=standard(side===1?0xaecd63:0xd88b69,.65),zip=standard(0x99a8b1,.42,.44);bag.name='ArenaTeamKitBag';parent.add(bag);
  const shell=mesh(bag,new THREE.CapsuleGeometry(.17,.66,5,16),fabric);shell.rotation.x=Math.PI/2;shell.scale.set(1.09,1,.95);const front=mesh(bag,new THREE.CapsuleGeometry(.105,.56,4,12),accent,.115,.035,-.02);front.rotation.x=Math.PI/2;front.scale.set(.65,1,.70);
  for(const z of [-.28,.27])box(bag,trim,0,.13,z,.32,.036,.055);for(const x of [-.105,.105])line(bag,trim,[x,.14,-.23],[x,.20,.02],.023);line(bag,trim,[-.105,.20,.02],[.105,.20,.02],.025);line(bag,zip,[.02,.169,-.39],[.02,.169,.38],.008);
  // Two unmistakable textured racket grips peek out of the zippered end.
  for(const [i,x] of [-.062,.065].entries()){line(bag,trim,[x,.05,.38],[x,.075,.71-i*.048],.021);for(let j=0;j<6;j++)line(bag,zip,[x-.01,.08,.52+j*.023-i*.04],[x+.01,.08,.53+j*.023-i*.04],.007);}
- label(bag,'ARENA  /  PRO KIT',side===1?'#c5f576':'#f49c77',.179,.015,-.03,.38,.075,Math.PI/2);return bag;}
+ label(bag,'ARENA  /  PRO KIT',side===1?'#c5f576':'#f49c77',.179,.015,-.03,.38,.075,Math.PI/2);batchWalkoutProp(bag);return bag;}
 function buildBagStrap(parent){const group=new THREE.Group(),material=standard(0x0e1c25,.92),pieces=[];group.name='ArenaCoachShoulderStrap';parent.add(group);for(let i=0;i<4;i++)pieces.push(mesh(group,new THREE.BoxGeometry(.068,1,.024),material));return {group,pieces};}
 function poseBagStrap(strap,points,active){strap.group.visible=active;if(!active)return;for(let i=0;i<strap.pieces.length;i++){const o=strap.pieces[i],a=points[i],b=points[i+1],d=b.clone().sub(a);o.position.copy(a).lerp(b,.5);o.scale.set(1,d.length(),1);o.quaternion.setFromUnitVectors(Y,d.normalize());}}
 function buildBeam(parent,side,color){const mat=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.048,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false}),beam=mesh(parent,new THREE.ConeGeometry(1,1,28,1,true),mat);beam.renderOrder=8;
- const light=new THREE.SpotLight(color,0,12,.29,.7,1);light.position.set(-side*3.9,7.15,side*3);light.target.position.set(-side*3,0,side*2.7);parent.add(light,light.target);return {beam,light};}
+ const light=new THREE.SpotLight(color,0,12,.29,.7,1);light.visible=false;light.position.set(-side*3.9,7.15,side*3);light.target.position.set(-side*3,0,side*2.7);parent.add(light,light.target);return {beam,light};}
 export function createWalkoutDressing(scene,makeCoach){const root=new THREE.Group();root.name='ArenaWalkoutEntourage';scene.add(root);const teams=[];
  for(const side of [1,-1]){const gate=buildGate(root,side,side===1?0xc1ff78:0x77dfff),chair=buildChair(root,side),bag=buildBag(root,side),strap=buildBagStrap(root),beam=buildBeam(root,side,side===1?0xe9ffca:0xcef0ff);let coach=null;try{coach=makeCoach?.(side)??null;}catch(e){console.warn('Native technical coach unavailable',e);}if(coach?.root){dressNativeCoach(coach,side);root.add(coach.root);}if(coach?.shadow)root.add(coach.shadow);teams.push({side,gate,chair,bag,strap,beam,coach});}
  const dressing={root,teams};setWalkoutDressingSeated(dressing,false);return dressing;}
@@ -427,12 +437,12 @@ function poseCoach(coach,s,bag,strap){if(!coach?.pro)return null;const pro=coach
  if(pro.handMorph?.morphTargetInfluences){pro.handMorph.morphTargetInfluences[0]=.9*(1-s.sit);pro.handMorph.morphTargetInfluences[1]=s.fist>.5?.75:1;}
  root.updateMatrixWorld(true);return {root:root.position.toArray(),head:world(b.Head).toArray(),hips:world(b.Hips).toArray(),hands:[world(b.LeftHand).toArray(),world(b.RightHand).toArray()],feet:[world(b.LeftFoot).toArray(),world(b.RightFoot).toArray()],bag:bag.position.toArray(),shoulderSling:strap.group.visible,seated:s.sit>=.999,dropped:s.drop>=.999};}
 export function poseWalkoutDressing(dressing,t){if(!dressing)return [];dressing.root.visible=true;const states=[];
- for(const team of dressing.teams){const s=sampleCoach(t,team.side),{beam,light}=team.beam;team.gate.led.color.set(team.side===1?0xc1ff78:0x77dfff).multiplyScalar(.84+.16*Math.sin(t*13)**2);const progress=clamp(t/3.3),goal=V(-team.side*lerp(3.75,2.0,progress),.06,team.side*lerp(2.48,4.10,progress)),origin=light.position;goal.x+=.26*Math.sin(t*3.1);light.target.position.copy(goal);light.intensity=24*(1-ramp(t,5.1,6.3));beam.visible=light.intensity>.01;beam.material.opacity=.070*(1-ramp(t,5.1,6.3));beam.position.copy(goal).lerp(origin,.5);const d=origin.clone().sub(goal);beam.quaternion.setFromUnitVectors(Y,d.clone().normalize());beam.scale.set(1.25,d.length(),1.25);
+ for(const team of dressing.teams){if(team.compactCoach)team.compactCoach.asset.visible=false;if(team.coach?.root&&team.coach.root.parent!==dressing.root){dressing.root.add(team.coach.root);team.coach.root.visible=true;}const s=sampleCoach(t,team.side),{beam,light}=team.beam;team.gate.led.color.set(team.side===1?0xc1ff78:0x77dfff).multiplyScalar(.84+.16*Math.sin(t*13)**2);const progress=clamp(t/3.3),goal=V(-team.side*lerp(3.75,2.0,progress),.06,team.side*lerp(2.48,4.10,progress)),origin=light.position;goal.x+=.26*Math.sin(t*3.1);light.target.position.copy(goal);light.intensity=24*(1-ramp(t,5.1,6.3));beam.visible=light.intensity>.01;light.visible=beam.visible;beam.material.opacity=.070*(1-ramp(t,5.1,6.3));beam.position.copy(goal).lerp(origin,.5);const d=origin.clone().sub(goal);beam.quaternion.setFromUnitVectors(Y,d.clone().normalize());beam.scale.set(1.25,d.length(),1.25);
  const state=poseCoach(team.coach,s,team.bag,team.strap);if(state)states.push({...state,side:team.side});else{team.strap.group.visible=false;team.bag.position.fromArray(s.bagPosition);states.push({side:team.side,bag:s.bagPosition,seated:s.sit>=.999,dropped:s.drop>=.999});}}
  return states;
 }
-export function setWalkoutDressingSeated(dressing,visible=true){if(!dressing)return [];if(!visible){dressing.root.visible=false;for(const t of dressing.teams){t.beam.beam.visible=false;t.beam.light.intensity=0;}return [];}
- const seats=poseWalkoutDressing(dressing,WALKOUT_SECONDS);for(const t of dressing.teams){t.beam.beam.visible=false;t.beam.light.intensity=0;if(t.coach?.pro){const {Spine,Chest,Head}=t.coach.pro.bones;t.seatedRest=[Spine.quaternion.clone(),Chest.quaternion.clone(),Head.quaternion.clone()];}}return seats;}
+export function setWalkoutDressingSeated(dressing,visible=true){if(!dressing)return [];if(!visible){dressing.root.visible=false;for(const t of dressing.teams){t.beam.beam.visible=false;t.beam.light.intensity=0;t.beam.light.visible=false;}return [];}
+ const seats=poseWalkoutDressing(dressing,WALKOUT_SECONDS);for(const t of dressing.teams){t.beam.beam.visible=false;t.beam.light.intensity=0;t.beam.light.visible=false;if(t.coach?.pro){const {Spine,Chest,Head}=t.coach.pro.bones;t.seatedRest=[Spine.quaternion.clone(),Chest.quaternion.clone(),Head.quaternion.clone()];}}return seats;}
 const idleEuler=new THREE.Euler(),idleDelta=Q();
 export function animateSeatedCoaches(dressing,time,shuttle){if(!dressing?.root.visible)return;for(const team of dressing.teams){if(!team.coach?.root.visible||!team.seatedRest)continue;const {Spine,Chest,Head}=team.coach.pro.bones,phase=time*1.8+team.side*.8,twist=Math.sin(time*.74+team.side)*.055;let look=0,pitch=0;
  if(shuttle&&Number.isFinite(shuttle.x)&&Number.isFinite(shuttle.z)){const root=team.coach.root,d=shuttle.clone().sub(root.position),forward=V(-Math.sin(root.rotation.y),0,-Math.cos(root.rotation.y)),right=V(Math.cos(root.rotation.y),0,-Math.sin(root.rotation.y));look=clamp(-Math.atan2(d.dot(right),Math.max(.5,d.dot(forward))),-.44,.44);pitch=clamp(-Math.atan2((shuttle.y||1)-1.15,Math.max(2,Math.hypot(d.x,d.z))),-.16,.13);}

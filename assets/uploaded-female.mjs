@@ -6,12 +6,12 @@ import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {loadCachedModel} from './model-cache.mjs?v=103';
 import {clone} from './vendor/SkeletonUtils.js';
-import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=126';
+import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=166';
 import {serveRacketGuide,sourceServePinch} from './serve-stance.mjs?v=123';
 import {alignSourceSole,sourceSoleHeight} from './source-leg-ik.mjs?v=158';
 import {readyPelvisCorrection} from './body-balance.js?v=122';
 import {createBadmintonRacket} from './procedural-racket.js?v=86';
-import {poseWalkout,rememberWalkout,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,fitWalkoutLeg,walkoutSolePelvisAdjustment} from './match-walkout.mjs?v=158';
+import {poseWalkout,rememberWalkout,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,fitWalkoutLeg,walkoutSolePelvisAdjustment} from './match-walkout.mjs?v=166';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),Y=V(0,1,0),W=o=>o.getWorldPosition(V()),clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),ease=x=>{x=clamp(x);return x*x*(3-2*x)},damp=(a,b,dt,k)=>a+(b-a)*(1-Math.exp(-Math.max(0,dt)*k));
 const names={Hips:'Hips',Spine:'Spine',MidSpine:'Spine1',Chest:'Spine2',Neck:'Neck',Head:'Head',RightShoulder:'RightShoulder',RightUpperArm:'RightArm',RightLowerArm:'RightForeArm',RightHand:'RightHand',LeftShoulder:'LeftShoulder',LeftUpperArm:'LeftArm',LeftLowerArm:'LeftForeArm',LeftHand:'LeftHand',RightUpperLeg:'RightUpLeg',RightLowerLeg:'RightLeg',RightFoot:'RightFoot',LeftUpperLeg:'LeftUpLeg',LeftLowerLeg:'LeftLeg',LeftFoot:'LeftFoot'};
 const boneName=s=>s.replace(/^mixamorig[:_]?/i,'');
@@ -73,9 +73,11 @@ function handleSignedDist(racket,worldPt){
  return Math.hypot(l.x,l.y-cy,l.z)-.021;
 }
 function minSegmentDist(racket,a,b){
- let best=Infinity;
+ // A rigid local-space segment has exactly the same interpolated points.
+ // Transform its endpoints once, not every collision sample.
+ const from=racket.worldToLocal(a.clone()),to=racket.worldToLocal(b.clone()),point=V();let best=Infinity;
  for(let i=0;i<=5;i++){
-  const d=handleSignedDist(racket,a.clone().lerp(b,i/5));
+  point.copy(from).lerp(to,i/5);const cy=clamp(point.y,-.022,.190),d=Math.hypot(point.x,point.y-cy,point.z)-.021;
   if(d<best)best=d;
  }
  return best;
@@ -128,6 +130,12 @@ function applyRacketOffset(viz){
  }
  const safeOff=s.lastSafeRacketOffset||{x:0,y:0,z:0};
  const safeRe=s.lastSafeRacketEuler||{x:0,y:0,z:0};
+ // The hand-local racket transform has not changed. Whole-arm motion
+ // cannot change this collision relationship, so reuse accepted alignment.
+ if(['x','y','z'].every(k=>targetOff[k]===safeOff[k]&&targetRe[k]===safeRe[k])){
+  if(targetOff.x||targetOff.y||targetOff.z||targetRe.x||targetRe.y||targetRe.z)setRacketPoseRaw(viz,targetOff,targetRe);
+  return;
+ }
  setRacketPoseRaw(viz,safeOff,safeRe);
   const safeHits=handHitsRacketCount(viz);
   setRacketPoseRaw(viz,targetOff,targetRe);
@@ -259,9 +267,10 @@ function fullGripThumb(viz,gripAmount=1){
  }
 }
 function segmentHitsHandle(racket,a,b,pad=0.006){
+ const from=racket.worldToLocal(a.clone()),to=racket.worldToLocal(b.clone()),p=V();
  for(let i=0;i<=4;i++){
-  const p=a.clone().lerp(b,i/4);
-  if(pointHitsHandle(racket,p,pad))return true;
+  p.copy(from).lerp(to,i/4);const cy=clamp(p.y,-.022,.190);
+  if(Math.hypot(p.x,p.y-cy,p.z)<.021+pad)return true;
  }
  return false;
 }
@@ -305,7 +314,7 @@ function fingerPenetration(viz,raw,digit,jointIndex=1){
 function fingerTouchesHandle(viz,raw,digit,jointIndex=1){
  return fingerPenetration(viz,raw,digit,jointIndex)>0;
 }
-function fingers(viz,pressure){
+function solveFingers(viz,pressure){
  const s=viz.playerNewState,raw=s.raw;
  if(s.fingerAxes){
   const grip=.97+.06*clamp(Number.isFinite(pressure)?pressure:.5);
@@ -369,6 +378,26 @@ function fingers(viz,pressure){
   viz.bones.RightHand.updateMatrixWorld(true);fullGripThumb(viz,rightOpen*thumbMul);return;
  }
  for(const side of ['Right','Left'])for(const digit of ['Index','Thumb'])for(let i=1;i<=3;i++){const b=raw[side+'Hand'+digit+i];if(!b)continue;const a=side==='Right'?pressure:.15;rot(b,(digit==='Thumb'?.34:1.05)*a,0,0);}}
+// Finger collision depends only on the relative palm/socket geometry, not
+// the world-space shoulder, wrist or racket direction. Memoize the exact
+// collision-resolved LOCAL rotations. The pressure term only changes curl
+// by 6%; eight pressure intervals keep the worst angular difference below
+// 0.25 degrees while making the per-frame collision march unnecessary.
+// Locker/intro still solve exact pressure; every custom grip setting and
+// actual socket transform participates in the cache invalidation key.
+const fingerGripSettings=['__arenaFingerCurl','__arenaFingerScale','__arenaPalmSpread','__arenaKnuckleEuler','__arenaKnucklePalm','__arenaThumbEuler','__arenaThumbTipBend','__arenaThumbBones','__arenaGripCollide','__arenaFreeRacketDrag'];
+function fingers(viz,pressure,live=false){
+ const s=viz.playerNewState,r=viz.racket;
+ if(!live||!s.fingerAxes)return solveFingers(viz,pressure);
+ const p=Math.round(clamp(Number.isFinite(pressure)?pressure:.5)*8)/8;
+ const scale=viz.bones.RightHand.getWorldScale(V()).x;
+ const signature=JSON.stringify([r.position.toArray(),r.quaternion.toArray(),r.scale.toArray(),scale].flat(2).map(n=>Math.round(n*1e9)/1e9).concat(fingerGripSettings.map(k=>lockerGrip(viz,k))));
+ if(s.fingerCacheKey!==signature){s.fingerCacheKey=signature;s.fingerCache=new Map();}
+ const cached=s.fingerCache.get(p);
+ if(cached){s.fingerCacheHits=(s.fingerCacheHits||0)+1;for(let i=0;i<s.fingerAxes.length;i++)s.fingerAxes[i].b.quaternion.copy(cached[i]);return;}
+ solveFingers(viz,p);s.fingerCacheMisses=(s.fingerCacheMisses||0)+1;
+ s.fingerCache.set(p,s.fingerAxes.map(f=>f.b.quaternion.clone()));
+}
 // A canonical geometry-only pose source runs the existing V113 athlete
 // updater. It is invisible, never a second match actor or an extra draw.
 export function makeUploadedFemale(template,actor,driverTemplate,color,scale=.98,number='07'){return makeRetargetedAthlete(template,actor,driverTemplate,color,scale,number,{modelId:'uploaded-female',boneScale:.01});}
@@ -391,7 +420,7 @@ function shiftGroup(viz,worldShift){viz.group.position.add(worldShift.clone().ap
 function driverPole(a,b,c){const base=W(a),dir=W(c).sub(base).normalize(),el=W(b).sub(base);return el.addScaledVector(dir,-el.dot(dir)).normalize();}
 function retarget(viz,actor,info={},impact=false,walkout=false){
  const s=viz.playerNewState,d=s.driver,b=viz.bones,db=d.bones,F=frame(actor.root);
- reset(viz);viz.group.position.set(0,0,0);viz.group.rotation.set(0,s.config?.sourceYaw??Math.PI,0);actor.root.updateMatrixWorld(true);
+ reset(viz);viz.group.position.set(0,0,0);viz.group.rotation.set(0,s.config?.sourceYaw??Math.PI,0);actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);
  for(const k of ['Hips','Spine','Chest','Neck','Head'])worldQ(b[k],transformFromDriver(viz,k));
  // Match the driver centre of mass using a visual group translation;
  // rest/bind positions and the authoritative actor root never change.
@@ -450,10 +479,10 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  const liveWrist=(Number.isFinite(lockerGrip(viz,'__arenaWristAngle')))?lockerGrip(viz,'__arenaWristAngle'):0;
  const wx=we&&Number.isFinite(we.x)?we.x:liveWrist,wy=we&&Number.isFinite(we.y)?we.y:0,wz=we&&Number.isFinite(we.z)?we.z:0;
  if(wx!==0||wy!==0||wz!==0){const D=Math.PI/180;rot(b.RightHand,wx*D,wy*D,wz*D);b.RightHand.updateMatrixWorld(true);}
- fingers(viz,d.gripPressure??.8);
+ fingers(viz,d.gripPressure??.8,!walkout&&info.phase!=='menu'&&info.phase!=='result');
  if(serving)s.servePinch=sourceServePinch(s.raw,b.LeftHand,info.shuttle.clone().add(V(0,.034,0)),F.right,F.forward,target=>limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',target,F.right.clone().multiplyScalar(-.38).add(V(0,-.92,0)).addScaledVector(F.forward,.16)));else s.servePinch=null;
  if(impact&&actor.contactPos){const point=actor.contactPos,actual=viz.racket.localToWorld(V(0,.63,0));viz.trickSafe=rescueType(stroke)?Number.isFinite(solved?.clearance)&&solved.clearance>=0&&actual.distanceTo(point)<.006:null;viz.trickClearance=solved?.clearance??null;viz.impact={seq:++s.impactSequence,stroke:actor.stroke,visualStroke:stroke,error:actual.distanceTo(point),target:point.toArray(),racket:actual.toArray(),age:actor.swingAge,uploadedFemale:viz.uploadedFemale,retargetedModel:viz.retargetedModel};viz.contactQARows.push(viz.impact);if(viz.contactQARows.length>512)viz.contactQARows.shift();s.lastContact=point;}
- viz.visualStroke=stroke;viz.whip=d.whip;viz.reachVisual=d.reachVisual;actor.root.updateMatrixWorld(true);for(const sk of viz.skeletons)sk.update();
+ viz.visualStroke=stroke;viz.whip=d.whip;viz.reachVisual=d.reachVisual;actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);for(const sk of viz.skeletons)sk.update();
 }
 // Existing V113 recovery choreography runs on the hidden driver too.
 // Mirror only its handheld prop into the actual source left palm, keeping
