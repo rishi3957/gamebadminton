@@ -193,10 +193,11 @@ export function installSwipeShotMode(actions){
  // a vertical slot that doesn't overlap current HUD or thumb controls;
  // the dock never follows the player or the gesture's x coordinate.
  const dockObstacles='.scoreboard,#serviceClock,.telemetry,.shot-meter,.callout,.formation-hud,.guided-lesson,#trainingCoach,.court-chip,#energyDrinkPanel,[data-last-point-replay],.control-head .statusline,.shot-heading .touch-label,.mobile-controls button,#joystick,#assist,#arena-swipe-guide';
- let dockFrame=null;
+ let dockFrame=null,dockSignature='',dockTop='',dockInset='';
+ const changedAttributes=records=>records.some(r=>r.oldValue!==r.target.getAttribute(r.attributeName));
  function placeDock(){
-  dockFrame=null;if(!powerDock||powerDock.dataset.layoutPlaced==='true')return;const r=stage.getBoundingClientRect(),d=powerDock.getBoundingClientRect();
-  if(!r.width||!r.height||!d.width||!d.height)return;
+  dockFrame=null;if(!powerDock||powerDock.dataset.layoutPlaced==='true'){dockSignature='';return;}const r=stage.getBoundingClientRect(),d=powerDock.getBoundingClientRect();
+  if(!r.width||!r.height||!d.width||!d.height){dockSignature='';return;}
   const preferred=(r.height-d.height)*.28,minY=5,maxY=Math.max(minY,r.height-d.height-5);
   const oldInset=Number.parseFloat(powerDock.style.getPropertyValue('--power-dock-inset'))||0;
   const maxX=d.left-r.left+oldInset,minX=Math.min(maxX,r.width*.5+2);
@@ -215,24 +216,30 @@ export function installSwipeShotMode(actions){
   // corners of its bounding grid. Include reserved replay/feedback rows
   // in the collision footprint, even while their visibility is hidden.
   const shapes=[...powerDock.children].filter(el=>!el.matches('#chargeGauge,#arena-swipe-power-meter')&&!(powerDock.dataset.layoutHudHidden==='true'&&el.id!=='assist')).map(el=>el.getBoundingClientRect()).filter(b=>b.width>0&&b.height>0).map(b=>({left:b.left-d.left,right:b.right-d.left,top:b.top-d.top,bottom:b.bottom-d.top}));
+  // Skip the collision search when only text/attributes changed but the
+  // actual layout is identical. Coordinates are relative to the moving dock.
+  const signature=[r.left,r.top,r.width,r.height,d.width,d.height,maxX,minX,...blocked.flatMap(b=>[b.left,b.right,b.top,b.bottom]),...shapes.flatMap(q=>[q.left,q.right,q.top,q.bottom])].map(n=>Math.round(n*64)).join(':');
+  if(signature===dockSignature&&powerDock.style.top===dockTop&&powerDock.style.getPropertyValue('--power-dock-inset')===dockInset)return;dockSignature=signature;
   const ys=[preferred,minY,maxY,...blocked.flatMap(b=>shapes.flatMap(q=>[b.top-r.top-q.bottom-3,b.bottom-r.top-q.top+3]))];
   const xs=[maxX,minX,...blocked.flatMap(b=>shapes.flatMap(q=>[b.left-r.left-q.right-3,b.right-r.left-q.left+3]))];
   let best={top:clamp(preferred,minY,maxY),left:maxX,score:Infinity};
-  for(const y of ys)for(const x of xs){
-   const top=clamp(y,minY,maxY),left=clamp(x,minX,maxX);
+  // Most candidate coordinates clamp to the same screen edge; score each
+  // distinct location only once, preserving the original tie order.
+  const tops=[...new Set(ys.map(y=>clamp(y,minY,maxY)))],lefts=[...new Set(xs.map(x=>clamp(x,minX,maxX)))];
+  for(const top of tops)for(const left of lefts){
     const overlap=blocked.reduce((sum,b)=>sum+shapes.reduce((n,q)=>n+Math.max(0,Math.min(r.top+top+q.bottom+2,b.bottom)-Math.max(r.top+top+q.top-2,b.top))*Math.max(0,Math.min(r.left+left+q.right+2,b.right)-Math.max(r.left+left+q.left-2,b.left)),0),0);
    const score=overlap*1000+Math.abs(top-preferred)+1.6*Math.abs(left-maxX);
    if(score<best.score)best={top,left,score};
   }
   const next=Math.round(best.top)+'px',inset=Math.max(0,Math.round(maxX-best.left))+'px';
-  if(powerDock.style.top!==next)powerDock.style.top=next;
+  dockTop=next;dockInset=inset;if(powerDock.style.top!==next)powerDock.style.top=next;
   if(powerDock.style.getPropertyValue('--power-dock-inset')!==inset)powerDock.style.setProperty('--power-dock-inset',inset);
  }
  function queueDock(){if(dockFrame===null)dockFrame=requestAnimationFrame(placeDock);}
  if(powerDock){
   window.ArenaPowerDockLayout=placeDock;
   if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(queueDock);ro.observe(stage);ro.observe(powerDock);for(const el of doc.querySelectorAll(dockObstacles))ro.observe(el);}
-  if(typeof MutationObserver==='function'){const mo=new MutationObserver(queueDock);for(const el of doc.querySelectorAll(dockObstacles))mo.observe(el,{attributes:true,attributeFilter:el.matches('.mobile-controls button,#joystick,#assist,#energyDrinkPanel,.scoreboard,.telemetry')?['hidden','style','data-layout-hidden']:['hidden']});}
+  if(typeof MutationObserver==='function'){const mo=new MutationObserver(records=>{if(changedAttributes(records))queueDock()});for(const el of doc.querySelectorAll(dockObstacles))mo.observe(el,{attributes:true,attributeOldValue:true,attributeFilter:el.matches('.mobile-controls button,#joystick,#assist,#energyDrinkPanel,.scoreboard,.telemetry')?['hidden','style','data-layout-hidden']:['hidden']});}
   window.addEventListener('resize',queueDock);window.addEventListener('arena-viewport-resize',queueDock);doc.addEventListener('arena:shot-input',queueDock);queueDock();
  }
  // Stable top-left title. A relocated or hidden HUD does not drag it
@@ -258,12 +265,12 @@ export function installSwipeShotMode(actions){
   titleFrame=requestAnimationFrame(()=>{titleFrame=null;positionFeedback()});
  }
  if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(queueTitle);for(const el of [stage,feedback,...doc.querySelectorAll(titleObstacles)])ro.observe(el);}
- if(typeof MutationObserver==='function'){const mo=new MutationObserver(queueTitle);for(const el of doc.querySelectorAll(titleObstacles))mo.observe(el,{attributes:true,attributeFilter:['hidden','class','style','data-layout-hidden']});}
+ if(typeof MutationObserver==='function'){const mo=new MutationObserver(records=>{if(changedAttributes(records))queueTitle()});for(const el of doc.querySelectorAll(titleObstacles))mo.observe(el,{attributes:true,attributeOldValue:true,attributeFilter:['hidden','class','style','data-layout-hidden']});}
  function resetSelection(){retained=null;pendingCommit=false;distanceMeter.reset();motionMeters.reset(swipeVelocityPowerSensitivity*swipeMultipliers.velocityPower);display(null);}
  function commitStroke(label){if(mode!=='swipe'||!pendingCommit||!retained||!label)return;retained.label=label;pendingCommit=false;if(!gesture)display(null);}
  function display(type){
   const label=feedback.querySelector('.swipe-name'),aimLabel=feedback.querySelector('.swipe-aim'),serving=actions.isServing(),oldLabel=label.textContent,wasHidden=feedback.hidden;
-  feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.dataset.trickRequested=String(!!type&&!!gesture?.requestedTrickType);feedback.dataset.requestedTrickType=type?gesture?.requestedTrickType||'':'';feedback.hidden=mode!=='swipe'||!type&&!retained;guide.hidden=mode!=='swipe'||!!type;feedback.dataset.retained=String(!type&&!!retained);
+  feedback.dataset.selected=type||'';feedback.dataset.serving=String(serving);feedback.dataset.trickRequested=String(!!type&&!!gesture?.requestedTrickType);feedback.dataset.requestedTrickType=type?gesture?.requestedTrickType||'':'';const hideFeedback=!!(mode!=='swipe'||!type&&!retained),hideGuide=mode!=='swipe'||!!type;if(feedback.hidden!==hideFeedback)feedback.hidden=hideFeedback;if(guide.hidden!==hideGuide)guide.hidden=hideGuide;feedback.dataset.retained=String(!type&&!!retained);
   const normal=type?(serving?'SERVE':actions.label(type,gesture)):'';
   label.textContent=type&&gesture?.requestedTrickType?trickName(gesture.requestedTrickType):type?normal:retained?.label||'';
   if(!type){refreshCapabilities();feedback.dataset.power='';feedback.dataset.aim='';aimLabel.textContent='';}
@@ -470,8 +477,8 @@ export function installSwipeShotMode(actions){
  }
  function observeCareer(){const career=doc.querySelector('#arena-career');if(!career||menuObserver)return false;menuObserver=new MutationObserver(menus);menuObserver.observe(career,{childList:true,subtree:true});menus();return true}
  menus();if(!observeCareer()){const observer=new MutationObserver(()=>{if(observeCareer())observer.disconnect()});observer.observe(body,{childList:true})}
- const obs=new MutationObserver(()=>{if(!gesture)display(null);else display(gesture.type)});
- obs.observe(shots,{attributes:true,attributeFilter:['class']});
- const bh=doc.querySelector('#bhToggle');if(bh)obs.observe(bh,{attributes:true,attributeFilter:['aria-pressed']});
+ const obs=new MutationObserver(records=>{if(!changedAttributes(records))return;if(!gesture)display(null);else display(gesture.type)});
+ obs.observe(shots,{attributes:true,attributeOldValue:true,attributeFilter:['class']});
+ const bh=doc.querySelector('#bhToggle');if(bh)obs.observe(bh,{attributes:true,attributeOldValue:true,attributeFilter:['aria-pressed']});
  motionMeters.setting(swipeVelocityPowerSensitivity*swipeMultipliers.velocityPower);const api={confirmDistance:(length,targetDepth)=>{distanceMeter.paint(length,{targetDepth});distanceMeter.commit();},getSwipeMultipliers:()=>({...swipeMultipliers}),setSwipeMultipliers,defaultSwipeMultipliers:()=>({...DEFAULT_MULTIPLIERS}),createSwipeMultiplierPanel:(initial,onChange)=>createSwipeMultiplierPanel(doc,initial,onChange),getSwipeSensitivity:()=>swipeSensitivity,setSwipeSensitivity,defaultSwipeSensitivity:()=>DEFAULT_SWIPE_SENSITIVITY,createSwipeSensitivityPanel:(initial,onChange)=>createSwipeSensitivityPanel(doc,initial,onChange),getSwipeVelocitySensitivity:()=>swipeVelocitySensitivity,setSwipeVelocitySensitivity,defaultSwipeVelocitySensitivity:()=>DEFAULT_SWIPE_SENSITIVITY,createSwipeVelocitySensitivityPanel:(initial,onChange)=>createSwipeSensitivityPanel(doc,initial,onChange,'velocity'),getSwipeVelocityPowerSensitivity:()=>swipeVelocityPowerSensitivity,setSwipeVelocityPowerSensitivity,defaultSwipeVelocityPowerSensitivity:()=>DEFAULT_SWIPE_SENSITIVITY,createSwipeVelocityPowerSensitivityPanel:(initial,onChange)=>createSwipeSensitivityPanel(doc,initial,onChange,'velocity-power'),getSwipePowerSensitivity:()=>swipePowerSensitivity,setSwipePowerSensitivity,defaultSwipePowerSensitivity:()=>DEFAULT_SWIPE_SENSITIVITY,createSwipePowerSensitivityPanel:(initial,onChange)=>createSwipeSensitivityPanel(doc,initial,onChange,'power'),getTrailSettings:()=>({...trailSettings}),setTrailSettings,defaultTrailSettings:()=>({...DEFAULT_TRAIL}),createTrailSettingsPanel:(initial,onChange)=>createTrailSettingsPanel(doc,initial,onChange),get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel,resetSelection,commitStroke,isReleasing:()=>releasing,isTrickArmed:()=>!!(gesture?.eligible&&actions.valid(gesture.state)&&(gesture.trickRequested||gesture.trickMotionAt===null&&performance.now()-gesture.downAt>=TRICK_GESTURE.holdMs))};window.ArenaSwipeMode=api;sync();return api;
 }

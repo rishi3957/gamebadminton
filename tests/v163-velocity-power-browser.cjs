@@ -36,7 +36,7 @@ window.qaStageIncoming=kind=>{
  await new Promise(r=>srv.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',headless:true,args:native?['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--in-process-gpu']:['--no-sandbox','--disable-webgl']});
  try{
   for(const viewport of [{width:844,height:390}]){
-   const ctx=await browser.newContext({viewport,hasTouch:true,isMobile:true}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+   const ctx=await browser.newContext({viewport,hasTouch:true,isMobile:true,...(process.env.ARENA_ANDROID==='1'?{deviceScaleFactor:3,userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'}:{})}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.goto('http://127.0.0.1:'+srv.address().port+'/?timingqa=1&contactqa=1'+(native&&viewport.width>viewport.height?'':'&lite=1'));
    await p.waitForFunction(()=>window.qaStageIncoming&&window.ArenaCareer&&(!Arena.getGraphics().webgl||Arena.getGraphics().modelStatus==='ready'),null,{timeout:90000});
    if(viewport.width>viewport.height){
