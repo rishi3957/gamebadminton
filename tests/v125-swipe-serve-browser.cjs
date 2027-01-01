@@ -59,7 +59,7 @@ const native=process.env.ARENA_NATIVE==='1';
   const host=p,guestClient=await client(),guest=guestClient.page;let seq=0,packets=[];
   await guest.exposeFunction('relay',async input=>{const clean=sanitizeArenaInput({...input,seq:++seq},true);if(clean){const accepted=await host.evaluate(q=>Arena.receiveInput(1,q),clean);packets.push(clean);return accepted}});
   await guest.evaluate(()=>Arena.connectNetwork({role:'guest',localSlot:1,sendInput:relay}));
-  for(const [key,dx,slow,sensitivity=60] of [['guestWeak',-22,true],['guestSlow',-145,true],['guestFast',-145,false],['guestOver',-230,false],['guestFineLow',-135,false,20],['guestFineHigh',-135,false,100]]){
+  for(const [key,dx,slow,sensitivity=60] of [['guestWeak',-22,true],['guestSlow',-145,true],['guestFast',-145,false],['guestOver',-230,false],['guestFineLow',-135,false,20],['guestFineHigh',-135,false,100],['guestGainLow',-20,false,200],['guestGainHigh',-20,false,1000]]){
    await guest.evaluate(v=>ArenaSwipeMode.setSwipeSensitivity(v),sensitivity);
    await host.evaluate(()=>{Arena.openMenu();Arena.connectNetwork({role:'host',localSlot:0,remoteSlots:[1]})});
    await start(host,'singles','swipe',true);
@@ -74,6 +74,7 @@ const native=process.env.ARENA_NATIVE==='1';
   }
   assert.ok(Math.abs(results.guestFast.depth-results.guestSlow.depth)<.04&&results.guestFast.speed>results.guestSlow.speed);assert.ok(results.guestFast.power>results.guestSlow.power+.08);
   assert.ok(results.guestFineHigh.length>results.guestFineLow.length+.17&&results.guestFineHigh.depth>results.guestFineLow.depth+2);assert.equal(await host.evaluate(()=>ArenaSwipeMode.getSwipeSensitivity()),60);
+  assert.ok(results.guestGainHigh.length>results.guestGainLow.length+.2&&results.guestGainHigh.depth>results.guestGainLow.depth+2);
  }
  assert.deepEqual(errors,[]);console.log('V139 measured serve travel, position, sensitivity, guest and Buttons compatibility PASS');
  }finally{await browser.close();srv.close()}

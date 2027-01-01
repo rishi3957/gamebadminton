@@ -13,7 +13,7 @@ try{
  const cdp=await ctxs[1].newCDPSession(guest),send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
  await host.evaluate(()=>Arena.connectNetwork({role:'host',localSlot:0,remoteSlots:[1]}));await guest.evaluate(()=>Arena.connectNetwork({role:'guest',localSlot:1,sendInput:relay}));
  const results=[];
- for(const [name,distance,slow,dx,dy,sensitivity=60] of [['short-fast',34,false,0,1],['long-fast',124,false,0,1],['short-slow',34,true,0,1],['long-slow',124,true,0,1],['long-up',124,false,0,-1],['sensitivity-low',124,false,0,-1,20],['sensitivity-high',124,false,0,-1,100]]){
+ for(const [name,distance,slow,dx,dy,sensitivity=60] of [['short-fast',34,false,0,1],['long-fast',124,false,0,1],['short-slow',34,true,0,1],['long-slow',124,true,0,1],['long-up',124,false,0,-1],['sensitivity-low',124,false,0,-1,20],['sensitivity-high',124,false,0,-1,100],['gain-low',22,false,0,-1,200],['gain-high',22,false,0,-1,1000]]){
   await guest.evaluate(v=>ArenaSwipeMode.setSwipeSensitivity(v),sensitivity);
   await host.evaluate(()=>{Arena.startMatch({mode:'singles',multiplayer:true,footwork:'auto',seed:42,target:7,difficulty:0});hits.length=0;});const ready=await host.evaluate(()=>qaStep(1));await guest.evaluate(s=>Arena.applySnapshot(s),ready);
   await host.keyboard.press('Space');const served=await host.evaluate(()=>qaStep(1));assert.equal(served.phase,'flight');await guest.evaluate(s=>Arena.applySnapshot(s),served);
@@ -28,7 +28,8 @@ try{
   const hit=await host.evaluate(()=>hits.find(e=>e.side===1&&!e.serve));assert.ok(hit,JSON.stringify({packet,phase:s.phase,msg:s.message}));
   await guest.evaluate(s=>Arena.applySnapshot(s),s);const outgoing=await host.evaluate(()=>qaHostFlight());assert.equal(outgoing.from,1);assert.equal(outgoing.length,packet.swipe.length);results.push({name,packet,hit,outgoing});console.log('ONLINE SWIPE CONTACT',JSON.stringify(results.at(-1)));
  }
- const [sf,lf,ss,ls,up,lo,hi]=results;
+ const [sf,lf,ss,ls,up,lo,hi,gainLow,gainHigh]=results;
+ assert.ok(gainHigh.packet.swipe.length>gainLow.packet.swipe.length+.2&&gainHigh.outgoing.depth>gainLow.outgoing.depth+2,JSON.stringify({gainLow,gainHigh}));
  assert.ok(lo.packet.swipe.length+.14<up.packet.swipe.length&&up.packet.swipe.length+.14<hi.packet.swipe.length,JSON.stringify({lo,up,hi}));
  assert.ok(lo.outgoing.depth+1<up.outgoing.depth&&up.outgoing.depth+1<hi.outgoing.depth,JSON.stringify({lo,up,hi}));
  assert.equal(await host.evaluate(()=>ArenaSwipeMode.getSwipeSensitivity()),60);

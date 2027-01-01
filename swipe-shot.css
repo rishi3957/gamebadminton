@@ -104,3 +104,10 @@ body.mobile-ui .arena-desktop-bh-pref{display:none!important}
 #arena-layout-editor .arena-swipe-sensitivity input{height:18px}
 #arena-layout-editor .arena-swipe-sensitivity small{font-size:9px}
 #arena-layout-editor .arena-swipe-sensitivity button{min-height:22px;padding:3px 5px;font-size:9px}
+
+/* Exact percentages keep fine control accessible even on a 20–1000 rail. */
+.arena-swipe-sensitivity .arena-sensitivity-value{display:flex;gap:3px;align-items:center;justify-content:flex-end;color:#befa68;white-space:nowrap}
+.arena-swipe-sensitivity .arena-sensitivity-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.arena-swipe-sensitivity [data-swipe-sensitivity-exact]{display:inline-block;width:58px;min-width:0;grid-column:auto;background:#173944;border:1px solid #67958a;border-radius:5px;color:#befa68;text-align:right;font:800 11px/1.15 system-ui,sans-serif;padding:3px 4px;touch-action:manipulation;appearance:textfield}
+.arena-swipe-sensitivity [data-swipe-sensitivity-exact]::-webkit-inner-spin-button,.arena-swipe-sensitivity [data-swipe-sensitivity-exact]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#arena-layout-editor .arena-swipe-sensitivity [data-swipe-sensitivity-exact]{height:21px;padding:2px 3px;font-size:10px}

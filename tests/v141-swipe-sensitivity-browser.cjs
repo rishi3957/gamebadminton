@@ -48,32 +48,35 @@ window.qaStageIncoming=kind=>{
    await open();assert.equal(await slider.inputValue(),'60');assert.match(await editor.locator('[data-swipe-sensitivity-preview]').textContent(),/4.69 m/);
    await editor.locator('[data-layout-select]').selectOption('joystick');
    const toolbar=await editor.locator('.arena-layout-tools').boundingBox();assert.ok(toolbar.y>=0&&toolbar.y+toolbar.height<=viewport.height+1,JSON.stringify({viewport,toolbar}));
-   const r=await slider.boundingBox();await slider.tap({position:{x:Math.max(8,r.width*.12),y:r.height/2}});assert.ok(+await slider.inputValue()<60);await adjust(20);assert.match(await editor.locator('[data-swipe-sensitivity-preview]').textContent(),/2.68 m/);assert.equal(await current(),60);await close('cancel');assert.equal(await current(),60);
+   const r=await slider.boundingBox();await slider.tap({position:{x:r.width*.8,y:r.height/2}});assert.ok(+await slider.inputValue()>100);await adjust(20);assert.match(await editor.locator('[data-swipe-sensitivity-preview]').textContent(),/2.68 m/);assert.equal(await current(),60);await close('cancel');assert.equal(await current(),60);
    await open();await adjust(20);await close('save');assert.equal(await current(),20);assert.equal(await p.locator('#arena-career [data-swipe-sensitivity]').inputValue(),'20');
    await p.reload();await p.waitForFunction(()=>window.ArenaSwipeMode&&window.ArenaCareer);assert.equal(await current(),20);
    await open();await adjust(100);assert.match(await editor.locator('[data-swipe-sensitivity-preview]').textContent(),/6.70 m/);await close('save');assert.equal(await current(),100);
-   await open();await editor.locator('[data-swipe-sensitivity-reset]').tap();assert.equal(await slider.inputValue(),'60');await close('cancel');assert.equal(await current(),100);
+   await open();assert.equal(await slider.getAttribute('max'),'1000');await editor.locator('[data-swipe-sensitivity-exact]').fill('1000');assert.equal(await slider.inputValue(),'1000');assert.match(await editor.locator('[data-swipe-sensitivity-preview]').textContent(),/13.40 m/);await close('save');assert.equal(await current(),1000);
+   await p.reload();await p.waitForFunction(()=>window.ArenaSwipeMode&&window.ArenaCareer);assert.equal(await current(),1000);
+   await open();await editor.locator('[data-swipe-sensitivity-reset]').tap();assert.equal(await slider.inputValue(),'60');await close('cancel');assert.equal(await current(),1000);
    await open();await editor.locator('[data-layout-action=reset]').tap();assert.equal(await slider.inputValue(),'60');await close('save');assert.equal(await current(),60);
    console.log('V141 EDITOR SAVE/CANCEL/RESET/RELOAD PASS',JSON.stringify(viewport));
    if(play){
     await p.evaluate(()=>{window.hits=[];Arena.on('shot',e=>{if(e.slot===0)hits.push(e)})});
     const cdp=await ctx.newCDPSession(p),send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints}),rows=[];
-    for(const serve of [false,true])for(const sensitivity of [20,60,100]){
+    for(const serve of [false,true])for(const sensitivity of [20,60,100,200,500,1000]){
+     const raw=sensitivity>100?.055:.5;
      await open();await adjust(sensitivity);await close('save');assert.equal(await current(),sensitivity);
      await p.evaluate(s=>s?qaStageServe():qaStageIncoming('front'),serve);
-     const from=await p.evaluate(serving=>{const r=document.querySelector('#court').getBoundingClientRect(),stage=document.querySelector('#stage'),edge=Math.min(stage.clientWidth,stage.clientHeight),dead=serving?Math.max(8,Math.min(12,edge*.020)):Math.max(10,Math.min(18,edge*.028)),d=dead+.5*(Math.max(160,edge*.55)-dead);for(const fy of [.72,.68,.60,.55])for(const fx of [.48,.56,.42,.65]){const x=r.left+r.width*fx,y=r.top+r.height*fy;if(y-d>r.top+2&&document.elementFromPoint(x,y)===document.querySelector('#court'))return{x,y,id:2,d}}return null},serve);assert.ok(from);
+     const from=await p.evaluate(({serving,raw})=>{const r=document.querySelector('#court').getBoundingClientRect(),stage=document.querySelector('#stage'),edge=Math.min(stage.clientWidth,stage.clientHeight),dead=serving?Math.max(8,Math.min(12,edge*.020)):Math.max(10,Math.min(18,edge*.028)),d=dead+raw*(Math.max(160,edge*.55)-dead);for(const fy of [.72,.68,.60,.55])for(const fx of [.48,.56,.42,.65]){const x=r.left+r.width*fx,y=r.top+r.height*fy;if(y-d>r.top+2&&document.elementFromPoint(x,y)===document.querySelector('#court'))return{x,y,id:2,d}}return null},{serving:serve,raw});assert.ok(from);
      const start={x:from.x,y:from.y,id:2};
      await send('touchStart',[start]);await send('touchMove',[{...start,y:start.y-from.d}]);await send('touchEnd',[]);
      await p.evaluate(()=>{for(let i=0;i<8&&!hits.length;i++)qaStep()});
      const actual=await p.evaluate(()=>({shot:hits[0],impact:Arena.getContactQA()?.[0]?.impacts.at(-1),state:qaTravelState(),hud:{...document.querySelector('#arena-swipe-distance-meter').dataset}}));
      assert.ok(actual.shot,JSON.stringify(actual));assert.equal(actual.state.serve,serve);
      if(native)assert.ok(actual.impact&&actual.impact.error<.006,JSON.stringify(actual.impact));
-     const f=actual.state,wanted=.5*sensitivity/100+.125*(1-sensitivity/100),target=wanted*13.4-f.origin;
+     const f=actual.state,wanted=sensitivity>100?raw*sensitivity/100:.5*sensitivity/100+.125*(1-sensitivity/100),target=wanted*13.4-f.origin;
      assert.ok(Math.abs(f.length-wanted)<.004&&Math.abs(f.depth-target)<.12&&Math.abs(+actual.hud.travel-wanted*13.4)<.07,JSON.stringify({serve,sensitivity,actual,target,wanted}));
-     rows.push({serve,sensitivity,wanted,depth:f.depth,travel:f.depth+f.origin,origin:f.origin,hud:actual.hud.band});
+     rows.push({serve,sensitivity,wanted,raw,depth:f.depth,travel:f.depth+f.origin,origin:f.origin,hud:actual.hud.band});
      console.log('V141 REAL SWIPE',JSON.stringify(rows.at(-1)));
     }
-    for(const serve of [false,true]){const [lo,mid,hi]=rows.filter(r=>r.serve===serve);assert.ok(lo.depth+1.5<mid.depth&&mid.depth+1.5<hi.depth);}
+    for(const serve of [false,true])for(const raw of [.5,.055]){const [lo,mid,hi]=rows.filter(r=>r.serve===serve&&r.raw===raw);assert.ok(lo.depth+1.4<mid.depth&&mid.depth+1.4<hi.depth);}
    }
    assert.deepEqual(errors,[]);await ctx.close();
   }
@@ -81,6 +84,6 @@ window.qaStageIncoming=kind=>{
   await desktop.locator('#arena-career [data-view=settings]').first().click();const control=desktop.locator('#arena-career [data-swipe-sensitivity]');await control.waitFor({state:'visible'});
   await control.evaluate(el=>{el.value='75';el.dispatchEvent(new Event('input',{bubbles:true}));});assert.equal(await desktop.evaluate(()=>ArenaSwipeMode.getSwipeSensitivity()),75);await desktop.reload();await desktop.waitForFunction(()=>window.ArenaSwipeMode);assert.equal(await desktop.evaluate(()=>ArenaSwipeMode.getSwipeSensitivity()),75);await desktop.close();
   console.log('V141 DESKTOP SETTINGS SAVE/RELOAD PASS');
-  console.log('V141 SWIPE SENSITIVITY REAL EDITOR AND CONTACT PASS',native);
+  console.log('V142 EXTENDED SWIPE SENSITIVITY REAL EDITOR AND CONTACT PASS',native);
  }finally{await browser.close();srv.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
