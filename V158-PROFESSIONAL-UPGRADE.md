@@ -15,3 +15,5 @@ Independently authored OnlyBadminton Arena improvements, retaining the V157 four
 ## Verification
 
 Focused tests exercise live browser roster selection and real 3D material/rig appearance, all four new venues in High desktop / Low mobile / Lite, actual four-rail swipe interaction, gamepad browser API fixture and touch aim, real online guest inputs, full Expert rallies, native athlete poses, 5 live camera modes and 14 replay views, actual intro/score/end-state behavior and hidden menu GPU budget. Unit and integration tests maintain deterministic simulation, legacy control/serve compatibility, power calibration, legal scoring and input validation. Model data is unchanged; only source rig fitting and visual behavior were updated.
+
+The combined release passed the full `npm test` suite after refreshing obsolete fixture paths and aligning camera regression with the new bounded high-shuttle framing. Integrated browser tests passed all four source-rig motion audits, 5 viewport-size swipe HUD tests, desktop/portrait/landscape standard gamepad fixtures, real 3D rival palette/model switching, all five native in-flight camera views, and the full 85-contact rally match.
