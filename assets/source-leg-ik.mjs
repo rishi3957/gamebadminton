@@ -58,3 +58,8 @@ export function alignSourceSole(pro,side,target,pole,right,shoeQ,floor){
  // shoe assets the ankle datum alone can float or clip through the court.
  for(let i=0;i<2;i++){const actual=sourceSoleHeight(pro,side),dy=floor-actual;if(!Number.isFinite(dy)||Math.abs(dy)<.0015)break;target.y+=clamp(dy,-.045,.045);fitSourceLeg(pro,side,target,pole,right,shoeQ);}
 }
+// QA only: compare the same source outsole vertex across consecutive poses.
+export function sourceSoleTrack(pro,side,previous){
+ let y=Infinity,lowest=null,prior=null;const p=V();for(const {mesh,indices} of soleSamples(pro)[side]){mesh.updateWorldMatrix(true,false);mesh.skeleton.update();for(const i of indices){mesh.getVertexPosition(i,p).applyMatrix4(mesh.matrixWorld);if(p.y<y){y=p.y;lowest={mesh,i,point:p.clone()};}}}
+ if(previous){previous.mesh.getVertexPosition(previous.i,p).applyMatrix4(previous.mesh.matrixWorld);prior=p.clone();}return {lowest,prior};
+}

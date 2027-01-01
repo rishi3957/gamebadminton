@@ -141,10 +141,11 @@ function nativeLocomotion(viz,actor,dt,active,reset){
  const moveGoal=smooth((speed-.16)/.72),runGoal=smooth((speed-1.95)/2.15);
  m.move=reset?moveGoal:damp(m.move,moveGoal,dt,14);m.runWeight=reset?runGoal:damp(m.runWeight,runGoal,dt,12);
  // Native gait cycles are phase-aligned by support foot. One Walking
- // cycle travels ~1.5m; Running ~3.0m on this scaled model. Drive both
+ // cycle travels ~1.67m; Running ~3.45m on this scaled model. These
+ // distances are fitted from actual grounded skinned sole displacement. Drive both
  // action clocks by actual travelled distance, avoiding out-of-phase
  // crossfades and the old fixed-rate running animation.
- const stride=THREE.MathUtils.lerp(1.46,3.00,m.runWeight);
+ const stride=THREE.MathUtils.lerp(1.67,3.45,m.runWeight);
  if(dt>0&&speed>.08)m.gaitCycle=((m.gaitCycle+dt*speed*m.moveSign/stride)%1+1)%1;
  m.walk.time=m.gaitCycle*m.clips.Walking.duration;
  m.run.time=m.gaitCycle*m.clips.Running.duration;
