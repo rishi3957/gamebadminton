@@ -40,23 +40,23 @@ window.qaStageIncoming=kind=>{
    await p.goto('http://127.0.0.1:'+srv.address().port+'/?timingqa=1&contactqa=1'+(native&&viewport.width>viewport.height?'':'&lite=1'));
    await p.waitForFunction(()=>window.qaStageIncoming&&window.ArenaCareer&&(!Arena.getGraphics().webgl||Arena.getGraphics().modelStatus==='ready'),null,{timeout:90000});
    const editor=p.locator('#arena-layout-editor');
-   const open=async()=>{await p.evaluate(()=>{Arena.openMenu();ArenaSwipeMode.set('swipe')});await p.locator('#arena-career [data-view=settings]').first().tap();await p.locator('#arena-career .arena-layout-menu-entry').tap();await editor.waitFor({state:'visible'});await editor.locator('[data-swipe-multipliers] summary').tap();};
+   const open=async()=>{await p.evaluate(()=>{Arena.openMenu();ArenaSwipeMode.set('swipe')});await p.locator('#arena-career [data-view=settings]').first().tap();assert.equal(await p.locator('#arena-career [data-swipe-multiplier]').count(),2);assert.equal(await p.locator('#arena-career [data-sensitivity-kind]').count(),4);await p.locator('#arena-career .arena-layout-menu-entry').tap();await editor.waitFor({state:'visible'});await editor.locator('[data-swipe-multipliers] summary').tap();};
    const close=async action=>{await editor.locator('[data-layout-action='+action+']').tap();await editor.waitFor({state:'hidden'});};
-   const get=()=>p.evaluate(()=>ArenaSwipeMode.getSwipeMultipliers()),keys=['length','velocity','lengthPower','velocityPower','power','aim','launch'];
+   const get=()=>p.evaluate(()=>ArenaSwipeMode.getSwipeMultipliers()),keys=['length','launch'],hidden=['velocity','lengthPower','velocityPower','power','aim'];
    const set=async (key,v)=>{const el=editor.locator('[data-swipe-multiplier-exact="'+key+'"]');await el.fill(String(v));assert.equal(+await editor.locator('[data-swipe-multiplier="'+key+'"]').inputValue(),v);};
-   const defaults=await get();assert(keys.every(k=>defaults[k]===1));await open();assert.equal(await editor.locator('[data-swipe-multiplier]').count(),7);
+   const defaults=await get();assert(keys.every(k=>defaults[k]===1));await open();assert.equal(await editor.locator('[data-swipe-multiplier]').count(),2);assert.equal(await editor.locator('[data-sensitivity-kind]').count(),4);
    for(const attr of ['data-swipe-multiplier','data-swipe-multiplier-exact']){
     const length=editor.locator('['+attr+'=length]');
     assert.equal(await length.getAttribute('min'),'0');assert.equal(await length.getAttribute('max'),'1');assert.equal(await length.getAttribute('step'),'.01');
-    for(const key of keys.filter(k=>k!=='length'))assert.equal(await editor.locator('['+attr+'='+key+']').getAttribute('max'),key==='launch'?'1.5':'10');
+    assert.equal(await editor.locator('['+attr+'=launch]').getAttribute('max'),'1.5');for(const key of hidden)assert.equal(await editor.locator('['+attr+'='+key+']').count(),0);
    }
    await set('length',0);await set('length',.01);await set('length',1);
    for(const k of keys)await set(k,.5);
    assert.deepEqual(await get(),defaults);await close('cancel');assert.deepEqual(await get(),defaults);
-   await open();for(const k of keys)await set(k,.6);await close('save');assert(Object.values(await get()).every(v=>v===.6));
-   await p.reload();await p.waitForFunction(()=>window.ArenaSwipeMode&&window.ArenaCareer);assert(Object.values(await get()).every(v=>v===.6));
+   await open();for(const k of keys)await set(k,.6);await close('save');assert.deepEqual(await get(),{...defaults,length:.6,launch:.6});
+   await p.evaluate(()=>{localStorage.setItem('arena.swipe-multipliers.v1',JSON.stringify({length:.6,launch:.6,velocity:2,lengthPower:2,velocityPower:2,power:2,aim:2}));});await p.reload();await p.waitForFunction(()=>window.ArenaSwipeMode&&window.ArenaCareer);assert.deepEqual(await get(),{...defaults,length:.6,launch:.6});
    await open();await editor.locator('[data-swipe-multiplier-reset-all]').tap();for(const k of keys)assert.equal(+await editor.locator('[data-swipe-multiplier="'+k+'"]').inputValue(),1);await close('save');assert.deepEqual(await get(),defaults);
-   await p.evaluate(()=>qaStageServe());await p.locator('#pause').click();const pause=p.locator('#pauseOverlay .arena-pause-sensitivity');await pause.locator('summary').first().tap();await pause.locator('[data-swipe-multipliers] summary').tap();assert.equal(await pause.locator('[data-swipe-multiplier=length]').getAttribute('max'),'1');assert.equal(await pause.locator('[data-swipe-multiplier-exact=length]').getAttribute('max'),'1');await pause.locator('[data-swipe-multiplier-exact=launch]').fill('0.85');assert.equal((await get()).launch,.85);await pause.locator('[data-swipe-multiplier-reset=launch]').tap();assert.equal((await get()).launch,1);await p.locator('#resume').tap();
+   await p.evaluate(()=>qaStageServe());await p.locator('#pause').click();const pause=p.locator('#pauseOverlay .arena-pause-sensitivity');await pause.locator('summary').first().tap();await pause.locator('[data-swipe-multipliers] summary').tap();assert.equal(await pause.locator('[data-swipe-multiplier]').count(),2);assert.equal(await pause.locator('[data-sensitivity-kind]').count(),4);assert.equal(await pause.locator('[data-swipe-multiplier=length]').getAttribute('max'),'1');assert.equal(await pause.locator('[data-swipe-multiplier-exact=length]').getAttribute('max'),'1');await pause.locator('[data-swipe-multiplier-exact=launch]').fill('0.85');assert.equal((await get()).launch,.85);await pause.locator('[data-swipe-multiplier-reset=launch]').tap();assert.equal((await get()).launch,1);await p.locator('#resume').tap();
    console.log('V159 editor save/cancel/reset/reload and pause PASS',viewport);
    if(viewport.width>viewport.height){
     await p.evaluate(()=>Arena.on('shot',e=>{if(e.slot===0)hits.push(e)}));
@@ -67,11 +67,11 @@ window.qaStageIncoming=kind=>{
      const start={x:from.x,y:from.y,id:2};await send('touchStart',[start]);await send('touchMove',[{...start,y:start.y-from.d}]);await send('touchEnd',[]);await p.evaluate(()=>{for(let i=0;i<8&&!hits.length;i++)qaStep()});
      const actual=await p.evaluate(()=>({state:qaTravelState(),shot:hits[0],hud:{...document.querySelector('#arena-swipe-distance-meter').dataset},motion:{...document.querySelector('#arena-swipe-velocity-meter').dataset}}));assert.ok(actual.shot,JSON.stringify(actual));assert.equal(actual.state.serve,serve);return actual;
     };
-    const base=await run({}),launch=await run({launch:.75}),length=await run({length:.7}),power=await run({power:.5}),speed=await run({velocity:.05}),gain=await run({velocityPower:0});
+    const base=await run({}),launch=await run({launch:.75}),length=await run({length:.7}),hiddenFactors=await run({power:.5,velocity:.05,velocityPower:0,lengthPower:0,aim:0});
     assert.ok(Math.abs(launch.state.speed/base.state.speed-.75)<.02,JSON.stringify({base,launch}));
     assert.ok(Math.abs(launch.state.length-base.state.length)<.005&&Math.abs(launch.state.shotPower-base.state.shotPower)<.01);
     assert.ok(launch.state.depth<base.state.depth-.20);
-    assert.ok(Math.abs(length.state.length/base.state.length-.7)<.01);assert.ok(power.state.shotPower<base.state.shotPower-.1);assert.ok(+speed.motion.velocity<.65);assert.ok(gain.state.shotPower<base.state.shotPower);
+    assert.ok(Math.abs(length.state.length/base.state.length-.7)<.01);assert.ok(Math.abs(hiddenFactors.state.shotPower-base.state.shotPower)<.015);assert.ok(Math.abs(hiddenFactors.state.depth-base.state.depth)<.02);assert.deepEqual(await get(),defaults);
     const serveBase=await run({},true),serveLaunch=await run({launch:.75},true);assert.ok(Math.abs(serveLaunch.state.speed/serveBase.state.speed-.75)<.02);assert.ok(serveLaunch.state.depth<serveBase.state.depth-.1);
     console.log('V159 real browser contact and serve launch multipliers PASS',JSON.stringify({base:base.state,launch:launch.state,length:length.state,serveBase:serveBase.state,serveLaunch:serveLaunch.state}));
    }

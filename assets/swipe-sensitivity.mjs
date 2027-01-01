@@ -2,7 +2,7 @@
 // power, control geometry, and network rules. The calibrated length is
 // already part of every measured rally/serve packet.
 import {rallyTargetDepth} from '../server/rally-context.mjs?v=145';
-import {sanitizeMultiplier,MAX_LENGTH_MULTIPLIER} from './swipe-multipliers.mjs?v=161';
+import {sanitizeMultiplier,MAX_LENGTH_MULTIPLIER} from './swipe-multipliers.mjs?v=162';
 export const SWIPE_SENSITIVITY_STORE='arena.swipe-sensitivity.v2';
 export const SWIPE_POWER_SENSITIVITY_STORE='arena.swipe-power-sensitivity.v1';
 export const SWIPE_VELOCITY_SENSITIVITY_STORE='arena.swipe-velocity-sensitivity.v1';

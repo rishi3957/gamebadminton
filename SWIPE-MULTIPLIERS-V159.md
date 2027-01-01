@@ -1,5 +1,7 @@
 # V159 advanced swipe tuning
 
+**V162 update:** Settings now expose only Length target (0–1×) and Shuttle launch (0–1.5× offline, 0–1× online). The five legacy additional multiplier controls were removed and their values return to 1× on load/save so they cannot affect shots invisibly. All four sensitivity controls remain adjustable. The table below documents the original V159 factors, not the current UI.
+
 Settings, Pause → Swipe sensitivity, and Customize Touch Controls now expose an expandable **Advanced swipe multipliers** panel. All factors start at 1× and save separately from the four 0–1000% sensitivity settings. Save/Cancel/Reset works in the touch editor; the main Settings and Pause controls apply immediately.
 
 | Factor | Effect |
