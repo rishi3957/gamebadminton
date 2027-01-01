@@ -494,3 +494,13 @@
 
 /* The actual release identifier, not an asset cache-query version. */
 #arena-career .ac-release{display:inline-flex;align-items:center;vertical-align:middle;margin-left:4px;padding:1px 5px;border:1px solid #b9fa6856;border-radius:4px;color:#caff91;background:#10282a;font-size:10px;font-weight:850;letter-spacing:.07em;line-height:1.4;white-space:nowrap}
+
+/* Locker equipment is a separate, responsive studio page. */
+#arena-career .ac-locker-tabs,#arena-career .ac-gear-tabs{display:grid;gap:6px;padding:5px;border:1px solid #34505a;border-radius:12px;background:#0b1820;margin:0 0 12px}
+#arena-career .ac-locker-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+#arena-career .ac-gear-tabs{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px}
+#arena-career .ac-locker-tabs button,#arena-career .ac-gear-tabs button{border:1px solid transparent;border-radius:8px;background:transparent;color:#b3c6ce;font-weight:760;min-height:42px;padding:8px 5px;font-size:.82rem}
+#arena-career .ac-locker-tabs button.is-active,#arena-career .ac-gear-tabs button.is-active{background:linear-gradient(125deg,#bafa69,#75e9b3);color:#13231e;border-color:#b9f66d}
+#arena-career .ac-gear-tip{margin-top:12px!important;color:#afd0c9!important}
+#arena-career .ac-gear-panel .ac-card{margin-bottom:12px}
+@media(max-width:420px){#arena-career .ac-gear-tabs button{font-size:.72rem;padding:8px 2px}}

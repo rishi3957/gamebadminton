@@ -294,9 +294,9 @@ function measuredRallyFlight(start,intended,reference,{shot,stroke,power,quality
  // A quadratic-drag shot can reach the same depth using two radically
  // different arcs. Prefer the shorter branch: a high clear is useful,
  // but a 3-second, 10-metre lob makes even ordinary rallies float.
- const maxFlight=shot==='clear'?(rallyProfile==='punchClear'?1.78:rallyProfile==='attackClear'?1.92:2.12):1.75;
- const clearMin=rallyProfile==='punchClear'?1.98:rallyProfile==='attackClear'?2.10:2.35;
- const hangPenalty=t=>Math.max(0,t-maxFlight)*3.5;
+ const maxFlight=shot==='clear'?(rallyProfile==='punchClear'?1.40:rallyProfile==='attackClear'?1.52:1.68):1.75;
+ const clearMin=(rallyProfile==='punchClear'?1.98:rallyProfile==='attackClear'?2.10:2.35)-Math.max(0,force-.5)*.38;
+ const hangPenalty=t=>Math.max(0,t-maxFlight)*7;
  const deliberate=quality>=.65&&power>=.32&&power<=.90&&Math.abs(intended.z)<=6.70;
  const span=Math.hypot(intended.x-start.x,intended.z-start.z),nominal=-Math.atan2(reference.vy,Math.hypot(reference.vx,reference.vz))*180/Math.PI;
  // A clean overhead smash is downward where geometry allows; deep
@@ -347,7 +347,7 @@ function measuredRallyFlight(start,intended,reference,{shot,stroke,power,quality
   const rank=Math.abs(actualSpeed-speed)/Math.max(6,speed)+Math.abs(angle-nominal)*.002+hangPenalty(t)
    // A clear or lift still needs visible loft. Favor the intended arc
    // over either the extreme lob or a flat, drive-like alternative.
-   +(shot==='clear'?Math.max(0,clearMin-(clearance(v)?.p.y??0))*1.7+Math.abs(t-reference.duration)*.80:0);
+   +(shot==='clear'?Math.max(0,clearMin-(clearance(v)?.p.y??0))*1.7+Math.abs(t-reference.duration*(1.12-.25*force))*.40:0);
   if(!exact||rank<exact.rank)exact={v:{...v,duration:t},rank,t};
  };
  const minTime=.28,maxTime=maxFlight;
@@ -377,6 +377,21 @@ function measuredRallyFlight(start,intended,reference,{shot,stroke,power,quality
   if(far)return far;
  }
  return chosen;
+}
+function compactClearFlight(start,intended,reference,duration,limit=1.62){
+ if(duration<=limit)return {...reference,duration};
+ const originalCross=netCrossingPosition({a:start,b:reference.landing,...reference,duration});
+ if(!originalCross||originalCross.p.y<=1.555)return {...reference,duration};
+ const target=intended,oldSpeed=Math.hypot(reference.vx,reference.vy,reference.vz),maxSpeed=Math.max(86,oldSpeed*1.12);
+ // Preserve a genuine clear above the tape, not a flattened net fault.
+ // If a low, deep contact physically needs longer, retain that flight.
+ const minHeight=Math.min(originalCross.p.y,2.10);
+ for(let t=limit;t<duration-.008;t+=.045){
+  const q=solveTrajectory(start,target,t),cross=netCrossingPosition({a:start,b:q.landing,...q,duration:t});
+  if(Math.hypot(q.landing.x-target.x,q.landing.y-target.y,q.landing.z-target.z)>.010||!cross||cross.p.y<minHeight||Math.hypot(q.vx,q.vy,q.vz)>maxSpeed)continue;
+  return {...q,duration:t};
+ }
+ return {...reference,duration};
 }
 export function planShot({start,side,shot,stroke,serve,quality,power,tactical,aim,controlled,jumping,energy,difficulty,mode,from,viewTilt=0,swipeAim=null,poweredServe=false,serveSwipe=null,poweredSwipe=false,swipeLength=null,rallyProfile=null,localFatigue=false,exhausted=false,random}){
  if(serve&&serveSwipe&&!tactical)return {...planSwipeServe(start,side,mode,power,serveSwipe),nextEnergy:energy};
@@ -446,7 +461,7 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
   // Use a real drag solve, with a longer, higher arc for controlled
   // touches versus an attack. The actual launch power is solved below.
   const wanted=shape?.arc??(shot==='clear'?2.85:shot==='smash'?1.74:shot==='drive'?1.81:shot==='net'?1.70:1.81);
-  duration=tuneTouchDurationPure(start,{x:tx,y:.035,z:tz},wanted,.33,shot==='clear'?2.70:2.10);
+  duration=tuneTouchDurationPure(start,{x:tx,y:.035,z:tz},wanted,.33,shot==='clear'?1.68:2.10);
  }
  // Timing, charge, stamina and reach affect depth and directional error.
  // Lower contact on a smash produces a flatter downward shot and may hit the tape.
@@ -511,8 +526,8 @@ export function planShot({start,side,shot,stroke,serve,quality,power,tactical,ai
  if(localFatigue&&!serve&&controlled&&shot==='net'&&power<=.08)tz=side*Math.max(.05,Math.abs(start.z)*.16);
  if(mode==='practice'&&from===1)duration*=1.14;
  const intended={x:tx,y:.035,z:tz},backhand=!serve&&shot==='smash'&&stroke==='backhandSmash';
- const reference=solveTrajectory(start,intended,duration),velocity=measured?measuredRallyFlight(start,intended,{...reference,duration},{shot,stroke,power,quality,rallyProfile,preciseDepth:measuredGesture&&!exhausted}):backhand?solveBackhandSmash(start,intended,duration,{mode,clean:quality>=.80&&power>=.34&&power<=.80,reference}):reference;
- if((backhand||measured)&&Number.isFinite(velocity.duration))duration=velocity.duration;
+ const reference=solveTrajectory(start,intended,duration),velocity=measured?measuredRallyFlight(start,intended,{...reference,duration},{shot,stroke,power,quality,rallyProfile,preciseDepth:measuredGesture&&!exhausted}):backhand?solveBackhandSmash(start,intended,duration,{mode,clean:quality>=.80&&power>=.34&&power<=.80,reference}):!serve&&shot==='clear'&&mode!=='practice'?compactClearFlight(start,intended,reference,duration):reference;
+ if(Number.isFinite(velocity.duration))duration=velocity.duration;
  return {velocity,duration,nextEnergy,intended};
 
 }

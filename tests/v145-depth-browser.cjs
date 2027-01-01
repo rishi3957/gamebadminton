@@ -5,7 +5,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
 const root=path.resolve(__dirname,'..'),native=process.env.ARENA_NATIVE!=='0';
 const fixture=`
 window.qaStep=()=>{advanceSimulation(1/60);updateCamera(1/60);};window.qaFinish=()=>{for(let i=0;i<300&&phase==='flight';i++)qaStep();return qaTravelState()};
-window.qaTravelState=()=>({length:flight?.swipeLength,depth:-flight?.b.z,from:flight?.from,origin:flight?.a.z,net:flight&&netCrossing(flight)?.p.y,legal:flight&&legalLanding(flight),phase,points:[...points]});
+window.qaTravelState=()=>({length:flight?.swipeLength,shot:flight?.shot,duration:flight?.duration,depth:-flight?.b.z,from:flight?.from,origin:flight?.a.z,net:flight&&netCrossing(flight)?.p.y,legal:flight&&legalLanding(flight),phase,points:[...points]});
 window.qaStageIncoming=kind=>{
  Arena.openMenu();ArenaSwipeMode.set('swipe');Arena.startMatch({mode:'singles',difficulty:2,target:7,footwork:'assist',seed:33,graphics:'low',broadcastIntro:'off'});ArenaCareer.hide();
  const front=kind==='front',shot=front?'drop':'clear';
@@ -41,11 +41,11 @@ window.qaStageIncoming=kind=>{
   await send('touchStart',[start]);await send('touchMove',[{...start,y:start.y-from.d}]);await send('touchEnd',[]);
   await p.evaluate(()=>{for(let i=0;i<8&&!hits.length;i++)qaStep()});
   const actual=await p.evaluate(()=>({shot:hits[0],impact:Arena.getContactQA()?.[0]?.impacts.at(-1),state:qaTravelState(),hud:{...document.querySelector('#arena-swipe-distance-meter').dataset}}));assert.ok(actual.shot,JSON.stringify({kind,c,actual}));
-  const f=actual.state,target=f.length*6.7;assert.ok(Math.abs(f.depth-target)<.12,JSON.stringify({kind,length,actual,target}));assert.ok(Math.abs(+actual.hud.targetDepth-target)<.025,JSON.stringify(actual));
+  const f=actual.state,target=f.length*6.7;if(f.shot==='clear')assert.ok(f.duration<=1.68+.001,JSON.stringify(f));assert.ok(Math.abs(f.depth-target)<.12,JSON.stringify({kind,length,actual,target}));assert.ok(Math.abs(+actual.hud.targetDepth-target)<.025,JSON.stringify(actual));
   if(native)assert.ok(actual.impact&&actual.impact.error<.006,JSON.stringify(actual.impact));
   await p.waitForTimeout(650);const retained=await p.evaluate(()=>{const el=document.querySelector('#arena-swipe-distance-meter');return {hidden:el.hidden||getComputedStyle(el).display==='none',...el.dataset}});assert.equal(retained.hidden,false);assert.equal(retained.targetDepth,actual.hud.targetDepth);
   if(target<=0){assert.equal(f.legal,false);const score=await p.evaluate(()=>qaFinish());assert.ok(score.points[1]===1,JSON.stringify(score));}
-  rows.push({kind,length,depth:f.depth,origin:f.origin,travel:f.depth+f.origin,target,net:f.net,band:retained.band});
+  rows.push({kind,length,shot:f.shot,duration:f.duration,depth:f.depth,origin:f.origin,travel:f.depth+f.origin,target,net:f.net,band:retained.band});
   console.log('V145 ACTUAL TARGET DEPTH',JSON.stringify(rows.at(-1)));
  }
  assert.ok(Math.abs(rows[0].depth-rows[3].depth)<.15);

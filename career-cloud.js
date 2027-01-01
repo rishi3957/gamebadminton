@@ -8,11 +8,11 @@ function canonical(x){
  if(x&&typeof x==='object')return Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])]));
  return x;
 }
-const appearanceKeys=['skinColor','hairColor','shortsColor'];
+const appearanceKeys=['skinColor','hairColor','shortsColor','racketGripColor','racketStringColor','racketShaftColor','racketAccentColor'];
 // The new fields default to original texture; old backups omitted them.
 function comparableState(state){
  if(!state||!state.cosmetics)return state;
- return {...state,cosmetics:{skinColor:null,hairColor:null,shortsColor:null,...state.cosmetics}};
+ return {...state,cosmetics:{...Object.fromEntries(appearanceKeys.map(k=>[k,null])),...state.cosmetics}};
 }
 const same=(a,b)=>JSON.stringify(canonical(comparableState(a)))===JSON.stringify(canonical(comparableState(b)));
 function validAppearance(key,value){

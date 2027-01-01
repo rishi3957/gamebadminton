@@ -36,8 +36,8 @@ const server=http.createServer((req,res)=>{
   const choose=(key,color)=>page.locator('[data-appearance="'+key+'"][data-color="'+color+'"]').tap();
   await nav();await page.waitForSelector('.ac-locker-avatar.ac-avatar-ready');
   if(real)await page.locator('.ac-locker-avatar').screenshot({path:out+'/real-original-avatar.png'});
-  await choose('skinColor','#855436');await choose('hairColor','#a34c32');await choose('shortsColor','#20374c');
-  assert.deepEqual((await state()).cosmetics,{shirtColor:'#befa68',shoeColor:'#e4e8ec',racketColor:'#2c3742',skinColor:'#855436',hairColor:'#a34c32',shortsColor:'#20374c'});
+  await choose('skinColor','#855436');await choose('hairColor','#a34c32');await page.locator('[data-locker-section=gear]').tap();await page.locator('[data-gear-category=shorts]').tap();await choose('shortsColor','#20374c');await page.locator('[data-locker-section=athlete]').tap();
+  assert.deepEqual((await state()).cosmetics,{shirtColor:'#befa68',shoeColor:'#e4e8ec',racketColor:'#2c3742',skinColor:'#855436',hairColor:'#a34c32',shortsColor:'#20374c',racketGripColor:null,racketStringColor:null,racketShaftColor:null,racketAccentColor:null});
   assert.equal((await state()).coins,0);assert.equal((await state()).owned.length,3);
   const yaw=page.locator('[data-preview="previewYaw"]'),zoom=page.locator('[data-preview="previewZoom"]');
   await yaw.fill('90');await zoom.fill('1.25');
@@ -57,7 +57,7 @@ const server=http.createServer((req,res)=>{
   if(!real){
    await page.evaluate(()=>fixture.setCaps(['shirtColor','racketColor']));
    assert.equal(await page.locator('[data-appearance="hairColor"]').count(),0);assert.equal(await yaw.count(),0);
-   assert.equal(await page.locator('[data-item="shoe-coral"]').isDisabled(),true);
+   await page.locator('[data-locker-section=gear]').tap();await page.locator('[data-gear-category=shoes]').tap();assert.equal(await page.locator('[data-item="shoe-coral"]').isDisabled(),true);await page.locator('[data-locker-section=athlete]').tap();
    assert.equal((await state()).cosmetics.hairColor,'#a34c32','capability loss must not destroy saved selection');
    await page.evaluate(()=>fixture.setCaps(['shirtColor','racketColor','hairColor','previewOrbit']));
    assert.equal(await page.locator('[data-appearance="hairColor"][data-color="#a34c32"]').getAttribute('aria-pressed'),'true');

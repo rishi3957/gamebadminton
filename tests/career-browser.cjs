@@ -49,7 +49,7 @@ const server=http.createServer((req,res)=>{
   await page.reload();await page.waitForSelector('.ac-nav');await nav('cup');
   assert.equal((await state()).cupHistory[0].abandoned,true);assert.deepEqual((await state()).cupHistory[0].rounds,cup.rounds);
   await page.screenshot({path:out+'/03-withdraw-history.png'});
-  await nav('locker');await page.locator('[data-item="shirt-blue"]').tap();assert.equal((await state()).coins,0);assert.equal((await state()).cosmetics.shirtColor,'#befa68');
+  await nav('locker');await page.locator('[data-locker-section=gear]').tap();await page.locator('[data-item="shirt-blue"]').tap();assert.equal((await state()).coins,0);assert.equal((await state()).cosmetics.shirtColor,'#befa68');
   await action('claim');assert.equal((await state()).coins,30);
   await page.screenshot({path:out+'/04-locker.png'});
   await nav('practice');await pref('trainingFootwork','manual');await page.locator('[data-drill="net"]').tap();
@@ -94,12 +94,12 @@ const server=http.createServer((req,res)=>{
   await gear.goto(url);await gear.waitForSelector('#arena-career');
   await gear.evaluate(()=>{const d=ArenaCareerEngine.fresh();d.coins=250;localStorage.setItem(ArenaCareerEngine.KEY,JSON.stringify(d));});
   await gear.reload();await gear.waitForSelector('.ac-nav');
-  await gear.locator('.ac-nav [data-view="locker"]').tap();
+  await gear.locator('.ac-nav [data-view="locker"]').tap();await gear.locator('[data-locker-section=gear]').tap();
   await gear.locator('[data-item="shirt-blue"]').tap();
   const equipped=await gear.evaluate(()=>ArenaCareer.getState());assert.equal(equipped.coins,150);assert.equal(equipped.cosmetics.shirtColor,'#4599ff');
   await gear.locator('[data-item="shirt-lime"]').tap();await gear.locator('[data-item="shirt-blue"]').tap();
   assert.equal((await gear.evaluate(()=>ArenaCareer.getState())).coins,150);
-  await gear.reload();await gear.waitForSelector('.ac-nav');await gear.locator('.ac-nav [data-view="locker"]').tap();
+  await gear.reload();await gear.waitForSelector('.ac-nav');await gear.locator('.ac-nav [data-view="locker"]').tap();await gear.locator('[data-locker-section=gear]').tap();
   assert.equal(await gear.locator('[data-item="shirt-blue"]').getAttribute('aria-pressed'),'true');
   await gear.locator('[data-item="shirt-blue"]').scrollIntoViewIfNeeded();await gear.screenshot({path:out+'/08-landscape-equipped.png'});await gear.close();
   assert.deepEqual(pageErrors,[]);

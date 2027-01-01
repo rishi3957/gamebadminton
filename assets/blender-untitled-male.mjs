@@ -2,7 +2,7 @@
  * with 1024px web-optimized PBR maps + full Locker color customization. */
 import * as THREE from '../three.module.min.js';
 import {loadRetargetedTemplate,makeRetargetedAthlete,updateRetargetedAthlete,poseRetargetedWalkout,canAnimateRetargetedTrick,getRetargetedQA} from './uploaded-female.mjs?v=194';
-import {applyMaleAppearance} from './uploaded-male-appearance.mjs?v=126';
+import {applyMaleAppearance} from './uploaded-male-appearance.mjs?v=152';
 
 const asset=new URL('./blender-untitled-male.glb?v=5',import.meta.url);
 export function loadBlenderMale(){return loadRetargetedTemplate(asset,52);}

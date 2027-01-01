@@ -1,0 +1,41 @@
+const {chromium}=require('playwright'),fs=require('node:fs'),http=require('node:http'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),out=process.env.ARENA_ARTIFACTS||'/tmp/v152-gear';
+const mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary','.webp':'image/webp','.png':'image/png'};
+(async()=>{
+ fs.mkdirSync(out,{recursive:true});
+ const probe=`window.__gearProbe=()=>{const frame=human.pro.racket.userData.materials,cl=m=>m.color.getHexString(),mats=a=>a.map(({m})=>cl(m)),colors=human.pro.maleAppearance||human.pro.blenderFemaleAppearance;const parts=colors?.suits.map(({g,mask})=>{const b=g.getAttribute('color');const one=mask.findIndex(i=>i===1),zero=mask.findIndex(i=>i===0);return [one,zero].map(i=>i>=0?new THREE.Color(b.getX(i),b.getY(i),b.getZ(i)).getHexString():null);});return {frame:cl(frame.frame),grip:cl(frame.grip),strings:cl(frame.strings),shaft:cl(frame.shaft),accent:cl(frame.accent),garments:parts,shoes:colors&&mats(colors.shoes),hair:colors&&mats(colors.hair)}};`;
+ const server=http.createServer((req,res)=>{const route=new URL(req.url,'http://localhost').pathname,f=path.resolve(root,'.'+(route==='/'?'/index.html':route));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();try{res.setHeader('content-type',mime[path.extname(f)]||'application/octet-stream');res.end(route==='/game.js'?fs.readFileSync(f,'utf8')+probe:fs.readFileSync(f));}catch{res.writeHead(404).end();}});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const browser=await chromium.launch({executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--in-process-gpu']});
+ const url='http://127.0.0.1:'+server.address().port+'/?quality=low';
+ try{
+ const ctx=await browser.newContext({viewport:{width:920,height:660}}),page=await ctx.newPage();
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(url);await page.waitForFunction(()=>window.ArenaCareer&&Arena.getGraphics().modelStatus==='ready'&&!document.body.classList.contains('arena-booting'),null,{timeout:90000});
+ const choose=async(key,color)=>page.locator('[data-appearance="'+key+'"][data-color="'+color+'"]').click();
+ const cat=async(id)=>page.locator('[data-gear-category="'+id+'"]').click();
+ const enter=async(section)=>page.locator('[data-locker-section="'+section+'"]').click();
+ const get=()=>page.evaluate(()=>__gearProbe());
+ const state=()=>page.evaluate(()=>ArenaCareer.getState());
+ const locker=()=>page.locator('#arena-career [data-view=locker]').click();
+ await locker();assert.ok(await page.locator('[data-athlete-model=blender-male]').isVisible());await enter('gear');
+ assert.equal(await page.locator('[data-athlete-model]').count(),0);
+ await page.locator('[data-item=shirt-court-blue]').click();
+ assert.equal((await state()).cosmetics.shirtColor,'#235cb8');
+ await cat('shorts');await choose('shortsColor','#20374c');
+ await cat('shoes');await page.locator('[data-item=shoe-white]').click();
+ await cat('racket');await choose('racketGripColor','#22252d');await choose('racketStringColor','#f38aab');await choose('racketShaftColor','#ffbf5f');await choose('racketAccentColor','#67d9ff');
+ let probe1=await get(),st=await state();
+ assert.deepEqual(probe1.garments,[['235cb8','20374c']]);assert.ok(probe1.shoes.every(n=>n==='e4e8ec'));
+ assert.equal(probe1.grip,'22252d');assert.equal(probe1.strings,'f38aab');assert.equal(probe1.shaft,'ffbf5f');assert.equal(probe1.accent,'67d9ff');assert.equal(st.coins,0);
+ await page.screenshot({path:path.join(out,'racket.png')});
+ await enter('athlete');await choose('hairColor','#a34c32');assert.ok((await get()).hair.every(n=>n==='a34c32'));
+ await page.locator('[data-athlete-model=blender-female]').click();await page.waitForFunction(()=>Arena.getGraphics().modelStatus==='ready'&&Arena.getAthleteModel()==='blender-female',null,{timeout:90000});
+ let probe2=await get();assert.deepEqual(probe2.garments,[['235cb8','20374c']]);assert.ok(probe2.hair.every(n=>n==='a34c32'));assert.ok(probe2.shoes.every(n=>n==='e4e8ec'));assert.equal(probe2.strings,'f38aab');
+ await enter('gear');await cat('shorts');await choose('shortsColor','#e6e7e5');assert.deepEqual((await get()).garments,[['235cb8','e6e7e5']]);
+ await page.reload();await page.waitForFunction(()=>window.ArenaCareer&&Arena.getGraphics().modelStatus==='ready'&&!document.body.classList.contains('arena-booting'),null,{timeout:90000});
+ await locker();await enter('gear');await cat('racket');assert.equal(await page.locator('[data-appearance=racketStringColor][data-color="#f38aab"]').getAttribute('aria-pressed'),'true');
+ const reload=await get();assert.equal(reload.strings,'f38aab');assert.deepEqual(reload.garments,[['235cb8','e6e7e5']]);await choose('racketStringColor','original');assert.equal((await get()).strings,'e8f1f1');
+ assert.deepEqual(errors,[]);console.log('V152 GEAR NATIVE PASS:',probe1,probe2,reload);await ctx.close();
+ }finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
