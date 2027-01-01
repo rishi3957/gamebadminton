@@ -13,7 +13,8 @@ try{
  const cdp=await ctxs[1].newCDPSession(guest),send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
  await host.evaluate(()=>Arena.connectNetwork({role:'host',localSlot:0,remoteSlots:[1]}));await guest.evaluate(()=>Arena.connectNetwork({role:'guest',localSlot:1,sendInput:relay}));
  const results=[];
- for(const [name,distance,slow,dx,dy] of [['short-fast',34,false,0,1],['long-fast',124,false,0,1],['short-slow',34,true,0,1],['long-slow',124,true,0,1],['long-up',124,false,0,-1]]){
+ for(const [name,distance,slow,dx,dy,sensitivity=100] of [['short-fast',34,false,0,1],['long-fast',124,false,0,1],['short-slow',34,true,0,1],['long-slow',124,true,0,1],['long-up',124,false,0,-1],['gain-low',22,false,0,-1,200],['gain-high',22,false,0,-1,1000]]){
+  await guest.evaluate(v=>ArenaSwipeMode.setSwipeSensitivity(v),sensitivity);
   await host.evaluate(()=>{Arena.startMatch({mode:'singles',multiplayer:true,footwork:'auto',seed:42,target:7,difficulty:0});hits.length=0;});const ready=await host.evaluate(()=>qaStep(1));await guest.evaluate(s=>Arena.applySnapshot(s),ready);
   await host.keyboard.press('Space');const served=await host.evaluate(()=>qaStep(1));assert.equal(served.phase,'flight');await guest.evaluate(s=>Arena.applySnapshot(s),served);
   // Advance to a genuine high flick-serve return. The guest auto-footwork
@@ -27,7 +28,7 @@ try{
   const hit=await host.evaluate(()=>hits.find(e=>e.side===1&&!e.serve));assert.ok(hit,JSON.stringify({packet,phase:s.phase,msg:s.message}));
   await guest.evaluate(s=>Arena.applySnapshot(s),s);const outgoing=await host.evaluate(()=>qaHostFlight());assert.equal(outgoing.from,1);assert.equal(outgoing.length,packet.swipe.length);results.push({name,packet,hit,outgoing});console.log('ONLINE SWIPE CONTACT',JSON.stringify(results.at(-1)));
  }
- const [sf,lf,ss,ls,up]=results;
+ const [sf,lf,ss,ls,up,low,high]=results;assert.ok(high.packet.swipe.length>low.packet.swipe.length+.4&&high.outgoing.depth>low.outgoing.depth+2);assert.equal(await host.evaluate(()=>ArenaSwipeMode.getSwipeSensitivity()),100);
  assert.ok(lf.packet.swipe.length>sf.packet.swipe.length+.4);
  assert.ok(lf.outgoing.depth>sf.outgoing.depth+1&&ls.outgoing.depth>ss.outgoing.depth+.3,JSON.stringify(results));
  assert.ok(sf.packet.power>ss.packet.power+.1&&lf.packet.power>ls.packet.power+.1);
