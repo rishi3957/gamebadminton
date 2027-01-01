@@ -53,7 +53,24 @@ export function localExhaustedShot(shot,stroke,height,depth,exhausted){
 export function contactHeight(jumpRemaining=0){return GROUND_CONTACT_HEIGHT+(jumpRemaining>0?Math.sin((1-clamp(jumpRemaining/.62,0,1))*Math.PI)*.57:0);}
 export function withinPhysicalReach(actor,ball,maxY,reachScale=1){const lift=Math.max(0,maxY-GROUND_CONTACT_HEIGHT),shoulderY=1.31+lift;return Math.hypot(ball.x-(actor.x+actor.side*.17),ball.y-shoulderY,ball.z-(actor.z-actor.side*.06) )<=1.18*reachScale;}
 export const manualReleaseBuffer=technique=>['lungeNet','diveNet'].includes(technique)?.62:.28;
-export const timingQuality=(t,dist)=>clamp(1-Math.max(0,Math.abs(t-.68)-.14)*1.3-Math.max(0,dist-.58)*.22,0.2,1);
+export function timingQuality(t,dist,context=null){
+ const reachPenalty=Math.max(0,dist-.58)*.22;
+ // Gesture input is judged against the actual predicted contact time,
+ // not a fixed fraction (.68) of every shuttle flight. Preserve the old
+ // two-argument contract for callers that do not have an interception plan.
+ if(!context||![context.planT,context.duration].every(Number.isFinite)||context.duration<=0)
+  return clamp(1-Math.max(0,Math.abs(t-.68)-.14)*1.3-reachPenalty,.2,1);
+ const {planT,duration}=context,release=Math.abs(t-planT)*duration;
+ const contact=Number.isFinite(context.contactT)?Math.abs(context.contactT-planT)*duration:0;
+ const marker=Number.isFinite(context.markerDistance)?Math.max(0,context.markerDistance):0;
+ const run=Number.isFinite(context.speed)?Math.max(0,context.speed):0;
+ // True perfect contact remains full-quality. Early buffering, late
+ // saves, off-centre reaching and high momentum at a stretched stance
+ // progressively reduce control instead of making impossible shots legal.
+ const balancePenalty=Math.max(0,run-2.4)*.025*clamp((marker-.25)/.35,0,1);
+ return clamp(1-Math.max(0,release-.055)*.90-Math.max(0,contact-.075)*.45
+  -Math.max(0,marker-.25)*.12-reachPenalty-balancePenalty,.2,1);
+}
 // Feedback is relative to the actual planned interception, not a universal
 // fraction of a varying flight. A buffered early release is legal but not
 // perfect. Preserve timingQuality/trajectory and contact eligibility.

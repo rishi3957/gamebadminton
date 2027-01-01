@@ -1,12 +1,15 @@
 /* Shared original quadratic-drag solver and landing/net rules. Numeric only: no DOM, renderer, Three.js or browser state. */
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const GRAVITY=9.81, DRAG=.225, PATH_RATE=120;
+// Components are physically bounded (m/s) by the inverse solve and shot caps.
+// Direct squared magnitudes are equivalent to hypot at this scale without
+// the latter's expensive arbitrary-magnitude normalization in hot loops.
 function integrate2D(u,w,y0,T,steps,save=false){
  let x=0,y=y0;const dt=T/steps,path=save?new Float32Array((steps+1)*2):null;
  if(path){path[0]=0;path[1]=y;}
  for(let i=1;i<=steps;i++){
-   let speed=Math.hypot(u,w),au=-DRAG*speed*u,aw=-GRAVITY-DRAG*speed*w;
-   let um=u+au*dt*.5,wm=w+aw*dt*.5,sm=Math.hypot(um,wm);
+   let speed=Math.sqrt(u*u+w*w),au=-DRAG*speed*u,aw=-GRAVITY-DRAG*speed*w;
+   let um=u+au*dt*.5,wm=w+aw*dt*.5,sm=Math.sqrt(um*um+wm*wm);
    x+=um*dt;y+=wm*dt;u-=DRAG*sm*um*dt;w+=(-GRAVITY-DRAG*sm*wm)*dt;
    if(path){path[i*2]=x;path[i*2+1]=y;}
  }
@@ -35,7 +38,7 @@ export function launchTrajectory(a,ux,uz,speed,downDegrees){
  const angle=downDegrees*Math.PI/180,initialU=speed*Math.cos(angle),initialW=-speed*Math.sin(angle),dt=1/PATH_RATE;
  let x=0,y=a.y,u=initialU,w=initialW;const raw=[0,y];let duration=0;
  for(let i=1;i<=PATH_RATE*5;i++){
-  const mag=Math.hypot(u,w),um=u-DRAG*mag*u*dt*.5,wm=w+(-GRAVITY-DRAG*mag*w)*dt*.5,sm=Math.hypot(um,wm),nx=x+um*dt,ny=y+wm*dt;
+  const mag=Math.sqrt(u*u+w*w),um=u-DRAG*mag*u*dt*.5,wm=w+(-GRAVITY-DRAG*mag*w)*dt*.5,sm=Math.sqrt(um*um+wm*wm),nx=x+um*dt,ny=y+wm*dt;
   if(ny<=.035){const ratio=clamp((y-.035)/Math.max(1e-9,y-ny),0,1);duration=(i-1+ratio)*dt;x+=ratio*(nx-x);y=.035;raw.push(x,y);break;}
   x=nx;y=ny;raw.push(x,y);u-=DRAG*sm*um*dt;w+=(-GRAVITY-DRAG*sm*wm)*dt;
  }
@@ -126,7 +129,7 @@ function integrateAfterTape(contact,velocity){
  // than the original straight horizontal plane. Interpolate exact landing.
  const dt=1/PATH_RATE,path=[0,contact.x,contact.y,contact.z];let t=0,x=contact.x,y=contact.y,z=contact.z,u=velocity.x,w=velocity.y,v=velocity.z;
  for(let i=0;i<PATH_RATE*4;i++){
-  const speed=Math.hypot(u,w,v),um=u-DRAG*speed*u*dt*.5,wm=w+(-GRAVITY-DRAG*speed*w)*dt*.5,vm=v-DRAG*speed*v*dt*.5,sm=Math.hypot(um,wm,vm);
+  const speed=Math.sqrt(u*u+w*w+v*v),um=u-DRAG*speed*u*dt*.5,wm=w+(-GRAVITY-DRAG*speed*w)*dt*.5,vm=v-DRAG*speed*v*dt*.5,sm=Math.sqrt(um*um+wm*wm+vm*vm);
   const nx=x+um*dt,ny=y+wm*dt,nz=z+vm*dt;
   if(ny<=GROUND_Y){const fraction=clamp((y-GROUND_Y)/Math.max(1e-9,y-ny),0,1),landing={x:x+(nx-x)*fraction,y:GROUND_Y,z:z+(nz-z)*fraction},duration=t+dt*fraction;path.push(duration,landing.x,landing.y,landing.z);return {path:new Float64Array(path),duration,landing};}
   x=nx;y=ny;z=nz;t+=dt;path.push(t,x,y,z);
@@ -159,7 +162,21 @@ export function tryTapeGraze(f,random,cross=null){
 }
 export function netCrossingPosition(f){
  if(f.tapeGraze)return {t:f.tapeGraze.contactTime/f.duration,p:{...f.tapeGraze.contact}};
- if(f.a.z*f.b.z>=0)return null;let lo=0,hi=1;
+ if(f.a.z*f.b.z>=0)return null;
+ // The uncaught shuttle travels monotonically along a single horizontal
+ // direction. Locate the adjacent drag samples straddling the net once.
+ // Keep the existing 18-bit normalized-time precision for deterministic
+ // replay/AI compatibility, without repeatedly constructing samples.
+ const target=-f.a.z/f.uz,path=f.path,steps=f.steps;
+ if(Number.isFinite(target)&&target>=0&&steps>=1&&path?.length>=(steps+1)*2&&target<=path[steps*2]+1e-5){
+  let lo=0,hi=steps;
+  while(hi-lo>1){const mid=(lo+hi)>>1;if(path[mid*2]<target)lo=mid;else hi=mid;}
+  const a=lo*2,b=hi*2,r=clamp((target-path[a])/Math.max(1e-12,path[b]-path[a]),0,1);
+  const exact=(lo+r)/steps,precision=1<<18,t=(Math.min(precision-1,Math.floor(exact*precision))+.5)/precision;
+  return {t,p:sampleOriginalPosition(f,t)};
+ }
+ // Defensive compatibility for externally supplied/interpolated paths.
+ let lo=0,hi=1;
  for(let i=0;i<18;i++){const mid=(lo+hi)*.5;if(samplePosition(f,mid).z*f.a.z>0)lo=mid;else hi=mid;}
  const t=(lo+hi)*.5;return {t,p:samplePosition(f,t)};
 }
