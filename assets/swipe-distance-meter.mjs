@@ -3,7 +3,7 @@ export const SWIPE_LENGTH_MAX=SWIPE_LENGTH_LIMIT;
 export function swipeDistanceReadout(length,targetDepth){
  const value=Number.isFinite(length)?Math.max(0,Math.min(SWIPE_LENGTH_MAX,length)):0;
  const depth=Number.isFinite(targetDepth)?targetDepth:rallyTargetDepth(value);
- return {value,percent:Math.round(value*100),fill:100*Math.max(0,Math.min(SWIPE_LENGTH_MAX,depth/SWIPE_COURT_DEPTH))/SWIPE_LENGTH_MAX,band:rallyTargetZone(depth),depth};
+ return {value,percent:value>1&&Math.round(value*100)===100?Math.ceil(value*1000)/10:Math.round(value*100),fill:100*Math.max(0,Math.min(SWIPE_LENGTH_MAX,depth/SWIPE_COURT_DEPTH))/SWIPE_LENGTH_MAX,band:rallyTargetZone(depth),depth};
 }
 export function createSwipeDistanceMeter(doc,powerMeter){
  const parent=powerMeter?.parentElement;

@@ -49,7 +49,7 @@ export function createSwipeSensitivityPanel(doc,initial,onChange,kind='length'){
  function set(next){
   value=sanitizeSwipeSensitivity(next);input.value=String(value);if(exact.value!==String(value))exact.value=String(value);output.textContent=value+'%';
   input.setAttribute('aria-valuetext',value+'% sensitivity');
-  preview.textContent=power?'50% base power → '+Math.round(100*(.18+.82*calibrateSwipePowerEffort((.50-.18)/.82,value)))+'%':value>100?'10% swipe: '+rallyTargetDepth(calibrateSwipeLength(.1,value)).toFixed(2)+' m':'50% swipe: '+rallyTargetDepth(calibrateSwipeLength(.5,value)).toFixed(2)+' m';
+  preview.textContent=power?'50% base power → '+Math.round(100*(.18+.82*calibrateSwipePowerEffort((.50-.18)/.82,value)))+'%':value>100?'10% swipe target: '+rallyTargetDepth(calibrateSwipeLength(.1,value)).toFixed(2)+' m':'50% swipe target: '+rallyTargetDepth(calibrateSwipeLength(.5,value)).toFixed(2)+' m';
  }
  function change(next){set(next);onChange?.(value);}
  input.addEventListener('input',()=>change(Number(input.value)));
