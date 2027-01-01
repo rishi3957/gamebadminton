@@ -28,7 +28,7 @@ try{
   await guest.evaluate(s=>Arena.applySnapshot(s),s);const outgoing=await host.evaluate(()=>qaHostFlight());assert.equal(outgoing.from,1);assert.equal(outgoing.length,packet.swipe.length);results.push({name,packet,hit,outgoing});console.log('ONLINE SWIPE CONTACT',JSON.stringify(results.at(-1)));
  }
  const [sf,lf,ss,ls,up]=results;
- assert.ok(lf.packet.swipe.length>sf.packet.swipe.length+.4);
+ assert.ok(lf.packet.swipe.length>sf.packet.swipe.length+.25);
  assert.ok(lf.outgoing.depth>sf.outgoing.depth+1&&ls.outgoing.depth>ss.outgoing.depth+.3,JSON.stringify(results));
  assert.ok(sf.packet.power>ss.packet.power+.1&&lf.packet.power>ls.packet.power+.1);
  assert.ok(sf.outgoing.speed>ss.outgoing.speed&&lf.outgoing.speed>ls.outgoing.speed);

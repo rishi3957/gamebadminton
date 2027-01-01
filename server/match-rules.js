@@ -1,9 +1,9 @@
 /* Shared browser/referee numeric match rules. No DOM, renderer, or wall-clock.
    Control state and random decisions are passed by the caller. */
 import {solveTrajectory,solveBackhandSmash,launchTrajectory,samplePosition,tuneTouchDurationPure,netCrossingPosition} from './shuttle-physics.js';
-import {rallyTargetDepth} from './rally-context.mjs?v=138';
-export {rallyContactContext,contextualRallyStroke,rallyTacticBias,RALLY_LABELS,swipeSpeedBand,rallyTargetDepth,rallyTargetZone,rallyTravelDistance,rallyStrokeDurationScale,rallyStrokeEnergyScale,spinNetWobble} from './rally-context.mjs?v=138';
-export {netExchangeContext,netEscapeDuration,netExchangeBias,netTacticalPool} from './ai-net-tactics.mjs?v=138';
+import {rallyTargetDepth} from './rally-context.mjs?v=139';
+export {rallyContactContext,contextualRallyStroke,rallyTacticBias,RALLY_LABELS,swipeSpeedBand,rallyTargetDepth,rallyTargetZone,rallyTravelDistance,rallyStrokeDurationScale,rallyStrokeEnergyScale,spinNetWobble} from './rally-context.mjs?v=139';
+export {netExchangeContext,netEscapeDuration,netExchangeBias,netTacticalPool} from './ai-net-tactics.mjs?v=139';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const HIT_ZONE_RADIUS=.60;
 export const GROUND_CONTACT_HEIGHT=2.42;
@@ -240,28 +240,43 @@ export function isGameWon(points,winner,target){const cap=target===21?30:target+
 // strokes clear the tape with room for the shorter doubles back line.
 // A barely moving gesture can still fail; a fully overhit serve can go out.
 // Angle nudges both lift and depth rather than picking a fixed serve type.
-export function swipeServeProfile(mode,power,elevation=0){
+export function swipeServeProfile(mode,power,elevation=0,measure=null){
  const p=clamp(Number.isFinite(power)?power:.58,.18,1),effort=(p-.18)/.82;
  const tilt=clamp(Number.isFinite(elevation)?elevation:0,-1,1),back=mode==='doubles'?5.94:6.70;
+ if(Number.isFinite(measure?.length)&&Number.isFinite(measure?.originDepth)){
+  // The same longitudinal distance rule as a rally return, measured
+  // from the held cork. Neither speed nor elevation shifts the target.
+  const depth=rallyTargetDepth(measure.length,measure.originDepth);
+  // A slower serve is lofted, a faster one flatter; upward/downward
+  // motion changes the arc rather than remapping the landing spot.
+  const wanted=1.65+.45*(1-effort)+.24*tilt;
+  return {depth,wanted:Math.max(1.57,wanted),back,measured:true};
+ }
  const depth=1.25+(back+.55-1.25)*effort**.80+.26*tilt*effort;
  const wanted=1.42+.20*clamp((p-.22)/.10,0,1)+.95*effort**2+.16*tilt*effort;
  return {depth,wanted,back};
 }
-export function swipeServePowerGrade(mode,power,elevation=0){
- const {depth,wanted,back}=swipeServeProfile(mode,power,elevation);
- return wanted<1.60||depth<2.03?{label:'NET / SHORT RISK',key:'low'}:depth>back-.04?{label:'LONG SERVE RISK',key:'over'}:{label:'SERVE POWER',key:'optimal'};
+export function swipeServePowerGrade(mode,power,elevation=0,measure=null){
+ const {depth,wanted,back,measured}=swipeServeProfile(mode,power,elevation,measure);
+ return wanted<(measured?1.55:1.60)||depth<(measured?1.98-.022:2.03)?{label:'NET / SHORT RISK',key:'low'}:depth>back+(measured?.022:-.04)?{label:'LONG SERVE RISK',key:'over'}:{label:'SERVE POWER',key:'optimal'};
 }
-export function swipeServeShot(power,elevation=0,mode='singles'){
+export function swipeServeShot(power,elevation=0,mode='singles',measure=null){
  // Only chooses the existing animation based on the continuous intended
  // depth. Never use the animation to decide the flight.
- return swipeServeProfile(mode,power,elevation).depth>=4.45?'clear':'drop';
+ return swipeServeProfile(mode,power,elevation,measure).depth>=4.45?'clear':'drop';
 }
 export function planSwipeServe(start,side,mode,power,gesture){
  const elevation=clamp(Number.isFinite(gesture?.elevation)?gesture.elevation:0,-1,1),aim=clamp(Number.isFinite(gesture?.aim)?gesture.aim:0,-1,1);
  const width=mode==='doubles'?3.05:2.59,sign=start.x>=0?-1:1;
  const x=sign*width*.5+aim*(width*.5-.23);
- const {depth,wanted}=swipeServeProfile(mode,power,elevation);
+ const {depth,wanted,measured}=swipeServeProfile(mode,power,elevation,{length:gesture?.length,originDepth:Math.max(0,start.z*side)});
  const intended={x,y:.035,z:-side*depth};
+ // When a valid short swipe cannot even reach the net, do not try to
+ // fabricate a net crossing. Integrate a genuine own-side floor landing.
+ if(measured&&depth<=0){
+  const duration=clamp(.44+Math.max(0,gesture.length)*.85-(power-.4)*.18+elevation*.065,.28,1.5);
+  return {velocity:solveTrajectory(start,intended,duration),duration,intended};
+ }
  // Unlike the six-iteration legacy touch solver, refine the serve net
  // crossing to millimetres. Near-tape normal serves should not randomly
  // lose several centimetres just because the server/target lane moved.
@@ -271,8 +286,27 @@ export function planSwipeServe(start,side,mode,power,gesture){
   const c=netCrossingPosition({a:start,b:velocity.landing,...velocity,duration:mid});
   if(!c||c.p.y<wanted)lo=mid;else hi=mid;
  }
- const duration=(lo+hi)*.5;
- return {velocity:solveTrajectory(start,intended,duration),duration,intended};
+ const duration=(lo+hi)*.5,reference=solveTrajectory(start,intended,duration);
+ // Very long contact-relative requests can otherwise force the inverse
+ // solver into an implausibly fast flat serve. Permit a higher physical
+ // arc at a bounded service impulse. If the request exceeds actual range,
+ // retain the nearest real flight (including a long-service fault).
+ const maxServeSpeed=75;
+ if(measured&&Math.hypot(reference.vx,reference.vy,reference.vz)>maxServeSpeed){
+  let best=null;
+  const consider=(velocity,t)=>{
+   const c=netCrossingPosition({a:start,b:velocity.landing,...velocity,duration:t});
+   if(!c||c.p.y<1.555||Math.abs(velocity.landing.y-.035)>.025||Math.hypot(velocity.vx,velocity.vy,velocity.vz)>maxServeSpeed+1e-6)return;
+   const err=Math.hypot(velocity.landing.x-intended.x,velocity.landing.z-intended.z),rank=err+Math.abs(c.p.y-wanted)*.005;
+   if(!best||rank<best.rank)best={velocity,duration:t,rank,err};
+  };
+  for(let i=0;i<=32;i++){
+   const t=duration+(3.30-duration)*i/32;consider(solveTrajectory(start,intended,t),t);
+  }
+  if(!best||best.err>.025)for(let angle=-75;angle<=0;angle+=2.5){const v=launchTrajectory(start,reference.ux,reference.uz,maxServeSpeed,angle);if(v)consider(v,v.duration);}
+  if(best)return {velocity:best.velocity,duration:best.duration,intended};
+ }
+ return {velocity:reference,duration,intended};
 }
 // Calibrate an actual impulse from the gesture's power. Given the intended
 // landing, vary the launch angle through the existing quadratic-drag

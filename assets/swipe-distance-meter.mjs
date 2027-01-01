@@ -1,14 +1,15 @@
 // One court-distance map shared with the actual flight planner.
-import {rallyTargetDepth,rallyTargetZone,rallyTravelDistance,SWIPE_COURT_DEPTH,SWIPE_LENGTH_LIMIT} from '../server/rally-context.mjs?v=138';
+import {rallyTargetDepth,rallyTargetZone,rallyTravelDistance,SWIPE_COURT_DEPTH,SWIPE_LENGTH_LIMIT} from '../server/rally-context.mjs?v=139';
 export const SWIPE_LENGTH_MAX=SWIPE_LENGTH_LIMIT;
 const maxTravel=rallyTravelDistance(SWIPE_LENGTH_MAX),clamp=n=>Math.max(0,Math.min(100,n));
-export function swipeDistanceReadout(length,targetDepth,originDepth=0){
+export function swipeDistanceReadout(length,targetDepth,originDepth=0,serviceBack=null){
  const value=Number.isFinite(length)?Math.max(0,Math.min(SWIPE_LENGTH_MAX,length)):0;
  const origin=Number.isFinite(originDepth)?Math.max(0,originDepth):0;
  const depth=Number.isFinite(targetDepth)?targetDepth:rallyTargetDepth(value,origin);
- const travel=Math.max(0,depth+origin),band=rallyTargetZone(depth);
+ const travel=Math.max(0,depth+origin),serving=Number.isFinite(serviceBack);
+ const band=serving&&depth>0&&depth<1.98-.022?'short':serving&&depth>serviceBack+.022?'over':rallyTargetZone(depth);
  return {value,percent:Math.round(value*100),fill:clamp(100*travel/maxTravel),band,depth,travel,origin,
-  marks:[origin,origin+2.15,origin+4.45,origin+SWIPE_COURT_DEPTH].map(d=>clamp(100*d/maxTravel))};
+  shortMark:serving?clamp(100*(origin+1.98)/maxTravel):null,marks:[origin,origin+2.15,origin+4.45,origin+(serving?serviceBack:SWIPE_COURT_DEPTH)].map(d=>clamp(100*d/maxTravel))};
 }
 
 /** Always-visible left rail in Swipe mode. Retain the last completed
@@ -37,10 +38,12 @@ export function createSwipeDistanceMeter(doc,powerMeter){
   element.dataset.travel=String(Math.round(state.travel*100)/100);
   element.setAttribute('aria-valuenow',String(state.percent));
   element.setAttribute('aria-valuetext',state.percent+'% swipe length, '+state.travel.toFixed(2)+' meters travel, '+state.band+' target');
-  element.title=state.travel.toFixed(2)+' m travel; '+(state.depth<=0?'net fault risk':state.depth.toFixed(2)+' m into opposite court');
+  element.title=state.travel.toFixed(2)+' m travel; '+(state.depth<=0?'net fault risk':state.band==='short'?'short-service fault risk':state.depth.toFixed(2)+' m into opposite court');
   track.style.height=state.fill+'%';
   const [net,front,mid,baseline]=state.marks;
-  rail.style.background=`linear-gradient(to top,#7b463c 0 ${net}%,#2f6266 ${net}% ${front}%,#1f4f64 ${front}% ${mid}%,#21405d ${mid}% ${baseline}%,#763e3e ${baseline}% 100%)`;
+  const short=state.shortMark;
+  const near=short===null?`#2f6266 ${net}% ${front}%`:`#9a693b ${net}% ${short}%,#2f6266 ${short}% ${front}%`;
+  rail.style.background=`linear-gradient(to top,#7b463c 0 ${net}%,${near},#1f4f64 ${front}% ${mid}%,#21405d ${mid}% ${baseline}%,#763e3e ${baseline}% 100%)`;
   rail.style.setProperty?.('--net-mark',net+'%');
   rail.style.setProperty?.('--front-mark',front+'%');
   rail.style.setProperty?.('--mid-mark',mid+'%');
@@ -50,7 +53,7 @@ export function createSwipeDistanceMeter(doc,powerMeter){
  }
  draw(current);
  return {element,
-  paint(length,{targetDepth,originDepth}={}){current=swipeDistanceReadout(length,targetDepth,originDepth);return draw(current);},
+  paint(length,{targetDepth,originDepth,serviceBack}={}){current=swipeDistanceReadout(length,targetDepth,originDepth,serviceBack);return draw(current);},
   commit(){last=current;},
   clear(){current=last;draw(last);},
   reset(){last=current=swipeDistanceReadout(0,0);draw(last);}

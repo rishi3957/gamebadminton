@@ -89,3 +89,6 @@ body.mobile-ui .arena-desktop-bh-pref{display:none!important}
 #arena-swipe-distance-meter .swipe-length-track::after{background:none}
 #arena-swipe-distance-meter[data-band=net] .swipe-length-track i{background:#ff9b78}
 #powerDock #arena-swipe-distance-meter[data-band=net] .swipe-length-zone{color:#ffc294}
+
+#arena-swipe-distance-meter[data-band=short] .swipe-length-track i{background:#ffb477}
+#powerDock #arena-swipe-distance-meter[data-band=short] .swipe-length-zone{color:#ffc294}

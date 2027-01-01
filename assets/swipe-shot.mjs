@@ -1,6 +1,6 @@
-import {swipeVelocity,swipeTempo,swipeSpeedBand} from './swipe-intent.mjs?v=138';
-import {createSwipeDistanceMeter} from './swipe-distance-meter.mjs?v=138';
-import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,swipeTrailLift,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=138';
+import {swipeVelocity,swipeTempo,swipeSpeedBand} from './swipe-intent.mjs?v=139';
+import {createSwipeDistanceMeter} from './swipe-distance-meter.mjs?v=139';
+import {DEFAULT_TRAIL,loadTrail,saveTrail,applyTrailStyle,swipeTrailLift,smoothTrailPath,createTrailSettingsPanel} from './swipe-style.mjs?v=139';
 // A new device (including sites that block storage) starts in Swipe.
 // A valid explicit legacy choice is never overwritten on an upgrade.
 export const DEFAULT_SHOT_INPUT='swipe';
@@ -47,9 +47,13 @@ export function swipeDeadZone(width,height){return clamp(viewportSize(width,heig
 export function serveSwipeDeadZone(width,height){return clamp(viewportSize(width,height)*.020,8,12);}
 // Normalized intentional displacement: 1 = full-length stroke, with extra
 // room for overhitting. Coordinates stay independent of DPR and graphics tier.
-export function swipeLength(distance,width,height){
- const size=viewportSize(width,height),dead=swipeDeadZone(width,height);
- return clamp(((Number.isFinite(distance)?distance:0)-dead)/(Math.max(160,size*.55)-dead),0,1.25);
+// 60% fine-control sensitivity at the short end, rising progressively
+// so a full-length gesture can still span the entire 13.4 m court.
+export const SWIPE_FINE_SENSITIVITY=.60;
+export function swipeLength(distance,width,height,serving=false){
+ const size=viewportSize(width,height),dead=serving?serveSwipeDeadZone(width,height):swipeDeadZone(width,height);
+ const raw=clamp(((Number.isFinite(distance)?distance:0)-dead)/(Math.max(160,size*.55)-dead),0,1.25);
+ return raw<=1?SWIPE_FINE_SENSITIVITY*raw+(1-SWIPE_FINE_SENSITIVITY)*raw**3:raw;
 }
 export function swipePower(distance,{width=360,height=640,stamina=100,serving=false,fixedServe=false,localFatigue=false,velocity=null}={}){
  // Local serves use the same distance scale, independent of stamina.
@@ -121,7 +125,7 @@ export function installSwipeShotMode(actions){
  }
  function finishTrail(){trail.dataset.fade='true';clearTimeout(trailTimer);trailTimer=setTimeout(clearTrail,215);}
  function clearMeter(){clearTimeout(meterTimer);meterTimer=null;meter.hidden=true;meter.dataset.power='';distanceMeter.clear()}
- function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing();meter.querySelector('.swipe-power-caption').textContent='POWER';meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));const grade=serving?actions.servePowerGrade?.(power,gesture?.elevation??0):null;meter.dataset.zone=serving?(grade?.key==='low'?'net-risk':grade?.key==='over'?'out-risk':'serve'):power<.27?'net-risk':power>.86?'out-risk':'normal';meter.title=grade?.label||'';meter.hidden=false;if(gesture){const length=swipeLength(gesture.distance,gesture.width,gesture.height);distanceMeter.paint(length,actions.targetDepth?.(gesture,power));}if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';const fill=meter.querySelector('i');fill.style.width=n+'%';fill.style.height=n+'%'}
+ function paintMeter(power){const serving=gesture?.state?.serving??actions.isServing();meter.querySelector('.swipe-power-caption').textContent='POWER';meter.setAttribute('aria-label',serving?'Serve power':'Swipe power');const n=String(Math.round(power*100));const grade=serving?actions.servePowerGrade?.(power,gesture?.elevation??0,gesture?.length):null;meter.dataset.zone=serving?(grade?.key==='low'?'net-risk':grade?.key==='over'?'out-risk':'serve'):power<.27?'net-risk':power>.86?'out-risk':'normal';meter.title=grade?.label||'';meter.hidden=false;if(gesture){distanceMeter.paint(gesture.length,actions.targetDepth?.(gesture,power));}if(meter.dataset.power===n)return;meter.dataset.power=n;meter.setAttribute('aria-valuenow',n);meter.querySelector('strong').textContent=n+'%';const fill=meter.querySelector('i');fill.style.width=n+'%';fill.style.height=n+'%'}
  function finishMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(clearMeter,550)}
  const guide=doc.createElement('div');guide.id='arena-swipe-guide';guide.hidden=true;const tricksAvailable=()=>actions.tricksAvailable?.()!==false,guideDefault=()=>('SWIPE · LENGTH + SPEED + DIRECTION'+(tricksAvailable()?' · HOLD OR DOUBLE-TAP FOR TRICKS':'')),guideArmed='TRICK READY · ↑ TWEENER · ← BEHIND BACK · → REVERSE SLICE · ↓ FAKE SMASH DROP';guide.textContent=guideDefault();stage.append(guide);
  let mode=preferredShotInput();
@@ -288,7 +292,7 @@ export function installSwipeShotMode(actions){
    g.travelMs+=g.moves===0?clamp(elapsed,16,85):clamp(elapsed,8,140);
    g.firstMove??=now;g.lastMove=now;g.moves++;g.lastX=e.clientX;g.lastY=e.clientY;
   }
-  g.velocity=swipeVelocity(g.distance,g.travelMs,g.width,g.height);g.length=swipeLength(g.distance,g.width,g.height);
+  g.velocity=swipeVelocity(g.distance,g.travelMs,g.width,g.height);g.length=swipeLength(g.distance,g.width,g.height,g.state.serving);
   g.vectorX=dx;g.vectorY=dy;
   if(g.state.serving){
    // A genuine service stroke can curl or recoil before the finger lifts.
@@ -297,7 +301,7 @@ export function installSwipeShotMode(actions){
    if(g.distance>=g.deadZone&&(!g.servePeak||g.distance>g.servePeak.distance)){
     g.servePeak={distance:g.distance,aim:g.aim,elevation:g.elevation,downward:g.downward,velocity:g.velocity,vectorX:dx,vectorY:dy};
    }
-   if(g.servePeak&&g.distance<Math.max(g.deadZone,g.servePeak.distance*.50)){Object.assign(g,g.servePeak);g.length=swipeLength(g.distance,g.width,g.height);}
+   if(g.servePeak&&g.distance<Math.max(g.deadZone,g.servePeak.distance*.50)){Object.assign(g,g.servePeak);g.length=swipeLength(g.distance,g.width,g.height,g.state.serving);}
   }
   const tempo=swipeTempo(g.velocity);g.soft=tempo==='soft';g.fastAttack=tempo==='fast';
  }
@@ -405,7 +409,7 @@ export function installSwipeShotMode(actions){
  function addEntry(root){
   if(!root||root.querySelector('[data-arena-shot-input]'))return;
   const wrap=doc.createElement('label');wrap.className='arena-shot-input-pref';
-  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Free swipe gestures (default)</option><option value="buttons">Buttons</option></select><small>Swipe anywhere on the free court. Short/slow touch: drop/net; long ↑ clear/lift, fast → drive or ↓ smash when high, ← backhand clear/drive. Fast diagonals clear/lift or drive; slow diagonals drop/net. Aim by angling the swipe. Swipe length sets travel from the actual contact point (100% = full 13.4 m court); speed controls power. From the rear court, a short swipe may not reach the net. The SWIPE meter shows travel meters and the intended target zone. Holding still does not charge. Shot technique adapts to shuttle height and side. For serve, swipe in any direction; speed and length set depth, angle steers within the diagonal box. Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
+  wrap.innerHTML='<span>Shot input</span><select data-arena-shot-input aria-label="Shot input mode"><option value="swipe">Free swipe gestures (default)</option><option value="buttons">Buttons</option></select><small>Swipe anywhere on the free court. Short/slow touch: drop/net; long ↑ clear/lift, fast → drive or ↓ smash when high, ← backhand clear/drive. Fast diagonals clear/lift or drive; slow diagonals drop/net. Aim by angling the swipe. Swipe length sets travel from the actual contact point (100% = full 13.4 m court); speed controls power. From the rear court, a short swipe may not reach the net. The SWIPE meter shows travel meters and the intended target zone. Holding still does not charge. Shot technique adapts to shuttle height and side. For serve, swipe in any direction; the length sets travel from the held shuttle, speed changes pace, angle steers within the diagonal box. Short and medium gestures have gentler 60% fine-control sensitivity. Release to hit. <span data-arena-trick-help '+(tricksAvailable()?'':'hidden')+'>For a trick, double-tap or briefly hold the free court, then swipe ↑ Tweener · ← Behind the Back · → Reverse Slice cross-court drop · ↓ Fake Smash Drop. Tricks need a reachable contact and correct timing; a tap or hold alone does not hit. </span>Camera drag/zoom is locked in Swipe mode.</small>';
   const input=wrap.querySelector('select');input.value=mode;input.addEventListener('change',()=>{if(!set(input.value))input.value=mode});root.append(wrap);
   const panel=createTrailSettingsPanel(doc,trailSettings,setTrailSettings);trailPanels.set(panel.root,panel);root.append(panel.root);
   const desktop=doc.createElement('label');desktop.className='arena-desktop-bh-pref';desktop.innerHTML='<input type="checkbox" data-desktop-bh-visible> Show manual BH button';desktop.querySelector('input').checked=desktopBh;desktop.querySelector('input').addEventListener('change',e=>setDesktopBH(e.target.checked));root.append(desktop);
@@ -420,5 +424,5 @@ export function installSwipeShotMode(actions){
  const obs=new MutationObserver(()=>{if(!gesture)display(null);else display(gesture.type)});
  obs.observe(shots,{attributes:true,attributeFilter:['class']});
  const bh=doc.querySelector('#bhToggle');if(bh)obs.observe(bh,{attributes:true,attributeFilter:['aria-pressed']});
- const api={confirmDistance:(length,targetDepth,originDepth)=>{distanceMeter.paint(length,{targetDepth,originDepth});distanceMeter.commit();},getTrailSettings:()=>({...trailSettings}),setTrailSettings,defaultTrailSettings:()=>({...DEFAULT_TRAIL}),createTrailSettingsPanel:(initial,onChange)=>createTrailSettingsPanel(doc,initial,onChange),get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel,resetSelection,commitStroke,isReleasing:()=>releasing,isTrickArmed:()=>!!(gesture?.eligible&&actions.valid(gesture.state)&&(gesture.trickRequested||gesture.trickMotionAt===null&&performance.now()-gesture.downAt>=TRICK_GESTURE.holdMs))};window.ArenaSwipeMode=api;sync();return api;
+ const api={confirmDistance:(length,targetDepth,originDepth,serviceBack)=>{distanceMeter.paint(length,{targetDepth,originDepth,serviceBack});distanceMeter.commit();},getTrailSettings:()=>({...trailSettings}),setTrailSettings,defaultTrailSettings:()=>({...DEFAULT_TRAIL}),createTrailSettingsPanel:(initial,onChange)=>createTrailSettingsPanel(doc,initial,onChange),get:()=>mode,set,setTemporary,restorePreferred,refreshCapabilities,cancel,resetSelection,commitStroke,isReleasing:()=>releasing,isTrickArmed:()=>!!(gesture?.eligible&&actions.valid(gesture.state)&&(gesture.trickRequested||gesture.trickMotionAt===null&&performance.now()-gesture.downAt>=TRICK_GESTURE.holdMs))};window.ArenaSwipeMode=api;sync();return api;
 }
