@@ -1,0 +1,30 @@
+// Actual native WebGL preview and selected CPU source rigs/materials.
+const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),http=require('http'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),native=process.env.ARENA_NATIVE!=='0';
+const fixture=`
+window.qaRivalAppearance=()=>{
+ const humanMaterial=human.pro?.rig?.children?.length;const model=p=>retargetedModelId(p.pro)||null;
+ const appearance=cpu.pro?.maleAppearance||cpu.pro?.blenderFemaleAppearance;
+ const skin=appearance?.body?.[0],hair=appearance?.hair?.[0]?.m,suit=appearance?.suits?.[0],index=suit?.mask?.findIndex(x=>x===1),colors=suit?.g?.getAttribute('color');
+ const shirt=colors&&index>=0?new THREE.Color(colors.getX(index),colors.getY(index),colors.getZ(index)).getHexString():null;
+ return {rival:activeRivalProfile.id,visual:rivalDisplayId,model:model(cpu),human:model(human),humanColor:human.cosmeticColor,humanMaterial,skin:(skin?.m||skin)?.color?.getHexString(),hair:hair?.color?.getHexString(),shirt,rigRoots:cpu.root.children.filter(o=>o.name?.endsWith('.SourceRig')).length,driverRoots:cpu.root.children.filter(o=>o.name?.endsWith('.PoseDriver')).length};
+};
+`;
+(async()=>{const srv=http.createServer((req,res)=>{const route=new URL(req.url,'http://localhost').pathname,f=path.resolve(root,'.'+(route==='/'?'/index.html':route));if(!f.startsWith(root+path.sep))return res.writeHead(403).end();try{let d=fs.readFileSync(f);if(route==='/game.js')d=d.toString().replaceAll('requestAnimationFrame(tick)','void 0')+fixture;res.setHeader('content-type',({'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp','.png':'image/png','.glb':'model/gltf-binary'})[path.extname(f)]||'application/octet-stream');res.end(d);}catch{res.writeHead(404).end()}});await new Promise(r=>srv.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.ARENA_CHROMIUM||'/tmp/chromium',args:native?['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--in-process-gpu']:['--no-sandbox','--disable-webgl']});
+try{const page=await browser.newPage({viewport:{width:1100,height:720}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+srv.address().port+'/?quality=low'+(native?'':'&lite=1'));await page.waitForFunction(()=>window.qaRivalAppearance&&window.ArenaCareer&&document.querySelector('[data-rival-profile=mira]'),null,{timeout:90000});await page.waitForFunction(()=>Arena.getGraphics().modelStatus==='ready'||Arena.getGraphics().webgl===false,null,{timeout:90000});
+ const baseline=await page.evaluate(()=>qaRivalAppearance()),select=async id=>{await page.locator('[data-rival-profile='+id+']').click();if(native)await page.waitForFunction(()=>document.querySelector('[data-rival-preview]').classList.contains('ac-rival-preview-ready'),null,{timeout:30000});};
+ const pixelHash=()=>page.evaluate(()=>{const c=document.querySelector('[data-rival-preview]'),a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let h=0,nonzero=0;for(let i=0;i<a.length;i+=16){h=(Math.imul(h,31)+a[i])|0;if(a[i+3])nonzero++;}return {h,nonzero};});
+ await select('arjun');const arjunPreview=await pixelHash();await select('mira');const miraPreview=await pixelHash();
+ const afterPreview=await page.evaluate(()=>qaRivalAppearance());assert.deepEqual(afterPreview,baseline,'preview restored default rig and materials');
+ if(native)assert(arjunPreview.nonzero>100&&miraPreview.nonzero>100&&arjunPreview.h!==miraPreview.h,'live 3D selected previews differ');
+ else assert.equal(miraPreview.nonzero,0,'Lite retains the illustrated portrait without a WebGL draw');
+ await page.locator('.ac-primary[data-action=start]').click();await page.waitForFunction(()=>Arena.getRivalProfile()==='mira');const mira=await page.evaluate(()=>qaRivalAppearance());assert.equal(mira.rival,'mira');
+ if(native){assert.equal(mira.model,'blender-female');assert.equal(mira.shirt,'9b3747');assert.equal(mira.skin,'e6b698');assert.equal(mira.hair,'795640');assert.equal(mira.rigRoots,1);assert.equal(mira.driverRoots,1);assert.equal(mira.human,baseline.human);assert.equal(mira.humanColor,baseline.humanColor);}
+ await page.evaluate(()=>{Arena.openMenu();Arena.startMatch({mode:'singles',source:'quick',rivalProfile:'arjun',target:7,graphics:'low',broadcastIntro:'off',broadcastReplay:'off'})});const arjun=await page.evaluate(()=>qaRivalAppearance());
+ if(native){assert.equal(arjun.model,'blender-male');assert.equal(arjun.shirt,'d06928');assert.equal(arjun.skin,'a96c48');assert.equal(arjun.hair,'252127');assert.equal(arjun.rigRoots,1);assert.equal(arjun.driverRoots,1);}
+ await page.evaluate(()=>{Arena.openMenu();Arena.startMatch({mode:'practice',source:'training',drill:'tutorial',rivalProfile:'mira',target:7,graphics:'low',broadcastIntro:'off',broadcastReplay:'off'})});const training=await page.evaluate(()=>qaRivalAppearance());assert.equal(training.rival,'balanced');
+ if(native){assert.equal(training.model,baseline.model);assert.equal(training.skin,baseline.skin);assert.equal(training.shirt,baseline.shirt);assert.equal(training.hair,baseline.hair);}
+ await page.evaluate(()=>{Arena.openMenu();Arena.startMatch({mode:'singles',source:'quick',rivalProfile:'mira',target:7,graphics:'low',broadcastIntro:'off'});Arena.openMenu();Arena.connectNetwork({role:'host',localSlot:0,remoteSlots:[1],sendSnapshot:()=>{}});Arena.startMatch({mode:'singles',rivalProfile:'mira',multiplayer:true,target:7,graphics:'low',broadcastIntro:'off'})});
+ const online=await page.evaluate(()=>qaRivalAppearance());assert.equal(online.rival,'balanced');if(native){assert.equal(online.model,baseline.model);assert.equal(online.shirt,baseline.shirt);assert.equal(online.skin,baseline.skin);}
+ assert.deepEqual(errors,[]);console.log('V158 rival appearance and preview PASS',JSON.stringify({native,baseline,arjunPreview,miraPreview,arjun,mira,training,online}));
+}finally{await browser.close();srv.close()}})().catch(e=>{console.error(e);process.exitCode=1});
