@@ -1,6 +1,6 @@
 /* Official Mixamo 52-bone rigged 4K athlete converted from /Users/rishi/Downloads/asdfasdf.fbx
  * (4.08 MB, 29,317 verts, 47,944 untouched faces, 100% original Mixamo weights, 4096x4096 PBR). */
-import {loadRetargetedTemplate,makeRetargetedAthlete,updateRetargetedAthlete,poseRetargetedWalkout,canAnimateRetargetedTrick,getRetargetedQA} from './uploaded-female.mjs?v=260';
+import {loadRetargetedTemplate,makeRetargetedAthlete,updateRetargetedAthlete,poseRetargetedWalkout,canAnimateRetargetedTrick,getRetargetedQA} from './uploaded-female.mjs?v=261';
 
 const asset=new URL('./mixamo-pro-4k.glb?v=2',import.meta.url);
 export function loadMixamoPro4K(){return loadRetargetedTemplate(asset,52);}

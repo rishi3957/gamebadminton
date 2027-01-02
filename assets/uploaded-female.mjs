@@ -265,31 +265,47 @@ function fullGripThumb(viz,gripAmount=1){
  const useAutoThumb=viz.playerNewState.config?.fingerMode==='full';
  {const D=Math.PI/180;
   if(useAutoThumb&&!tb){
-   // Universal photo-matched V-Grip thumb: aims UP & OVER upper bevel (Middle/Index) with SOLID COLLISION STOP!
-   const midTarget=raw.RightHandMiddle2?W(raw.RightHandMiddle2):(viz.racket?viz.racket.localToWorld(V(0,.095,0)):null);
-   const handleUp=viz.racket?V(0,1,0).transformDirection(viz.racket.matrixWorld):V(0,1,0);
-   const handleFront=viz.racket?V(0,0,1).transformDirection(viz.racket.matrixWorld):V(0,0,1);
-   const targetW=midTarget?midTarget.clone().addScaledVector(handleUp,.024).addScaledVector(handleFront,.016):null;
-   const pickBest=(bone,deg)=>{
-    const q0=bone.quaternion.clone();
-    let bestDir=null,bestD=targetW?W(c).distanceTo(targetW):Infinity;
-    for(const dir of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){
-     bone.quaternion.copy(q0);rot(bone,dir[0]*deg*D,dir[1]*deg*D,dir[2]*deg*D);bone.updateMatrixWorld(true);
-     const d=targetW?W(c).distanceTo(targetW):Infinity;
-     if(d<bestD){bestD=d;bestDir=dir;}
+   // Universal photo-matched V-Grip thumb with SOLID COLLISION STOP — solved ONCE & cached per athlete
+   // so Android stays at full 60 FPS with 0 per-frame search/collision march overhead!
+   const liveDrag=lockerGrip(viz,'__arenaFreeRacketDrag')===true;
+   const cacheKey=Math.round(gripAmount*20);
+   const st=viz.playerNewState;
+   if(!liveDrag&&st.autoThumbCache&&st.autoThumbCache.key===cacheKey){
+    const specs=[[a,58],[b,42],[c,24]];
+    for(let i=0;i<3;i++){
+     const hit=st.autoThumbCache.hits[i];
+     if(hit)rot(specs[i][0],hit.dir[0]*specs[i][1]*hit.frac*D,hit.dir[1]*specs[i][1]*hit.frac*D,hit.dir[2]*specs[i][1]*hit.frac*D);
     }
-    bone.quaternion.copy(q0);bone.updateMatrixWorld(true);
-    if(!bestDir)return;
-    let lastSafe=0;const steps=16;
-    for(let st=1;st<=steps;st++){
-     const t=(st/steps)*0.88;
-     bone.quaternion.copy(q0);rot(bone,bestDir[0]*deg*t*D,bestDir[1]*deg*t*D,bestDir[2]*deg*t*D);bone.updateMatrixWorld(true);
-     if(thumbTouchesHandle(viz,raw)){break;}
-     lastSafe=t;
-    }
-    bone.quaternion.copy(q0);rot(bone,bestDir[0]*deg*lastSafe*D,bestDir[1]*deg*lastSafe*D,bestDir[2]*deg*lastSafe*D);bone.updateMatrixWorld(true);
-   };
-   pickBest(a,58);pickBest(b,42);pickBest(c,24);
+    a.updateMatrixWorld(true);
+   }else{
+    const midTarget=raw.RightHandMiddle2?W(raw.RightHandMiddle2):(viz.racket?viz.racket.localToWorld(V(0,.095,0)):null);
+    const handleUp=viz.racket?V(0,1,0).transformDirection(viz.racket.matrixWorld):V(0,1,0);
+    const handleFront=viz.racket?V(0,0,1).transformDirection(viz.racket.matrixWorld):V(0,0,1);
+    const targetW=midTarget?midTarget.clone().addScaledVector(handleUp,.024).addScaledVector(handleFront,.016):null;
+    const hits=[];
+    const pickBest=(bone,deg)=>{
+     const q0=bone.quaternion.clone();
+     let bestDir=null,bestD=targetW?W(c).distanceTo(targetW):Infinity;
+     for(const dir of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){
+      bone.quaternion.copy(q0);rot(bone,dir[0]*deg*D,dir[1]*deg*D,dir[2]*deg*D);bone.updateMatrixWorld(true);
+      const d=targetW?W(c).distanceTo(targetW):Infinity;
+      if(d<bestD){bestD=d;bestDir=dir;}
+     }
+     bone.quaternion.copy(q0);bone.updateMatrixWorld(true);
+     if(!bestDir){hits.push(null);return;}
+     let lastSafe=0;const steps=16;
+     for(let step=1;step<=steps;step++){
+      const t=(step/steps)*0.88;
+      bone.quaternion.copy(q0);rot(bone,bestDir[0]*deg*t*D,bestDir[1]*deg*t*D,bestDir[2]*deg*t*D);bone.updateMatrixWorld(true);
+      if(thumbTouchesHandle(viz,raw)){break;}
+      lastSafe=t;
+     }
+     bone.quaternion.copy(q0);rot(bone,bestDir[0]*deg*lastSafe*D,bestDir[1]*deg*lastSafe*D,bestDir[2]*deg*lastSafe*D);bone.updateMatrixWorld(true);
+     hits.push({dir:bestDir,frac:lastSafe});
+    };
+    pickBest(a,58);pickBest(b,42);pickBest(c,24);
+    if(!liveDrag)st.autoThumbCache={key:cacheKey,hits};
+   }
   }
   if(tb&&tb.t1){rot(a,tb.t1*D,0,0);a.updateMatrixWorld(true);}if(tTip!==0||tb&&tb.t2){rot(b,(tTip*0.55+(tb?.t2||0))*D,0,0);b.updateMatrixWorld(true);}if(tTip!==0||tb&&tb.t3){rot(c,(tTip*0.85+(tb?.t3||0))*D,0,0);c.updateMatrixWorld(true);}}
  if(te&&(te.x||te.y||te.z)){

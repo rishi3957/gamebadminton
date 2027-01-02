@@ -1,6 +1,6 @@
 /* Official Mixamo 52-bone segmented 4K female (/Users/rishi/Downloads/segmentfemlaeriggedmixamo.fbx)
  * 12 customizable parts + shared 3x 4096x4096 PBR maps from whitefemale32kfacepbron4k.glb. */
-import {loadRetargetedTemplate,makeRetargetedAthlete,updateRetargetedAthlete,poseRetargetedWalkout,canAnimateRetargetedTrick,getRetargetedQA} from './uploaded-female.mjs?v=260';
+import {loadRetargetedTemplate,makeRetargetedAthlete,updateRetargetedAthlete,poseRetargetedWalkout,canAnimateRetargetedTrick,getRetargetedQA} from './uploaded-female.mjs?v=261';
 
 const asset=new URL('./female-seg-mixamo-4k.glb?v=1',import.meta.url);
 export function loadFemaleSegMixamo4K(){return loadRetargetedTemplate(asset,52);}
