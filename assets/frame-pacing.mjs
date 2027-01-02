@@ -4,7 +4,7 @@
 export function createFramePacer(){
  let next=null,last=null,rate=null,callbackAt=null,callbackPeriod=null;
  return {reset(){next=last=rate=callbackAt=callbackPeriod=null;},due(now,hz){
-  const period=1000/hz,tolerance=.6;
+  const period=1000/hz,tolerance=1.4;
   if(rate!==hz||next===null||now<last){rate=hz;last=callbackAt=now;callbackPeriod=null;next=now+period;return true;}
   const delta=now-callbackAt;callbackAt=now;
   // Native 60 Hz browsers can report slightly early RAF timestamps after
@@ -13,7 +13,7 @@ export function createFramePacer(){
   // Higher-refresh displays retain the original phase-locked divider.
   if(delta>4&&delta<45&&(callbackPeriod===null||delta<callbackPeriod*1.8))
    callbackPeriod=callbackPeriod===null?delta:callbackPeriod*.82+delta*.18;
-  if(callbackPeriod!==null&&Math.abs(callbackPeriod-period)<period*.09&&now-last>=period*.58){
+  if(callbackPeriod!==null&&Math.abs(callbackPeriod-period)<period*.18&&now-last>=period*.58){
    next=now+period;last=now;return true;
   }
   if(now+tolerance<next||now-last<period*.55)return false;
