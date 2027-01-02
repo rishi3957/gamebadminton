@@ -900,7 +900,8 @@ let slowRemaining=0,decisiveCapture=null,decisiveHighlight=null;
 let tapeRngState=0,trickRngState=0;
 const trickRandom=()=>{if(requestedSeed==null)return Math.random();trickRngState^=trickRngState<<13;trickRngState^=trickRngState>>>17;trickRngState^=trickRngState<<5;return (trickRngState>>>0)/4294967296;};
 const tapeRandom=()=>{if(requestedSeed==null)return Math.random();tapeRngState^=tapeRngState<<13;tapeRngState^=tapeRngState>>>17;tapeRngState^=tapeRngState<<5;return (tapeRngState>>>0)/4294967296;};
-const reducedMotion=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+const reducedMotionQuery=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+const reducedMotion=()=>!!reducedMotionQuery?.matches;
 const cinematicAllowed=()=>!network&&mode!=='practice'&&!reducedMotion()&&!document.hidden&&!webglContextLost&&!webglRecovery&&!broadcastLock;
 function resetCinematics(){slowRemaining=0;decisiveCapture=null;decisiveHighlight=null;const e=$('cinematicCue');if(e)e.hidden=true;}
 function captureDecisiveFrame(){
@@ -1890,7 +1891,7 @@ function kineticProxyPose(type,phase,t,stand,clip,duration){
  });
 }
 function alignRacketAtContact(p,contact){
- if(!contact)return;
+ if(!contact||p.pro)return;
  p.root.updateWorldMatrix(true,false);p.body.updateMatrixWorld(true);
  const upper=p.arms[1].g,lower=p.arms[1].elbow,racket=p.racket;
  const a=upper.getWorldPosition(v()),b=lower.getWorldPosition(v()),c=racket.getWorldPosition(v()),d=racket.localToWorld(v(0,.63,0)),j=[a.clone(),b,c,d],lengths=[.29,.275,.63],root=a.clone();
@@ -1941,7 +1942,7 @@ function plantFeet(p,dt,groundedStroke=false,compression=0){
  p.footTargets??=[null,null];
  const split=visualSplitTargets(p.footTargets,p.splitVisual,{remaining:p.motion?.split||0,x,z,yaw,speed,ground:(p.pro ? .130 : .077),serving,swinging:groundedStroke});
  p.splitVisual=split.state;if(split.targets)p.body.position.y+=split.body;
- p.root.updateWorldMatrix(true,false);p.body.updateMatrixWorld(true);
+ if(!p.pro){p.root.updateWorldMatrix(true,false);p.body.updateMatrixWorld(true);}
  const recovering=groundedStroke&&p.swingMode==='contact'&&p.swingAge>0;
  const order=athleticFootOrder({vx:p.vx,vz:p.vz,yaw,targets:p.footTargets,recovering});
  const pivotPreview=strokePreview(p),pivotBall=flight?.receiver===p?flight.plan?.c:null,pivotRemaining=flight?.receiver===p?flight.plan.t*flight.duration-flight.t:Infinity,pivotActive=!serving&&!p.motion?.jump&&!p.motion?.lunge&&!p.motion?.dive&&!p.motion?.split&&(p.swing>0&&['backhandSmash','backhandDrop'].includes(p.stroke)&&p.backhandPivot||['backhandSmash','backhandDrop'].includes(pivotPreview)&&pivotBall?.y>=1.65&&(pivotBall.x-p.x)*p.side<-.20);
@@ -1953,6 +1954,9 @@ function plantFeet(p,dt,groundedStroke=false,compression=0){
    target.position.x=legal.x;target.position.z=legal.z;
   }
   p.footTargets[i]=target;
+  // Native rigs consume the exact same target; the hidden legacy leg solve
+  // contributes no visible pose or contact information.
+  if(p.pro)continue;
   const hip=leg.g.getWorldPosition(v()),result=solveBentLeg(hip,target.position,{x:-Math.sin(yaw),y:0,z:-Math.cos(yaw)});
   if(!result)continue;
   const knee=v(result.knee.x,result.knee.y,result.knee.z),ankle=v(result.ankle.x,result.ankle.y,result.ankle.z);
@@ -2009,11 +2013,12 @@ function poseFor(p,dt){let mph=Math.hypot(p.vx,p.vz);p.walk+=dt*(3.8+mph*2.7);le
   p.legs[i].foot.rotation.set(0,0,0);
  }
  if(renderer&&p.root.visible&&jump<=0&&dive<=0&&lunge<=0&&phase!=='menu')plantFeet(p,dt,p.swing>0,(pose[11]+pose[12])*.5);else{p.footTargets=null;p.splitVisual=null;}
- if(renderer&&p.root.visible){p.root.updateWorldMatrix(true,false);p.body.updateMatrixWorld(true);const gazeAt=phase==='flight'||phase==='ready'?p.body.worldToLocal(shuttle.position.clone()).sub(v(0,.80,0)):v(0,0,-2);p.gaze=visualGazeAngles(gazeAt,p.gaze,dt);p.headPivot.rotation.set(p.gaze.pitch,p.gaze.yaw,0,'YXZ');}
+ if(renderer&&p.root.visible&&!p.pro){p.root.updateWorldMatrix(true,false);p.body.updateMatrixWorld(true);const gazeAt=phase==='flight'||phase==='ready'?p.body.worldToLocal(shuttle.position.clone()).sub(v(0,.80,0)):v(0,0,-2);p.gaze=visualGazeAngles(gazeAt,p.gaze,dt);p.headPivot.rotation.set(p.gaze.pitch,p.gaze.yaw,0,'YXZ');}
  if(p.swing>0&&p.swingMode==='contact'&&p.swingAge<.045&&p.contactPos)alignRacketAtContact(p,p.contactPos);
  if(dive>0){const k=Math.sin((1-dive/.72)*Math.PI);p.body.rotation.x=Math.max(p.body.rotation.x,.95*k);p.body.position.y-=.38*k;}
 }
 function poseServeHand(p){
+ if(p.pro)return;
  if(phase!=='ready'||serverActor()!==p||p.swing>0)return;
  p.root.updateWorldMatrix(true,false);p.body.updateMatrixWorld(true);const arm=p.arms[0],a=arm.g.getWorldPosition(v());const yaw=p.root.rotation.y;
  const q=visualServeArm(a,shuttle.position,{x:-Math.cos(yaw),y:-.65,z:Math.sin(yaw)});if(!q)return;
@@ -2623,9 +2628,14 @@ function paintMotionHud(now){
  const t=Math.max(0,Math.floor(elapsedGame)),speed=Math.hypot(human.vx,human.vz);
  $('moveSpeed').textContent=speed.toFixed(1)+' m/s';$('matchClock').textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
 }
-function advanceSimulation(dt){
+function advanceSimulation(dt,interactive=false){
+ const budgeted=interactive&&androidDevice&&!network&&renderer,started=budgeted?performance.now():0;
  simulationAccumulator=Math.min(.12,simulationAccumulator+Math.max(0,dt));
- let steps=0;while(simulationAccumulator+1e-8>=1/60&&!paused){const slowBefore=slowRemaining,phaseBefore=phase;update(1/60);if(phase==='flight')recordReplayFrame();else if(mode!=='practice'&&(phaseBefore!==phase||simulationTick%6===0))recordReplayFrame(false,phaseBefore!==phase,null,simulationTick,true);simulationAccumulator-=1/60;steps++;if(decisiveHighlight||slowRemaining>slowBefore+1e-7){simulationAccumulator=0;break;}}
+ let steps=0;while(simulationAccumulator+1e-8>=1/60&&!paused){const slowBefore=slowRemaining,phaseBefore=phase;update(1/60);if(phase==='flight')recordReplayFrame();else if(mode!=='practice'&&(phaseBefore!==phase||simulationTick%6===0))recordReplayFrame(false,phaseBefore!==phase,null,simulationTick,true);simulationAccumulator-=1/60;steps++;if(decisiveHighlight||slowRemaining>slowBefore+1e-7){simulationAccumulator=0;break;}
+  // Avoid a six-step CPU catch-up spiral after a long phone frame. Keep
+  // pending fixed-step time for subsequent frames and never vary physics dt.
+  if(budgeted&&(steps>=3||(steps>=2&&performance.now()-started>=12)))break;
+ }
  return steps;
 }
 function setSceneDetail(){const low=qualityMode==='low'||(qualityMode==='auto'&&autoLowDetail),photo=crowdPhotoLocked??crowdAtlasReady;
@@ -2902,14 +2912,14 @@ function presentationDue(now){
  return true;
 }
 function tick(now){
- const profStart=profileEnabled?performance.now():0;const frameTime=Math.max(last,now);let raw=(frameTime-last)/1000;last=frameTime;const dt=Math.min(.10,Math.max(0,raw));let profSim=profStart,profCamera=profStart,presented=false;presentationDt=Math.min(.10,presentationDt+dt);
+ const profStart=profileEnabled?performance.now():0;const frameTime=Math.max(last,now);let raw=(frameTime-last)/1000;last=frameTime;const dt=Math.min(.10,Math.max(0,raw));let profSim=profStart,profCamera=profStart,presented=false,simSteps=0;presentationDt=Math.min(.10,presentationDt+dt);
  try{
   runtimeStatus.stage='context';if(renderer&&!webglContextLost&&renderer.getContext().isContextLost())pauseForWebglLoss();
   runtimeStatus.stage='controller';gamepadInput?.poll(now);
   runtimeStatus.stage='simulation';
   if(network?.role==='guest'){try{guestTick(dt);}catch(error){reportRuntimeFailure('guest update',error);}}
   else{
-   if(!paused&&!runtimeSimulationBlocked()&&(network||!runtimeStatus.recovering))try{const simdt=cinematicDelta(dt,raw);if(simdt>0)advanceSimulation(simdt);}catch(error){blockRuntimeSimulation(error);}
+   if(!paused&&!runtimeSimulationBlocked()&&(network||!runtimeStatus.recovering))try{const simdt=cinematicDelta(dt,raw);if(simdt>0)simSteps=advanceSimulation(simdt,true);}catch(error){blockRuntimeSimulation(error);}
    // A transport callback is not part of the physics transaction.
    sendHostFrame();
   }
@@ -2923,7 +2933,7 @@ function tick(now){
  finally{
   runtimeStatus.stage='idle';runtimeStatus.frames++;runtimeStatus.lastFrameAt=Math.round(performance.now());
   requestAnimationFrame(tick);
-  if(profileEnabled){frameProfiles.push({at:now,frame:raw*1000,presented,simulation:profSim-profStart,camera:profCamera-profSim,render:performance.now()-profCamera,calls:renderer?.info.render.calls??0,triangles:renderer?.info.render.triangles??0,scale:renderScale});if(frameProfiles.length>480)frameProfiles.shift();}
+  if(profileEnabled){frameProfiles.push({at:now,frame:raw*1000,presented,simulation:profSim-profStart,steps:simSteps,debt:simulationAccumulator*1000,camera:profCamera-profSim,render:performance.now()-profCamera,calls:renderer?.info.render.calls??0,triangles:renderer?.info.render.triangles??0,scale:renderScale});if(frameProfiles.length>480)frameProfiles.shift();}
   // Do not use cheap hidden-menu RAF callbacks to overestimate GPU ability.
   if(presented||!coveredCareerMenu())smoothed=smoothed*.96+Math.min(120,1/Math.max(raw,.001))*.04;
  }
@@ -2934,8 +2944,9 @@ if(phonePerf){phonePerfPanel=document.createElement('pre');phonePerfPanel.id='ar
 function paintPhonePerf(now,fps,windowMs){
  if(!phonePerfPanel)return;const sample=frameProfiles.slice(-Math.max(1,Math.round((runtimeStatus.frames-phonePerfLastFrames))));phonePerfLastFrames=runtimeStatus.frames;
  const percentile=(rows,key)=>{const n=rows.map(x=>x[key]).sort((a,b)=>a-b);return n.length?n[Math.floor((n.length-1)*.95)].toFixed(1):'—';};
+ const stepped=sample.filter(x=>x.steps>0).map(x=>({cost:x.simulation/x.steps})),tickHz=Math.round(sample.reduce((n,x)=>n+(x.steps||0),0)*1000/Math.max(1,windowMs));
  const drawn=sample.filter(x=>x.presented),gaps=drawn.slice(1).map((row,i)=>({gap:row.at-drawn[i].at})),callbackHz=Math.round(sample.length*1000/Math.max(1,windowMs));const g=renderer?.info.render;
- phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V170 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms | submit ${percentile(drawn,'render')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
+ phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V171 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
 }
 
 let fpsInterval=setInterval(()=>{const now=performance.now(),fps=renderer?(runtimeStatus.presentedFrames-fpsLastPresented)*1000/Math.max(1,now-fpsLastAt):smoothed;const windowMs=now-fpsLastAt;fpsLastAt=now;fpsLastPresented=runtimeStatus.presentedFrames;paintPhonePerf(now,fps,windowMs);$('fps').textContent=Math.round(fps)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
@@ -3848,26 +3859,26 @@ async function switchAthleteModel(model,{initial=false}={}){
   if(!humanVariants[model]){
    const style=courtStyleFor(model);
    if(model==='uploaded-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=200');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=201');
     uploadedFemaleAppearance??=await import('./assets/uploaded-female-appearance.mjs?v=126');
     const template=await uploadedFemaleModule.loadUploadedFemale();configureAthleteTemplate(template);
     const viz=uploadedFemaleModule.makeUploadedFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
    }else if(model==='blender-male'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=200');
-    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=170');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=201');
+    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=171');
     const template=await blenderMaleModule.loadBlenderMale();configureAthleteTemplate(template);
     const viz=blenderMaleModule.makeBlenderMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderMaleModule.applyBlenderMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='blender-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=200');
-    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=170');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=201');
+    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=171');
     const template=await blenderFemaleModule.loadBlenderFemale();configureAthleteTemplate(template);
     const viz=blenderFemaleModule.makeBlenderFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderFemaleModule.applyBlenderFemaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='mixamo'){
-    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=170');
+    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=171');
     const template=await mixamoModule.loadMixamoAthlete();
     configureAthleteTemplate(template);
     const viz=mixamoModule.makeMixamoAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');
@@ -3971,7 +3982,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 async function prepareProAthletes(){
  if(!renderer)return;
  window.ArenaBoot?.stage(2,'Loading athlete rig and motion library…');
- try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=170'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
+ try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=171'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;
   window.ArenaBoot?.stage(3,'Preparing your locker athlete…');
@@ -3986,9 +3997,9 @@ async function prepareProAthletes(){
   window.ArenaBoot?.stage(4,'Loading opponent and doubles athletes…');
   // Upgrade AI opponents & doubles partner from old procedural rig to real 3D Blender athletes!
   try{
-   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=200');
-   blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=170');
-   blenderFemaleModule??=await import('./assets/blender-female.mjs?v=170');
+   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=201');
+   blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=171');
+   blenderFemaleModule??=await import('./assets/blender-female.mjs?v=171');
    const [bmTpl,bfTpl]=await Promise.all([blenderMaleModule.loadBlenderMale(),blenderFemaleModule.loadBlenderFemale()]);
    configureAthleteTemplate(bmTpl);configureAthleteTemplate(bfTpl);rivalFemaleTemplate=bfTpl;
    const oppDefs=[

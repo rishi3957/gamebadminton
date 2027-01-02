@@ -1,0 +1,11 @@
+# V171 – full graphics, bounded Android simulation work
+
+Trigger: Redmi Note 13 Pro 5G screenshot showed V170 HIGH, 10/60 FPS, RAF 10 Hz, P95 RAF/draw 116.7 ms, simulation 97.3 ms, render submission 7.3 ms, 784×1368, 172 calls, 228132 triangles, zero WebGL recoveries. Simulation is whole-frame CPU time, not a single fixed step; GPU time is not measured by submission.
+
+- Keep V170 full Android graphics, models, textures, antialiasing, lights, physical shadows, backing resolution, match quality lock and original assets.
+- Remove the hidden fallback character's redundant grounded leg IK, gaze, serve-arm and strike IK when a visible native model exists. The same logical planted-foot targets, proxy hip height and airborne leg guides remain available to the native solver.
+- Reuse refreshed joint matrices instead of recursively refreshing the same ancestors for each position and rotation query; publish a source leg's complete subtree once at the end of the solve. Compute the same affine outsole height from all the same original vertices. Avoid redundant racket group reset and mesh traversal.
+- For interactive local Android callbacks only, drain a maximum of three 60 Hz fixed simulation steps, or two when CPU work exceeds 12 ms. Keep bounded accumulated debt for subsequent frames. No variable physics timestep, no dynamic quality reduction, no host/guest timing change; in an overloaded local match, time can lag instead of executing a long blocking catch-up burst.
+- FPS HUD adds effective fixed tick rate, CPU cost per stepped callback divided by step count, and pending simulation debt. These diagnostics are local only.
+
+Verification: npm test; native portrait Full High and default FPS HUD; native mobile touch serve/return and velocity control; four original full-detail rigs compared against V170 baseline using identical seeded inputs and direct smash/net contact samples; sampled pose and physics state numerically identical (max difference 0), contact errors <6 mm; 100 ms injected delay drains at most 3 steps then catches up all six in subsequent passes. Warmed, controlled 600-step software-WebGL CPU workload 1146.8 to 957.8 ms (combined simulation/camera/HUD, ~16% improvement); another un-warmed run 2172.6 to 962.8 ms, subject to machine load. No physical phone FPS claim: retest on the device.

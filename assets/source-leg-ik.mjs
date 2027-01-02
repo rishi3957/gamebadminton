@@ -4,7 +4,7 @@
 import * as THREE from '../three.module.min.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),W=o=>o.getWorldPosition(V()),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const frames=new WeakMap(),probes=new WeakMap();
-function worldQ(o,q){o.quaternion.copy(o.parent.getWorldQuaternion(Q()).invert().multiply(q));o.updateMatrixWorld(true);}
+function worldQ(o,q){o.quaternion.copy(o.parent.getWorldQuaternion(Q()).invert().multiply(q));}
 function bindFrame(pro,side){
  let cache=frames.get(pro);if(!cache)frames.set(pro,cache={});if(cache[side])return cache[side];
  const names=new Map(Object.entries(pro.bones).map(([k,b])=>[b,k])),rel=o=>{
@@ -26,6 +26,9 @@ export function fitSourceLeg(pro,side,target,pole,right,shoeQ){
  const along=(a*a-c*c+d*d)/(2*d),knee=hip.clone().addScaledVector(dir,along).addScaledVector(p,Math.sqrt(Math.max(0,a*a-along*along))),ankle=hip.clone().addScaledVector(dir,d);
  const lateral=dir.clone().cross(p).normalize();if(lateral.dot(right)<0)lateral.negate();
  const bind=bindFrame(pro,side);worldQ(h,hinge(bind.UpperLeg,knee.clone().sub(hip),lateral));worldQ(k,hinge(bind.LowerLeg,ankle.clone().sub(knee),lateral));worldQ(f,shoeQ);
+ // Parent getters refreshed the hip and knee during the chain solve.
+ // Publish the whole leg once, including toes/outsole weights, after all rotations.
+ h.updateMatrixWorld(true);
  return W(f);
 }
 // Cache finite samples around the actual source outsole, including extrema
@@ -47,7 +50,7 @@ function soleSamples(pro){
  probes.set(pro,sides);return sides;
 }
 export function sourceSoleHeight(pro,side){let y=Infinity;const p=V();
- if(pro.soleProbe?.rigid){for(const o of pro.soleProbe.rigid[side]){o.updateWorldMatrix(true,false);const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++)y=Math.min(y,p.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld).y);}return y;}
+ if(pro.soleProbe?.rigid){for(const o of pro.soleProbe.rigid[side]){o.updateWorldMatrix(true,false);const a=o.geometry.attributes.position,e=o.matrixWorld.elements;for(let i=0;i<a.count;i++)y=Math.min(y,e[1]*a.getX(i)+e[5]*a.getY(i)+e[9]*a.getZ(i)+e[13]);}return y;}
  for(const {mesh,indices} of soleSamples(pro)[side]){mesh.updateWorldMatrix(true,false);mesh.skeleton.update();for(const i of indices){mesh.getVertexPosition(i,p);p.applyMatrix4(mesh.matrixWorld);y=Math.min(y,p.y);}}
  return y;
 }

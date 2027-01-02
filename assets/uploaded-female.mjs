@@ -6,9 +6,9 @@ import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {loadCachedModel} from './model-cache.mjs?v=170';
 import {clone} from './vendor/SkeletonUtils.js';
-import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=170';
+import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=171';
 import {serveRacketGuide,sourceServePinch} from './serve-stance.mjs?v=123';
-import {alignSourceSole,sourceSoleHeight} from './source-leg-ik.mjs?v=158';
+import {alignSourceSole,sourceSoleHeight} from './source-leg-ik.mjs?v=171';
 import {readyPelvisCorrection} from './body-balance.js?v=122';
 import {createBadmintonRacket} from './procedural-racket.js?v=170';
 import {poseWalkout,rememberWalkout,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,fitWalkoutLeg,walkoutSolePelvisAdjustment} from './match-walkout.mjs?v=166';
@@ -26,7 +26,13 @@ export function loadRetargetedTemplate(url,expectedBones=52){
  // Publish the complete source tree at the end of retarget; shiftGroup
  // publishes it before the skinned sole probes require every bone matrix.
 function worldQ(b,q){b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(q));}
-function aim(b,c,target){const origin=W(b),a=W(c).sub(origin),d=target.clone().sub(origin);if(a.lengthSq()<1e-10||d.lengthSq()<1e-10)return;worldQ(b,Q().setFromUnitVectors(a.normalize(),d.normalize()).multiply(b.getWorldQuaternion(Q())));}
+function aim(b,c,target){
+ b.updateWorldMatrix(true,false);
+ const origin=V().setFromMatrixPosition(b.matrixWorld),a=(c.parent===b?c.position.clone().applyMatrix4(b.matrixWorld):W(c)).sub(origin),d=target.clone().sub(origin);
+ if(a.lengthSq()<1e-10||d.lengthSq()<1e-10)return;
+ const current=Q(),parent=Q();b.matrixWorld.decompose(V(),current,V());b.parent.matrixWorld.decompose(V(),parent,V());
+ b.quaternion.copy(parent.invert().multiply(Q().setFromUnitVectors(a.normalize(),d.normalize()).multiply(current)));
+}
 function solveTwo(start,target,a,b,pole){const dir=target.clone().sub(start),raw=dir.length();if(raw<1e-6)dir.set(0,-1,0);else dir.multiplyScalar(1/raw);const d=clamp(raw,Math.abs(a-b)+.002,a+b-.002),p=pole.clone().addScaledVector(dir,-pole.dot(dir));if(p.lengthSq()<1e-9)p.set(0,0,1).addScaledVector(dir,-dir.z);if(p.lengthSq()<1e-9)p.set(1,0,0).addScaledVector(dir,-dir.x);p.normalize();const x=(a*a-b*b+d*d)/(2*d);return[start.clone().addScaledVector(dir,x).addScaledVector(p,Math.sqrt(Math.max(0,a*a-x*x))),start.clone().addScaledVector(dir,d)];}
 function limb(v,a,b,c,target,pole){const o=v.bones,j=solveTwo(W(o[a]),target,v.lengths[b],v.lengths[c],pole);aim(o[a],o[b],j[0]);aim(o[b],o[c],j[1]);return W(o[c]);}
 function frame(root){const yaw=root.rotation.y,right=V(Math.cos(yaw),0,-Math.sin(yaw)),forward=V(-Math.sin(yaw),0,-Math.cos(yaw));return{right,forward,at:(p)=>root.position.clone().addScaledVector(right,p[0]).add(V(0,p[1],0)).addScaledVector(forward,p[2]),dir:p=>right.clone().multiplyScalar(p[0]).add(V(0,p[1],0)).addScaledVector(forward,p[2]),unpoint:p=>{const d=p.clone().sub(root.position);return[d.dot(right),d.y,d.dot(forward)]}};}
@@ -118,7 +124,7 @@ function setRacketPoseRaw(viz,off,re){
   viz.racket.quaternion.copy(baseQ);
   if(re.x||re.y||re.z){const D=Math.PI/180;viz.racket.quaternion.multiply(Q().setFromEuler(new THREE.Euler(re.x*D,re.y*D,re.z*D,'YXZ')));}
  }
- viz.racket.updateMatrixWorld(true);
+ viz.racket.updateWorldMatrix(true,false);
 }
 function applyRacketOffset(viz){
  const s=viz.playerNewState;if(!s?.racketBasePos)return;
@@ -490,7 +496,7 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  const normal=V(0,0,1).applyQuaternion(driverQuaternion(d.racket));
  // Keep the base racket pose while orientRacket solves the wrist, so rotating/twisting
  // the racket in the Locker NEVER twists the wrist bone!
- if(viz.playerNewState?.racketBasePos)setRacketPoseRaw(viz,{x:0,y:0,z:0},{x:0,y:0,z:0});
+ if(viz.playerNewState?.racketBasePos&&(!viz.racket.position.equals(s.racketBasePos)||!viz.racket.quaternion.equals(s.racketBaseQuat)))setRacketPoseRaw(viz,{x:0,y:0,z:0},{x:0,y:0,z:0});
  orientRacket(viz,wrist,tip,F,normal,0,impact,serving);
  applyRacketOffset(viz);
  const we=(lockerGrip(viz,'__arenaWristEuler'))||null;

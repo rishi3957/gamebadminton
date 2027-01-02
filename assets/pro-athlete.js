@@ -161,10 +161,19 @@ export function attachSolvedRacket(racket,hand,root,origin,worldQ){
  racket.scale.set(worldScale.x/handScale.x,worldScale.y/handScale.y,worldScale.z/handScale.z);racket.updateMatrixWorld(true);
 }
 
-function aimBone(bone,child,end){const a=world(bone),old=world(child).sub(a).normalize(),dir=end.clone().sub(a).normalize();if(old.lengthSq()<.5||dir.lengthSq()<.5)return;const desired=Q().setFromUnitVectors(old,dir).multiply(bone.getWorldQuaternion(Q()));bone.quaternion.copy(bone.parent.getWorldQuaternion(Q()).invert().multiply(desired));bone.updateMatrixWorld(true);}
+// Read a joint's ancestry once; its direct child position and both
+// world rotations are already available from those exact matrices.
+function aimBone(bone,child,end){
+ bone.updateWorldMatrix(true,false);
+ const a=V().setFromMatrixPosition(bone.matrixWorld),old=child.parent===bone?child.position.clone().applyMatrix4(bone.matrixWorld).sub(a).normalize():world(child).sub(a).normalize(),dir=end.clone().sub(a).normalize();
+ if(old.lengthSq()<.5||dir.lengthSq()<.5)return;
+ const current=Q(),parent=Q();bone.matrixWorld.decompose(V(),current,V());bone.parent.matrixWorld.decompose(V(),parent,V());
+ const desired=Q().setFromUnitVectors(old,dir).multiply(current);
+ bone.quaternion.copy(parent.invert().multiply(desired));bone.updateMatrixWorld(true);
+}
 function twoBone(a,target,upper,lower,hint){let axis=target.clone().sub(a),raw=axis.length();if(raw<.0001)axis.set(0,-1,0),raw=1;axis.normalize();let d=clamp(raw,Math.abs(upper-lower)+.008,upper+lower-.004),hintV=hint.clone().addScaledVector(axis,-hint.dot(axis));if(hintV.lengthSq()<1e-6)hintV=V(0,0,1).addScaledVector(axis,-axis.z);hintV.normalize();const p=(d*d+upper*upper-lower*lower)/(2*d),h=Math.sqrt(Math.max(0,upper*upper-p*p));return [a.clone().addScaledVector(axis,p).addScaledVector(hintV,h),a.clone().addScaledVector(axis,d)];}
 function armTo(viz,side,target,hint){const a=viz.bones[side+'UpperArm'],b=viz.bones[side+'LowerArm'],c=viz.bones[side+'Hand'];const lens=[viz.rest[side+'LowerArm'].position.length()*viz.scale,viz.rest[side+'Hand'].position.length()*viz.scale];const [elbow,wrist]=twoBone(world(a),target,...lens,hint);aimBone(a,b,elbow);aimBone(b,c,wrist);return world(c);}
-function visibleSoleY(viz,side){const q=viz.soleProbe;if(q?.rigid){let y=Infinity;const p=V();for(const o of q.rigid[side]){o.updateWorldMatrix(true,false);const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){p.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);y=Math.min(y,p.y);}}return y;}if(!q?.indices[side].length)return Infinity;const o=q.mesh,p=V();o.updateWorldMatrix(true,false);o.skeleton.update();let y=Infinity;for(const i of q.indices[side]){o.getVertexPosition(i,p);p.applyMatrix4(o.matrixWorld);y=Math.min(y,p.y);}return y;}
+function visibleSoleY(viz,side){const q=viz.soleProbe;if(q?.rigid){let y=Infinity;const p=V();for(const o of q.rigid[side]){o.updateWorldMatrix(true,false);const a=o.geometry.attributes.position,e=o.matrixWorld.elements;for(let i=0;i<a.count;i++)y=Math.min(y,e[1]*a.getX(i)+e[5]*a.getY(i)+e[9]*a.getZ(i)+e[13]);}return y;}if(!q?.indices[side].length)return Infinity;const o=q.mesh,p=V();o.updateWorldMatrix(true,false);o.skeleton.update();let y=Infinity;for(const i of q.indices[side]){o.getVertexPosition(i,p);p.applyMatrix4(o.matrixWorld);y=Math.min(y,p.y);}return y;}
 function legTo(viz,side,target,hint,footPitch=0,footYaw=null){const a=viz.bones[side+'UpperLeg'],b=viz.bones[side+'LowerLeg'],c=viz.bones[side+'Foot'];const [knee,ankle]=twoBone(world(a),target,viz.rest[side+'LowerLeg'].position.length()*viz.scale,viz.rest[side+'Foot'].position.length()*viz.scale,hint);aimBone(a,b,knee);aimBone(b,c,ankle);const worldFacing=(Number.isFinite(footYaw)?Q().setFromAxisAngle(V(0,1,0),footYaw):viz.group.getWorldQuaternion(Q())).multiply(Q().setFromAxisAngle(V(1,0,0),footPitch));c.quaternion.copy(c.parent.getWorldQuaternion(Q()).invert().multiply(worldFacing));c.updateMatrixWorld(true);}
 function trickObstacles(viz){
  const b=viz.bones,P=n=>world(b[n]),hip=P('Hips'),chest=P('Chest'),neck=P('Neck'),o=[{a:hip.clone().add(V(0,.075,0)),b:chest,radius:.13},{a:chest,b:neck,radius:.13}];
