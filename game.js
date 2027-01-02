@@ -415,7 +415,7 @@ if(renderer){
   import('./assets/court-umpire.js?v=170').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
  }
 }
-if(renderer||typeof location.href==='string')try{const {createOriginalCourtside,ORIGINAL_COURTSIDE_LAYOUT,OFFICIAL_ATTIRE}=await import('./assets/original-courtside.mjs?v=170');originalCourtsideLayout=ORIGINAL_COURTSIDE_LAYOUT;originalCourtsideUniforms=OFFICIAL_ATTIRE;if(renderer)originalCourtside=createOriginalCourtside(scene);}catch(error){console.warn('Optional original courtside dressing unavailable',error);}
+if(renderer||typeof location.href==='string')try{const {createOriginalCourtside,ORIGINAL_COURTSIDE_LAYOUT,OFFICIAL_ATTIRE}=await import('./assets/original-courtside.mjs?v=170');originalCourtsideLayout=ORIGINAL_COURTSIDE_LAYOUT;originalCourtsideUniforms=OFFICIAL_ATTIRE;if(renderer){originalCourtside=createOriginalCourtside(scene);originalCourtside?.traverse?.(o=>{if(o.isMesh||o.isGroup){o.updateMatrix();o.matrixAutoUpdate=false;}});}}catch(error){console.warn('Optional original courtside dressing unavailable',error);}
 const courtOcclusion=renderer?createCourtOcclusion(THREE,scene,originalCourtsideLayout):null;
 // Prestige tier: original segmented floodlights and the upper LED ribbon.
 // No extra shadow-casting lights or full-screen postprocess; all fixtures
@@ -470,10 +470,10 @@ originalStadium.forEach(freezeStaticTree);
 // Broadcast volumetric spotlight beam cones (1 single InstancedMesh draw call,
 // Fresnel + vertical fade shader, zero extra dynamic lights — matches BGL look).
 if(renderer){
- const beamGeo=new THREE.ConeGeometry(2.35,7.4,18,1,true);
+ const beamGeo=new THREE.ConeGeometry(2.35,7.4,10,1,true);
  beamGeo.translate(0,-3.7,0);
  const beamMat=new THREE.ShaderMaterial({
-  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.FrontSide,
   uniforms:{uColor:{value:new THREE.Color(0xcdeeff)},uIntensity:{value:.065}},
   vertexShader:`varying vec2 vUv; varying vec3 vNormalV; varying vec3 vViewDir;
    void main(){
@@ -501,8 +501,8 @@ if(renderer){
  beamPositions.forEach(([x,y,z,rz],i)=>{_bm.position.set(x,y,z);_bm.rotation.set(0,0,rz);_bm.scale.set(1,1,1);_bm.updateMatrix();beams.setMatrixAt(i,_bm.matrix);});
  beams.instanceMatrix.needsUpdate=true;beams.matrixAutoUpdate=false;beams.updateMatrix();
  roofShell.add(beams);premiumDetail.push(beams);
- // Soft radial broadcast falloff vignette on the outer apron (1 draw call,
- // grounds the court like baked AO without darkening the playable PVC mat).
+ // Soft radial broadcast falloff vignette on the outer apron (kept on all
+ // platforms for FULL HIGH broadcast contrast).
  const aoGeo=new THREE.PlaneGeometry(31,37);aoGeo.rotateX(-Math.PI/2);
  const aoMat=new THREE.ShaderMaterial({
   transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,
@@ -3032,7 +3032,7 @@ function paintPhonePerf(now,fps,windowMs){
  const percentile=(rows,key)=>{const n=rows.map(x=>x[key]).sort((a,b)=>a-b);return n.length?n[Math.floor((n.length-1)*.95)].toFixed(1):'—';};
  const stepped=sample.filter(x=>x.steps>0).map(x=>({cost:x.simulation/x.steps})),tickHz=Math.round(sample.reduce((n,x)=>n+(x.steps||0),0)*1000/Math.max(1,windowMs));
  const drawn=sample.filter(x=>x.presented),gaps=drawn.slice(1).map((row,i)=>({gap:row.at-drawn[i].at})),callbackHz=Math.round(sample.length*1000/Math.max(1,windowMs));const g=renderer?.info.render;
- phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V178 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
+ phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V179 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
 }
 
 let fpsInterval=setInterval(()=>{const now=performance.now(),fps=renderer?(runtimeStatus.presentedFrames-fpsLastPresented)*1000/Math.max(1,now-fpsLastAt):smoothed;const windowMs=now-fpsLastAt;fpsLastAt=now;fpsLastPresented=runtimeStatus.presentedFrames;paintPhonePerf(now,fps,windowMs);$('fps').textContent=Math.round(fps)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
@@ -3952,25 +3952,25 @@ async function switchAthleteModel(model,{initial=false}={}){
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
    }else if(model==='blender-male'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=265');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=266');
     blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=261');
     const template=await blenderMaleModule.loadBlenderMale();configureAthleteTemplate(template);
     const viz=blenderMaleModule.makeBlenderMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderMaleModule.applyBlenderMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='mixamo-pro-4k'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=265');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=266');
     mixamoPro4KModule??=await import('./assets/mixamo-pro-4k.mjs?v=261');
     const template=await mixamoPro4KModule.loadMixamoPro4K();configureAthleteTemplate(template);
     const viz=mixamoPro4KModule.makeMixamoPro4K(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{mixamoPro4KModule.applyMixamoPro4KAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='female-seg-mixamo-4k'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=265');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=266');
     femaleSegMixamo4KModule??=await import('./assets/female-seg-mixamo-4k.mjs?v=261');
     const template=await femaleSegMixamo4KModule.loadFemaleSegMixamo4K();configureAthleteTemplate(template);
     const viz=femaleSegMixamo4KModule.makeFemaleSegMixamo4K(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{femaleSegMixamo4KModule.applyFemaleSegMixamo4KAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='blender-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=265');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=266');
     blenderFemaleModule??=await import('./assets/blender-female.mjs?v=261');
     const template=await blenderFemaleModule.loadBlenderFemale();configureAthleteTemplate(template);
     const viz=blenderFemaleModule.makeBlenderFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
@@ -4094,7 +4094,7 @@ async function prepareProAthletes(){
   window.ArenaBoot?.stage(4,'Loading opponent and doubles athletes…');
   // Upgrade AI opponents & doubles partner from old procedural rig to real 3D Blender athletes!
   try{
-   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=265');
+   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=266');
    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=261');
    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=261');
    const [bmTpl,bfTpl]=await Promise.all([blenderMaleModule.loadBlenderMale(),blenderFemaleModule.loadBlenderFemale()]);

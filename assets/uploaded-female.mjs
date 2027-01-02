@@ -617,7 +617,10 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  fingers(viz,d.gripPressure??.8,!walkout&&info.phase!=='menu'&&info.phase!=='result');
  if(serving)s.servePinch=sourceServePinch(s.raw,b.LeftHand,info.shuttle.clone().add(V(0,.034,0)),F.right,F.forward,target=>limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',target,F.right.clone().multiplyScalar(-.38).add(V(0,-.92,0)).addScaledVector(F.forward,.16)));else s.servePinch=null;
  if(impact&&actor.contactPos){const point=actor.contactPos,actual=viz.racket.localToWorld(V(0,.63,0));viz.trickSafe=rescueType(stroke)?Number.isFinite(solved?.clearance)&&solved.clearance>=0&&actual.distanceTo(point)<.006:null;viz.trickClearance=solved?.clearance??null;viz.impact={seq:++s.impactSequence,stroke:actor.stroke,visualStroke:stroke,error:actual.distanceTo(point),target:point.toArray(),racket:actual.toArray(),age:actor.swingAge,uploadedFemale:viz.uploadedFemale,retargetedModel:viz.retargetedModel};viz.contactQARows.push(viz.impact);if(viz.contactQARows.length>512)viz.contactQARows.shift();s.lastContact=point;}
- viz.visualStroke=stroke;viz.whip=d.whip;viz.reachVisual=d.reachVisual;actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);for(const sk of viz.skeletons)sk.update();
+ viz.visualStroke=stroke;viz.whip=d.whip;viz.reachVisual=d.reachVisual;actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);
+ // Skip redundant manual sk.update() during live play — WebGLRenderer updates
+ // bone matrices once right before drawing, saving an entire pass per player.
+ if(walkout||impact)for(const sk of viz.skeletons)sk.update();
 }
 // Existing V113 recovery choreography runs on the hidden driver too.
 // Mirror only its handheld prop into the actual source left palm, keeping
@@ -635,7 +638,7 @@ export function updateUploadedFemale(viz,actor,dt,info){
  // If visiting Locker after another model, reattach hidden driver only
  // to this actor; no previous athlete variant's own runtime is reused.
  if(d.group.parent!==actor.root)actor.root.add(d.group);d.group.visible=false;
- updateProAthlete(d,actor,dt,info);retarget(viz,actor,info,impact,false);mirrorRecoveryProps(viz);
+ updateProAthlete(d,actor,dt,info);retarget(viz,actor,info,impact,false);if(info.phase==='recovery'||d.recoveryProps)mirrorRecoveryProps(viz);
 }
 export function getUploadedFemaleQA(viz){if(!(viz?.uploadedFemale||viz?.retargetedModel))return null;return{boneCount:Object.keys(viz.bones).length,bindInvariant:Object.entries(viz.bones).every(([k,b])=>b.position.equals(viz.rest[k].position)&&b.scale.equals(viz.rest[k].scale)),driver:viz.uploadedFemale?'V113 canonical procedural athlete':'current canonical procedural athlete',model:viz.retargetedModel??'uploaded-female',impact:viz.impact??null,racketParent:viz.racket.parent?.name,visualStroke:viz.visualStroke};}
 export function poseUploadedFemaleWalkout(actor,s,visibleSaved=rememberWalkout(actor)){
