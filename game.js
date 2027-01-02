@@ -2709,7 +2709,7 @@ function advanceSimulation(dt,interactive=false){
  let steps=0,animDt=0;
  deferPlayerAnimation=defer;
  try{
-  while(simulationAccumulator+1e-8>=1/60&&!paused){const slowBefore=slowRemaining,phaseBefore=phase;update(1/60);animDt+=1/60;if(phase==='flight')recordReplayFrame();else if(mode!=='practice'&&(phaseBefore!==phase||simulationTick%6===0))recordReplayFrame(false,phaseBefore!==phase,null,simulationTick,true);simulationAccumulator-=1/60;steps++;if(decisiveHighlight||slowRemaining>slowBefore+1e-7){simulationAccumulator=0;break;}
+  while(simulationAccumulator+1e-8>=1/60&&!paused){const slowBefore=slowRemaining,phaseBefore=phase;update(1/60);animDt+=1/60;if(phase==='flight'){if(!androidDevice||simulationTick%2===0)recordReplayFrame();}else if(mode!=='practice'&&(phaseBefore!==phase||simulationTick%6===0))recordReplayFrame(false,phaseBefore!==phase,null,simulationTick,true);simulationAccumulator-=1/60;steps++;if(decisiveHighlight||slowRemaining>slowBefore+1e-7){simulationAccumulator=0;break;}
    // Avoid a six-step CPU catch-up spiral after a long phone frame. Keep
    // pending fixed-step time for subsequent frames and never vary physics dt.
    if(budgeted&&(steps>=3||(steps>=2&&performance.now()-started>=12)))break;
@@ -2807,7 +2807,7 @@ function paintAthleteShadows(now=performance.now(),force=false){updatePhysicalSh
  if(!enable){if(activeProjectedShadows)for(const p of players)if(p.groundShadow)p.groundShadow.plane.visible=false;activeProjectedShadows=false;shadowMat.opacity=.85;return;}
  if(!activeProjectedShadows){activeProjectedShadows=true;force=true;}
  shadowMat.opacity=activePhysicalShadows?.12:.34;
- const interval=activePhysicalShadows?(androidDevice?100:40):125;
+ const interval=activePhysicalShadows?(androidDevice?180:40):125;
  for(const p of players)if(p.groundShadow){p.groundShadow.material.opacity=activePhysicalShadows?.50:1;
   const index=players.indexOf(p),stagger=androidDevice&&!activePhysicalShadows?interval*index/(mode==='doubles'?4:2):null;
   visualPass('contact shadow '+index,now,()=>groundShadowModule.paintGroundShadow(p.groundShadow,p,now,force,{light:courtShadowSlope,interval,contactOnly:activePhysicalShadows,stagger}),()=>{p.groundShadow.plane.visible=false;});}}
@@ -3032,7 +3032,7 @@ function paintPhonePerf(now,fps,windowMs){
  const percentile=(rows,key)=>{const n=rows.map(x=>x[key]).sort((a,b)=>a-b);return n.length?n[Math.floor((n.length-1)*.95)].toFixed(1):'—';};
  const stepped=sample.filter(x=>x.steps>0).map(x=>({cost:x.simulation/x.steps})),tickHz=Math.round(sample.reduce((n,x)=>n+(x.steps||0),0)*1000/Math.max(1,windowMs));
  const drawn=sample.filter(x=>x.presented),gaps=drawn.slice(1).map((row,i)=>({gap:row.at-drawn[i].at})),callbackHz=Math.round(sample.length*1000/Math.max(1,windowMs));const g=renderer?.info.render;
- phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V179 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
+ phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V180 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
 }
 
 let fpsInterval=setInterval(()=>{const now=performance.now(),fps=renderer?(runtimeStatus.presentedFrames-fpsLastPresented)*1000/Math.max(1,now-fpsLastAt):smoothed;const windowMs=now-fpsLastAt;fpsLastAt=now;fpsLastPresented=runtimeStatus.presentedFrames;paintPhonePerf(now,fps,windowMs);$('fps').textContent=Math.round(fps)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
@@ -3952,25 +3952,25 @@ async function switchAthleteModel(model,{initial=false}={}){
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
    }else if(model==='blender-male'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=266');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=267');
     blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=261');
     const template=await blenderMaleModule.loadBlenderMale();configureAthleteTemplate(template);
     const viz=blenderMaleModule.makeBlenderMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderMaleModule.applyBlenderMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='mixamo-pro-4k'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=266');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=267');
     mixamoPro4KModule??=await import('./assets/mixamo-pro-4k.mjs?v=261');
     const template=await mixamoPro4KModule.loadMixamoPro4K();configureAthleteTemplate(template);
     const viz=mixamoPro4KModule.makeMixamoPro4K(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{mixamoPro4KModule.applyMixamoPro4KAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='female-seg-mixamo-4k'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=266');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=267');
     femaleSegMixamo4KModule??=await import('./assets/female-seg-mixamo-4k.mjs?v=261');
     const template=await femaleSegMixamo4KModule.loadFemaleSegMixamo4K();configureAthleteTemplate(template);
     const viz=femaleSegMixamo4KModule.makeFemaleSegMixamo4K(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{femaleSegMixamo4KModule.applyFemaleSegMixamo4KAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='blender-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=266');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=267');
     blenderFemaleModule??=await import('./assets/blender-female.mjs?v=261');
     const template=await blenderFemaleModule.loadBlenderFemale();configureAthleteTemplate(template);
     const viz=blenderFemaleModule.makeBlenderFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
@@ -4094,7 +4094,7 @@ async function prepareProAthletes(){
   window.ArenaBoot?.stage(4,'Loading opponent and doubles athletes…');
   // Upgrade AI opponents & doubles partner from old procedural rig to real 3D Blender athletes!
   try{
-   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=266');
+   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=267');
    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=261');
    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=261');
    const [bmTpl,bfTpl]=await Promise.all([blenderMaleModule.loadBlenderMale(),blenderFemaleModule.loadBlenderFemale()]);

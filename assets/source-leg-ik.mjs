@@ -6,7 +6,7 @@ const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),W=o
 // Zero-GC scratch math objects reused across every per-frame IK solve.
 const _qParent=new THREE.Quaternion(),_qOut=new THREE.Quaternion(),_mBasis=new THREE.Matrix4();
 const _vHip=new THREE.Vector3(),_vDir=new THREE.Vector3(),_vPole=new THREE.Vector3(),_vKnee=new THREE.Vector3(),_vAnkle=new THREE.Vector3();
-const _vLat=new THREE.Vector3(),_vSeg=new THREE.Vector3(),_vY=new THREE.Vector3(),_vX=new THREE.Vector3(),_vZ=new THREE.Vector3(),_vProbe=new THREE.Vector3();
+const _vLat=new THREE.Vector3(),_vSeg=new THREE.Vector3(),_vY=new THREE.Vector3(),_vX=new THREE.Vector3(),_vZ=new THREE.Vector3(),_vProbe=new THREE.Vector3(),_vRetAnkle=new THREE.Vector3();
 const frames=new WeakMap(),probes=new WeakMap();
 function worldQ(o,q){o.parent.getWorldQuaternion(_qParent);o.quaternion.copy(_qParent.invert().multiply(q));}
 function bindFrame(pro,side){
@@ -52,7 +52,7 @@ export function fitSourceLeg(pro,side,target,pole,right,shoeQ){
  // Parent getters refreshed the hip and knee during the chain solve.
  // Publish the whole leg once, including toes/outsole weights, after all rotations.
  h.updateMatrixWorld(true);
- return f.getWorldPosition(V());
+ return f.getWorldPosition(_vRetAnkle);
 }
 // Cache finite samples around the actual source outsole, including extrema
 // in each heel/toe grid cell. Broad body/kit vertices cannot contaminate it.
