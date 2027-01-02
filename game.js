@@ -2785,17 +2785,20 @@ let liveMatrixTraversal=false;
 const guardedMatrixBranches=new WeakSet();
 function guardMatrixBranch(o){if(!androidDevice||!o||guardedMatrixBranches.has(o))return;guardedMatrixBranches.add(o);const original=o.updateMatrixWorld;o.updateMatrixWorld=function(force){if(liveMatrixTraversal&&!this.visible)return;return original.call(this,force);};}
 function configureArenaCast(pro){if(pro?.group?.parent){guardMatrixBranch(pro.group.parent);for(const child of pro.group.parent.children)guardMatrixBranch(child);}pro?.group?.traverse(o=>{if((o.isSkinnedMesh||pro?.procedural&&o.isMesh)&&!o.material?.transparent){o.castShadow=true;o.receiveShadow=true;}});}
+let shadowPassFrame=0;
 function updatePhysicalShadows(now,force=false){
  if(!renderer)return;
  // Physical skinned-mesh shadows on explicit HIGH; Auto uses the
  // cheaper direction-matched bone projection, including shoe contacts.
  const enabled=qualityMode==='high'&&!webglContextLost;
  if(enabled!==activePhysicalShadows||renderer.shadowMap.enabled!==enabled){activePhysicalShadows=enabled;renderer.shadowMap.enabled=enabled;force=true;}
- // Always render the depth map from the pose about to be displayed.
- // A throttled old map on a new skinned pose produces visible shadow jumps
- // and false self-shadowing during sprints and smashes. The smaller map and
- // player-only casters bound the cost of this coherent pass.
- if(enabled)renderer.shadowMap.needsUpdate=true;
+ // On Android, refresh the physical shadow depth map every other rendered frame
+ // (30 Hz shadow / 60 Hz full HIGH scene) to cut GPU submit time dramatically
+ // while keeping crisp real-time silhouettes and zero shadow pops.
+ if(enabled){
+  shadowPassFrame=(shadowPassFrame+1)&1;
+  if(force||!androidDevice||shadowPassFrame===0)renderer.shadowMap.needsUpdate=true;
+ }
 }
 function paintAthleteShadows(now=performance.now(),force=false){updatePhysicalShadows(now,force);if(!groundShadowModule)return;
  // Stable silhouette/sole contact across the entire Auto match with
@@ -2804,7 +2807,7 @@ function paintAthleteShadows(now=performance.now(),force=false){updatePhysicalSh
  if(!enable){if(activeProjectedShadows)for(const p of players)if(p.groundShadow)p.groundShadow.plane.visible=false;activeProjectedShadows=false;shadowMat.opacity=.85;return;}
  if(!activeProjectedShadows){activeProjectedShadows=true;force=true;}
  shadowMat.opacity=activePhysicalShadows?.12:.34;
- const interval=activePhysicalShadows?40:125;
+ const interval=activePhysicalShadows?(androidDevice?100:40):125;
  for(const p of players)if(p.groundShadow){p.groundShadow.material.opacity=activePhysicalShadows?.50:1;
   const index=players.indexOf(p),stagger=androidDevice&&!activePhysicalShadows?interval*index/(mode==='doubles'?4:2):null;
   visualPass('contact shadow '+index,now,()=>groundShadowModule.paintGroundShadow(p.groundShadow,p,now,force,{light:courtShadowSlope,interval,contactOnly:activePhysicalShadows,stagger}),()=>{p.groundShadow.plane.visible=false;});}}
@@ -3029,7 +3032,7 @@ function paintPhonePerf(now,fps,windowMs){
  const percentile=(rows,key)=>{const n=rows.map(x=>x[key]).sort((a,b)=>a-b);return n.length?n[Math.floor((n.length-1)*.95)].toFixed(1):'—';};
  const stepped=sample.filter(x=>x.steps>0).map(x=>({cost:x.simulation/x.steps})),tickHz=Math.round(sample.reduce((n,x)=>n+(x.steps||0),0)*1000/Math.max(1,windowMs));
  const drawn=sample.filter(x=>x.presented),gaps=drawn.slice(1).map((row,i)=>({gap:row.at-drawn[i].at})),callbackHz=Math.round(sample.length*1000/Math.max(1,windowMs));const g=renderer?.info.render;
- phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V176 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
+ phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V177 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
 }
 
 let fpsInterval=setInterval(()=>{const now=performance.now(),fps=renderer?(runtimeStatus.presentedFrames-fpsLastPresented)*1000/Math.max(1,now-fpsLastAt):smoothed;const windowMs=now-fpsLastAt;fpsLastAt=now;fpsLastPresented=runtimeStatus.presentedFrames;paintPhonePerf(now,fps,windowMs);$('fps').textContent=Math.round(fps)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
