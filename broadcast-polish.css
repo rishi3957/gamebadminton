@@ -49,10 +49,42 @@ body {
 }
 
 /* Subtle score-pop GPU polish */
+.scoreboard {
+  border-top: 2px solid var(--bc-emerald);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.52);
+}
+
+.scoreboard .side.rival {
+  border-top-color: #ef4444;
+}
+
 .scoreboard .side small,
 .telemetry small,
 .callout {
   letter-spacing: 0.06em;
+}
+
+.callout {
+  border-left: 3px solid var(--bc-emerald);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+}
+
+.telemetry {
+  border-left: 2px solid rgba(16, 185, 129, 0.55);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+}
+
+.cam-btn,
+.energy-drink-panel button {
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+}
+
+/* Sharp accessible focus ring across all buttons */
+button:focus-visible {
+  outline: 2px solid var(--bc-gold);
+  outline-offset: 2px;
 }
 
 /* Cinematic TV Broadcast Victory Ceremony overlay (#result) */
