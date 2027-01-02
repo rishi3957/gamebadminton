@@ -282,6 +282,15 @@ function reachContext(viz,actor,info){
  viz.reachVisual={name:sample.name,progress:sample.t,direction:[dir.x,dir.z],weight:w,leadAnchor:null,synthetic};
  return {sample,w,high,forward,right,point,synthetic};
 }
+// The invisible canonical driver is read through getWorldPosition/Quaternion
+// and rigid sole probes, all of which refresh their own ancestry. Do not
+// traverse its whole mesh/bone tree after each intermediate pelvis correction.
+// A complete final update still publishes every guide for the retargeter.
+function refreshPoseAncestors(viz,actor){
+ actor.root.updateWorldMatrix(true,false);
+ if(viz.hiddenMeshCount!==undefined&&viz.soleProbe?.rigid)viz.group.updateWorldMatrix(false,false);
+ else viz.group.updateMatrixWorld(true);
+}
 export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const newImpact=actor.swing>0&&actor.swingMode==='contact'&&actor.contactPos&&actor.swingAge<.10&&(!viz.lastContact||viz.lastContact.distanceToSquared(actor.contactPos)>1e-10||actor.swingAge<.001&&viz.lastContact!==actor.contactPos);
  const speed=Math.hypot(actor.vx,actor.vz),desired=speed<.3?'idle-subtle':speed<2.2?'walk':speed<5.2?'jog':'sprint';
@@ -373,7 +382,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  else if(viz.contactTorso&&actor.swing>0&&actor.swingMode==='contact') {
   const k=clamp(1-actor.swingAge/.18,0,1);for(const [name,q] of Object.entries(viz.contactTorso))bones[name].quaternion.multiply(Q().slerp(q,k*k));
  }else viz.contactTorso=null;
- actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);
+ refreshPoseAncestors(viz,actor);
  if(reach){const parent=bones.Hips.parent,hip=world(bones.Hips);
   // The hidden legacy dive proxy also depresses its pelvis. At a genuine
   // high contact, attenuating the new prone pose alone would still seed a
@@ -381,13 +390,13 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
   // hip seed only as demanded by the actual contact height, with the same
   // taper during follow-through. Low/missed dive saves remain fully prone.
   if(reach.high>0)hip.y+=(Math.max(hip.y,actor.root.position.y+.89)-hip.y)*reach.high;
-  hip.lerp(reach.point([0,reach.sample.hipY,reach.sample.hipForward]),rw);bones.Hips.position.copy(parent.worldToLocal(hip));actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);}
+  hip.lerp(reach.point([0,reach.sample.hipY,reach.sample.hipForward]),rw);bones.Hips.position.copy(parent.worldToLocal(hip));refreshPoseAncestors(viz,actor);}
  // Visual weight transfer, expressed in actor coordinates and then converted
  // to the hip parent space. Stay inside the established planted-foot reach;
  // the existing exact-contact solver owns any additional impact extension.
  if(!newImpact&&pose.hip.some(n=>Math.abs(n)>.0005)){
   const parent=bones.Hips.parent,hip=world(bones.Hips),local=actor.root.worldToLocal(hip.clone());local.x+=pose.hip[0]*.52*(1-rw);local.y+=pose.hip[1]*.45*(1-rw);local.z+=pose.hip[2]*.52*(1-rw);
-  bones.Hips.position.copy(parent.worldToLocal(actor.root.localToWorld(local)));actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);
+  bones.Hips.position.copy(parent.worldToLocal(actor.root.localToWorld(local)));refreshPoseAncestors(viz,actor);
  }
  // At genuine contact, reach through the shoulder and hip instead of
  // stretching the rig. Small weight transfer and extension are bounded;
@@ -401,7 +410,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
    const shift=towards.multiplyScalar(Math.min(.21,excess+.014)/distance);
    shift.y=clamp(shift.y,-.085,.18);const planar=Math.hypot(shift.x,shift.z);if(planar>.16){shift.x*=.16/planar;shift.z*=.16/planar;}
    const parent=bones.Hips.parent,hip=world(bones.Hips);if(impactQA)impactQA.shoulderShift.applied=shift.toArray();bones.Hips.position.copy(parent.worldToLocal(hip.add(shift)));
-   actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);
+   refreshPoseAncestors(viz,actor);
   }
   if(impactQA){impactQA.shoulderShift.after=world(bones.RightUpperArm).toArray();impactQA.shoulderShift.hipAfter=world(bones.Hips).toArray();}
   // If geometry still misses, rotate existing spinal links toward contact.
@@ -414,7 +423,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
     const bone=bones[name],pivot=world(bone),shoulder=world(bones.RightUpperArm),turn=torsoReachTurn(pivot,shoulder,actor.contactPos,desired,limit);if(!turn)continue;
     const prior=bone.quaternion.clone(),worldQ=turn.rotation.clone().multiply(bone.getWorldQuaternion(Q()));
     bone.quaternion.copy(bone.parent.getWorldQuaternion(Q()).invert().multiply(worldQ));
-    (viz.contactTorso??={})[name]=prior.invert().multiply(bone.quaternion);actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);
+    (viz.contactTorso??={})[name]=prior.invert().multiply(bone.quaternion);refreshPoseAncestors(viz,actor);
     if(diagnostics)diagnostics.turns.push({name,pivot:pivot.toArray(),shoulderBefore:shoulder.toArray(),angle:turn.angle,distance:world(bones.RightUpperArm).distanceTo(actor.contactPos)});
    }
    if(diagnostics){diagnostics.after=world(bones.RightUpperArm).toArray();impactQA.torsoReach=diagnostics;}
@@ -427,7 +436,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  if(reach?.sample.name==='lunge'&&!newImpact){
   let needed=0;if(reach.sample.plantLead&&viz.actionLeadAnchor&&!viz.actionLeadReleased){const hip=world(bones.RightUpperLeg),ankle=viz.actionLeadAnchor.clone();ankle.y+=.053;needed=lungeLeadReserve(hip,ankle,rest.RightLowerLeg.position.length()*viz.scale,rest.RightFoot.position.length()*viz.scale);}
   const lift=Math.max(needed,(viz.lungeLeadLift||0)*Math.exp(-Math.max(dt,.016)*20));viz.lungeLeadLift=lift;
-  if(lift>.0001){const hip=world(bones.Hips);hip.y+=lift;bones.Hips.position.copy(bones.Hips.parent.worldToLocal(hip));actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);}
+  if(lift>.0001){const hip=world(bones.Hips);hip.y+=lift;bones.Hips.position.copy(bones.Hips.parent.worldToLocal(hip));refreshPoseAncestors(viz,actor);}
  }else viz.lungeLeadLift=0;
  const yaw=actor.root.rotation.y,forward=V(-Math.sin(yaw),0,-Math.cos(yaw)),right=V(Math.cos(yaw),0,-Math.sin(yaw));
  // Use actual fixed lock targets, not the proxy leg's potentially clamped
@@ -441,7 +450,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
   viz.readyHip=serveStance||serveRelease>0?readyPelvisCorrection(legs,{flexDegrees:23,maxRaise:.20,maxLower:.10})*(serveStance?1:serveRelease):(readyPelvisCorrection(legs)+Math.sin((viz.balanceState?.readyPhase||0)*Math.PI*4)*.002)*readyGain;
  }else viz.readyHip=readyActive?(viz.readyHip||0)*Math.exp(-Math.max(dt,.016)*20):0;
  if(Math.abs(viz.readyHip||0)>.0001){
-  const hip=world(bones.Hips);hip.y+=viz.readyHip;bones.Hips.position.copy(bones.Hips.parent.worldToLocal(hip));actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);
+  const hip=world(bones.Hips);hip.y+=viz.readyHip;bones.Hips.position.copy(bones.Hips.parent.worldToLocal(hip));refreshPoseAncestors(viz,actor);
  }
  const planted=actor.footTargets?['Left','Right'].flatMap((side,i)=>{const f=actor.footTargets[i];return f&&!f.swing?[{hip:world(bones[side+'UpperLeg']),ankle:f.position,length:(rest[side+'LowerLeg'].position.length()+rest[side+'Foot'].position.length())*viz.scale}]:[]}):[];
  // Prepare the knee before an imminent actual fast-chase plant rather
@@ -454,21 +463,21 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
   const need=visualPlantCompression([{hip,ankle:f.target,length:(rest[side+'LowerLeg'].position.length()+rest[side+'Foot'].position.length())*viz.scale}]);landingReserve=Math.max(landingReserve,need*w*w*(3-2*w));
  }
  if(!newImpact&&planted.length){const need=visualPlantCompression(planted),compression=Math.max(need,landingReserve,(viz.plantCompression||0)*Math.exp(-Math.max(dt,.016)*16));viz.plantCompression=compression;
-  if(compression>.0001){const parent=bones.Hips.parent,hip=world(bones.Hips);hip.y-=compression;bones.Hips.position.copy(parent.worldToLocal(hip));actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);}
+  if(compression>.0001){const parent=bones.Hips.parent,hip=world(bones.Hips);hip.y-=compression;bones.Hips.position.copy(parent.worldToLocal(hip));refreshPoseAncestors(viz,actor);}
  }else{
   // Releasing a loaded planted leg must not snap the pelvis upright for
   // one frame in an intentional chase crossover. Retain the same decaying
   // compression until the next support arrives; true split/jump stay
   // independent, and contact always uses its exact reachable correction.
   const carry=!newImpact&&!reach&&!actor.splitVisual&&actor.swing<=0&&actor.footTargets?.every(f=>f?.swing)?Math.max(landingReserve,(viz.plantCompression||0)*Math.exp(-Math.max(dt,.016)*16)):0;
-  viz.plantCompression=carry;if(carry>.0001){const parent=bones.Hips.parent,hip=world(bones.Hips);hip.y-=carry;bones.Hips.position.copy(parent.worldToLocal(hip));actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);}
+  viz.plantCompression=carry;if(carry>.0001){const parent=bones.Hips.parent,hip=world(bones.Hips);hip.y-=carry;bones.Hips.position.copy(parent.worldToLocal(hip));refreshPoseAncestors(viz,actor);}
   // At a genuine grounded impact, use only anatomically necessary pelvis
   // compression, and only when the actual arm/racket target remains safely
   // reachable. It must not exchange accurate contact for a cosmetic lock.
   if(newImpact&&planted.length){
    const need=visualPlantCompression(planted),shoulder=world(bones.RightUpperArm),reach=(rest.RightLowerArm.position.length()+rest.RightHand.position.length())*viz.scale+.582,applied=reachablePlantCompression(need,shoulder,actor.contactPos,reach);
    if(applied>.0001){
-    const parent=bones.Hips.parent,hip=world(bones.Hips);hip.y-=applied;bones.Hips.position.copy(parent.worldToLocal(hip));actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);viz.plantCompression=applied;
+    const parent=bones.Hips.parent,hip=world(bones.Hips);hip.y-=applied;bones.Hips.position.copy(parent.worldToLocal(hip));refreshPoseAncestors(viz,actor);viz.plantCompression=applied;
    }
   }
  }
@@ -480,7 +489,7 @@ export function updateProAthlete(viz,actor,dt,info){if(!viz)return;
  const gaze=chestGazeAngles(gazeDir.x,gazeDir.y,gazeDir.z,viz.gazeState,dt);viz.gazeState=gaze;
  bones.Neck.quaternion.copy(rest.Neck.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(gaze.pitch*.42+fatigue.neckPitch,-.055),turn(gaze.yaw*.45+living.glanceYaw*.4,0),living.neckRoll)));
  bones.Head.quaternion.copy(rest.Head.rotation).multiply(Q().setFromEuler(new THREE.Euler(turn(gaze.pitch*.58+fatigue.headPitch+(recovery?.headTilt??0)+living.glancePitch,-.12),turn(gaze.yaw*.55+living.glanceYaw*.6,0),living.headRoll)));
- actor.root.updateWorldMatrix(true,false);viz.group.updateMatrixWorld(true);
+ refreshPoseAncestors(viz,actor);
  // Use authoritative visual foot-lock targets, with anatomical geared legs.
  for(const [i,side] of ['Left','Right'].entries()){const lock=actor.footTargets?.[i];let foot=lock?V(lock.position.x,lock.position.y,lock.position.z):actor.legs[i].foot.getWorldPosition(V());
   // Rear-court backhand turns the pelvis and shoulders while the

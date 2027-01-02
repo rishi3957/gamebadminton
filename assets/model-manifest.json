@@ -77,6 +77,10 @@
       "sha256": "7043a7a3909e9b097ef5d5876205da14fe40fe3e9010ba3c37ac8744efc2a209",
       "bytes": 1722748
     },
+    "mobile-models/court-umpire.glb": {
+      "sha256": "455165411be870a9ab902814e1306ca26ff03f8cb6dfedb48c339c004fff4f6e",
+      "bytes": 396464
+    },
     "mobile-models/mixamo-player.glb": {
       "sha256": "95dab42e5380d91b08c783120e037a796368207af01bb84698ca68e9d4d53889",
       "bytes": 4148112

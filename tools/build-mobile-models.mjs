@@ -9,7 +9,7 @@ const {MeshoptSimplifier:S}=await import(process.env.MESHOPT_MODULE?pathToFileUR
 await S.ready;
 const dir=fileURLToPath(new URL('../assets/',import.meta.url));
 const mobile=path.join(dir,'mobile-models');fs.mkdirSync(mobile,{recursive:true});
-const sources=['blender-untitled-male','blender-female','mixamo-player','uploaded-female','court-athlete','court-athlete-female','court-athlete-female-original'];
+const sources=(process.env.MOBILE_SOURCES?process.env.MOBILE_SOURCES.split(','):['court-umpire','blender-untitled-male','blender-female','mixamo-player','uploaded-female','court-athlete','court-athlete-female','court-athlete-female-original']);
 const types={5121:Uint8Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array,5120:Int8Array,5122:Int16Array};
 const widths={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
 const texScript=`from PIL import Image
@@ -35,13 +35,14 @@ for(const name of sources){
   j.accessors.push(a);return j.accessors.length-1;
  };
  let tris0=0,tris1=0,verts0=0,verts1=0;
- const joints=j.skins[0].joints.map(n=>j.nodes[n].name||'');
+ const staticOfficial=name==='court-umpire';
+ const joints=(j.skins?.[0]?.joints||[]).map(n=>j.nodes[n].name||'');
  const groups=new Map();const groupFor=joints.map(n=>{const k=n.replace(/Hand(Index|Middle|Ring|Pinky|Thumb)\d+/i,'Hand');if(!groups.has(k))groups.set(k,groups.size);return groups.get(k)});
  for(const m of j.meshes)for(const p of m.primitives){
   const attrib=Object.fromEntries(Object.entries(p.attributes).map(([k,i])=>[k,read(i)]));
   const count=attrib.POSITION.length/3,indices=Uint32Array.from(read(p.indices));tris0+=indices.length/3;verts0+=count;
   // Preserve canonical arena rigs with authored skin/shoe vertex contracts; only shrink textures.
-  if(name.startsWith('court-')||indices.length<900||p.targets?.length){tris1+=indices.length/3;verts1+=count;continue;}
+  if(name.startsWith('court-')&&!staticOfficial||indices.length<900||p.targets?.length){tris1+=indices.length/3;verts1+=count;continue;}
   // Weld bit-identical duplicates first (especially triangle-soup Mixamo exports).
   const keys=Object.keys(attrib);const strides=keys.map(k=>attrib[k].length/count);
   const dedup=new Map(),remap=new Uint32Array(count),orig=[];
@@ -52,7 +53,7 @@ for(const name of sources){
   const attributes=new Float32Array(n*stride),weights=[...(normal?[.20,.20,.20]:[]),...(uv?[.65,.65]:[]),...Array(gcount).fill(.45)],lock=new Uint8Array(n);
   const extrema=Array(6).fill(0);
   for(let i=0;i<n;i++){const k=orig[i];positions.set(attrib.POSITION.subarray(k*3,k*3+3),i*3);if(normal)attributes.set(normal.subarray(k*3,k*3+3),i*stride);if(uv)attributes.set(uv.subarray(k*2,k*2+2),i*stride+base);
-   for(let s=0;s<4;s++){const joint=js[k*4+s],weight=w[k*4+s];attributes[i*stride+uvbase+groupFor[joint]]+=weight;
+   for(let s=0;js&&w&&s<4;s++){const joint=js[k*4+s],weight=w[k*4+s];attributes[i*stride+uvbase+groupFor[joint]]+=weight;
     // Exact original fingers and palm skin, not an approximate rig.
     if(weight>.12&&/Hand(?:Index|Middle|Ring|Pinky|Thumb|$)/i.test(joints[joint]))lock[i]=1;
    }
@@ -64,7 +65,7 @@ for(const name of sources){
   const minY=positions[3*extrema[2]+1],span=positions[3*extrema[3]+1]-minY;
   if(/shoe|base\.003|^mesh$/i.test(m.name||''))for(let i=0;i<n;i++)if(positions[3*i+1]<minY+Math.min(.012,span*.09))lock[i]=1;
   const ix=Uint32Array.from(indices,i=>remap[i]);
-  const ratio=/teeth|tongue|high-poly/i.test(m.name||'')?.18:/shoe/i.test(m.name||'')?.5:.42;
+  const ratio=staticOfficial?.35:/teeth|tongue|high-poly/i.test(m.name||'')?.18:/shoe/i.test(m.name||'')?.5:.42;
   const target=Math.max(180,Math.floor(ix.length*ratio/3)*3);
   const [result,error]=S.simplifyWithAttributes(ix,positions,3,attributes,stride,weights,lock,target,.018,['RegularizeLight',...(uv?[]:['Permissive'])]);
   // Remap only the surviving vertices; every skin weight and UV still comes

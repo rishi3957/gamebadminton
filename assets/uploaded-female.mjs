@@ -6,7 +6,7 @@ import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {loadCachedModel} from './model-cache.mjs?v=167';
 import {clone} from './vendor/SkeletonUtils.js';
-import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=167';
+import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=169';
 import {serveRacketGuide,sourceServePinch} from './serve-stance.mjs?v=123';
 import {alignSourceSole,sourceSoleHeight} from './source-leg-ik.mjs?v=158';
 import {readyPelvisCorrection} from './body-balance.js?v=122';
@@ -22,7 +22,10 @@ const retargetedTemplates=new Map();
 export function loadRetargetedTemplate(url,expectedBones=52){
  const key=String(url);if(!retargetedTemplates.has(key))retargetedTemplates.set(key,(async()=>{const t=await loadCachedModel(new GLTFLoader(),url);t.scene.updateMatrixWorld(true);const {raw}=bindMap(t.scene);if(Object.keys(raw).length!==expectedBones)throw Error('Uploaded source skeleton expected '+expectedBones+' joints');const box=new THREE.Box3().setFromObject(t.scene);t.playerNewHeight=box.max.y-box.min.y;t.playerNewFloor=box.min.y;return t;})().catch(e=>{retargetedTemplates.delete(key);throw e;}));return retargetedTemplates.get(key);
 }
-function worldQ(b,q){b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(q));b.updateMatrixWorld(true);}
+// All intermediate queries use Three's ancestry-updating world accessors.
+ // Publish the complete source tree at the end of retarget; shiftGroup
+ // publishes it before the skinned sole probes require every bone matrix.
+function worldQ(b,q){b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(q));}
 function aim(b,c,target){const origin=W(b),a=W(c).sub(origin),d=target.clone().sub(origin);if(a.lengthSq()<1e-10||d.lengthSq()<1e-10)return;worldQ(b,Q().setFromUnitVectors(a.normalize(),d.normalize()).multiply(b.getWorldQuaternion(Q())));}
 function solveTwo(start,target,a,b,pole){const dir=target.clone().sub(start),raw=dir.length();if(raw<1e-6)dir.set(0,-1,0);else dir.multiplyScalar(1/raw);const d=clamp(raw,Math.abs(a-b)+.002,a+b-.002),p=pole.clone().addScaledVector(dir,-pole.dot(dir));if(p.lengthSq()<1e-9)p.set(0,0,1).addScaledVector(dir,-dir.z);if(p.lengthSq()<1e-9)p.set(1,0,0).addScaledVector(dir,-dir.x);p.normalize();const x=(a*a-b*b+d*d)/(2*d);return[start.clone().addScaledVector(dir,x).addScaledVector(p,Math.sqrt(Math.max(0,a*a-x*x))),start.clone().addScaledVector(dir,d)];}
 function limb(v,a,b,c,target,pole){const o=v.bones,j=solveTwo(W(o[a]),target,v.lengths[b],v.lengths[c],pole);aim(o[a],o[b],j[0]);aim(o[b],o[c],j[1]);return W(o[c]);}

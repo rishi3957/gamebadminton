@@ -14,12 +14,19 @@ export function createGroundShadow(THREE,scene,resolution=SHADOW_RESOLUTION){
  const plane=new THREE.Mesh(new THREE.PlaneGeometry(SHADOW_SPAN,SHADOW_SPAN),material);plane.rotation.x=-Math.PI/2;plane.visible=false;plane.renderOrder=1;scene.add(plane);
  return {plane,material,map,canvas,mask,c,m,positions:Object.fromEntries(bones.map(name=>[name,new THREE.Vector3()])),last:-1000,stats:null};
 }
-export function paintGroundShadow(shadow,actor,now,force=false,{light={x:.10,z:.38},interval=85,contactOnly=false}={}){
+// Distribute dynamic canvas texture uploads across mobile render frames.
+ // A phase-aligned slot maintains each shadow's usual refresh frequency
+ // rather than repainting all players on the same callback every 125ms.
+export function shadowRefreshDue(now,last,interval,stagger=null){
+ if(stagger===null)return now-last>=interval;
+ return Math.floor((now+stagger)/interval)!==Math.floor((last+stagger)/interval);
+}
+export function paintGroundShadow(shadow,actor,now,force=false,{light={x:.10,z:.38},interval=85,contactOnly=false,stagger=null}={}){
  if(!shadow)return false;const {plane,positions,c,m,canvas,mask}=shadow;
  if(!actor.root.visible||!actor.pro?.bones){plane.visible=false;return false;}
  if(!Number.isFinite(actor.root.position.x)||!Number.isFinite(actor.root.position.z)){plane.visible=false;return false;}
  plane.visible=true;plane.position.set(actor.root.position.x,.049,actor.root.position.z);
- if(!force&&shadow.contactOnly===contactOnly&&now-shadow.last<interval)return true;shadow.last=now;shadow.contactOnly=contactOnly;
+ if(!force&&shadow.contactOnly===contactOnly&&!shadowRefreshDue(now,shadow.last,interval,stagger))return true;shadow.last=now;shadow.contactOnly=contactOnly;
  const resolution=canvas.width,half=resolution/2,scale=resolution/SHADOW_SPAN,cx=plane.position.x,cz=plane.position.z,pixels={};
  for(const name of contactOnly?['Head','LeftFoot','RightFoot']:bones){const bone=actor.pro.bones[name];if(!bone){plane.visible=false;return false;}bone.getWorldPosition(positions[name]);if(!Number.isFinite(positions[name].x)||!Number.isFinite(positions[name].y)||!Number.isFinite(positions[name].z)){plane.visible=false;return false;}const p=projectGround(positions[name],light);pixels[name]=[(p.x-cx)*scale+half,(p.z-cz)*scale+half];}
  const footYs=['LeftFoot','RightFoot'].map(n=>positions[n].y),airborne=Math.max(0,Math.min(...footYs)-.085);

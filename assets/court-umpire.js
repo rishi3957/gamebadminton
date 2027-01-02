@@ -3,7 +3,7 @@
  * Visual-only gaze and small acknowledgement nod, never reads/changes scores. */
 import * as THREE from '../three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
-import {loadCachedModel} from './model-cache.mjs?v=167';
+import {loadCachedModel,compactAthleteAssets} from './model-cache.mjs?v=167';
 import {styleOfficialBody,decorateOfficial} from './official-attire.mjs?v=166';
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -12,7 +12,10 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 // only the transforms and inexpensive diffuse material tints per person.
 let templatePromise;
 export function loadSeatedOfficialTemplate(){
- return templatePromise??=(async()=>{const {scene:asset}=await loadCachedModel(new GLTFLoader(),new URL('./court-umpire.glb',import.meta.url));
+ return templatePromise??=(async()=>{const loader=new GLTFLoader(),original=new URL('./court-umpire.glb',import.meta.url);
+ let model;
+ if(compactAthleteAssets)try{model=await loadCachedModel(loader,new URL('./mobile-models/court-umpire.glb',import.meta.url));}catch{}
+ const {scene:asset}=model??await loadCachedModel(loader,original);
  const pivot=asset.getObjectByName('OfficialHeadPivot');if(!pivot)throw Error('Official head pivot missing');
  let meshes=0,triangles=0;
  asset.traverse(o=>{if(!o.isMesh)return;meshes++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
@@ -22,7 +25,7 @@ export function loadSeatedOfficialTemplate(){
   o.material=new THREE.MeshLambertMaterial({name:m.name,color:m.color.clone(),map:m.map,alphaTest:m.alphaTest,side:m.side,transparent:false,fog:true});
   o.castShadow=o.receiveShadow=false;
  });
- if(meshes!==3||triangles!==7448)throw Error('Unexpected official geometry');
+ if(meshes!==3||!(triangles===7448||compactAthleteAssets&&triangles===2745))throw Error('Unexpected official geometry');
  return {asset,meshes,triangles};
  })().catch(error=>{templatePromise=null;throw error;});
 }

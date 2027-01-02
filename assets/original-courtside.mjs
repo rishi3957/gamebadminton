@@ -2,7 +2,8 @@
  * primitives; no downloaded geometry, textures, brand art, or scripts.
  * Decorative only. The footprint is wholly outside the marked doubles court. */
 import * as THREE from '../three.module.min.js';
-import {loadSeatedOfficialTemplate,cloneSeatedOfficial} from './court-umpire.js?v=167';
+import {compactAthleteAssets} from './model-cache.mjs?v=167';
+import {loadSeatedOfficialTemplate,cloneSeatedOfficial} from './court-umpire.js?v=169';
 import {OFFICIAL_ATTIRE,officialRole} from './official-attire.mjs?v=166';
 export {OFFICIAL_ATTIRE};
 const Y=new THREE.Vector3(0,1,0), V=(...a)=>new THREE.Vector3(...a), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -122,6 +123,28 @@ export function createOriginalCourtside(scene){
    positions.push(...p.array);normals.push(...n.array);g.dispose();o.geometry.dispose();o.removeFromParent();}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));g.computeBoundingSphere();const o=new THREE.Mesh(g,material);o.name='ArenaOriginalCourtsideStaticBatch';root.add(o);
  }
+ // On Android, static solid props share the same diffuse shader. Their
+ // individual material colors become vertex colors (linear color space),
+ // retaining the exact geometry, normals and visible color. Leave the
+ // emissive laptop screen as its own material and all officials animated.
+ let propBatchMaterial=null;
+ if(compactAthleteAssets){
+  const solids=root.children.filter(o=>o.name==='ArenaOriginalCourtsideStaticBatch'&&o.material.isMeshStandardMaterial&&!o.material.map&&!o.material.transparent);
+  if(solids.length>1){
+   const positions=[],normals=[],colors=[];
+   for(const o of solids){
+    const p=o.geometry.attributes.position,n=o.geometry.attributes.normal,c=o.material.color;
+    for(let i=0;i<p.count;i++){positions.push(p.getX(i),p.getY(i),p.getZ(i));normals.push(n.getX(i),n.getY(i),n.getZ(i));colors.push(c.r,c.g,c.b);}
+    root.remove(o);o.geometry.dispose();
+   }
+   const g=new THREE.BufferGeometry();
+   g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+   g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+   g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeBoundingSphere();
+   propBatchMaterial=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true});
+   const o=new THREE.Mesh(g,propBatchMaterial);o.name='ArenaOriginalCourtsideStaticBatch';root.add(o);
+  }
+ }
  // Native shared seated officials use an actual textured anatomical
  // face, suit, fingers and shoes, not the old toy primitives. Each body
  // is a static three-mesh clone; no extra live skeleton/IK or network
@@ -165,7 +188,7 @@ export function createOriginalCourtside(scene){
   }
  }
  function officialQA(){return judges.map(j=>({name:j.anchor.name,role:j.role,attire:j.attire||{role:j.role,...OFFICIAL_ATTIRE[j.role]},native:j.native,meshes:j.meshes??null,triangles:j.triangles??null,seatY:j.seatY??null,soleY:j.soleY??null,head:j.head.rotation.toArray().slice(0,3),position:j.anchor.position.toArray(),acknowledging:j===ack&&lastTime-pointAt<.55}));}
- function dispose(){disposed=true;root.removeFromParent();root.traverse(o=>{if(!o.isMesh)return;if(o.name==='ArenaLineOfficialCap'||o.name==='ArenaOfficialRoleBadge'){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();return;}if(o.parent?.name==='OfficialHeadPivot'||o.name==='OfficialBody'||o.name==='OfficialHead'||o.name==='OfficialHairCards'){o.material.dispose();return;}o.geometry?.dispose();});for(const mat of Object.values(m))mat.dispose();for(const look of Object.values(roleMats))for(const mat of Object.values(look))mat.dispose();}
+ function dispose(){disposed=true;propBatchMaterial?.dispose();root.removeFromParent();root.traverse(o=>{if(!o.isMesh)return;if(o.name==='ArenaLineOfficialCap'||o.name==='ArenaOfficialRoleBadge'){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();return;}if(o.parent?.name==='OfficialHeadPivot'||o.name==='OfficialBody'||o.name==='OfficialHead'||o.name==='OfficialHairCards'){o.material.dispose();return;}o.geometry?.dispose();});for(const mat of Object.values(m))mat.dispose();for(const look of Object.values(roleMats))for(const mat of Object.values(look))mat.dispose();}
  root.userData.footprints=footprints;
  return {root,update,dispose,footprints,nativeReady,officialQA,get upgradeError(){return upgradeError}};
 }
