@@ -8,7 +8,7 @@ import {loadCachedModel} from './model-cache.mjs?v=170';
 import {clone} from './vendor/SkeletonUtils.js';
 import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=171';
 import {serveRacketGuide,sourceServePinch} from './serve-stance.mjs?v=123';
-import {alignSourceSole,sourceSoleHeight} from './source-leg-ik.mjs?v=175';
+import {alignSourceSole,sourceSoleHeight} from './source-leg-ik.mjs?v=176';
 import {readyPelvisCorrection} from './body-balance.js?v=122';
 import {createBadmintonRacket} from './procedural-racket.js?v=170';
 import {poseWalkout,rememberWalkout,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,fitWalkoutLeg,walkoutSolePelvisAdjustment} from './match-walkout.mjs?v=166';
@@ -196,13 +196,33 @@ function applyRacketOffset(viz){
 }
 function reset(v){for(const [k,b] of Object.entries(v.bones))b.quaternion.copy(v.rest[k].rotation);}
 function rot(b,pitch=0,yaw=0,roll=0){b.quaternion.multiply(Q().setFromEuler(new THREE.Euler(pitch,yaw,roll,'YXZ')));}
+// Zero-GC scratch vectors/quaternions for orientRacket's 25-iteration loop.
+const _orAxis=new THREE.Vector3(),_orTip=new THREE.Vector3(),_orNorm=new THREE.Vector3(),_orGoal=new THREE.Vector3(),_orFore=new THREE.Vector3(),_orN=new THREE.Vector3(),_orFinger=new THREE.Vector3(),_orUp=new THREE.Vector3(0,1,0);
+const _orQ0=new THREE.Quaternion(),_orBase=new THREE.Quaternion(),_orQ=new THREE.Quaternion(),_orBest=new THREE.Quaternion(),_orSeed=new THREE.Quaternion();
 function orientRacket(viz,wrist,target,F,impulse,roll=0,exact=false,serving=false){
- const b=viz.bones.RightHand,r=viz.racket,s=viz.playerNewState,axis=target.clone().sub(wrist).normalize();if(axis.lengthSq()<.5)return;
- const gripTip=r.position.clone().add(V(0,.63,0).multiplyScalar(r.scale.x).applyQuaternion(r.quaternion)).normalize(),normal=V(0,0,1).applyQuaternion(r.quaternion),q0=b.getWorldQuaternion(Q());
- const seed=s.handQ??q0,base=Q().setFromUnitVectors(gripTip.clone().applyQuaternion(seed),axis).multiply(seed),goal=(impulse?.lengthSq()>1e-8?impulse:F.forward).clone().normalize(),fore=wrist.clone().sub(W(viz.bones.RightLowerArm)).normalize();
- goal.addScaledVector(axis,-goal.dot(axis)).normalize();if(goal.lengthSq()<.5)goal.copy(F.right);
- let best=base,cost=Infinity;for(let i=-12;i<=12;i++){const q=Q().setFromAxisAngle(axis,i*Math.PI/12+roll*.28).multiply(base),n=normal.clone().applyQuaternion(q),finger=V(0,1,0).applyQuaternion(q),bend=fore.angleTo(finger),score=(1-Math.abs(n.dot(goal)))*(exact?2.8:.64)+Math.max(0,bend-1.15)**2*3+bend*.16+(s.handQ?.angleTo(q)??q0.angleTo(q))*(exact?.18:serving?.15:.62)+(serving?1.1*bend+8*Math.max(0,bend-.72)**2:0);if(score<cost){best=q;cost=score;}}
- s.handQ=best.clone();worldQ(b,best);
+ const b=viz.bones.RightHand,r=viz.racket,s=viz.playerNewState;
+ _orAxis.subVectors(target,wrist).normalize();if(_orAxis.lengthSq()<.5)return;
+ _orTip.set(0,.63*r.scale.x,0).applyQuaternion(r.quaternion).add(r.position).normalize();
+ _orNorm.set(0,0,1).applyQuaternion(r.quaternion);
+ b.getWorldQuaternion(_orQ0);
+ _orSeed.copy(s.handQ??_orQ0);
+ _orN.copy(_orTip).applyQuaternion(_orSeed);
+ _orBase.setFromUnitVectors(_orN,_orAxis).multiply(_orSeed);
+ _orGoal.copy(impulse?.lengthSq()>1e-8?impulse:F.forward).normalize();
+ viz.bones.RightLowerArm.getWorldPosition(_orFore);_orFore.subVectors(wrist,_orFore).normalize();
+ _orGoal.addScaledVector(_orAxis,-_orGoal.dot(_orAxis)).normalize();if(_orGoal.lengthSq()<.5)_orGoal.copy(F.right);
+ const refQ=s.handQ??_orQ0;
+ _orBest.copy(_orBase);let cost=Infinity;
+ for(let i=-12;i<=12;i++){
+  _orQ.setFromAxisAngle(_orAxis,i*Math.PI/12+roll*.28).multiply(_orBase);
+  _orN.copy(_orNorm).applyQuaternion(_orQ);
+  _orFinger.copy(_orUp).applyQuaternion(_orQ);
+  const bend=_orFore.angleTo(_orFinger);
+  const score=(1-Math.abs(_orN.dot(_orGoal)))*(exact?2.8:.64)+Math.max(0,bend-1.15)**2*3+bend*.16+refQ.angleTo(_orQ)*(exact?.18:serving?.15:.62)+(serving?1.1*bend+8*Math.max(0,bend-.72)**2:0);
+  if(score<cost){_orBest.copy(_orQ);cost=score;}
+ }
+ if(!s.handQ)s.handQ=_orBest.clone();else s.handQ.copy(_orBest);
+ worldQ(b,_orBest);
 }
 // Fresh constrained arm-chain contact fit. Project the target onto a
 // reachable wrist sphere and choose the least-deforming elbow/shaft guide.
@@ -476,9 +496,22 @@ function fingers(viz,pressure,live=false){
  const s=viz.playerNewState,r=viz.racket;
  if(!live||!s.fingerAxes)return solveFingers(viz,pressure);
  const p=Math.round(clamp(Number.isFinite(pressure)?pressure:.5)*8)/8;
- const scale=viz.bones.RightHand.getWorldScale(V()).x;
- const signature=JSON.stringify([r.position.toArray(),r.quaternion.toArray(),r.scale.toArray(),scale].flat(2).map(n=>Math.round(n*1e9)/1e9).concat(fingerGripSettings.map(k=>lockerGrip(viz,k))));
- if(s.fingerCacheKey!==signature){s.fingerCacheKey=signature;s.fingerCache=new Map();}
+ // Fast zero-allocation cache check during live play (avoids JSON.stringify per frame).
+ const rp=r.position,rq=r.quaternion,rs=r.scale;
+ let changed=!s.fingerCache;
+ if(!changed){
+  const ck=s.fingerCacheVec;
+  if(!ck||ck[0]!==rp.x||ck[1]!==rp.y||ck[2]!==rp.z||ck[3]!==rq.x||ck[4]!==rq.y||ck[5]!==rq.z||ck[6]!==rq.w||ck[7]!==rs.x)changed=true;
+ }
+ if(!changed&&s.localGrip){
+  const sig=fingerGripSettings.map(k=>lockerGrip(viz,k));
+  const prev=s.fingerCacheSettings;
+  if(!prev||sig.some((v,i)=>v!==prev[i])){changed=true;s.fingerCacheSettings=sig;}
+ }
+ if(changed){
+  s.fingerCache=new Map();
+  s.fingerCacheVec=[rp.x,rp.y,rp.z,rq.x,rq.y,rq.z,rq.w,rs.x];
+ }
  const cached=s.fingerCache.get(p);
  if(cached){s.fingerCacheHits=(s.fingerCacheHits||0)+1;for(let i=0;i<s.fingerAxes.length;i++)s.fingerAxes[i].b.quaternion.copy(cached[i]);return;}
  solveFingers(viz,p);s.fingerCacheMisses=(s.fingerCacheMisses||0)+1;
@@ -550,8 +583,9 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
   if(entranceGuides){fitWalkoutLeg(viz,side,entranceGuides[i],info.walkoutSample);continue;}
   const a=side+'UpperLeg',l=side+'LowerLeg',f=side+'Foot',pole=driverPole(db[a],db[l],db[f]),shoeQ=transformFromDriver(viz,f),lock=actor.footTargets?.[i],grounded=!(actor.motion?.jump>0);
   const planted=grounded&&(lock&&!lock.swing||side==='Right'&&d.reachVisual?.leadAnchor),low=grounded&&footGoals[side].y-actor.root.position.y<.27;
-  const floor=planted?.005:low?Math.max(.005,sourceSoleHeight(d,side)):NaN;
-  alignSourceSole(viz,side,footGoals[side],pole.lengthSq()>.1?pole:F.forward,F.right,shoeQ,floor);
+  const floor=planted?.005:low?Math.max(.005,walkout?sourceSoleHeight(d,side):.005):NaN;
+  const fastDatum=!walkout&&!impact?s.datum[side]:null;
+  alignSourceSole(viz,side,footGoals[side],pole.lengthSq()>.1?pole:F.forward,F.right,shoeQ,floor,fastDatum);
  }};
  fit();
  if(entranceGuides){const adjustment=walkoutSolePelvisAdjustment(viz,entranceGuides,info.walkoutSample);if(Math.abs(adjustment)>.0001){shiftGroup(viz,V(0,adjustment,0));fit();}}

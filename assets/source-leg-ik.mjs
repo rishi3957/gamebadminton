@@ -83,9 +83,16 @@ export function sourceSoleHeight(pro,side){let y=Infinity;
  }
  return y;
 }
-export function alignSourceSole(pro,side,target,pole,right,shoeQ,floor){
- fitSourceLeg(pro,side,target,pole,right,shoeQ);
+export function alignSourceSole(pro,side,target,pole,right,shoeQ,floor,fastDatum=null){
+ const ankle=fitSourceLeg(pro,side,target,pole,right,shoeQ);
  if(!Number.isFinite(floor))return;
+ // Fast O(1) bone-datum path for live gameplay — avoids expensive per-frame
+ // mesh.skeleton.update() + getVertexPosition() software skinning loops.
+ if(Number.isFinite(fastDatum)){
+  const actual=ankle.y-fastDatum,dy=floor-actual;
+  if(Number.isFinite(dy)&&Math.abs(dy)>=.0015){target.y+=clamp(dy,-.045,.045);fitSourceLeg(pro,side,target,pole,right,shoeQ);}
+  return;
+ }
  // Correct shoe height, not actor root or foot X/Z. With actual pitched
  // shoe assets the ankle datum alone can float or clip through the court.
  // Single linear vertical correction pass aligns the sole within ~1mm
