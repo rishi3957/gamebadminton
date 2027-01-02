@@ -2698,7 +2698,7 @@ function paintMotionHud(now){
  const t=Math.max(0,Math.floor(elapsedGame)),speed=Math.hypot(human.vx,human.vz);
  $('moveSpeed').textContent=speed.toFixed(1)+' m/s';$('matchClock').textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
 }
-let lastSimAnimMs=0;
+let lastSimAnimMs=0,animFrameParity=0;
 function advanceSimulation(dt,interactive=false){
  const budgeted=interactive&&androidDevice&&!network&&renderer,started=budgeted?performance.now():0;
  const defer=interactive&&!shotQAEnabled&&!gaitQAEnabled;
@@ -2712,9 +2712,21 @@ function advanceSimulation(dt,interactive=false){
    if(budgeted&&(steps>=3||(steps>=2&&performance.now()-started>=12)))break;
   }
  }finally{deferPlayerAnimation=false;}
- // Run 3D skeleton IK & retargeting ONCE per rendered frame instead of on every
- // catch-up physics tick — cuts Android Sim CPU cost by 50–67% with zero visual loss.
- if(defer&&steps>0&&!paused){const a0=profileEnabled?performance.now():0;for(const p of players)if(p.root.visible)animatePlayer(p,Math.min(.05,animDt));if(profileEnabled)lastSimAnimMs=performance.now()-a0;}
+ // Run 3D skeleton IK & retargeting ONCE per rendered frame. In Doubles on
+ // Android, stagger idle non-receiving AI partners/opponents onto alternating
+ // frames so CPU stays near Singles speed while YOU & active hitters stay 60 Hz.
+ if(defer&&steps>0&&!paused){
+  const a0=profileEnabled?performance.now():0;
+  const dtClamped=Math.min(.05,animDt);
+  animFrameParity=(animFrameParity+1)&1;
+  const staggerDoubles=androidDevice&&mode==='doubles';
+  for(let i=0;i<players.length;i++){
+   const p=players[i];if(!p.root.visible)continue;
+   if(staggerDoubles&&p!==human&&p.swing<=0&&flight?.receiver!==p&&((i+animFrameParity)&1))continue;
+   animatePlayer(p,dtClamped);
+  }
+  if(profileEnabled)lastSimAnimMs=performance.now()-a0;
+ }
  else lastSimAnimMs=0;
  return steps;
 }
@@ -2789,11 +2801,12 @@ function updatePhysicalShadows(now,force=false){
  // cheaper direction-matched bone projection, including shoe contacts.
  const enabled=qualityMode==='high'&&!webglContextLost;
  if(enabled!==activePhysicalShadows||renderer.shadowMap.enabled!==enabled){activePhysicalShadows=enabled;renderer.shadowMap.enabled=enabled;force=true;}
- // On Android, refresh the physical shadow depth map every 3rd rendered frame
- // (20 Hz shadow / 60 Hz full HIGH scene) to shave the last ~3-4ms of GPU submit
- // time and lock onto 60 FPS VSync while keeping crisp real-time silhouettes.
+ // On Android, refresh the physical shadow depth map every 3rd frame in Singles
+ // (20 Hz) and every 4th frame in Doubles (15 Hz) while rendering the full HIGH
+ // scene at 60 Hz with crisp real-time silhouettes for all players.
  if(enabled){
-  shadowPassFrame=(shadowPassFrame+1)%3;
+  const cadence=mode==='doubles'?4:3;
+  shadowPassFrame=(shadowPassFrame+1)%cadence;
   if(force||!androidDevice||shadowPassFrame===0)renderer.shadowMap.needsUpdate=true;
  }
 }
@@ -3029,7 +3042,7 @@ function paintPhonePerf(now,fps,windowMs){
  const percentile=(rows,key)=>{const n=rows.map(x=>x[key]).sort((a,b)=>a-b);return n.length?n[Math.floor((n.length-1)*.95)].toFixed(1):'—';};
  const stepped=sample.filter(x=>x.steps>0).map(x=>({cost:x.simulation/x.steps})),tickHz=Math.round(sample.reduce((n,x)=>n+(x.steps||0),0)*1000/Math.max(1,windowMs));
  const drawn=sample.filter(x=>x.presented),gaps=drawn.slice(1).map((row,i)=>({gap:row.at-drawn[i].at})),callbackHz=Math.round(sample.length*1000/Math.max(1,windowMs));const g=renderer?.info.render;
- phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V185 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
+ phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V186 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
 }
 
 let fpsInterval=setInterval(()=>{const now=performance.now(),fps=renderer?(runtimeStatus.presentedFrames-fpsLastPresented)*1000/Math.max(1,now-fpsLastAt):smoothed;const windowMs=now-fpsLastAt;fpsLastAt=now;fpsLastPresented=runtimeStatus.presentedFrames;paintPhonePerf(now,fps,windowMs);$('fps').textContent=Math.round(fps)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
