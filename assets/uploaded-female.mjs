@@ -8,7 +8,7 @@ import {loadCachedModel} from './model-cache.mjs?v=170';
 import {clone} from './vendor/SkeletonUtils.js';
 import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=171';
 import {serveRacketGuide,sourceServePinch} from './serve-stance.mjs?v=123';
-import {alignSourceSole,sourceSoleHeight} from './source-leg-ik.mjs?v=173';
+import {alignSourceSole,sourceSoleHeight} from './source-leg-ik.mjs?v=175';
 import {readyPelvisCorrection} from './body-balance.js?v=122';
 import {createBadmintonRacket} from './procedural-racket.js?v=170';
 import {poseWalkout,rememberWalkout,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,fitWalkoutLeg,walkoutSolePelvisAdjustment} from './match-walkout.mjs?v=166';

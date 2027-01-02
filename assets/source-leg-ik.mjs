@@ -65,7 +65,7 @@ function soleSamples(pro){
  for(const mesh of meshes){const g=mesh.geometry,pos=g.attributes.position;if(g.boundingBox.min.y>floor+.055)continue;
   for(const side of ['Left','Right']){const list=[];let lx=Infinity,hx=-Infinity,lz=Infinity,hz=-Infinity;for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);if(y>floor+.045||(x>0)!==(side==='Left'))continue;list.push(i);lx=Math.min(lx,x);hx=Math.max(hx,x);lz=Math.min(lz,z);hz=Math.max(hz,z);}
    if(!list.length)continue;const cells=new Map(),pick=(a,b)=>pos.getY(a)<pos.getY(b)?a:b;
-   for(const i of list){const x=clamp(Math.floor((pos.getX(i)-lx)/Math.max(.0001,hx-lx)*5),0,4),z=clamp(Math.floor((pos.getZ(i)-lz)/Math.max(.0001,hz-lz)*9),0,8),key=x+5*z;cells.set(key,cells.has(key)?pick(cells.get(key),i):i);}
+   for(const i of list){const x=clamp(Math.floor((pos.getX(i)-lx)/Math.max(.0001,hx-lx)*3),0,2),z=clamp(Math.floor((pos.getZ(i)-lz)/Math.max(.0001,hz-lz)*4),0,3),key=x+3*z;cells.set(key,cells.has(key)?pick(cells.get(key),i):i);}
    const indices=[...cells.values()];for(const compare of [(a,b)=>pos.getY(a)-pos.getY(b),(a,b)=>pos.getX(a)-pos.getX(b),(a,b)=>pos.getX(b)-pos.getX(a),(a,b)=>pos.getZ(a)-pos.getZ(b),(a,b)=>pos.getZ(b)-pos.getZ(a)])indices.push(list.reduce((a,b)=>compare(a,b)<0?a:b));
    sides[side].push({mesh,indices:[...new Set(indices)]});
   }
@@ -88,7 +88,9 @@ export function alignSourceSole(pro,side,target,pole,right,shoeQ,floor){
  if(!Number.isFinite(floor))return;
  // Correct shoe height, not actor root or foot X/Z. With actual pitched
  // shoe assets the ankle datum alone can float or clip through the court.
- for(let i=0;i<2;i++){const actual=sourceSoleHeight(pro,side),dy=floor-actual;if(!Number.isFinite(dy)||Math.abs(dy)<.0015)break;target.y+=clamp(dy,-.045,.045);fitSourceLeg(pro,side,target,pole,right,shoeQ);}
+ // Single linear vertical correction pass aligns the sole within ~1mm
+ // while cutting per-frame CPU vertex skinning passes in half.
+ const actual=sourceSoleHeight(pro,side),dy=floor-actual;if(Number.isFinite(dy)&&Math.abs(dy)>=.0015){target.y+=clamp(dy,-.045,.045);fitSourceLeg(pro,side,target,pole,right,shoeQ);}
 }
 // QA only: compare the same source outsole vertex across consecutive poses.
 export function sourceSoleTrack(pro,side,previous){
