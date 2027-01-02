@@ -1,8 +1,8 @@
 import * as THREE from './three.module.min.js';
-import {createFramePacer,frameTarget} from './assets/frame-pacing.mjs?v=168';
+import {createFramePacer,frameTarget} from './assets/frame-pacing.mjs?v=170';
 import {RIVAL_PROFILES,rivalProfile,rivalShotBias,rivalShotTime,rivalReaction} from './server/rival-profiles.mjs?v=158';
 import {createGamepadInput,radialStick,sanitizeStickAim} from './assets/gamepad-controls.mjs?v=158';
-import('./assets/model-cache.mjs?v=167').then(m=>m.pruneRetiredModels()).catch(()=>{});
+import('./assets/model-cache.mjs?v=170').then(m=>m.pruneRetiredModels()).catch(()=>{});
 let createRacketRibbon=null,clearRacketRibbon=()=>{},updateRacketRibbon=()=>{},proxyWhipClock=null;
 // The lightweight proxy uses the same clock when its animation module is
 // available; native rigs keep their exact IK/stroke path below.
@@ -27,6 +27,7 @@ const useLite=new URLSearchParams(location.search).has('lite');
 // Android browsers can expose a 3x/4x DPR even on a modest mobile GPU.
 // Choose the device budget once, before allocating WebGL or starting a match.
 const androidDevice=/Android/i.test(navigator.userAgent||'')||navigator.userAgentData?.platform==='Android';
+const fullAndroidGraphics=androidDevice&&new URLSearchParams(location.search).get('modelDetail')!=='compact';
 const constrainedAndroid=androidDevice&&((navigator.deviceMemory>0&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency>0&&navigator.hardwareConcurrency<=4));
 const requestedFPS=Number(new URLSearchParams(location.search).get('fps'));
 const presentationHz=()=>frameTarget({android:androidDevice,constrained:constrainedAndroid,requested:requestedFPS});
@@ -37,18 +38,18 @@ let deviceScale=readDeviceScale();
 // Retina desktop buffers can otherwise allocate several million multisampled
 // pixels in High. Keep the same premium shaders and a fixed backing scale
 // for a given viewport; never flip materials/lighting in the middle of play.
-const HIGH_PIXEL_BUDGET=androidDevice?(constrainedAndroid?480000:850000):2500000;
+const HIGH_PIXEL_BUDGET=androidDevice&&!fullAndroidGraphics?(constrainedAndroid?480000:850000):2500000;
 function highBackingScale(width=canvas.clientWidth||stage.clientWidth||innerWidth,height=canvas.clientHeight||stage.clientHeight||innerHeight){
- return Math.min(deviceScale,androidDevice?(constrainedAndroid?1.1:1.5):2,Math.sqrt(HIGH_PIXEL_BUDGET/Math.max(1,width*height)));
+ return Math.min(deviceScale,androidDevice&&!fullAndroidGraphics?(constrainedAndroid?1.1:1.5):2,Math.sqrt(HIGH_PIXEL_BUDGET/Math.max(1,width*height)));
 }
 let walkoutBacking=false,lastResizeWidth=0,lastResizeHeight=0,matchGraphicsLock=null,nextGraphicsMode=null;
-const autoInitialScale=()=>Math.min(deviceScale,androidDevice?(constrainedAndroid?.85:1):1.35);
-let qualityMode='auto';try{const q=new URLSearchParams(location.search).get('quality')||localStorage.getItem('arena.graphics');if(['auto','high','low'].includes(q))qualityMode=q;}catch{}
-let renderScale=qualityMode==='low'?Math.min(.70,deviceScale):qualityMode==='auto'?Math.min(autoInitialScale(),highBackingScale()):highBackingScale(),autoLowDetail=qualityMode==='auto'&&deviceScale>1.25;
+const autoInitialScale=()=>Math.min(deviceScale,androidDevice&&!fullAndroidGraphics?(constrainedAndroid?.85:1):1.35);
+let qualityMode=fullAndroidGraphics?'high':'auto';try{const q=new URLSearchParams(location.search).get('quality')||localStorage.getItem('arena.graphics');if(['auto','high','low'].includes(q))qualityMode=q;}catch{}
+let renderScale=qualityMode==='low'?Math.min(.70,deviceScale):qualityMode==='auto'?Math.min(autoInitialScale(),highBackingScale()):highBackingScale(),autoLowDetail=qualityMode==='auto'&&!fullAndroidGraphics&&deviceScale>1.25;
 let humanVariant='male',humanVariants={},maleAthleteTemplate=null,makeVariantAthlete=null,mixamoModule=null,mixamoAppearanceModule=null,mixamoDebug=null,uploadedFemaleModule=null,uploadedFemaleAppearance=null,uploadedMaleModule=null;
 const retargetedModelId=pro=>pro?.retargetedModel||(pro?.uploadedFemale?'uploaded-female':null);
 let renderer;let webglContextLost=false,webglRecovery=null,webglResumeWhenReady=false;let proModelStatus='lite',proUpdate=null,groundShadowModule=null;
-try {if(useLite)throw new Error('Lite selected');renderer=new THREE.WebGLRenderer({canvas,antialias:!androidDevice,powerPreference:'high-performance'});}
+try {if(useLite)throw new Error('Lite selected');renderer=new THREE.WebGLRenderer({canvas,antialias:!androidDevice||fullAndroidGraphics,powerPreference:'high-performance'});}
 catch(e){const fresh=canvas.cloneNode();canvas.replaceWith(fresh);canvas=fresh;renderer=null;}
 window.ArenaBoot?.stage(1,renderer?'Building court and graphics…':'Preparing compatibility graphics…');
 const compatBadge=$('compatBadge');if(compatBadge&&!renderer){compatBadge.hidden=false;compatBadge.textContent=' · LITE';compatBadge.title=useLite?'Compatibility mode selected':'3D graphics unavailable in this browser';}
@@ -56,7 +57,7 @@ if(renderer){proModelStatus='loading';renderer.setPixelRatio(renderScale);
 renderer.setClearColor(0x111c27);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.035;renderer.shadowMap.enabled=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;}
-const crispAnisotropy=renderer?Math.max(1,Math.min(androidDevice?4:8,renderer.capabilities.getMaxAnisotropy())):1;
+const crispAnisotropy=renderer?Math.max(1,Math.min(androidDevice&&!fullAndroidGraphics?4:8,renderer.capabilities.getMaxAnisotropy())):1;
 const scene=new THREE.Scene();const crowdFull=[],crowdPerformance=[],crowdPhoto=[];scene.fog=new THREE.Fog(0x142432,24,60);
 const camera=new THREE.PerspectiveCamera(45,window.innerWidth/Math.max(1,window.innerHeight),0.20,80);let viewYaw=0,viewTilt=0,cameraZoom=1,actualYaw=0,actionOrbit=0,cameraLook=new THREE.Vector3(0,.35,-.65),camAccumulator=0;
 const v=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -411,10 +412,10 @@ if(renderer){
  segment(scene,v(chairX+.28,2.60,-.27),v(chairX+.19,2.66,-.23),.010,.013,screenShell);
 
  if(!new URLSearchParams(location.search).has('legacyUmpire')){
-  import('./assets/court-umpire.js?v=169').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
+  import('./assets/court-umpire.js?v=170').then(({loadCourtOfficial})=>loadCourtOfficial(official,{scene,camera,getState:()=>({phase,paused,clock,z:shuttle.position.z,y:shuttle.position.y})})).catch(()=>{official.userData.official='fallback';});
  }
 }
-if(renderer||typeof location.href==='string')try{const {createOriginalCourtside,ORIGINAL_COURTSIDE_LAYOUT,OFFICIAL_ATTIRE}=await import('./assets/original-courtside.mjs?v=169');originalCourtsideLayout=ORIGINAL_COURTSIDE_LAYOUT;originalCourtsideUniforms=OFFICIAL_ATTIRE;if(renderer)originalCourtside=createOriginalCourtside(scene);}catch(error){console.warn('Optional original courtside dressing unavailable',error);}
+if(renderer||typeof location.href==='string')try{const {createOriginalCourtside,ORIGINAL_COURTSIDE_LAYOUT,OFFICIAL_ATTIRE}=await import('./assets/original-courtside.mjs?v=170');originalCourtsideLayout=ORIGINAL_COURTSIDE_LAYOUT;originalCourtsideUniforms=OFFICIAL_ATTIRE;if(renderer)originalCourtside=createOriginalCourtside(scene);}catch(error){console.warn('Optional original courtside dressing unavailable',error);}
 const courtOcclusion=renderer?createCourtOcclusion(THREE,scene,originalCourtsideLayout):null;
 // Prestige tier: original segmented floodlights and the upper LED ribbon.
 // No extra shadow-casting lights or full-screen postprocess; all fixtures
@@ -2631,7 +2632,7 @@ function setSceneDetail(){const low=qualityMode==='low'||(qualityMode==='auto'&&
  for(const o of crowdFull)o.visible=!photo&&!low;for(const o of crowdPerformance)o.visible=!photo&&low;for(const o of crowdPhoto)o.visible=photo;for(const o of premiumDetail)o.visible=!low;stadiumArchitecture?.detail(photo,low);
  if(renderer&&premiumMaps){
   // Keep Auto geometry budget, but retain authentic surface maps and reflections.
-  const detailed=qualityMode!=='low',reflectionDetail=detailed&&(!androidDevice||qualityMode==='high');if(reflectionDetail&&!stadiumReflection&&stadiumReflectionFactory)stadiumReflection=stadiumReflectionFactory();
+  const detailed=qualityMode!=='low',reflectionDetail=detailed&&(!androidDevice||fullAndroidGraphics||qualityMode==='high');if(reflectionDetail&&!stadiumReflection&&stadiumReflectionFactory)stadiumReflection=stadiumReflectionFactory();
   const map=(m,key,value)=>{if(m[key]!==value){m[key]=value;m.needsUpdate=true;}};
   map(M.court,'roughnessMap',reflectionDetail?premiumMaps.courtRoughness:null);map(M.outer,'normalMap',reflectionDetail?premiumMaps.outerNormal:null);map(M.floor,'normalMap',reflectionDetail?premiumMaps.walkNormal:null);M.outer.normalScale.set(.18,.18);M.floor.normalScale.set(.20,.20);
   for(const [m,intensity] of [[M.court,.38],[M.outer,.32],[M.floor,.44],[postMaterial,.72],[M.line,.16]]){map(m,'envMap',reflectionDetail?stadiumReflection:null);m.envMapIntensity=intensity;}
@@ -2644,7 +2645,7 @@ function graphicsScaleFor(value){
  return value==='low'?Math.min(.70,deviceScale):value==='auto'?Math.min(autoInitialScale(),highBackingScale()):highBackingScale();
 }
 function applyGraphicsPreset(value,{match=false}={}){
- qualityMode=value;autoLowDetail=value==='auto'&&(deviceScale>1.25||(match&&smoothed<27));
+ qualityMode=value;autoLowDetail=value==='auto'&&!fullAndroidGraphics&&(deviceScale>1.25||(match&&smoothed<27));
  const next=graphicsScaleFor(value);
  if(renderer&&next!==renderScale&&!walkoutBacking&&!webglContextLost&&!renderer.getContext().isContextLost())renderer.setPixelRatio(next);
  renderScale=next;setSceneDetail();
@@ -2671,7 +2672,9 @@ function unlockMatchGraphics(){
 // Keep the frame sampler for diagnostics; frame drops must never switch
 // the real scene, render scale, or renderer.
 
-const profileEnabled=new URLSearchParams(location.search).has('perf')||new URLSearchParams(location.search).has("profile");const phonePerf=new URLSearchParams(location.search).has('perf'),frameProfiles=[];
+const perfParams=new URLSearchParams(location.search);
+const phonePerf=(androidDevice||perfParams.has('perf'))&&perfParams.get('perf')!=='0';
+const profileEnabled=phonePerf||perfParams.has('profile');const frameProfiles=[];
 // Read-only gait QA: one sample after EVERY fixed simulation pose update,
 // plus one after each actually rendered frame. No normal-mode allocation.
 const gaitQAEnabled=new URLSearchParams(location.search).has('gaitqa');
@@ -2920,19 +2923,19 @@ function tick(now){
  finally{
   runtimeStatus.stage='idle';runtimeStatus.frames++;runtimeStatus.lastFrameAt=Math.round(performance.now());
   requestAnimationFrame(tick);
-  if(profileEnabled){frameProfiles.push({frame:raw*1000,presented,simulation:profSim-profStart,camera:profCamera-profSim,render:performance.now()-profCamera,calls:renderer?.info.render.calls??0,triangles:renderer?.info.render.triangles??0,scale:renderScale});if(frameProfiles.length>480)frameProfiles.shift();}
+  if(profileEnabled){frameProfiles.push({at:now,frame:raw*1000,presented,simulation:profSim-profStart,camera:profCamera-profSim,render:performance.now()-profCamera,calls:renderer?.info.render.calls??0,triangles:renderer?.info.render.triangles??0,scale:renderScale});if(frameProfiles.length>480)frameProfiles.shift();}
   // Do not use cheap hidden-menu RAF callbacks to overestimate GPU ability.
   if(presented||!coveredCareerMenu())smoothed=smoothed*.96+Math.min(120,1/Math.max(raw,.001))*.04;
  }
 }
 let fpsLastAt=performance.now(),fpsLastPresented=runtimeStatus.presentedFrames;
 let phonePerfPanel=null,phonePerfLastFrames=0;
-if(phonePerf){phonePerfPanel=document.createElement('pre');phonePerfPanel.id='arena-phone-perf';Object.assign(phonePerfPanel.style,{position:'absolute',left:'50%',bottom:'6px',transform:'translateX(-50%)',margin:'0',padding:'5px 8px',background:'#051521e8',color:'#e8ffcc',border:'1px solid #7cbf9e',borderRadius:'6px',zIndex:'20',font:'700 10px/1.25 monospace',pointerEvents:'none',whiteSpace:'pre',maxWidth:'96%'});stage.append(phonePerfPanel);}
+if(phonePerf){phonePerfPanel=document.createElement('pre');phonePerfPanel.id='arena-phone-perf';phonePerfPanel.hidden=true;phonePerfPanel.textContent='FPS measuring…';Object.assign(phonePerfPanel.style,{position:'absolute',left:'50%',bottom:'max(8px, env(safe-area-inset-bottom))',transform:'translateX(-50%)',margin:'0',padding:'5px 8px',background:'#051521e8',color:'#e8ffcc',border:'1px solid #7cbf9e',borderRadius:'6px',zIndex:'20',font:'700 10px/1.25 monospace',pointerEvents:'none',whiteSpace:'pre',maxWidth:'96%'});stage.append(phonePerfPanel);}
 function paintPhonePerf(now,fps,windowMs){
  if(!phonePerfPanel)return;const sample=frameProfiles.slice(-Math.max(1,Math.round((runtimeStatus.frames-phonePerfLastFrames))));phonePerfLastFrames=runtimeStatus.frames;
  const percentile=(rows,key)=>{const n=rows.map(x=>x[key]).sort((a,b)=>a-b);return n.length?n[Math.floor((n.length-1)*.95)].toFixed(1):'—';};
- const drawn=sample.filter(x=>x.presented),callbackHz=Math.round(sample.length*1000/Math.max(1,windowMs));const g=renderer?.info.render;
- phonePerfPanel.hidden=phase==='menu';phonePerfPanel.textContent=`V169 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | sim ${percentile(sample,'simulation')}ms | submit ${percentile(drawn,'render')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
+ const drawn=sample.filter(x=>x.presented),gaps=drawn.slice(1).map((row,i)=>({gap:row.at-drawn[i].at})),callbackHz=Math.round(sample.length*1000/Math.max(1,windowMs));const g=renderer?.info.render;
+ phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V170 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms | submit ${percentile(drawn,'render')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
 }
 
 let fpsInterval=setInterval(()=>{const now=performance.now(),fps=renderer?(runtimeStatus.presentedFrames-fpsLastPresented)*1000/Math.max(1,now-fpsLastAt):smoothed;const windowMs=now-fpsLastAt;fpsLastAt=now;fpsLastPresented=runtimeStatus.presentedFrames;paintPhonePerf(now,fps,windowMs);$('fps').textContent=Math.round(fps)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
@@ -3397,7 +3400,7 @@ function guestTick(dt){
 // models. Render-only takeover is restored before any live API is exposed;
 // Skip never waits on the animation and the service positions are untouched.
 let walkoutCamera=null,walkoutDressing=null,walkoutCoachState=[],compactCoachFactory=null;
-const useCompactCoaches=()=>androidDevice&&qualityMode!=='high';
+const useCompactCoaches=()=>androidDevice&&!fullAndroidGraphics&&qualityMode!=='high';
 // The paused broadcast owns the drawing buffer, not the live camera. Restore
 // the selected graphics backing on every exit (including external restart).
 function restoreWalkoutBacking(){
@@ -3845,26 +3848,26 @@ async function switchAthleteModel(model,{initial=false}={}){
   if(!humanVariants[model]){
    const style=courtStyleFor(model);
    if(model==='uploaded-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=199');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=200');
     uploadedFemaleAppearance??=await import('./assets/uploaded-female-appearance.mjs?v=126');
     const template=await uploadedFemaleModule.loadUploadedFemale();configureAthleteTemplate(template);
     const viz=uploadedFemaleModule.makeUploadedFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
    }else if(model==='blender-male'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=199');
-    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=169');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=200');
+    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=170');
     const template=await blenderMaleModule.loadBlenderMale();configureAthleteTemplate(template);
     const viz=blenderMaleModule.makeBlenderMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderMaleModule.applyBlenderMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='blender-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=199');
-    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=169');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=200');
+    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=170');
     const template=await blenderFemaleModule.loadBlenderFemale();configureAthleteTemplate(template);
     const viz=blenderFemaleModule.makeBlenderFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderFemaleModule.applyBlenderFemaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='mixamo'){
-    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=167');
+    mixamoModule??=await import('./assets/mixamo-athlete.mjs?v=170');
     const template=await mixamoModule.loadMixamoAthlete();
     configureAthleteTemplate(template);
     const viz=mixamoModule.makeMixamoAthlete(template,human,human.cosmeticColor||'#b7ec55',.98,'07');
@@ -3874,7 +3877,7 @@ async function switchAthleteModel(model,{initial=false}={}){
    }else{
     let template=maleAthleteTemplate;
     if(model==='female'||style==='female'){
-     const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=167');
+     const {loadFemaleAthlete}=await import('./assets/athlete-variant.js?v=170');
      template=await loadFemaleAthlete(maleAthleteTemplate.sportsMotion,{courtStyle:!!style});
      configureAthleteTemplate(template);
     }
@@ -3914,7 +3917,7 @@ function umpireProfile(){
  const model=courtOfficial.userData.officialRender,head=model?.headPivot;
  return {position:position.toArray(),forward:forward.toArray(),towardCourt:forward.dot(toward),camera:camera.position.toArray(),towardCamera:forward.dot(view),rotationY:courtOfficial.rotation.y,geometry,corners,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,model:courtOfficial.userData.official,attire:model?.attire||null,seatY:model?.seatY??null,soleY:model?.soleY??null,headAngles:head?[head.rotation.x,head.rotation.y]:null,bounds:{min:bounds.min.toArray(),max:bounds.max.toArray()}};
 }
-const ArenaAPI={version:1,setCameraMode:setLiveCameraMode,getCameraMode:()=>cameraMode,getBroadcastScore:currentBoardState,getCinematicState:()=>({impactFrames:0,slowRemaining,recordedImpact:!!decisiveHighlight,recordedElapsed:decisiveHighlight?.elapsed??0,cameraRetreat:0}),getTimingQA:()=>timingQAEnabled?{last:timingQALast,current:flight&&flight.from===1?{delta:flight.t-flight.plan.t*flight.duration,markerDistance:Math.hypot(human.x-flight.plan.zone.x,human.z-flight.plan.zone.z),eligible:legalLanding(flight)&&inContactWindow(human,flight,shuttle.position,flight.t/flight.duration),duration:flight.duration,planT:flight.plan.t}:null}:null,getUmpireProfile:umpireProfile,setPostureQAStage:stage=>{if(postureQAEnabled)postureQAStage=stage?String(stage):null;},getShotQA:()=>shotQAEnabled?shotQARows.slice():null,resetShotQA:()=>{if(shotQAEnabled){shotQARows.length=0;for(const p of players)p.shotQAActive=false;}},getVenue:venueInfo,getContactQA:()=>new URLSearchParams(location.search).has('contactqa')?players.map((p,slot)=>({slot,label:p.label,impacts:p.pro?.contactQARows?.slice()??[]})):null,getGaitQA:()=>gaitQAEnabled?{ticks:gaitQATicks.slice(),renders:gaitQARenders.slice()}:null,setGaitQAStage:stage=>{if(gaitQAEnabled)gaitQAStage=String(stage);},resetGaitQA:()=>{if(gaitQAEnabled){gaitQAStage='idle';gaitQALastTick=-1;gaitQATicks.length=gaitQARenders.length=0;}},getGroundShadowProfile:()=>profileEnabled?players.map(p=>({visible:!!p.groundShadow?.plane.visible,stats:p.groundShadow?.stats??null})):null,drawLiteDiagnostic:()=>{if(profileEnabled&&!renderer){drawSoftware();return true;}return false;},getCameraProfile:()=>{if(!profileEnabled)return null;const rect=stage.getBoundingClientRect(),proj=o=>{const p=o.project(camera);return [(rect.left+(p.x+1)*rect.width/2)/innerWidth,(rect.top+(1-p.y)*rect.height/2)/innerHeight,p.z];};return {viewport:[innerWidth,innerHeight],stage:[rect.left,rect.top,rect.width,rect.height],mode:cameraMode,actionOrbit,position:camera.position.toArray(),look:cameraLook.toArray(),fov:camera.fov,compactMarkerPitch,head:human.pro?proj(human.pro.bones.Head.getWorldPosition(v())):null,feet:human.pro?['LeftFoot','RightFoot'].map(n=>proj(human.pro.bones[n].getWorldPosition(v()))):null,net:proj(v(0,1.53,0)),shuttle:proj(shuttle.position.clone()),shuttleWorld:shuttle.position.toArray(),marker:marker.visible?proj(marker.position.clone()):null,markerGround:marker.visible?[-1,1].flatMap(x=>[-1,1].map(z=>proj(v(marker.position.x+x*HIT_ZONE_RADIUS,.055,marker.position.z+z*HIT_ZONE_RADIUS)))):null,markerRetreat:markerCameraRetreat,markerState:markerFeedbackState,nearCorners:[proj(v(-3.05,0,6.7)),proj(v(3.05,0,6.7))]};},getRenderProfile:()=>profileEnabled?frameProfiles.slice():null,resetRenderProfile:()=>{if(profileEnabled)frameProfiles.length=0;},getTutorial:()=>guidedLesson?{step:guidedLesson.step,distance:guidedLesson.distance,returns:practiceReturns}:null,getGraphics:()=>({androidDevice,constrainedAndroid,presentationHz:presentationHz(),antialias:renderer?.getContext().getContextAttributes()?.antialias??null,mode:qualityMode,scale:renderScale,locked:!!matchGraphicsLock,lockedScale:matchGraphicsLock?.scale??null,nextMode:nextGraphicsMode,webgl:!!renderer,modelStatus:proModelStatus,cameraZoom,trailPoints:shuttleTrail.length,fallbackReason:renderer?null:useLite?'selected':'unavailable',nativeDpr:window.devicePixelRatio||1,maxScale:highBackingScale(),clarityFloor:graphicsScaleFor('auto'),autoStartScale:graphicsScaleFor('auto'),backingWidth:canvas.width,backingHeight:canvas.height,cssWidth:stage.clientWidth,cssHeight:stage.clientHeight,detail:qualityMode==='low'||autoLowDetail&&qualityMode==='auto'?'performance':'full'}),setGraphicsQuality,setAutoReach,setFingerCurl:val=>{const v=Math.max(0,Math.min(1.5,Number(val)||0));window.__arenaFingerCurl=v;if(human?.pro)animatePlayer(human,0);return v;},setFingerScale:(digit,val)=>{if(!['Index','Middle','Ring','Pinky','Thumb'].includes(digit))return null;const v=Math.max(0,Math.min(1.8,Number(val)));if(!Number.isFinite(v))return null;window.__arenaFingerScale={...(window.__arenaFingerScale||{}),[digit]:v};if(human?.pro)animatePlayer(human,0);return v;},setPalmSpread:val=>{const v=Math.max(-1,Math.min(1,Number(val)||0));window.__arenaPalmSpread=v;if(human?.pro)animatePlayer(human,0);return v;},setKnuckleEuler:(x,y,z)=>{const c=n=>Math.max(-90,Math.min(90,Number(n)||0));const e={x:c(x),y:c(y),z:c(z)};window.__arenaKnuckleEuler=e;if(human?.pro)animatePlayer(human,0);return e;},setKnucklePalm:val=>{const v=Math.max(-90,Math.min(120,Number(val)||0));window.__arenaKnucklePalm=v;if(human?.pro)animatePlayer(human,0);return v;},setWristAngle:val=>{const v=Math.max(-180,Math.min(180,Number(val)||0));window.__arenaWristAngle=v;if(human?.pro)animatePlayer(human,0);return v;},setWristEuler:(x,y,z)=>{const c=n=>Math.max(-180,Math.min(180,Number(n)||0));const e={x:c(x),y:c(y),z:c(z)};window.__arenaWristEuler=e;window.__arenaWristAngle=e.x;if(human?.pro)animatePlayer(human,0);return e;},setThumbEuler:(x,y,z)=>{const c=n=>Math.max(-180,Math.min(180,Number(n)||0));const e={x:c(x),y:c(y),z:c(z)};window.__arenaThumbEuler=e;if(human?.pro)animatePlayer(human,0);return e;},setThumbTipBend:val=>{const v=Math.max(-90,Math.min(90,Number(val)||0));window.__arenaThumbTipBend=v;if(human?.pro)animatePlayer(human,0);return v;},setThumbBone:(idx,val)=>{if(!['t1','t2','t3'].includes(idx))return null;const v=Math.max(-90,Math.min(90,Number(val)||0));window.__arenaThumbBones={...(window.__arenaThumbBones||{}),[idx]:v};if(human?.pro)animatePlayer(human,0);return v;},setRacketOffset:(x,y,z)=>{const c=n=>Math.max(-80,Math.min(80,Number(n)||0));const o={x:c(x),y:c(y),z:c(z)};window.__arenaRacketOffset=o;if(human?.pro)animatePlayer(human,0);return o;},setRacketEuler:(x,y,z)=>{const c=n=>Math.max(-180,Math.min(180,Number(n)||0));const e={x:c(x),y:c(y),z:c(z)};window.__arenaRacketEuler=e;if(human?.pro)animatePlayer(human,0);return e;},getRivalProfiles:()=>RIVAL_PROFILES.map(({weights,...p})=>({...p})),getRivalProfile:()=>activeRivalProfile.id,getAutoReach:()=>autoReachEnabled,startMatch:startExternalMatch,on(name,fn){if(typeof fn!=='function')return()=>{};if(!arenaListeners.has(name))arenaListeners.set(name,new Set());arenaListeners.get(name).add(fn);return()=>arenaListeners.get(name)?.delete(fn);},getStats:arenaStats,getVisualStats:()=>players.map(p=>p.pro?{label:p.label,head:p.pro.bones.Head.getWorldPosition(v()).toArray(),hips:p.pro.bones.Hips.getWorldPosition(v()).toArray(),shoulder:p.pro.bones.RightUpperArm.getWorldPosition(v()).toArray(),legRoots:['LeftUpperLeg','RightUpperLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),knees:['LeftLowerLeg','RightLowerLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),hands:['LeftHand','RightHand'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),elbows:['LeftLowerArm','RightLowerArm'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),feet:['LeftFoot','RightFoot'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),footTargets:p.footTargets?.map(f=>f?{swing:f.swing,position:[f.position.x,f.position.y,f.position.z]}:null)??null,racket:p.pro.racket.localToWorld(v(0,.63,0)).toArray(),contact:p.contactPos?.toArray()??null,stroke:p.stroke,swing:p.swing,swingAge:p.swingAge,swingMode:p.swingMode,impact:p.pro.impact??null,reach:p.pro.reachVisual??null}:null),getCosmeticCapabilities,getAthleteModel,setAthleteModel:model=>switchAthleteModel(model),getSnapshot:arenaSnapshot,restartOnlineMatch,isOnlineOptionsOpen:()=>onlineMenuOpen,isPaused:()=>paused,getBroadcastOptions,canReviewLastPoint,getBroadcastLock:()=>broadcastLock?{...broadcastLock}:null,setBroadcastLock,renderLiteIntro,getReplayVisual,renderReplayVisual,setCosmetics,drawAvatarPreview,drawRivalPreview,openMenu:menu,connectNetwork,receiveInput,applySnapshot,disconnectNetwork,setNetworkConnected};
+const ArenaAPI={version:1,setCameraMode:setLiveCameraMode,getCameraMode:()=>cameraMode,getBroadcastScore:currentBoardState,getCinematicState:()=>({impactFrames:0,slowRemaining,recordedImpact:!!decisiveHighlight,recordedElapsed:decisiveHighlight?.elapsed??0,cameraRetreat:0}),getTimingQA:()=>timingQAEnabled?{last:timingQALast,current:flight&&flight.from===1?{delta:flight.t-flight.plan.t*flight.duration,markerDistance:Math.hypot(human.x-flight.plan.zone.x,human.z-flight.plan.zone.z),eligible:legalLanding(flight)&&inContactWindow(human,flight,shuttle.position,flight.t/flight.duration),duration:flight.duration,planT:flight.plan.t}:null}:null,getUmpireProfile:umpireProfile,setPostureQAStage:stage=>{if(postureQAEnabled)postureQAStage=stage?String(stage):null;},getShotQA:()=>shotQAEnabled?shotQARows.slice():null,resetShotQA:()=>{if(shotQAEnabled){shotQARows.length=0;for(const p of players)p.shotQAActive=false;}},getVenue:venueInfo,getContactQA:()=>new URLSearchParams(location.search).has('contactqa')?players.map((p,slot)=>({slot,label:p.label,impacts:p.pro?.contactQARows?.slice()??[]})):null,getGaitQA:()=>gaitQAEnabled?{ticks:gaitQATicks.slice(),renders:gaitQARenders.slice()}:null,setGaitQAStage:stage=>{if(gaitQAEnabled)gaitQAStage=String(stage);},resetGaitQA:()=>{if(gaitQAEnabled){gaitQAStage='idle';gaitQALastTick=-1;gaitQATicks.length=gaitQARenders.length=0;}},getGroundShadowProfile:()=>profileEnabled?players.map(p=>({visible:!!p.groundShadow?.plane.visible,stats:p.groundShadow?.stats??null})):null,drawLiteDiagnostic:()=>{if(profileEnabled&&!renderer){drawSoftware();return true;}return false;},getCameraProfile:()=>{if(!profileEnabled)return null;const rect=stage.getBoundingClientRect(),proj=o=>{const p=o.project(camera);return [(rect.left+(p.x+1)*rect.width/2)/innerWidth,(rect.top+(1-p.y)*rect.height/2)/innerHeight,p.z];};return {viewport:[innerWidth,innerHeight],stage:[rect.left,rect.top,rect.width,rect.height],mode:cameraMode,actionOrbit,position:camera.position.toArray(),look:cameraLook.toArray(),fov:camera.fov,compactMarkerPitch,head:human.pro?proj(human.pro.bones.Head.getWorldPosition(v())):null,feet:human.pro?['LeftFoot','RightFoot'].map(n=>proj(human.pro.bones[n].getWorldPosition(v()))):null,net:proj(v(0,1.53,0)),shuttle:proj(shuttle.position.clone()),shuttleWorld:shuttle.position.toArray(),marker:marker.visible?proj(marker.position.clone()):null,markerGround:marker.visible?[-1,1].flatMap(x=>[-1,1].map(z=>proj(v(marker.position.x+x*HIT_ZONE_RADIUS,.055,marker.position.z+z*HIT_ZONE_RADIUS)))):null,markerRetreat:markerCameraRetreat,markerState:markerFeedbackState,nearCorners:[proj(v(-3.05,0,6.7)),proj(v(3.05,0,6.7))]};},getRenderProfile:()=>profileEnabled?frameProfiles.slice():null,resetRenderProfile:()=>{if(profileEnabled)frameProfiles.length=0;},getTutorial:()=>guidedLesson?{step:guidedLesson.step,distance:guidedLesson.distance,returns:practiceReturns}:null,getGraphics:()=>({androidDevice,fullAndroidGraphics,constrainedAndroid,presentationHz:presentationHz(),antialias:renderer?.getContext().getContextAttributes()?.antialias??null,mode:qualityMode,scale:renderScale,locked:!!matchGraphicsLock,lockedScale:matchGraphicsLock?.scale??null,nextMode:nextGraphicsMode,webgl:!!renderer,modelStatus:proModelStatus,cameraZoom,trailPoints:shuttleTrail.length,fallbackReason:renderer?null:useLite?'selected':'unavailable',nativeDpr:window.devicePixelRatio||1,maxScale:highBackingScale(),clarityFloor:graphicsScaleFor('auto'),autoStartScale:graphicsScaleFor('auto'),backingWidth:canvas.width,backingHeight:canvas.height,cssWidth:stage.clientWidth,cssHeight:stage.clientHeight,detail:qualityMode==='low'||autoLowDetail&&qualityMode==='auto'?'performance':'full'}),setGraphicsQuality,setAutoReach,setFingerCurl:val=>{const v=Math.max(0,Math.min(1.5,Number(val)||0));window.__arenaFingerCurl=v;if(human?.pro)animatePlayer(human,0);return v;},setFingerScale:(digit,val)=>{if(!['Index','Middle','Ring','Pinky','Thumb'].includes(digit))return null;const v=Math.max(0,Math.min(1.8,Number(val)));if(!Number.isFinite(v))return null;window.__arenaFingerScale={...(window.__arenaFingerScale||{}),[digit]:v};if(human?.pro)animatePlayer(human,0);return v;},setPalmSpread:val=>{const v=Math.max(-1,Math.min(1,Number(val)||0));window.__arenaPalmSpread=v;if(human?.pro)animatePlayer(human,0);return v;},setKnuckleEuler:(x,y,z)=>{const c=n=>Math.max(-90,Math.min(90,Number(n)||0));const e={x:c(x),y:c(y),z:c(z)};window.__arenaKnuckleEuler=e;if(human?.pro)animatePlayer(human,0);return e;},setKnucklePalm:val=>{const v=Math.max(-90,Math.min(120,Number(val)||0));window.__arenaKnucklePalm=v;if(human?.pro)animatePlayer(human,0);return v;},setWristAngle:val=>{const v=Math.max(-180,Math.min(180,Number(val)||0));window.__arenaWristAngle=v;if(human?.pro)animatePlayer(human,0);return v;},setWristEuler:(x,y,z)=>{const c=n=>Math.max(-180,Math.min(180,Number(n)||0));const e={x:c(x),y:c(y),z:c(z)};window.__arenaWristEuler=e;window.__arenaWristAngle=e.x;if(human?.pro)animatePlayer(human,0);return e;},setThumbEuler:(x,y,z)=>{const c=n=>Math.max(-180,Math.min(180,Number(n)||0));const e={x:c(x),y:c(y),z:c(z)};window.__arenaThumbEuler=e;if(human?.pro)animatePlayer(human,0);return e;},setThumbTipBend:val=>{const v=Math.max(-90,Math.min(90,Number(val)||0));window.__arenaThumbTipBend=v;if(human?.pro)animatePlayer(human,0);return v;},setThumbBone:(idx,val)=>{if(!['t1','t2','t3'].includes(idx))return null;const v=Math.max(-90,Math.min(90,Number(val)||0));window.__arenaThumbBones={...(window.__arenaThumbBones||{}),[idx]:v};if(human?.pro)animatePlayer(human,0);return v;},setRacketOffset:(x,y,z)=>{const c=n=>Math.max(-80,Math.min(80,Number(n)||0));const o={x:c(x),y:c(y),z:c(z)};window.__arenaRacketOffset=o;if(human?.pro)animatePlayer(human,0);return o;},setRacketEuler:(x,y,z)=>{const c=n=>Math.max(-180,Math.min(180,Number(n)||0));const e={x:c(x),y:c(y),z:c(z)};window.__arenaRacketEuler=e;if(human?.pro)animatePlayer(human,0);return e;},getRivalProfiles:()=>RIVAL_PROFILES.map(({weights,...p})=>({...p})),getRivalProfile:()=>activeRivalProfile.id,getAutoReach:()=>autoReachEnabled,startMatch:startExternalMatch,on(name,fn){if(typeof fn!=='function')return()=>{};if(!arenaListeners.has(name))arenaListeners.set(name,new Set());arenaListeners.get(name).add(fn);return()=>arenaListeners.get(name)?.delete(fn);},getStats:arenaStats,getVisualStats:()=>players.map(p=>p.pro?{label:p.label,head:p.pro.bones.Head.getWorldPosition(v()).toArray(),hips:p.pro.bones.Hips.getWorldPosition(v()).toArray(),shoulder:p.pro.bones.RightUpperArm.getWorldPosition(v()).toArray(),legRoots:['LeftUpperLeg','RightUpperLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),knees:['LeftLowerLeg','RightLowerLeg'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),hands:['LeftHand','RightHand'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),elbows:['LeftLowerArm','RightLowerArm'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),feet:['LeftFoot','RightFoot'].map(n=>p.pro.bones[n].getWorldPosition(v()).toArray()),footTargets:p.footTargets?.map(f=>f?{swing:f.swing,position:[f.position.x,f.position.y,f.position.z]}:null)??null,racket:p.pro.racket.localToWorld(v(0,.63,0)).toArray(),contact:p.contactPos?.toArray()??null,stroke:p.stroke,swing:p.swing,swingAge:p.swingAge,swingMode:p.swingMode,impact:p.pro.impact??null,reach:p.pro.reachVisual??null}:null),getCosmeticCapabilities,getAthleteModel,setAthleteModel:model=>switchAthleteModel(model),getSnapshot:arenaSnapshot,restartOnlineMatch,isOnlineOptionsOpen:()=>onlineMenuOpen,isPaused:()=>paused,getBroadcastOptions,canReviewLastPoint,getBroadcastLock:()=>broadcastLock?{...broadcastLock}:null,setBroadcastLock,renderLiteIntro,getReplayVisual,renderReplayVisual,setCosmetics,drawAvatarPreview,drawRivalPreview,openMenu:menu,connectNetwork,receiveInput,applySnapshot,disconnectNetwork,setNetworkConnected};
 ArenaAPI.getUploadedFemaleQA=()=>human.pro?.uploadedFemale?uploadedFemaleModule?.getUploadedFemaleQA(human.pro):null;
 ArenaAPI.releaseVersion=document.documentElement?.dataset?.arenaRelease||'';
 ArenaAPI.getRetargetedAthleteQA=()=>retargetedModelId(human.pro)?uploadedFemaleModule?.getRetargetedQA(human.pro):null;
@@ -3968,7 +3971,7 @@ menu();for(const p of players)if(p.root.visible)animatePlayer(p,0);requestAnimat
 async function prepareProAthletes(){
  if(!renderer)return;
  window.ArenaBoot?.stage(2,'Loading athlete rig and motion library…');
- try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=169'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
+ try{const [{loadProAthlete,makeProAthlete,updateProAthlete,canAnimateTrick},ribbon]=await Promise.all([import('./assets/pro-athlete.js?v=170'),import('./assets/racket-whip-ribbon.mjs?v=86')]);({createRacketRibbon,clearRacketRibbon,updateRacketRibbon}=ribbon);const template=await loadProAthlete();configureAthleteTemplate(template);maleAthleteTemplate=template;makeVariantAthlete=makeProAthlete;proUpdate=updateProAthlete;trickPoseEligible=canAnimateTrick;
   const colors=[human.cosmeticColor||'#b7ec55','#ee795b','#71d6b3','#f1a26d'];for(let i=0;i<players.length;i++){players[i].pro=makeProAthlete(template,players[i],colors[i],.98,['07','18','11','24'][i]);configureArenaCast(players[i].pro);}
   humanVariants.male=human.pro;
   window.ArenaBoot?.stage(3,'Preparing your locker athlete…');
@@ -3983,9 +3986,9 @@ async function prepareProAthletes(){
   window.ArenaBoot?.stage(4,'Loading opponent and doubles athletes…');
   // Upgrade AI opponents & doubles partner from old procedural rig to real 3D Blender athletes!
   try{
-   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=199');
-   blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=169');
-   blenderFemaleModule??=await import('./assets/blender-female.mjs?v=169');
+   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=200');
+   blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=170');
+   blenderFemaleModule??=await import('./assets/blender-female.mjs?v=170');
    const [bmTpl,bfTpl]=await Promise.all([blenderMaleModule.loadBlenderMale(),blenderFemaleModule.loadBlenderFemale()]);
    configureAthleteTemplate(bmTpl);configureAthleteTemplate(bfTpl);rivalFemaleTemplate=bfTpl;
    const oppDefs=[
@@ -4007,9 +4010,9 @@ async function prepareProAthletes(){
    }
   }catch(e){console.warn('AI Blender athlete upgrade skipped',e);}
   window.ArenaBoot?.stage(5,'Finalizing athlete animations…');
-  if(androidDevice)try{const {loadSeatedOfficialTemplate,cloneSeatedOfficial}=await import('./assets/court-umpire.js?v=169'),template=await loadSeatedOfficialTemplate();compactCoachFactory=side=>cloneSeatedOfficial(template,{role:side===1?'coachHome':'coachAway',skin:side===1?0xffe6d2:0xd9b59a,hair:0x68686a});}catch(e){console.warn('Mobile coach template unavailable',e);}
+  if(androidDevice&&!fullAndroidGraphics)try{const {loadSeatedOfficialTemplate,cloneSeatedOfficial}=await import('./assets/court-umpire.js?v=170'),template=await loadSeatedOfficialTemplate();compactCoachFactory=side=>cloneSeatedOfficial(template,{role:side===1?'coachHome':'coachAway',skin:side===1?0xffe6d2:0xd9b59a,hair:0x68686a});}catch(e){console.warn('Mobile coach template unavailable',e);}
 
-  if(!new URLSearchParams(location.search).has('legacyShadow')){try{groundShadowModule=await import('./assets/player-ground-shadow.js?v=169');for(const p of players)p.groundShadow=groundShadowModule.createGroundShadow(THREE,scene,androidDevice?64:128);}catch{groundShadowModule=null;}}proModelStatus='ready';applyProAppearance();for(const p of players)if(p.root.visible)animatePlayer(p,0);arenaEmit('modelReady',{status:'ready'});
+  if(!new URLSearchParams(location.search).has('legacyShadow')){try{groundShadowModule=await import('./assets/player-ground-shadow.js?v=169');for(const p of players)p.groundShadow=groundShadowModule.createGroundShadow(THREE,scene,androidDevice&&!fullAndroidGraphics?64:128);}catch{groundShadowModule=null;}}proModelStatus='ready';applyProAppearance();for(const p of players)if(p.root.visible)animatePlayer(p,0);arenaEmit('modelReady',{status:'ready'});
  }catch(e){proModelStatus='error';for(const p of players){if(p.pro){p.root.remove(p.pro.group);p.body.visible=true;p.pro=null;}}console.error('Arena athlete load failed',e);arenaEmit('modelReady',{status:'error'});}
 }
 void prepareProAthletes();

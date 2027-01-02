@@ -3,7 +3,7 @@
  * ponytail weights (zero crossed legs), real sculpted shoes06 sneakers fitted
  * from PlayerMale in Blender 5.3.1, and 1024px web-ready PBR maps. */
 import * as THREE from '../three.module.min.js';
-import {loadRetargetedTemplate,makeRetargetedAthlete,updateRetargetedAthlete,poseRetargetedWalkout,canAnimateRetargetedTrick,getRetargetedQA} from './uploaded-female.mjs?v=199';
+import {loadRetargetedTemplate,makeRetargetedAthlete,updateRetargetedAthlete,poseRetargetedWalkout,canAnimateRetargetedTrick,getRetargetedQA} from './uploaded-female.mjs?v=200';
 import {classifyMaleGarments} from './uploaded-male-appearance.mjs?v=152';
 import {applyAthleteDetail} from './athlete-detail.mjs?v=126';
 

@@ -2,8 +2,8 @@
  * primitives; no downloaded geometry, textures, brand art, or scripts.
  * Decorative only. The footprint is wholly outside the marked doubles court. */
 import * as THREE from '../three.module.min.js';
-import {compactAthleteAssets} from './model-cache.mjs?v=167';
-import {loadSeatedOfficialTemplate,cloneSeatedOfficial} from './court-umpire.js?v=169';
+import {androidAssetDevice} from './model-cache.mjs?v=170';
+import {loadSeatedOfficialTemplate,cloneSeatedOfficial} from './court-umpire.js?v=170';
 import {OFFICIAL_ATTIRE,officialRole} from './official-attire.mjs?v=166';
 export {OFFICIAL_ATTIRE};
 const Y=new THREE.Vector3(0,1,0), V=(...a)=>new THREE.Vector3(...a), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -128,7 +128,7 @@ export function createOriginalCourtside(scene){
  // retaining the exact geometry, normals and visible color. Leave the
  // emissive laptop screen as its own material and all officials animated.
  let propBatchMaterial=null;
- if(compactAthleteAssets){
+ if(androidAssetDevice){
   const solids=root.children.filter(o=>o.name==='ArenaOriginalCourtsideStaticBatch'&&o.material.isMeshStandardMaterial&&!o.material.map&&!o.material.transparent);
   if(solids.length>1){
    const positions=[],normals=[],colors=[];

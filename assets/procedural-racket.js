@@ -2,7 +2,7 @@
  * DOM dependencies. Coordinates in metres: +Y shaft, XY stringbed, +Z normal.
  * Pivot is inside the grip; string-bed centre is the Arena contact datum .63. */
 import * as THREE from '../three.module.min.js';
-import {compactAthleteAssets} from './model-cache.mjs?v=167';
+import {compactAthleteAssets} from './model-cache.mjs?v=170';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 
 export const RACKET_DATUM=Object.freeze({contactY:.63,gripRadius:.021,gripStart:-.022,gripEnd:.190,headWidth:.266,headHeight:.334});

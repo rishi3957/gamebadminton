@@ -11,7 +11,8 @@ const modelURL=path=>new URL(path,base);
 // This is a device-level asset tier, fixed for the document lifetime, not
 // an adaptive mid-rally graphics change. Desktop keeps original assets.
 const mobileAthleteNames=new Set(['blender-untitled-male.glb','blender-female.glb','mixamo-player.glb','uploaded-female.glb','court-athlete.glb','court-athlete-female.glb','court-athlete-female-original.glb']);
-export const compactAthleteAssets=(()=>{try{return (/Android/i.test(globalThis.navigator?.userAgent||'')||globalThis.navigator?.userAgentData?.platform==='Android')&&new URLSearchParams(globalThis.location?.search||'').get('modelDetail')!=='full';}catch{return false;}})();
+export const androidAssetDevice=(()=>{try{return /Android/i.test(globalThis.navigator?.userAgent||'')||globalThis.navigator?.userAgentData?.platform==='Android';}catch{return false;}})();
+export const compactAthleteAssets=(()=>{try{return androidAssetDevice&&new URLSearchParams(globalThis.location?.search||'').get('modelDetail')==='compact';}catch{return false;}})();
 
 const withinAssets=url=>url.origin===base.origin&&url.pathname.startsWith(base.pathname)&&url.pathname.endsWith('.glb');
 

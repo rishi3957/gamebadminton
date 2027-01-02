@@ -1,6 +1,6 @@
 /* Female variants share the canonical court skeleton and support a fallback asset. */
 import {GLTFLoader} from './vendor/GLTFLoader.js';
-import {loadCachedModel} from './model-cache.mjs?v=167';
+import {loadCachedModel} from './model-cache.mjs?v=170';
 function validateGrab(template){
  const bones=new Set(),meshes=new Map();
  template.scene.traverse(o=>{if(o.isBone)bones.add(o.name);if(o.isSkinnedMesh)meshes.set(o.material.name,o.geometry.attributes.position.count);});
