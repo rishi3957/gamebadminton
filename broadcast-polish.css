@@ -601,3 +601,337 @@ html.fs-can .fs-toggle { display: inline-flex; align-items: center; justify-cont
   .bc-hdr-pill { font-size: 11px; padding: 0 7px; }
   .bc-svc-court { font-size: 8.5px; }
 }
+
+/* ============================================================================
+ * GAMIFIED ESPORTS MENU & NAVIGATION LAYER (career.js #arena-career)
+ * Slanted nav tabs, chunky 1v1/2v2 mode cards, tier-colored difficulty pills,
+ * glowing PLAY NOW -> CTA, tactile press feedback.
+ * ============================================================================ */
+#bcPrefsBtn.bc-hdr-pill { width: 34px; min-width: 34px; padding: 0; justify-content: center; }
+
+#arena-career .ac-nav {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 6px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: rgba(8, 12, 20, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+#arena-career .ac-nav::-webkit-scrollbar { display: none; }
+#arena-career .ac-nav button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #aeb9c7;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: skewX(-10deg);
+  transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+}
+#arena-career .ac-nav button > span { transform: skewX(10deg); display: inline-block; }
+#arena-career .ac-nav button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+#arena-career .ac-nav button[aria-current="page"] {
+  background: linear-gradient(95deg, #10b981, #34d399);
+  color: #031912;
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.38);
+}
+
+#arena-career .ac-header .ac-brand > div {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+#arena-career .ac-wallet {
+  background: linear-gradient(120deg, rgba(234, 179, 8, 0.2), rgba(245, 158, 11, 0.08));
+  border: 1px solid rgba(234, 179, 8, 0.48);
+  color: #facc15;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  border-radius: 6px;
+  padding: 6px 12px;
+  box-shadow: 0 4px 16px rgba(234, 179, 8, 0.18);
+}
+#arena-career .ac-settings-button {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: 6px;
+}
+
+/* Gamified Hero Typography (compact so PLAY NOW -> fits above the fold on 1280x800) */
+#arena-career .ac-hero-gamified {
+  min-height: 190px;
+  padding: 20px 24px;
+}
+#arena-career .ac-hero-gamified h1 {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: clamp(38px, 4.4vw, 56px);
+  line-height: 0.94;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+}
+#arena-career .ac-play-hub {
+  padding: 16px 20px;
+  scroll-margin-top: 84px;
+  border-top: 3px solid var(--bc-emerald);
+  background: linear-gradient(165deg, rgba(13, 20, 32, 0.94), rgba(8, 12, 20, 0.96));
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+}
+#arena-career .ac-hub-head h2 {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+#arena-career .ac-tag-live {
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+/* Big Visual 1V1 / 2V2 Mode Cards */
+.ac-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 14px;
+}
+.ac-mode-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(145deg, rgba(22, 31, 46, 0.9), rgba(11, 16, 25, 0.95));
+  color: #e2e8f0;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.ac-mode-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.ac-mode-card:active { transform: scale(0.98); }
+.ac-mode-card.is-active {
+  background: linear-gradient(145deg, rgba(244, 247, 251, 0.96), rgba(226, 232, 240, 0.94));
+  border-color: #34d399;
+  color: #07131d;
+  box-shadow: 0 10px 26px rgba(16, 185, 129, 0.25);
+}
+.ac-mode-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.ac-mode-badge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+.ac-mode-card.is-active .ac-mode-badge {
+  background: #07131d;
+  color: #34d399;
+}
+.ac-mode-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  font-weight: 900;
+}
+.ac-mode-card.is-active .ac-mode-check {
+  background: #10b981;
+  color: #031912;
+}
+.ac-mode-card strong {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.03em;
+}
+.ac-mode-card small {
+  font-size: 12px;
+  opacity: 0.78;
+}
+
+/* Difficulty Segmented Tier Pills */
+.ac-mini-label {
+  display: block;
+  margin: 4px 0 7px;
+  color: #94a3b8;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.ac-diff-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.ac-diff-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 9px 6px;
+  border-radius: 7px;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  background: rgba(15, 23, 36, 0.9);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.ac-diff-pill:hover { border-color: var(--diff-c, #10b981); transform: translateY(-1px); }
+.ac-diff-pill:active { transform: scale(0.97); }
+.ac-diff-pill b {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.ac-diff-pill small {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  opacity: 0.72;
+}
+.ac-diff-pill.is-active {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(226, 232, 240, 0.92));
+  border-color: var(--diff-c, #10b981);
+  color: #07131d;
+  box-shadow: 0 0 0 1px var(--diff-c, #10b981), 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+.ac-diff-pill.is-active small { color: #1e293b; opacity: 0.85; }
+
+/* Massive Glowing PLAY NOW -> + PRACTICE -> Row */
+.ac-cta-row {
+  display: grid;
+  grid-template-columns: 1.8fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+#arena-career .ac-cta-play {
+  margin: 0;
+  min-height: 54px;
+  border-radius: 7px;
+  background: linear-gradient(95deg, #10b981, #34d399);
+  color: #031912;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  box-shadow: 0 10px 28px rgba(16, 185, 129, 0.42);
+  transform: skewX(-6deg);
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s ease, filter 0.15s ease;
+}
+#arena-career .ac-cta-play:hover:not(:disabled) {
+  transform: skewX(-6deg) translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow: 0 14px 34px rgba(16, 185, 129, 0.56);
+}
+#arena-career .ac-cta-play:active:not(:disabled) { transform: skewX(-6deg) scale(0.98); }
+#arena-career .ac-cta-prac {
+  margin: 0;
+  min-height: 54px;
+  border-radius: 7px;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 36, 0.92);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transform: skewX(-6deg);
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+}
+#arena-career .ac-cta-prac:hover {
+  transform: skewX(-6deg) translateY(-2px);
+  border-color: #eab308;
+  background: rgba(23, 34, 52, 0.98);
+}
+
+.ac-stadium-bar { margin: 2px 0 8px; }
+#arena-career .ac-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#arena-career .ac-tile {
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(160deg, rgba(19, 28, 42, 0.94), rgba(10, 15, 24, 0.96));
+  transition: transform 0.14s ease, border-color 0.15s ease;
+}
+#arena-career .ac-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--bc-emerald);
+}
+#arena-career .ac-tile b {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 720px) {
+  .ac-diff-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ac-cta-row { grid-template-columns: 1fr; }
+  #arena-career .ac-tiles { grid-template-columns: 1fr; }
+}
