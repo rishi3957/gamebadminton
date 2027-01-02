@@ -595,7 +595,26 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  fit();
  if(entranceGuides){const adjustment=walkoutSolePelvisAdjustment(viz,entranceGuides,info.walkoutSample);if(Math.abs(adjustment)>.0001){shiftGroup(viz,V(0,adjustment,0));fit();}}
  const armPole=side=>{const a=side+'UpperArm',l=side+'LowerArm',h=side+'Hand',p=driverPole(db[a],db[l],db[h]);return p.lengthSq()>.1?p:F.right.clone().multiplyScalar(side==='Right'?1:-1).add(V(0,-.5,0));};
- const offTarget=driverPosition(db.LeftHand),offPole=armPole('Left');if(readyGain>0)offTarget.lerp(W(b.LeftUpperArm).addScaledVector(F.right,-.145).addScaledVector(F.forward,.30).add(V(0,-.245,0)),readyGain);limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',offTarget,offPole);worldQ(b.LeftHand,transformFromDriver(viz,'LeftHand'));
+ const offTarget=driverPosition(db.LeftHand),offPole=armPole('Left');if(readyGain>0)offTarget.lerp(W(b.LeftUpperArm).addScaledVector(F.right,-.145).addScaledVector(F.forward,.30).add(V(0,-.245,0)),readyGain);
+ if(viz.retargetedModel==='playermiii'&&info.phase==='menu'&&!serving&&!walkout&&!impact&&actor.swing<=0){
+  // In Locker/menu preview, let the non-racket arm rest naturally down near the hip/thigh.
+  // During live gameplay (info.phase!=='menu'), keep the standard badminton ready position!
+  const restHand=W(b.LeftUpperArm).addScaledVector(F.right,-.075).addScaledVector(F.forward,.12).add(V(0,-.46,0));
+  offTarget.copy(restHand);
+  offPole.copy(F.right).multiplyScalar(-.60).addScaledVector(F.forward,-.30).add(V(0,-.75,0));
+ }
+ limb(viz,'LeftUpperArm','LeftLowerArm','LeftHand',offTarget,offPole);worldQ(b.LeftHand,transformFromDriver(viz,'LeftHand'));
+ if(viz.retargetedModel==='playermiii'&&!serving&&!walkout){
+  // Straighten non-racket wrist along forearm & turn palm naturally inward toward thigh.
+  if(viz.rest.LeftHand)b.LeftHand.quaternion.copy(viz.rest.LeftHand.rotation);
+  rot(b.LeftHand,.06,.12,0);
+  for(const dig of ['Index','Middle','Ring','Pinky']){
+   for(const j of [1,2,3]){
+    const k='source:LeftHand'+dig+j,fb=b[k];
+    if(fb&&viz.rest[k]){fb.quaternion.copy(viz.rest[k].rotation);rot(fb,j===1?.16:j===2?.22:.14,0,0);}
+   }
+  }
+ }
  const handTarget=driverPosition(db.RightHand),tipTarget=V(0,.63,0).applyMatrix4(d.racket.matrixWorld),pole=armPole('Right'),stroke=d.visualStroke||actor.stroke;
  if(readyGain>0){const guide=W(b.RightUpperArm).addScaledVector(F.right,.105).addScaledVector(F.forward,.36).add(V(0,-.23,0));handTarget.lerp(guide,readyGain);tipTarget.lerp(guide.clone().addScaledVector(F.right,-.10).addScaledVector(F.forward,.37).add(V(0,.29,0)),readyGain);}
  if(serving){const g=serveRacketGuide(info.shuttle,W(b.RightUpperArm),F.right,F.forward,W(b.RightHand).distanceTo(viz.racket.localToWorld(V(0,.63,0))),viz.lengths.RightLowerArm+viz.lengths.RightHand,info.serveCharge,stroke==='flickServe');handTarget.copy(g.hand);tipTarget.copy(g.tip);pole.copy(g.pole);}

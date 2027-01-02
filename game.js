@@ -104,10 +104,12 @@ function ringSlab(x,y,z,w,h,d,m){const o=box(x,y,z,w,h,d,m);if(renderer&&(m===M.
  for(let i=0;i<p.count;i++)if(n.getY(i)>.5)uv.setXY(i,(p.getX(i)+x)/meters,(p.getZ(i)+z)/meters);uv.needsUpdate=true;
  }return o;}
 function floorRing(iw,id,ow,od,y,h,m){const w=(ow-iw)/2,d=(od-id)/2;if(w>0)for(const side of [-1,1])ringSlab(side*(iw+w)/2,y,0,w,h,od,m);if(d>0)for(const side of [-1,1])ringSlab(0,y,side*(id+d)/2,iw,h,d,m);}
+// BWF/BGL-style tournament mat: 7.4×15.0m green PVC mat extending beyond the 6.1×13.4m regulation lines.
+const MAT_W=7.4,MAT_L=15.0;
 floorRing(11.72,17.3,31,37,-.17,.30,M.floor);
 floorRing(11.52,17.1,11.72,17.3,-.098,.18,trimMat);
-floorRing(6.1,13.4,11.52,17.1,-.048,.12,M.outer);
-box(0,.01,0,6.1,.035,13.4,M.court);
+floorRing(MAT_W,MAT_L,11.52,17.1,-.048,.12,M.outer);
+box(0,.01,0,MAT_W,.035,MAT_L,M.court);
 const stripe=(x,z,w,d)=>box(x,.035,z,w,.012,d,M.line);
 [-3.05,-2.59,2.59,3.05].forEach(x=>stripe(x,0,.043,13.4));
 [-6.7,-5.94,-1.98,1.98,5.94,6.7].forEach(z=>stripe(0,z,6.1,.043));
@@ -537,7 +539,7 @@ function setVenueMat(id){
  // Sponsor-style event lettering, confined to the side apron (outside the lines).
  const t=document.createElement('canvas');t.width=1024;t.height=160;const tc=t.getContext('2d');tc.fillStyle='#faffff';tc.textAlign='center';tc.textBaseline='middle';tc.font='900 84px Arial';tc.fillText(venueTheme.city.toUpperCase(),512,80,978);
  venueBrandTexture=new THREE.CanvasTexture(t);venueBrandTexture.colorSpace=THREE.SRGBColorSpace;venueBrandTexture.anisotropy=crispAnisotropy;venueFloorBrand=new THREE.Group();scene.add(venueFloorBrand);
- for(const side of [-1,1]){const label=mesh(new THREE.PlaneGeometry(5.6,.46),new THREE.MeshBasicMaterial({map:venueBrandTexture,transparent:true,depthWrite:false,opacity:.65,polygonOffset:true,polygonOffsetFactor:-1}),side*3.76,.037,0,venueFloorBrand);label.rotation.set(-Math.PI/2,0,side*Math.PI/2);label.renderOrder=1;}
+ for(const side of [-1,1]){const label=mesh(new THREE.PlaneGeometry(5.6,.46),new THREE.MeshBasicMaterial({map:venueBrandTexture,transparent:true,depthWrite:false,opacity:.65,polygonOffset:true,polygonOffsetFactor:-1}),side*4.28,.037,0,venueFloorBrand);label.rotation.set(-Math.PI/2,0,side*Math.PI/2);label.renderOrder=1;}
 }
 const blenderArenaGroups={},blenderArenaLoading=new Set();
 const BLENDER_ARENAS={
@@ -3042,7 +3044,7 @@ function paintPhonePerf(now,fps,windowMs){
  const percentile=(rows,key)=>{const n=rows.map(x=>x[key]).sort((a,b)=>a-b);return n.length?n[Math.floor((n.length-1)*.95)].toFixed(1):'—';};
  const stepped=sample.filter(x=>x.steps>0).map(x=>({cost:x.simulation/x.steps})),tickHz=Math.round(sample.reduce((n,x)=>n+(x.steps||0),0)*1000/Math.max(1,windowMs));
  const drawn=sample.filter(x=>x.presented),gaps=drawn.slice(1).map((row,i)=>({gap:row.at-drawn[i].at})),callbackHz=Math.round(sample.length*1000/Math.max(1,windowMs));const g=renderer?.info.render;
- phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V188 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
+ phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V189 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
 }
 
 let fpsInterval=setInterval(()=>{const now=performance.now(),fps=renderer?(runtimeStatus.presentedFrames-fpsLastPresented)*1000/Math.max(1,now-fpsLastAt):smoothed;const windowMs=now-fpsLastAt;fpsLastAt=now;fpsLastPresented=runtimeStatus.presentedFrames;paintPhonePerf(now,fps,windowMs);$('fps').textContent=Math.round(fps)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
@@ -3887,7 +3889,7 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
   ctx.fillStyle='#07131c';ctx.fillRect(0,0,target.width,target.height);ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);return true;
  }catch{return false;}finally{for(const r of replayRibbons)if(r)r.mesh.visible=false;renderer.setViewport(oldViewport);for(const [object,parent] of stagedParents)parent?.add(object);shadowMat.opacity=oldShadowOpacity;for(const [object,visible] of povHidden)object.visible=visible;applyReplayVisual(live);for(const [shell,visible] of shellState)shell.visible=visible;paintAthleteShadows(performance.now(),true);hidden.forEach((o,i)=>o.visible=vis[i]);}
 }
-const athleteModels=new Set(['male','female','court-male','court-female','blender-male','blender-female','mixamo-pro-4k','female-seg-mixamo-4k']);
+const athleteModels=new Set(['male','female','court-male','court-female','blender-male','blender-female','mixamo-pro-4k','female-seg-mixamo-4k','playermiii']);
 const courtStyleFor=model=>model==='court-male'?'male':model==='court-female'?'female':null;
 function courtKitColor(color,model){
  const style=courtStyleFor(model);
@@ -3941,7 +3943,7 @@ function configureAthleteTemplate(template){
   }
  });
 }
-let blenderMaleModule=null,blenderFemaleModule=null,mixamoPro4KModule=null,femaleSegMixamo4KModule=null;
+let blenderMaleModule=null,blenderFemaleModule=null,mixamoPro4KModule=null,femaleSegMixamo4KModule=null,playermiiiModule=null;
 async function switchAthleteModel(model,{initial=false}={}){
  if(!athleteModels.has(model)||!renderer||(!initial&&(phase!=='menu'||proModelStatus!=='ready'))||!makeVariantAthlete)return false;
  if(model===humanVariant)return true;
@@ -3974,6 +3976,12 @@ async function switchAthleteModel(model,{initial=false}={}){
     const template=await femaleSegMixamo4KModule.loadFemaleSegMixamo4K();configureAthleteTemplate(template);
     const viz=femaleSegMixamo4KModule.makeFemaleSegMixamo4K(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{femaleSegMixamo4KModule.applyFemaleSegMixamo4KAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
+   }else if(model==='playermiii'){
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=272');
+    playermiiiModule??=await import('./assets/playermiii.mjs?v=7');
+    const template=await playermiiiModule.loadPlayerMiii();configureAthleteTemplate(template);
+    const viz=playermiiiModule.makePlayerMiii(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
+    try{playermiiiModule.applyPlayerMiiiAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='blender-female'){
     uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=268');
     blenderFemaleModule??=await import('./assets/blender-female.mjs?v=261');
@@ -4010,7 +4018,7 @@ async function switchAthleteModel(model,{initial=false}={}){
 function applyProAppearance(){if(retargetedModelId(human.pro)){
  const palette={},fields={shirt:'shirtColor',shorts:'shortsColor',skin:'skinColor',hair:'hairColor',shoes:'shoeColor',racket:'racketColor'};
  for(const [k,key] of Object.entries(fields)){const value=human[cosmeticProps[key]];if(cosmeticHex(value))palette[k]=value;}
- const mid=retargetedModelId(human.pro);if(mid==='uploaded-female')uploadedFemaleAppearance?.applyPlayerNewAppearance(human.pro,palette);else if(mid==='blender-male')blenderMaleModule?.applyBlenderMaleAppearance(human.pro,palette);else if(mid==='blender-female')blenderFemaleModule?.applyBlenderFemaleAppearance(human.pro,palette);else if(mid==='mixamo-pro-4k')mixamoPro4KModule?.applyMixamoPro4KAppearance(human.pro,palette);else if(mid==='female-seg-mixamo-4k')femaleSegMixamo4KModule?.applyFemaleSegMixamo4KAppearance(human.pro,palette);return;
+ const mid=retargetedModelId(human.pro);if(mid==='uploaded-female')uploadedFemaleAppearance?.applyPlayerNewAppearance(human.pro,palette);else if(mid==='blender-male')blenderMaleModule?.applyBlenderMaleAppearance(human.pro,palette);else if(mid==='blender-female')blenderFemaleModule?.applyBlenderFemaleAppearance(human.pro,palette);else if(mid==='mixamo-pro-4k')mixamoPro4KModule?.applyMixamoPro4KAppearance(human.pro,palette);else if(mid==='female-seg-mixamo-4k')femaleSegMixamo4KModule?.applyFemaleSegMixamo4KAppearance(human.pro,palette);else if(mid==='playermiii')playermiiiModule?.applyPlayerMiiiAppearance(human.pro,palette);return;
  }if(human.pro?.mixamo){const frame=human.pro.racket?.userData?.materials?.frame;if(frame?.color&&human.racketMaterial?.color)frame.color.copy(human.racketMaterial.color);if(mixamoAppearanceModule&&human.pro.mixamoAppearance){const fields={shirt:'shirtColor',shorts:'shortsColor',skin:'skinColor',hair:'hairColor',shoes:'shoeColor'},palette={};for(const [k,key] of Object.entries(fields)){const value=human[cosmeticProps[key]];palette[k]=cosmeticHex(value)?value:mixamoAppearanceModule.MIXAMO_DEFAULT_COLORS[k];}mixamoAppearanceModule.setMixamoAppearance(human.pro,palette);}return;}for(const masks of human.pro?.appearanceTints||[]){for(const key of modelAppearanceKeys){const value=human[cosmeticProps[key]],u=masks[key];if(cosmeticHex(value)){const c=new THREE.Color(value);u.set(c.r,c.g,c.b,1);}else u.set(0,0,0,0);}}const procedural=human.pro?.procedural;if(procedural){const map={skinColor:'skin',hairColor:'hair',shoeColor:'shoes',shortsColor:'shorts'};for(const [key,name] of Object.entries(map)){const material=procedural.materials[name],value=human[cosmeticProps[key]];if(material?.isMaterial){if(cosmeticHex(value))material.color.set(value);else material.color.copy(procedural.defaults[name]);}}if(procedural.materials.skinShade)procedural.materials.skinShade.color.copy(procedural.materials.skin.color).multiplyScalar(.66);if(procedural.materials.lip)procedural.materials.lip.color.copy(procedural.materials.skin.color).lerp(new THREE.Color(0x994c42),.32);procedural.frame.color.copy(human.racketMaterial.color);}}
 function setCosmetics(o={}){
  if(!o||typeof o!=='object')return false;
@@ -4091,7 +4099,7 @@ async function prepareProAthletes(){
   window.ArenaBoot?.stage(3,'Preparing your locker athlete…');
   let requestedAthlete;
   try{requestedAthlete=localStorage.getItem(ATHLETE_MODEL_KEY);}catch{}
-  if(!requestedAthlete||!['blender-male','blender-female','mixamo-pro-4k','female-seg-mixamo-4k'].includes(requestedAthlete))requestedAthlete='female-seg-mixamo-4k';
+  if(!requestedAthlete||!['blender-male','blender-female','mixamo-pro-4k','female-seg-mixamo-4k','playermiii'].includes(requestedAthlete))requestedAthlete='female-seg-mixamo-4k';
   if(requestedAthlete&&requestedAthlete!=='male'){
    const restored=athleteModels.has(requestedAthlete)&&await switchAthleteModel(requestedAthlete,{initial:true});
    if(!restored){try{localStorage.removeItem(ATHLETE_MODEL_KEY);}catch{}}
