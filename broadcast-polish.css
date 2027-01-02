@@ -935,3 +935,109 @@ html.fs-can .fs-toggle { display: inline-flex; align-items: center; justify-cont
   .ac-cta-row { grid-template-columns: 1fr; }
   #arena-career .ac-tiles { grid-template-columns: 1fr; }
 }
+
+/* ============================================================================
+ * ALWAYS-VISIBLE IN-MATCH PAUSE BUTTON + HEADER FLEX HARDENING + HUD POLISH
+ * Prevents DAILY / OVR / Settings pills from ever pushing #pause off-screen!
+ * ============================================================================ */
+.app > header {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+  overflow: hidden;
+  padding-right: max(10px, env(safe-area-inset-right)) !important;
+  padding-left: max(10px, env(safe-area-inset-left)) !important;
+}
+.app > header .brand { flex-shrink: 0; min-width: 0; }
+.app > header #pause {
+  flex: 0 0 auto !important;
+  margin-left: auto !important;
+  position: sticky;
+  right: 0;
+  z-index: 6;
+  min-width: 40px !important;
+  height: 36px !important;
+  padding: 0 11px !important;
+  border-radius: 7px !important;
+  background: rgba(13, 20, 32, 0.96) !important;
+  border: 1.5px solid rgba(16, 185, 129, 0.65) !important;
+  color: #fff !important;
+  font-family: var(--font-display) !important;
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.app > header #pause:hover {
+  background: rgba(16, 185, 129, 0.24) !important;
+  border-color: #34d399 !important;
+}
+
+/* On narrow/mobile screens, keep the in-match header ultra-clean so PAUSE is HUGE & easy to tap */
+@media (max-width: 960px) {
+  .app > header .badge,
+  .app > header #bcDailyBtn,
+  .app > header #bcOvrBtn,
+  .app > header .desk-keys,
+  .app > header .desk-bh {
+    display: none !important;
+  }
+  .app > header #courtStadiumPicker {
+    min-width: 0 !important;
+    max-width: 140px !important;
+    flex: 0 1 auto !important;
+  }
+  .app > header .brand > div > span { display: none; }
+}
+@media (max-width: 560px) {
+  .app > header #courtStadiumPicker { display: none !important; }
+  .app > header .cam-btn { min-width: 32px !important; padding: 0 7px !important; font-size: 12px !important; }
+  .app > header #pause { min-width: 42px !important; height: 36px !important; font-size: 17px !important; }
+}
+
+/* Prevent Energy Drink panel from overlapping STAMINA telemetry */
+#energyDrinkPanel.energy-drink-panel {
+  bottom: clamp(18px, 4vh, 36px);
+  top: auto !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  z-index: 24;
+}
+
+/* Esports Pause Overlay Polish */
+#pauseOverlay .panel.compact {
+  border-top: 3px solid var(--bc-emerald);
+  border-radius: 10px;
+  background: linear-gradient(165deg, rgba(13, 20, 32, 0.96), rgba(8, 12, 20, 0.98));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+}
+#pauseOverlay #pauseHeading {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+#pauseOverlay #resume.primary {
+  background: linear-gradient(95deg, #10b981, #34d399);
+  color: #031912;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 0;
+  transform: skewX(-6deg);
+}
+#pauseOverlay .secondary {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}

@@ -515,7 +515,8 @@ if(renderer){
  beams.name='ArenaVolumetricSpotCones';beams.frustumCulled=false;beams.renderOrder=2;
  const _bm=new THREE.Object3D();
  beamPositions.forEach(([x,y,z,rz],i)=>{_bm.position.set(x,y,z);_bm.rotation.set(0,0,rz);_bm.scale.set(1,1,1);_bm.updateMatrix();beams.setMatrixAt(i,_bm.matrix);});
- beams.instanceMatrix.needsUpdate=true;beams.matrixAutoUpdate=false;beams.updateMatrix();
+ beams.visible=false; // Removed volumetric spotlight cones per user preference (cleaner arena + faster mobile GPU)
+beams.instanceMatrix.needsUpdate=true;beams.matrixAutoUpdate=false;beams.updateMatrix();
  roofShell.add(beams);premiumDetail.push(beams);
  // Soft radial broadcast falloff vignette on the outer apron (kept on all
  // platforms for FULL HIGH broadcast contrast).
@@ -3059,7 +3060,7 @@ function paintPhonePerf(now,fps,windowMs){
  const percentile=(rows,key)=>{const n=rows.map(x=>x[key]).sort((a,b)=>a-b);return n.length?n[Math.floor((n.length-1)*.95)].toFixed(1):'—';};
  const stepped=sample.filter(x=>x.steps>0).map(x=>({cost:x.simulation/x.steps})),tickHz=Math.round(sample.reduce((n,x)=>n+(x.steps||0),0)*1000/Math.max(1,windowMs));
  const drawn=sample.filter(x=>x.presented),gaps=drawn.slice(1).map((row,i)=>({gap:row.at-drawn[i].at})),callbackHz=Math.round(sample.length*1000/Math.max(1,windowMs));const g=renderer?.info.render;
- phonePerfPanel.hidden=!showFpsHud||phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V191 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
+ phonePerfPanel.hidden=!showFpsHud||phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V192 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
 }
 
 let fpsInterval=setInterval(()=>{const now=performance.now(),fps=renderer?(runtimeStatus.presentedFrames-fpsLastPresented)*1000/Math.max(1,now-fpsLastAt):smoothed;const windowMs=now-fpsLastAt;fpsLastAt=now;fpsLastPresented=runtimeStatus.presentedFrames;paintPhonePerf(now,fps,windowMs);$('fps').textContent=Math.round(fps)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
@@ -3546,7 +3547,7 @@ function styleVenueWalkout(dressing){
  if(!dressing)return;const outdoor=activeVenue==='alpine'||activeVenue==='coast',p=stadiumModule?.STADIUMS[activeVenue];
  for(const t of dressing.teams){const gate=t.gate;if(gate.back)gate.back.visible=!outdoor;if(gate.frame)gate.frame.color.setHex(p?.structure??0x26394a);
   if(venueTheme)gate.led.color.set(venueTheme.secondary);else gate.led.color.setHex(t.side===1?0xc1ff78:0x77dfff);
-  if(outdoor){t.beam.beam.visible=false;t.beam.light.intensity=0;t.beam.light.visible=false;}
+  t.beam.beam.visible=false;t.beam.light.intensity=0;t.beam.light.visible=false; // Disable walkout spotlighting across all venues
  }
 }
 function seatWalkoutCoaches(visible=true){
