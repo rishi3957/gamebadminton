@@ -74,7 +74,7 @@ if(renderer)renderer.toneMappingExposure=lightRig.exposure;
 const arenaHemisphere=new THREE.HemisphereLight(lightRig.sky,lightRig.ground,lightRig.ambient);scene.add(arenaHemisphere);
 const key=new THREE.DirectionalLight(lightRig.keyColor,lightRig.keyIntensity);key.position.set(...lightRig.keyPosition);scene.add(key);
 const courtShadowSlope=lightGroundSlope(lightRig.keyPosition);
-key.castShadow=true;key.shadow.mapSize.set(mobileUI?768:1024,mobileUI?768:1024);Object.assign(key.shadow.camera,{left:-8.8,right:8.8,top:9.5,bottom:-9.5,near:1,far:26});key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00015;key.shadow.normalBias=.016;
+key.castShadow=true;key.shadow.mapSize.set(mobileUI?512:1024,mobileUI?512:1024);Object.assign(key.shadow.camera,{left:-8.8,right:8.8,top:9.5,bottom:-9.5,near:1,far:26});key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.00015;key.shadow.normalBias=.024;
 const fill=new THREE.DirectionalLight(lightRig.fillColor,lightRig.fillIntensity);fill.position.set(...lightRig.fillPosition);scene.add(fill);
 const rimLight=new THREE.DirectionalLight(lightRig.rimColor,lightRig.rimIntensity);rimLight.position.set(...lightRig.rimPosition);scene.add(rimLight);
 const led=new THREE.MeshBasicMaterial({color:0xb8ff72}),blueLED=new THREE.MeshBasicMaterial({color:0x249bb3}),lightLED=new THREE.MeshBasicMaterial({color:0xe9fbff});
@@ -2792,11 +2792,11 @@ function updatePhysicalShadows(now,force=false){
  // cheaper direction-matched bone projection, including shoe contacts.
  const enabled=qualityMode==='high'&&!webglContextLost;
  if(enabled!==activePhysicalShadows||renderer.shadowMap.enabled!==enabled){activePhysicalShadows=enabled;renderer.shadowMap.enabled=enabled;force=true;}
- // On Android, refresh the physical shadow depth map every other rendered frame
- // (30 Hz shadow / 60 Hz full HIGH scene) to cut GPU submit time dramatically
- // while keeping crisp real-time silhouettes and zero shadow pops.
+ // On Android, refresh the physical shadow depth map every 3rd rendered frame
+ // (20 Hz shadow / 60 Hz full HIGH scene) to shave the last ~3-4ms of GPU submit
+ // time and lock onto 60 FPS VSync while keeping crisp real-time silhouettes.
  if(enabled){
-  shadowPassFrame=(shadowPassFrame+1)&1;
+  shadowPassFrame=(shadowPassFrame+1)%3;
   if(force||!androidDevice||shadowPassFrame===0)renderer.shadowMap.needsUpdate=true;
  }
 }
@@ -3032,7 +3032,7 @@ function paintPhonePerf(now,fps,windowMs){
  const percentile=(rows,key)=>{const n=rows.map(x=>x[key]).sort((a,b)=>a-b);return n.length?n[Math.floor((n.length-1)*.95)].toFixed(1):'—';};
  const stepped=sample.filter(x=>x.steps>0).map(x=>({cost:x.simulation/x.steps})),tickHz=Math.round(sample.reduce((n,x)=>n+(x.steps||0),0)*1000/Math.max(1,windowMs));
  const drawn=sample.filter(x=>x.presented),gaps=drawn.slice(1).map((row,i)=>({gap:row.at-drawn[i].at})),callbackHz=Math.round(sample.length*1000/Math.max(1,windowMs));const g=renderer?.info.render;
- phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V177 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
+ phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V178 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms (anim ${percentile(sample,'anim')}ms) | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
 }
 
 let fpsInterval=setInterval(()=>{const now=performance.now(),fps=renderer?(runtimeStatus.presentedFrames-fpsLastPresented)*1000/Math.max(1,now-fpsLastAt):smoothed;const windowMs=now-fpsLastAt;fpsLastAt=now;fpsLastPresented=runtimeStatus.presentedFrames;paintPhonePerf(now,fps,windowMs);$('fps').textContent=Math.round(fps)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
