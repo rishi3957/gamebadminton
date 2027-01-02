@@ -8,11 +8,14 @@ import {loadCachedModel} from './model-cache.mjs?v=170';
 import {clone} from './vendor/SkeletonUtils.js';
 import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=171';
 import {serveRacketGuide,sourceServePinch} from './serve-stance.mjs?v=123';
-import {alignSourceSole,sourceSoleHeight} from './source-leg-ik.mjs?v=171';
+import {alignSourceSole,sourceSoleHeight} from './source-leg-ik.mjs?v=173';
 import {readyPelvisCorrection} from './body-balance.js?v=122';
 import {createBadmintonRacket} from './procedural-racket.js?v=170';
 import {poseWalkout,rememberWalkout,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,fitWalkoutLeg,walkoutSolePelvisAdjustment} from './match-walkout.mjs?v=166';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion(),Y=V(0,1,0),W=o=>o.getWorldPosition(V()),clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),ease=x=>{x=clamp(x);return x*x*(3-2*x)},damp=(a,b,dt,k)=>a+(b-a)*(1-Math.exp(-Math.max(0,dt)*k));
+// Zero-GC scratch objects for hot per-frame retargeting & collision queries.
+const _sv1=new THREE.Vector3(),_sv2=new THREE.Vector3(),_sv3=new THREE.Vector3(),_sv4=new THREE.Vector3(),_sv5=new THREE.Vector3(),_sv6=new THREE.Vector3();
+const _sq1=new THREE.Quaternion(),_sq2=new THREE.Quaternion(),_sq3=new THREE.Quaternion(),_sq4=new THREE.Quaternion();
 const names={Hips:'Hips',Spine:'Spine',MidSpine:'Spine1',Chest:'Spine2',Neck:'Neck',Head:'Head',RightShoulder:'RightShoulder',RightUpperArm:'RightArm',RightLowerArm:'RightForeArm',RightHand:'RightHand',LeftShoulder:'LeftShoulder',LeftUpperArm:'LeftArm',LeftLowerArm:'LeftForeArm',LeftHand:'LeftHand',RightUpperLeg:'RightUpLeg',RightLowerLeg:'RightLeg',RightFoot:'RightFoot',LeftUpperLeg:'LeftUpLeg',LeftLowerLeg:'LeftLeg',LeftFoot:'LeftFoot'};
 const boneName=s=>s.replace(/^mixamorig[:_]?/i,'');
 function bindMap(rig){const raw={},bones={},used=new Set();rig.traverse(o=>{if(o.isBone)raw[boneName(o.name)]=o;});for(const [k,n] of Object.entries(names)){if(!raw[n])throw Error('PlayerNew missing '+n);bones[k]=raw[n];used.add(raw[n]);}for(const [k,b] of Object.entries(raw))if(!used.has(b))bones['source:'+k]=b;return{raw,bones};}
@@ -25,16 +28,21 @@ export function loadRetargetedTemplate(url,expectedBones=52){
 // All intermediate queries use Three's ancestry-updating world accessors.
  // Publish the complete source tree at the end of retarget; shiftGroup
  // publishes it before the skinned sole probes require every bone matrix.
-function worldQ(b,q){b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(q));}
+function worldQ(b,q){b.parent.getWorldQuaternion(_sq1);b.quaternion.copy(_sq1.invert().multiply(q));}
 function aim(b,c,target){
  b.updateWorldMatrix(true,false);
- const origin=V().setFromMatrixPosition(b.matrixWorld),a=(c.parent===b?c.position.clone().applyMatrix4(b.matrixWorld):W(c)).sub(origin),d=target.clone().sub(origin);
- if(a.lengthSq()<1e-10||d.lengthSq()<1e-10)return;
- const current=Q(),parent=Q();b.matrixWorld.decompose(V(),current,V());b.parent.matrixWorld.decompose(V(),parent,V());
- b.quaternion.copy(parent.invert().multiply(Q().setFromUnitVectors(a.normalize(),d.normalize()).multiply(current)));
+ _sv1.setFromMatrixPosition(b.matrixWorld);
+ if(c.parent===b)_sv2.copy(c.position).applyMatrix4(b.matrixWorld).sub(_sv1);
+ else{c.getWorldPosition(_sv2);_sv2.sub(_sv1);}
+ _sv3.subVectors(target,_sv1);
+ if(_sv2.lengthSq()<1e-10||_sv3.lengthSq()<1e-10)return;
+ b.matrixWorld.decompose(_sv4,_sq1,_sv5);
+ b.parent.matrixWorld.decompose(_sv4,_sq2,_sv5);
+ _sq3.setFromUnitVectors(_sv2.normalize(),_sv3.normalize()).multiply(_sq1);
+ b.quaternion.copy(_sq2.invert().multiply(_sq3));
 }
-function solveTwo(start,target,a,b,pole){const dir=target.clone().sub(start),raw=dir.length();if(raw<1e-6)dir.set(0,-1,0);else dir.multiplyScalar(1/raw);const d=clamp(raw,Math.abs(a-b)+.002,a+b-.002),p=pole.clone().addScaledVector(dir,-pole.dot(dir));if(p.lengthSq()<1e-9)p.set(0,0,1).addScaledVector(dir,-dir.z);if(p.lengthSq()<1e-9)p.set(1,0,0).addScaledVector(dir,-dir.x);p.normalize();const x=(a*a-b*b+d*d)/(2*d);return[start.clone().addScaledVector(dir,x).addScaledVector(p,Math.sqrt(Math.max(0,a*a-x*x))),start.clone().addScaledVector(dir,d)];}
-function limb(v,a,b,c,target,pole){const o=v.bones,j=solveTwo(W(o[a]),target,v.lengths[b],v.lengths[c],pole);aim(o[a],o[b],j[0]);aim(o[b],o[c],j[1]);return W(o[c]);}
+function solveTwo(start,target,a,b,pole){_sv1.subVectors(target,start);const raw=_sv1.length();if(raw<1e-6)_sv1.set(0,-1,0);else _sv1.multiplyScalar(1/raw);const d=clamp(raw,Math.abs(a-b)+.002,a+b-.002);_sv2.copy(pole).addScaledVector(_sv1,-pole.dot(_sv1));if(_sv2.lengthSq()<1e-9)_sv2.set(0,0,1).addScaledVector(_sv1,-_sv1.z);if(_sv2.lengthSq()<1e-9)_sv2.set(1,0,0).addScaledVector(_sv1,-_sv1.x);_sv2.normalize();const x=(a*a-b*b+d*d)/(2*d);return[V().copy(start).addScaledVector(_sv1,x).addScaledVector(_sv2,Math.sqrt(Math.max(0,a*a-x*x))),V().copy(start).addScaledVector(_sv1,d)];}
+function limb(v,a,b,c,target,pole){const o=v.bones;o[a].getWorldPosition(_sv6);const j=solveTwo(_sv6,target,v.lengths[b],v.lengths[c],pole);aim(o[a],o[b],j[0]);aim(o[b],o[c],j[1]);return W(o[c]);}
 function frame(root){const yaw=root.rotation.y,right=V(Math.cos(yaw),0,-Math.sin(yaw)),forward=V(-Math.sin(yaw),0,-Math.cos(yaw));return{right,forward,at:(p)=>root.position.clone().addScaledVector(right,p[0]).add(V(0,p[1],0)).addScaledVector(forward,p[2]),dir:p=>right.clone().multiplyScalar(p[0]).add(V(0,p[1],0)).addScaledVector(forward,p[2]),unpoint:p=>{const d=p.clone().sub(root.position);return[d.dot(right),d.y,d.dot(forward)]}};}
 const lockerGrip=(viz,name)=>viz.playerNewState?.localGrip&&typeof window!=='undefined'?window[name]:undefined;
 function installGrip(viz){
@@ -102,9 +110,11 @@ function handleSignedDist(racket,worldPt){
 function minSegmentDist(racket,a,b){
  // A rigid local-space segment has exactly the same interpolated points.
  // Transform its endpoints once, not every collision sample.
- const from=racket.worldToLocal(a.clone()),to=racket.worldToLocal(b.clone()),point=V();let best=Infinity;
+ _sv1.copy(a);racket.worldToLocal(_sv1);
+ _sv2.copy(b);racket.worldToLocal(_sv2);
+ let best=Infinity;
  for(let i=0;i<=5;i++){
-  point.copy(from).lerp(to,i/5);const cy=clamp(point.y,-.022,.190),d=Math.hypot(point.x,point.y-cy,point.z)-.021;
+  _sv3.copy(_sv1).lerp(_sv2,i/5);const cy=clamp(_sv3.y,-.022,.190),d=Math.hypot(_sv3.x,_sv3.y-cy,_sv3.z)-.021;
   if(d<best)best=d;
  }
  return best;
@@ -505,9 +515,9 @@ export function makeRetargetedAthlete(template,actor,driverTemplate,color,scale=
  if(config.fingerMode==='full')playerNewState.fingerAxes=fullFingerAxes(raw);installGrip(viz);actor.body.visible=false;return viz;
 }
 const driverPosition=o=>V().setFromMatrixPosition(o.matrixWorld);
-function driverQuaternion(o){const q=Q();o.matrixWorld.decompose(V(),q,V());return q;}
-function transformFromDriver(viz,k){const {driver,offsets}=viz.playerNewState;return driverQuaternion(driver.bones[k]).multiply(offsets[k]);}
-function shiftGroup(viz,worldShift){viz.group.position.add(worldShift.clone().applyQuaternion(viz.group.parent.getWorldQuaternion(Q()).invert()));viz.group.updateMatrixWorld(true);}
+function driverQuaternion(o){o.matrixWorld.decompose(_sv4,_sq4,_sv5);return _sq4;}
+function transformFromDriver(viz,k){const {driver,offsets}=viz.playerNewState;return _sq3.copy(driverQuaternion(driver.bones[k])).multiply(offsets[k]);}
+function shiftGroup(viz,worldShift){viz.group.parent.getWorldQuaternion(_sq1);viz.group.position.add(_sv1.copy(worldShift).applyQuaternion(_sq1.invert()));viz.group.updateMatrixWorld(true);}
 function driverPole(a,b,c){const base=driverPosition(a),dir=driverPosition(c).sub(base).normalize(),el=driverPosition(b).sub(base);return el.addScaledVector(dir,-el.dot(dir)).normalize();}
 function retarget(viz,actor,info={},impact=false,walkout=false){
  const s=viz.playerNewState,d=s.driver,b=viz.bones,db=d.bones,F=frame(actor.root);

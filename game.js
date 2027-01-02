@@ -457,6 +457,70 @@ const originalStadium=stadiumShells.map(shell=>{
  for(const child of [...shell.children])group.add(child);
  shell.add(group);return group;
 });
+// Freeze stationary stadium matrices so Three.js skips recalculating
+// hundreds of static transforms every frame on mobile CPUs.
+function freezeStaticTree(root){
+ if(!root)return;
+ root.traverse(o=>{
+  if(o===root)return;
+  if(o.isMesh||o.isGroup){o.updateMatrix();o.matrixAutoUpdate=false;}
+ });
+}
+originalStadium.forEach(freezeStaticTree);
+// Broadcast volumetric spotlight beam cones (1 single InstancedMesh draw call,
+// Fresnel + vertical fade shader, zero extra dynamic lights — matches BGL look).
+if(renderer){
+ const beamGeo=new THREE.ConeGeometry(2.35,7.4,18,1,true);
+ beamGeo.translate(0,-3.7,0);
+ const beamMat=new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+  uniforms:{uColor:{value:new THREE.Color(0xcdeeff)},uIntensity:{value:.065}},
+  vertexShader:`varying vec2 vUv; varying vec3 vNormalV; varying vec3 vViewDir;
+   void main(){
+    vUv=uv;
+    vec4 mvPos=modelViewMatrix*instanceMatrix*vec4(position,1.0);
+    vNormalV=normalize(normalMatrix*mat3(instanceMatrix)*normal);
+    vViewDir=normalize(-mvPos.xyz);
+    gl_Position=projectionMatrix*mvPos;
+   }`,
+  fragmentShader:`uniform vec3 uColor; uniform float uIntensity;
+   varying vec2 vUv; varying vec3 vNormalV; varying vec3 vViewDir;
+   void main(){
+    float fresnel=pow(abs(dot(normalize(vNormalV),normalize(vViewDir))),1.8);
+    float vert=smoothstep(0.0,0.45,vUv.y)*smoothstep(1.0,0.68,vUv.y);
+    float alpha=fresnel*vert*uIntensity;
+    if(alpha<0.002)discard;
+    gl_FragColor=vec4(uColor,alpha);
+   }`
+ });
+ const beamPositions=[];
+ for(const side of [-1,1])for(const z of [-6.6,-2.2,2.2,6.6])beamPositions.push([side*5.2,7.12,z,side*.24]);
+ const beams=new THREE.InstancedMesh(beamGeo,beamMat,beamPositions.length);
+ beams.name='ArenaVolumetricSpotCones';beams.frustumCulled=false;beams.renderOrder=2;
+ const _bm=new THREE.Object3D();
+ beamPositions.forEach(([x,y,z,rz],i)=>{_bm.position.set(x,y,z);_bm.rotation.set(0,0,rz);_bm.scale.set(1,1,1);_bm.updateMatrix();beams.setMatrixAt(i,_bm.matrix);});
+ beams.instanceMatrix.needsUpdate=true;beams.matrixAutoUpdate=false;beams.updateMatrix();
+ roofShell.add(beams);premiumDetail.push(beams);
+ // Soft radial broadcast falloff vignette on the outer apron (1 draw call,
+ // grounds the court like baked AO without darkening the playable PVC mat).
+ const aoGeo=new THREE.PlaneGeometry(31,37);aoGeo.rotateX(-Math.PI/2);
+ const aoMat=new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,
+  vertexShader:`varying vec2 vPos; void main(){vPos=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`varying vec2 vPos;
+   void main(){
+    float dx=max(abs(vPos.x)-3.25,0.0)/11.5;
+    float dz=max(abs(vPos.y)-6.90,0.0)/11.0;
+    float d=clamp(length(vec2(dx,dz)),0.0,1.0);
+    float alpha=smoothstep(0.08,0.92,d)*0.48;
+    if(alpha<0.004)discard;
+    gl_FragColor=vec4(0.02,0.04,0.07,alpha);
+   }`
+ });
+ const courtAO=new THREE.Mesh(aoGeo,aoMat);
+ courtAO.name='ArenaCourtAOVignette';courtAO.position.y=-.012;courtAO.matrixAutoUpdate=false;courtAO.updateMatrix();courtAO.renderOrder=0;
+ scene.add(courtAO);
+}
 if(typeof location.href==='string')try{stadiumModule=await import('./assets/stadium-architecture.mjs?v=158');}catch{console.warn('Stadium architecture unavailable');}
 // Recolour the original PVC albedo using its luminance variation, preserving
 // cloth wear and normal/roughness maps. White legal lines stay independent.
@@ -501,7 +565,7 @@ function installStadium(id){
  const p=stadiumModule?.STADIUMS[id];
  if(renderer&&p){
   stadiumArchitecture=stadiumModule.buildStadium(THREE,id,{signTexture:tex,boardTexture,atlasMaterial:crowdAtlasMaterial});
-  stadiumArchitecture.groups.forEach((g,i)=>{const shell=stadiumShells[i];g.position.copy(shell.position).multiplyScalar(-1);shell.add(g);});
+  stadiumArchitecture.groups.forEach((g,i)=>{const shell=stadiumShells[i];g.position.copy(shell.position).multiplyScalar(-1);freezeStaticTree(g);shell.add(g);});
   stadiumArchitecture.detail(crowdPhotoLocked??crowdAtlasReady,qualityMode==='low'||qualityMode==='auto'&&autoLowDetail);
  }
  originalStadium.forEach(g=>g.visible=!stadiumArchitecture);setVenueMat(id);
@@ -1931,14 +1995,22 @@ function strokePreview(p){if(network?.role==='guest')return p.netPreview?.stroke
   return null;
  }const special=trickPreparation(p,flight);if(special)return special.type;const predicted=(!network&&highBackhandContact((flight.plan.c.x-p.x)*p.side,flight.plan.c.y)||flight.plan.c.y>2.3&&difficulty>=2)?'smash':flight.plan.c.y<1.1?'net':'clear';return localContactTechnique(p,predicted,predicted,flight.plan.c);
 }
+// Zero-GC scratch objects reused by plantFeet / poseServeHand every frame.
+const _pfHip=new THREE.Vector3(),_pfKnee=new THREE.Vector3(),_pfAnkle=new THREE.Vector3(),_pfDir=new THREE.Vector3(),_pfDown=new THREE.Vector3(0,-1,0),_pfUp=new THREE.Vector3(0,1,0);
+const _pfQ=new THREE.Quaternion(),_pfParentQ=new THREE.Quaternion(),_pfFootQ=new THREE.Quaternion();
+function _alignLimbScratch(obj,a,b){_pfDir.subVectors(b,a).normalize();_pfQ.setFromUnitVectors(_pfDown,_pfDir);obj.parent.getWorldQuaternion(_pfParentQ);obj.quaternion.copy(_pfParentQ.invert().multiply(_pfQ));obj.updateMatrixWorld(true);}
 // Keep weight-bearing feet on the court. Only the renderer consumes these
 // targets; authoritative positions, collision and timing remain unchanged.
 function plantFeet(p,dt,groundedStroke=false,compression=0){
  const yaw=p.root.rotation.y,x=p.root.position.x,z=p.root.position.z,speed=Math.hypot(p.vx,p.vz),serving=phase==='ready'&&serverActor()===p;
- // Lower the centre of mass before a direction change so the knee has room
- // to flex; without this, the contact foot would need an overextended leg.
+ // Smoothly lower the centre of mass before a direction change so the knee
+ // has room to flex without harsh vertical snapping.
  const readyFlex=serving||groundedStroke?0:speed>.2?.018:.052;
- p.body.position.y=Math.min(p.body.position.y,.86-readyFlex-(speed>.2?.035:0)-(groundedStroke?Math.min(.065,compression*.055):0));
+ const targetBodyY=.86-readyFlex-(speed>.2?.035:0)-(groundedStroke?Math.min(.065,compression*.055):0);
+ if(p.body.position.y>targetBodyY){
+  const alpha=dt>0?1-Math.exp(-dt*16):1;
+  p.body.position.y=THREE.MathUtils.lerp(p.body.position.y,targetBodyY,alpha);
+ }
  p.footTargets??=[null,null];
  const split=visualSplitTargets(p.footTargets,p.splitVisual,{remaining:p.motion?.split||0,x,z,yaw,speed,ground:(p.pro ? .130 : .077),serving,swinging:groundedStroke});
  p.splitVisual=split.state;if(split.targets)p.body.position.y+=split.body;
@@ -1957,13 +2029,13 @@ function plantFeet(p,dt,groundedStroke=false,compression=0){
   // Native rigs consume the exact same target; the hidden legacy leg solve
   // contributes no visible pose or contact information.
   if(p.pro)continue;
-  const hip=leg.g.getWorldPosition(v()),result=solveBentLeg(hip,target.position,{x:-Math.sin(yaw),y:0,z:-Math.cos(yaw)});
+  leg.g.getWorldPosition(_pfHip);const result=solveBentLeg(_pfHip,target.position,{x:-Math.sin(yaw),y:0,z:-Math.cos(yaw)});
   if(!result)continue;
-  const knee=v(result.knee.x,result.knee.y,result.knee.z),ankle=v(result.ankle.x,result.ankle.y,result.ankle.z);
-  const align=(obj,a,b)=>{const q=new THREE.Quaternion().setFromUnitVectors(v(0,-1,0),b.clone().sub(a).normalize());obj.quaternion.copy(obj.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));obj.updateMatrixWorld(true);};
-  align(leg.g,hip,knee);align(leg.elbow,knee,ankle);
-  const footYaw=new THREE.Quaternion().setFromAxisAngle(v(0,1,0),yaw+side*.10);
-  leg.foot.quaternion.copy(leg.elbow.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(footYaw));
+  _pfKnee.set(result.knee.x,result.knee.y,result.knee.z);_pfAnkle.set(result.ankle.x,result.ankle.y,result.ankle.z);
+  _alignLimbScratch(leg.g,_pfHip,_pfKnee);_alignLimbScratch(leg.elbow,_pfKnee,_pfAnkle);
+  _pfFootQ.setFromAxisAngle(_pfUp,yaw+side*.10);
+  leg.elbow.getWorldQuaternion(_pfParentQ);
+  leg.foot.quaternion.copy(_pfParentQ.invert().multiply(_pfFootQ));
  }
 }
 function poseFor(p,dt){let mph=Math.hypot(p.vx,p.vz);p.walk+=dt*(3.8+mph*2.7);let stride=Math.min(mph/4.2,1)*.64,step=Math.sin(p.walk);const lateral=mph>.05?Math.min(1,Math.abs(p.vx)/mph):0,localX=clamp(p.vx*p.side/6.2,-1,1),localZ=clamp(p.vz*p.side/6.2,-1,1);
@@ -1976,11 +2048,12 @@ function poseFor(p,dt){let mph=Math.hypot(p.vx,p.vz);p.walk+=dt*(3.8+mph*2.7);le
  p.visualAutomaticFootwork=auto.state;
  const prep=trickPreparation(p,flight),split=Math.max(manualSplit,auto.split),lunge=prep?.type==='tweener'&&prep.at-flight.t<.21?0:Math.max(manualLunge,auto.lunge);
  p.motion={jump,split,dive,lunge,autoReach:network?.role==='guest'?p.netMotion?.autoReach||null:p===human&&(diveLeft>0||lungeLeft>0)?autoReachKind:remote&&remote.lungeUntil>clock?remote.autoReachKind:null,fatigue:network?0:localFatigueSeverity(energyOf(p)),exhausted:exhausted(p),breathPhase:clock+players.indexOf(p)*.41,...(p.recovery?{recovery:{elapsed:p.recovery.elapsed,side:p.recovery.side,walking:p.recovery.walking,station:p.recovery.station,stationYaw:p.recovery.stationYaw}}:{})};
- const intended=(phase==='ready'&&serverActor()===p)? .15: -localX*.16-localZ*.05;
- p.relativeYaw=network?.role==='guest'?(p.netMotion?.yaw??0):p.swing>0?(p.relativeYaw||0):THREE.MathUtils.lerp(p.relativeYaw||0,intended,1-Math.exp(-Math.max(dt,.001)*12));
+ const intended=(phase==='ready'&&serverActor()===p)? .15: -localX*.18-localZ*.05+Math.sin(p.walk)*.028*stride;
+ p.relativeYaw=network?.role==='guest'?(p.netMotion?.yaw??0):p.swing>0?(p.relativeYaw||0):THREE.MathUtils.lerp(p.relativeYaw||0,intended,1-Math.exp(-Math.max(dt,.001)*14));
  const airborne=jump>0?Math.sin((1-jump/.62)*Math.PI)*.57:0;
+ const breathBob=(!jump&&!dive&&!lunge&&p.swing<=0)?Math.sin(clock*2.4+players.indexOf(p)*.9)*.008*(1-Math.min(mph/2,1)):0;
  p.root.position.set(network?.role==='guest'?(p.visualX??p.x):p.x,airborne,network?.role==='guest'?(p.visualZ??p.z):p.z);p.root.rotation.set(0,p.recovery?.yaw??p.face+p.relativeYaw,0);
- p.body.position.y=.90+Math.abs(step)*stride*.052-(phase==='flight'&&mph<.12?.028:0);
+ p.body.position.y=.90+Math.abs(step)*stride*.056+breathBob-(phase==='flight'&&mph<.12?.028:0);
  if(split>0&&mph>.20)p.body.position.y-=.045*Math.sin(Math.PI*split/.36);
  if(lunge>0)p.body.position.y-=.07*Math.sin(Math.PI*clamp(lunge/.62,0,1));
  p.shadow.position.set(p.root.position.x,.052,p.root.position.z);p.shadow.scale.set(1.18-airborne*.16,.85-airborne*.12,1);
@@ -2020,11 +2093,10 @@ function poseFor(p,dt){let mph=Math.hypot(p.vx,p.vz);p.walk+=dt*(3.8+mph*2.7);le
 function poseServeHand(p){
  if(p.pro)return;
  if(phase!=='ready'||serverActor()!==p||p.swing>0)return;
- p.root.updateWorldMatrix(true,false);p.body.updateMatrixWorld(true);const arm=p.arms[0],a=arm.g.getWorldPosition(v());const yaw=p.root.rotation.y;
- const q=visualServeArm(a,shuttle.position,{x:-Math.cos(yaw),y:-.65,z:Math.sin(yaw)});if(!q)return;
- const b=v(q.elbow.x,q.elbow.y,q.elbow.z),c=v(q.wrist.x,q.wrist.y,q.wrist.z);
- const align=(obj,start,end)=>{const world=new THREE.Quaternion().setFromUnitVectors(v(0,-1,0),end.clone().sub(start).normalize());obj.quaternion.copy(obj.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));obj.updateMatrixWorld(true);};
- align(arm.g,a,b);align(arm.elbow,b,c);
+ p.root.updateWorldMatrix(true,false);p.body.updateMatrixWorld(true);const arm=p.arms[0];arm.g.getWorldPosition(_pfHip);const yaw=p.root.rotation.y;
+ const q=visualServeArm(_pfHip,shuttle.position,{x:-Math.cos(yaw),y:-.65,z:Math.sin(yaw)});if(!q)return;
+ _pfKnee.set(q.elbow.x,q.elbow.y,q.elbow.z);_pfAnkle.set(q.wrist.x,q.wrist.y,q.wrist.z);
+ _alignLimbScratch(arm.g,_pfHip,_pfKnee);_alignLimbScratch(arm.elbow,_pfKnee,_pfAnkle);
 }
 // Read-only shot animation audit: fixed pose samples and exact contact samples
 // before the shuttle launch; no normal mode work or control/physics changes.
@@ -2946,7 +3018,7 @@ function paintPhonePerf(now,fps,windowMs){
  const percentile=(rows,key)=>{const n=rows.map(x=>x[key]).sort((a,b)=>a-b);return n.length?n[Math.floor((n.length-1)*.95)].toFixed(1):'—';};
  const stepped=sample.filter(x=>x.steps>0).map(x=>({cost:x.simulation/x.steps})),tickHz=Math.round(sample.reduce((n,x)=>n+(x.steps||0),0)*1000/Math.max(1,windowMs));
  const drawn=sample.filter(x=>x.presented),gaps=drawn.slice(1).map((row,i)=>({gap:row.at-drawn[i].at})),callbackHz=Math.round(sample.length*1000/Math.max(1,windowMs));const g=renderer?.info.render;
- phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V172 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
+ phonePerfPanel.hidden=phase==='menu'||!!broadcastLock;phonePerfPanel.textContent=`V173 | ${Math.round(fps)} / ${presentationHz()} FPS | RAF ${callbackHz} Hz | ${qualityMode.toUpperCase()}\nP95 RAF ${percentile(sample,'frame')}ms | draw ${percentile(gaps,'gap')}ms\nSim ${percentile(sample,'simulation')}ms | submit ${percentile(drawn,'render')}ms\nTick ${tickHz} Hz | step ${percentile(stepped,'cost')}ms | debt ${percentile(sample,'debt')}ms\n${canvas.width}×${canvas.height} | ${g?.calls??0} calls | ${g?.triangles??0} tris | recovery ${runtimeStatus.contextLosses}`;
 }
 
 let fpsInterval=setInterval(()=>{const now=performance.now(),fps=renderer?(runtimeStatus.presentedFrames-fpsLastPresented)*1000/Math.max(1,now-fpsLastAt):smoothed;const windowMs=now-fpsLastAt;fpsLastAt=now;fpsLastPresented=runtimeStatus.presentedFrames;paintPhonePerf(now,fps,windowMs);$('fps').textContent=Math.round(fps)+' FPS'+(renderer?(runtimeStatus.recovering?' • 3D RECOVERY': ' • '+Math.round(renderScale*100)+'% RES'):' • COMPAT')},1000);
@@ -3866,25 +3938,25 @@ async function switchAthleteModel(model,{initial=false}={}){
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
    }else if(model==='blender-male'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=261');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=262');
     blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=261');
     const template=await blenderMaleModule.loadBlenderMale();configureAthleteTemplate(template);
     const viz=blenderMaleModule.makeBlenderMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderMaleModule.applyBlenderMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='mixamo-pro-4k'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=261');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=262');
     mixamoPro4KModule??=await import('./assets/mixamo-pro-4k.mjs?v=261');
     const template=await mixamoPro4KModule.loadMixamoPro4K();configureAthleteTemplate(template);
     const viz=mixamoPro4KModule.makeMixamoPro4K(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{mixamoPro4KModule.applyMixamoPro4KAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='female-seg-mixamo-4k'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=261');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=262');
     femaleSegMixamo4KModule??=await import('./assets/female-seg-mixamo-4k.mjs?v=261');
     const template=await femaleSegMixamo4KModule.loadFemaleSegMixamo4K();configureAthleteTemplate(template);
     const viz=femaleSegMixamo4KModule.makeFemaleSegMixamo4K(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{femaleSegMixamo4KModule.applyFemaleSegMixamo4KAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='blender-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=261');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=262');
     blenderFemaleModule??=await import('./assets/blender-female.mjs?v=261');
     const template=await blenderFemaleModule.loadBlenderFemale();configureAthleteTemplate(template);
     const viz=blenderFemaleModule.makeBlenderFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
@@ -4008,7 +4080,7 @@ async function prepareProAthletes(){
   window.ArenaBoot?.stage(4,'Loading opponent and doubles athletes…');
   // Upgrade AI opponents & doubles partner from old procedural rig to real 3D Blender athletes!
   try{
-   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=261');
+   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=262');
    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=261');
    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=261');
    const [bmTpl,bfTpl]=await Promise.all([blenderMaleModule.loadBlenderMale(),blenderFemaleModule.loadBlenderFemale()]);

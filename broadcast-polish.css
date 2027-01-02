@@ -1,0 +1,260 @@
+/* Broadcast typography, GPU-smooth HUD polish & cinematic Victory Ceremony overlay.
+ * Preserves all existing DOM IDs, controls, and replay buttons. */
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --bc-bg: #080b12;
+  --bc-surface: rgba(11, 16, 25, 0.92);
+  --bc-emerald: #10b981;
+  --bc-gold: #eab308;
+  --bc-ink: #f4f6f8;
+  --bc-dim: #aeb9c7;
+  --bc-bar: clamp(26px, 6.4vh, 66px);
+}
+
+/* Smooth GPU-composited canvas layer & mobile viewport hardening */
+#court {
+  transform: translateZ(0);
+  will-change: transform;
+}
+
+body {
+  font-family: var(--font-sans);
+  overscroll-behavior: none;
+}
+
+/* Broadcast display typography & tabular numbers (zero jitter on score updates) */
+.scoreboard .side span,
+.scoreboard .scoremiddle strong,
+.telemetry b,
+.callout,
+.power-readout #powerValue,
+.resultScore,
+#resultTitle,
+#pauseHeading {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreboard .side span {
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.scoreboard .scoremiddle strong {
+  letter-spacing: 0.05em;
+}
+
+/* Subtle score-pop GPU polish */
+.scoreboard .side small,
+.telemetry small,
+.callout {
+  letter-spacing: 0.06em;
+}
+
+/* Cinematic TV Broadcast Victory Ceremony overlay (#result) */
+#result.overlay {
+  --podium-accent: var(--bc-emerald);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding:
+    max(14px, env(safe-area-inset-top))
+    max(clamp(16px, 2.8vw, 44px), env(safe-area-inset-right))
+    calc(var(--bc-bar) + max(14px, env(safe-area-inset-bottom)))
+    max(clamp(16px, 2.8vw, 44px), env(safe-area-inset-left));
+  background:
+    linear-gradient(
+      180deg,
+      rgba(4, 7, 12, 0.68) 0%,
+      rgba(4, 7, 12, 0.14) 22%,
+      rgba(4, 7, 12, 0.18) 58%,
+      rgba(4, 7, 12, 0.78) 100%
+    );
+  animation: ceremony-flash 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#result.overlay.hidden {
+  display: none !important;
+}
+
+/* Top & bottom cinema letterbox bars */
+#result.overlay::before,
+#result.overlay::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: var(--bc-bar);
+  background: #04060a;
+  z-index: 1;
+  pointer-events: none;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#result.overlay::before {
+  top: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  animation: bar-in-top 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#result.overlay::after {
+  bottom: 0;
+  border-top: 2px solid rgba(234, 179, 8, 0.72);
+  animation: bar-in-bottom 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bar-in-top {
+  from { transform: translateY(-102%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes bar-in-bottom {
+  from { transform: translateY(102%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes ceremony-flash {
+  0% { background-color: rgba(242, 247, 255, 0.42); }
+  100% { background-color: rgba(242, 247, 255, 0); }
+}
+
+@keyframes podium-line-in {
+  0% { opacity: 0; transform: translateX(-16px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+/* Lower-third broadcast winner card */
+#result .panel {
+  position: relative;
+  z-index: 2;
+  width: min(560px, 100%);
+  margin: 0;
+  text-align: left;
+  padding: 18px 24px 20px 26px;
+  border-radius: 6px;
+  background: var(--bc-surface);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 6px solid var(--bc-gold);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+#result .panel .eyebrow {
+  margin: 0 0 2px;
+  color: var(--bc-gold);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  animation: podium-line-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#resultTitle {
+  margin: 0;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 4.2vw, 48px);
+  font-style: italic;
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  animation: podium-line-in 0.44s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
+}
+
+#resultScore.resultScore {
+  margin: 8px 0 6px;
+  color: #e2e8f0;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.8vw, 30px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  animation: podium-line-in 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+#resultStats {
+  margin: 0 0 14px;
+  color: var(--bc-dim);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: podium-line-in 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+#result #retry.primary {
+  background: var(--bc-emerald);
+  color: #031912;
+  border: 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#result #retry.primary:hover {
+  background: #34d399;
+}
+
+#result .result-replays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#result .secondary {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#result button:focus-visible {
+  outline: 2px solid var(--bc-gold);
+  outline-offset: 2px;
+}
+
+/* Mobile portrait */
+@media (max-width: 720px) and (orientation: portrait) {
+  :root { --bc-bar: 28px; }
+  #result.overlay { align-items: stretch; }
+  #result .panel { width: 100%; padding: 14px 16px 16px 18px; }
+  #resultTitle { font-size: 32px; }
+}
+
+/* Mobile landscape */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root { --bc-bar: 14px; }
+  #result.overlay {
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: calc(var(--bc-bar) + max(8px, env(safe-area-inset-bottom)));
+  }
+  #result .panel { max-width: 62vw; padding: 10px 16px 12px 18px; }
+  #resultTitle { font-size: 26px; }
+  #resultScore.resultScore { font-size: 20px; margin: 4px 0; }
+  #resultStats { margin-bottom: 10px; font-size: 12px; }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  #result.overlay,
+  #result.overlay::before,
+  #result.overlay::after,
+  #result .panel .eyebrow,
+  #resultTitle,
+  #resultScore.resultScore,
+  #resultStats {
+    animation: none !important;
+    transition: none !important;
+  }
+}
