@@ -3796,7 +3796,7 @@ function renderReplayVisual(target,a,b,t=0,angle='courtside'){
   ctx.fillStyle='#07131c';ctx.fillRect(0,0,target.width,target.height);ctx.drawImage(canvas,vx*ratio,(sz.y-vy-vh)*ratio,vw*ratio,vh*ratio,0,0,target.width,target.height);return true;
  }catch{return false;}finally{for(const r of replayRibbons)if(r)r.mesh.visible=false;renderer.setViewport(oldViewport);for(const [object,parent] of stagedParents)parent?.add(object);shadowMat.opacity=oldShadowOpacity;for(const [object,visible] of povHidden)object.visible=visible;applyReplayVisual(live);for(const [shell,visible] of shellState)shell.visible=visible;paintAthleteShadows(performance.now(),true);hidden.forEach((o,i)=>o.visible=vis[i]);}
 }
-const athleteModels=new Set(['male','female','court-male','court-female','mixamo','uploaded-female','blender-male','blender-female']);
+const athleteModels=new Set(['male','female','court-male','court-female','blender-male','blender-female','mixamo-pro-4k','female-seg-mixamo-4k']);
 const courtStyleFor=model=>model==='court-male'?'male':model==='court-female'?'female':null;
 function courtKitColor(color,model){
  const style=courtStyleFor(model);
@@ -3850,7 +3850,7 @@ function configureAthleteTemplate(template){
   }
  });
 }
-let blenderMaleModule=null,blenderFemaleModule=null;
+let blenderMaleModule=null,blenderFemaleModule=null,mixamoPro4KModule=null,femaleSegMixamo4KModule=null;
 async function switchAthleteModel(model,{initial=false}={}){
  if(!athleteModels.has(model)||!renderer||(!initial&&(phase!=='menu'||proModelStatus!=='ready'))||!makeVariantAthlete)return false;
  if(model===humanVariant)return true;
@@ -3866,14 +3866,26 @@ async function switchAthleteModel(model,{initial=false}={}){
     try{if(!uploadedFemaleAppearance.applyPlayerNewAppearance(viz,{}))throw Error('Uploaded female has no visible skin');humanVariants[model]=viz;}
     catch(error){viz.group.removeFromParent();viz.driver.group.removeFromParent();throw error;}
    }else if(model==='blender-male'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=201');
-    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=171');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=260');
+    blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=260');
     const template=await blenderMaleModule.loadBlenderMale();configureAthleteTemplate(template);
     const viz=blenderMaleModule.makeBlenderMale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderMaleModule.applyBlenderMaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
+   }else if(model==='mixamo-pro-4k'){
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=260');
+    mixamoPro4KModule??=await import('./assets/mixamo-pro-4k.mjs?v=260');
+    const template=await mixamoPro4KModule.loadMixamoPro4K();configureAthleteTemplate(template);
+    const viz=mixamoPro4KModule.makeMixamoPro4K(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
+    try{mixamoPro4KModule.applyMixamoPro4KAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
+   }else if(model==='female-seg-mixamo-4k'){
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=260');
+    femaleSegMixamo4KModule??=await import('./assets/female-seg-mixamo-4k.mjs?v=260');
+    const template=await femaleSegMixamo4KModule.loadFemaleSegMixamo4K();configureAthleteTemplate(template);
+    const viz=femaleSegMixamo4KModule.makeFemaleSegMixamo4K(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
+    try{femaleSegMixamo4KModule.applyFemaleSegMixamo4KAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
    }else if(model==='blender-female'){
-    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=201');
-    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=171');
+    uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=260');
+    blenderFemaleModule??=await import('./assets/blender-female.mjs?v=260');
     const template=await blenderFemaleModule.loadBlenderFemale();configureAthleteTemplate(template);
     const viz=blenderFemaleModule.makeBlenderFemale(template,human,maleAthleteTemplate,human.cosmeticColor||'#b7ec55',.98,'07');
     try{blenderFemaleModule.applyBlenderFemaleAppearance(viz,{});humanVariants[model]=viz;}catch(error){viz.group.removeFromParent();viz.driver?.group?.removeFromParent();throw error;}
@@ -3907,7 +3919,7 @@ async function switchAthleteModel(model,{initial=false}={}){
 function applyProAppearance(){if(retargetedModelId(human.pro)){
  const palette={},fields={shirt:'shirtColor',shorts:'shortsColor',skin:'skinColor',hair:'hairColor',shoes:'shoeColor',racket:'racketColor'};
  for(const [k,key] of Object.entries(fields)){const value=human[cosmeticProps[key]];if(cosmeticHex(value))palette[k]=value;}
- const mid=retargetedModelId(human.pro);if(mid==='uploaded-female')uploadedFemaleAppearance?.applyPlayerNewAppearance(human.pro,palette);else if(mid==='blender-male')blenderMaleModule?.applyBlenderMaleAppearance(human.pro,palette);else if(mid==='blender-female')blenderFemaleModule?.applyBlenderFemaleAppearance(human.pro,palette);return;
+ const mid=retargetedModelId(human.pro);if(mid==='uploaded-female')uploadedFemaleAppearance?.applyPlayerNewAppearance(human.pro,palette);else if(mid==='blender-male')blenderMaleModule?.applyBlenderMaleAppearance(human.pro,palette);else if(mid==='blender-female')blenderFemaleModule?.applyBlenderFemaleAppearance(human.pro,palette);else if(mid==='mixamo-pro-4k')mixamoPro4KModule?.applyMixamoPro4KAppearance(human.pro,palette);else if(mid==='female-seg-mixamo-4k')femaleSegMixamo4KModule?.applyFemaleSegMixamo4KAppearance(human.pro,palette);return;
  }if(human.pro?.mixamo){const frame=human.pro.racket?.userData?.materials?.frame;if(frame?.color&&human.racketMaterial?.color)frame.color.copy(human.racketMaterial.color);if(mixamoAppearanceModule&&human.pro.mixamoAppearance){const fields={shirt:'shirtColor',shorts:'shortsColor',skin:'skinColor',hair:'hairColor',shoes:'shoeColor'},palette={};for(const [k,key] of Object.entries(fields)){const value=human[cosmeticProps[key]];palette[k]=cosmeticHex(value)?value:mixamoAppearanceModule.MIXAMO_DEFAULT_COLORS[k];}mixamoAppearanceModule.setMixamoAppearance(human.pro,palette);}return;}for(const masks of human.pro?.appearanceTints||[]){for(const key of modelAppearanceKeys){const value=human[cosmeticProps[key]],u=masks[key];if(cosmeticHex(value)){const c=new THREE.Color(value);u.set(c.r,c.g,c.b,1);}else u.set(0,0,0,0);}}const procedural=human.pro?.procedural;if(procedural){const map={skinColor:'skin',hairColor:'hair',shoeColor:'shoes',shortsColor:'shorts'};for(const [key,name] of Object.entries(map)){const material=procedural.materials[name],value=human[cosmeticProps[key]];if(material?.isMaterial){if(cosmeticHex(value))material.color.set(value);else material.color.copy(procedural.defaults[name]);}}if(procedural.materials.skinShade)procedural.materials.skinShade.color.copy(procedural.materials.skin.color).multiplyScalar(.66);if(procedural.materials.lip)procedural.materials.lip.color.copy(procedural.materials.skin.color).lerp(new THREE.Color(0x994c42),.32);procedural.frame.color.copy(human.racketMaterial.color);}}
 function setCosmetics(o={}){
  if(!o||typeof o!=='object')return false;
@@ -3988,8 +4000,7 @@ async function prepareProAthletes(){
   window.ArenaBoot?.stage(3,'Preparing your locker athlete…');
   let requestedAthlete;
   try{requestedAthlete=localStorage.getItem(ATHLETE_MODEL_KEY);}catch{}
-  if(['unbaked','baked-player-male','uploaded-male'].includes(requestedAthlete))requestedAthlete='blender-male';
-  if(!requestedAthlete||!['mixamo','uploaded-female','blender-male','blender-female'].includes(requestedAthlete))requestedAthlete='blender-male';
+  if(!requestedAthlete||!['blender-male','blender-female','mixamo-pro-4k','female-seg-mixamo-4k'].includes(requestedAthlete))requestedAthlete='female-seg-mixamo-4k';
   if(requestedAthlete&&requestedAthlete!=='male'){
    const restored=athleteModels.has(requestedAthlete)&&await switchAthleteModel(requestedAthlete,{initial:true});
    if(!restored){try{localStorage.removeItem(ATHLETE_MODEL_KEY);}catch{}}
@@ -3997,9 +4008,9 @@ async function prepareProAthletes(){
   window.ArenaBoot?.stage(4,'Loading opponent and doubles athletes…');
   // Upgrade AI opponents & doubles partner from old procedural rig to real 3D Blender athletes!
   try{
-   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=201');
-   blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=171');
-   blenderFemaleModule??=await import('./assets/blender-female.mjs?v=171');
+   uploadedFemaleModule??=await import('./assets/uploaded-female.mjs?v=260');
+   blenderMaleModule??=await import('./assets/blender-untitled-male.mjs?v=260');
+   blenderFemaleModule??=await import('./assets/blender-female.mjs?v=260');
    const [bmTpl,bfTpl]=await Promise.all([blenderMaleModule.loadBlenderMale(),blenderFemaleModule.loadBlenderFemale()]);
    configureAthleteTemplate(bmTpl);configureAthleteTemplate(bfTpl);rivalFemaleTemplate=bfTpl;
    const oppDefs=[

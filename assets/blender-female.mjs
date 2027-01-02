@@ -3,7 +3,7 @@
  * ponytail weights (zero crossed legs), real sculpted shoes06 sneakers fitted
  * from PlayerMale in Blender 5.3.1, and 1024px web-ready PBR maps. */
 import * as THREE from '../three.module.min.js';
-import {loadRetargetedTemplate,makeRetargetedAthlete,updateRetargetedAthlete,poseRetargetedWalkout,canAnimateRetargetedTrick,getRetargetedQA} from './uploaded-female.mjs?v=201';
+import {loadRetargetedTemplate,makeRetargetedAthlete,updateRetargetedAthlete,poseRetargetedWalkout,canAnimateRetargetedTrick,getRetargetedQA} from './uploaded-female.mjs?v=260';
 import {classifyMaleGarments} from './uploaded-male-appearance.mjs?v=152';
 import {applyAthleteDetail} from './athlete-detail.mjs?v=126';
 
@@ -21,8 +21,8 @@ export function makeBlenderFemale(template,actor,driverTemplate,color,scale=.98,
  viz.rig.traverse(o=>{
   if(!o.isSkinnedMesh)return;
   const fix=source=>{
-   const m=source.clone(),cut=/eyebrow|eyelash|ponytail/i.test(m.name);
-   m.transparent=false;m.opacity=1;m.alphaTest=cut?.42:0;m.depthWrite=true;
+   const m=source.clone(),cut=/eyebrow|eyelash|ponytail/i.test(m.name),lash=/eyebrow|eyelash/i.test(m.name);
+   m.transparent=false;m.opacity=1;m.alphaTest=lash?.22:cut?.40:0;m.depthWrite=true;
    m.side=cut?THREE.DoubleSide:THREE.FrontSide;
    if(/Human\.body/i.test(m.name)){m.roughness=.46;if(!m.map)m.color.set('#dfad8b');body.push({m,original:m.color.clone()});applyAthleteDetail(m,{kind:'skin',skinTone:true});}
    if(/ponytail/i.test(m.name)){hair.push({m,original:m.color.clone()});m.roughness=.38;applyAthleteDetail(m,{kind:'hair'});}
@@ -32,12 +32,12 @@ export function makeBlenderFemale(template,actor,driverTemplate,color,scale=.98,
     o.geometry=g;m.vertexColors=true;m.color.set(0xffffff);suits.push({g,mask,original});
     applyAthleteDetail(m,{kind:'cloth',kit:true});}
    if(/shoes06/i.test(m.name)){m.roughness=.48;m.metalness=.08;shoes.push({m,original:m.color.clone()});}
-   if(/Human\.high-poly/i.test(m.name)){m.roughness=.14;}
+   if(/Human\.high-poly/i.test(m.name)){m.transparent=false;m.alphaTest=.5;m.opacity=1;m.depthWrite=true;m.roughness=.18;m.metalness=0;m.envMapIntensity=.40;m.color.set('#ebe5df');}
    m.needsUpdate=true;
    return m;
   };
   o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material);
-  o.castShadow=!/eyebrow|eyelash/i.test(o.name);o.receiveShadow=true;
+  o.castShadow=!/eyebrow|eyelash|high-poly/i.test(o.name);o.receiveShadow=true;
  });
  viz.blenderFemaleAppearance={body,suits,shoes,hair,frameDefault:viz.racket?.userData?.frameMaterial?.color?.clone()};
  applyBlenderFemaleAppearance(viz);

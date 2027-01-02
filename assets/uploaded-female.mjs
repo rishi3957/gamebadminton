@@ -50,19 +50,37 @@ function installGrip(viz){
  //    100% identical to the crisp original grip!) + automatic hand-width
  //    butt-cap & thickness fit for smaller female hands (e.g. Blender Female).
  const index=raw.RightHandIndex1?hand.worldToLocal(W(raw.RightHandIndex1)):V(0,.09/scale,.02/scale);
+ const middle=raw.RightHandMiddle1?hand.worldToLocal(W(raw.RightHandMiddle1)):null;
  const pinky=raw.RightHandPinky1?hand.worldToLocal(W(raw.RightHandPinky1)):null;
  const thumb=raw.RightHandThumb1?hand.worldToLocal(W(raw.RightHandThumb1)):V(-.03/scale,.06/scale,.04/scale);
  const full=viz.playerNewState.config?.fingerMode==='full';
- const shaft=(full?V(.05,.40,.915):V(.92,.37,.12)).normalize();
- const normal=(full?V(1,0,0):V(0,0,1)).addScaledVector(shaft,full?-shaft.x:-shaft.z).normalize();
- const across=shaft.clone().cross(normal).normalize();
- viz.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across,shaft,normal));
- const palm=full?V(-.003,.087,.003):index.clone().lerp(thumb,.34);
- if(full)palm.x-=.017/scale;else palm.z+=.018/scale;
- // Auto-fit ONLY butt-cap depth & handle scale proportionally for smaller hands
+ const useBoneFrame=full&&!!middle&&!!pinky;
  const palmWidthWorld=pinky?index.distanceTo(pinky)*scale:0.068;
- const handRatio=clamp(palmWidthWorld/0.068,0.88,1.02);
- const backOffset=(full?0.065:0.065)*handRatio;
+ const handRatio=clamp(palmWidthWorld/0.068,0.85,1.06);
+ let shaft,normal,across,palm,backOffset;
+ if(useBoneFrame){
+  // Permanent Anatomical Bone-Frame Auto-Grip (skeleton-independent!)
+  const palmLen=middle.clone().normalize();
+  const rawWidth=index.clone().sub(pinky);
+  const palmNorm=new THREE.Vector3().crossVectors(rawWidth,palmLen).normalize();
+  const thumbSide=thumb.clone().sub(middle.clone().multiplyScalar(0.55));
+  if(palmNorm.dot(thumbSide)<0)palmNorm.negate();
+  const palmAcross=rawWidth.clone().addScaledVector(palmLen,-rawWidth.dot(palmLen)).normalize();
+  shaft=palmAcross.clone().multiplyScalar(0.86).addScaledVector(palmLen,0.38).addScaledVector(palmNorm,0.18).normalize();
+  normal=palmNorm.clone().addScaledVector(shaft,-palmNorm.dot(shaft)).normalize();
+  across=shaft.clone().cross(normal).normalize();
+  const handleR=0.0145*handRatio;
+  palm=index.clone().lerp(pinky,0.48).multiplyScalar(0.72).addScaledVector(palmNorm,(handleR*1.08)/scale);
+  backOffset=0.062*handRatio;
+ }else{
+  shaft=(full?V(.05,.40,.915):V(.92,.37,.12)).normalize();
+  normal=(full?V(1,0,0):V(0,0,1)).addScaledVector(shaft,full?-shaft.x:-shaft.z).normalize();
+  across=shaft.clone().cross(normal).normalize();
+  palm=full?V(-.003,.087,.003):index.clone().lerp(thumb,.34);
+  if(full)palm.x-=.017/scale;else palm.z+=.018/scale;
+  backOffset=0.065*handRatio;
+ }
+ viz.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across,shaft,normal));
  viz.racket.position.copy(palm).addScaledVector(shaft,-backOffset/scale);
  viz.racket.scale.setScalar((.86*handRatio)/scale);
  viz.playerNewState.racketBasePos=viz.racket.position.clone();
@@ -244,7 +262,36 @@ function fullGripThumb(viz,gripAmount=1){
  const te=(lockerGrip(viz,'__arenaThumbEuler'))||null;
  const tTip=(Number.isFinite(lockerGrip(viz,'__arenaThumbTipBend')))?lockerGrip(viz,'__arenaThumbTipBend'):0;
  const tb=(lockerGrip(viz,'__arenaThumbBones'))||null;
- {const D=Math.PI/180;if(tb&&tb.t1){rot(a,tb.t1*D,0,0);a.updateMatrixWorld(true);}if(tTip!==0||tb&&tb.t2){rot(b,(tTip*0.55+(tb?.t2||0))*D,0,0);b.updateMatrixWorld(true);}if(tTip!==0||tb&&tb.t3){rot(c,(tTip*0.85+(tb?.t3||0))*D,0,0);c.updateMatrixWorld(true);}}
+ const useAutoThumb=viz.playerNewState.config?.fingerMode==='full';
+ {const D=Math.PI/180;
+  if(useAutoThumb&&!tb){
+   // Universal photo-matched V-Grip thumb: aims UP & OVER upper bevel (Middle/Index) with SOLID COLLISION STOP!
+   const midTarget=raw.RightHandMiddle2?W(raw.RightHandMiddle2):(viz.racket?viz.racket.localToWorld(V(0,.095,0)):null);
+   const handleUp=viz.racket?V(0,1,0).transformDirection(viz.racket.matrixWorld):V(0,1,0);
+   const handleFront=viz.racket?V(0,0,1).transformDirection(viz.racket.matrixWorld):V(0,0,1);
+   const targetW=midTarget?midTarget.clone().addScaledVector(handleUp,.024).addScaledVector(handleFront,.016):null;
+   const pickBest=(bone,deg)=>{
+    const q0=bone.quaternion.clone();
+    let bestDir=null,bestD=targetW?W(c).distanceTo(targetW):Infinity;
+    for(const dir of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){
+     bone.quaternion.copy(q0);rot(bone,dir[0]*deg*D,dir[1]*deg*D,dir[2]*deg*D);bone.updateMatrixWorld(true);
+     const d=targetW?W(c).distanceTo(targetW):Infinity;
+     if(d<bestD){bestD=d;bestDir=dir;}
+    }
+    bone.quaternion.copy(q0);bone.updateMatrixWorld(true);
+    if(!bestDir)return;
+    let lastSafe=0;const steps=16;
+    for(let st=1;st<=steps;st++){
+     const t=(st/steps)*0.88;
+     bone.quaternion.copy(q0);rot(bone,bestDir[0]*deg*t*D,bestDir[1]*deg*t*D,bestDir[2]*deg*t*D);bone.updateMatrixWorld(true);
+     if(thumbTouchesHandle(viz,raw)){break;}
+     lastSafe=t;
+    }
+    bone.quaternion.copy(q0);rot(bone,bestDir[0]*deg*lastSafe*D,bestDir[1]*deg*lastSafe*D,bestDir[2]*deg*lastSafe*D);bone.updateMatrixWorld(true);
+   };
+   pickBest(a,58);pickBest(b,42);pickBest(c,24);
+  }
+  if(tb&&tb.t1){rot(a,tb.t1*D,0,0);a.updateMatrixWorld(true);}if(tTip!==0||tb&&tb.t2){rot(b,(tTip*0.55+(tb?.t2||0))*D,0,0);b.updateMatrixWorld(true);}if(tTip!==0||tb&&tb.t3){rot(c,(tTip*0.85+(tb?.t3||0))*D,0,0);c.updateMatrixWorld(true);}}
  if(te&&(te.x||te.y||te.z)){
   const D=Math.PI/180,tx=(te.x||0)*D,ty=(te.y||0)*D,tz=(te.z||0)*D;
   const stopOnHandle=!((lockerGrip(viz,'__arenaGripCollide')===false||lockerGrip(viz,'__arenaFreeRacketDrag')===true));
@@ -331,9 +378,13 @@ function solveFingers(viz,pressure){
   // segment is longer and the handle crosses much higher at this digit.
   // Using the same curl for all four drives its distal joint THROUGH
   // the grip. Individual flex values fit the actual hand/racket radius.
-  const grasp={Index:[.73,.28,.39],Middle:[1.02,.91,.76],Ring:[1.16,.92,.62],Pinky:[1.06,.91,.52]};
+  // Universal photo-matched V-Grip finger ratios (base > mid > relaxed tip — zero over-bent upper bone!)
+  const fullMode=viz.playerNewState.config?.fingerMode==='full';
+  const grasp=fullMode
+   ?{Index:[1.14,.92,.40],Middle:[1.20,1.00,.45],Ring:[1.20,.98,.42],Pinky:[1.15,.92,.38]}
+   :{Index:[.73,.28,.39],Middle:[1.02,.91,.76],Ring:[1.16,.92,.62],Pinky:[1.06,.91,.52]};
   const liveGrip=(Number.isFinite(lockerGrip(viz,'__arenaFingerCurl')))?lockerGrip(viz,'__arenaFingerCurl'):null;
-  const rightOpen=liveGrip!==null?liveGrip:(viz.retargetedModel==='blender-female'?1.5:1.0);
+  const rightOpen=liveGrip!==null?liveGrip:(fullMode?1.18:1.0);
   const perFinger=(lockerGrip(viz,'__arenaFingerScale'))||null;
   const palmSpread=(Number.isFinite(lockerGrip(viz,'__arenaPalmSpread')))?clamp(lockerGrip(viz,'__arenaPalmSpread'),-1,1):0;
   const knuckleEuler=(lockerGrip(viz,'__arenaKnuckleEuler'))||null;
