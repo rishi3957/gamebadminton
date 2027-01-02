@@ -8,7 +8,7 @@ import {loadCachedModel} from './model-cache.mjs?v=170';
 import {clone} from './vendor/SkeletonUtils.js';
 import {makeProAthlete,updateProAthlete} from './pro-athlete.js?v=171';
 import {serveRacketGuide,sourceServePinch} from './serve-stance.mjs?v=123';
-import {alignSourceSole,sourceSoleHeight} from './source-leg-ik.mjs?v=180';
+import {alignSourceSole,sourceSoleHeight} from './source-leg-ik.mjs?v=181';
 import {readyPelvisCorrection} from './body-balance.js?v=122';
 import {createBadmintonRacket} from './procedural-racket.js?v=170';
 import {poseWalkout,rememberWalkout,isUprightEntrance,footGuide,uprightWalkoutHeight,walkoutLegMetrics,fitWalkoutLeg,walkoutSolePelvisAdjustment} from './match-walkout.mjs?v=166';
@@ -570,9 +570,14 @@ function retarget(viz,actor,info={},impact=false,walkout=false){
  const readyGain=!walkout&&!impact&&actor.swing<=0&&!info.serving?d.readyGain||0:0,serving=!walkout&&!impact&&actor.swing<=0&&!!info.serving&&!!info.shuttle,serveRelease=!walkout&&actor.swing>0&&['shortServe','flickServe'].includes(actor.stroke)?1-THREE.MathUtils.smoothstep(actor.swingAge,.04,.24):0;
  if((serving||serveRelease>0||readyGain>0)&&actor.footTargets?.every(f=>f&&!f.swing)){
   const legs=['Left','Right'].map(side=>({hip:W(b[side+'UpperLeg']),ankle:footGoals[side],upper:viz.lengths[side+'LowerLeg'],lower:viz.lengths[side+'Foot']}));
-  const dy=readyPelvisCorrection(legs,{flexDegrees:serving||serveRelease>0?23:36,maxRaise:.20,maxLower:.15})*(serving?1:serveRelease||readyGain);
-  shiftGroup(viz,V(0,dy,0));lower=0;
+  // Athletic upright pro-ready knee flex (20°) — prevents repeated deep squatting.
+  const dy=readyPelvisCorrection(legs,{flexDegrees:serving||serveRelease>0?18:20,maxRaise:.22,maxLower:.04})*(serving?1:serveRelease||readyGain);
+  s.smoothReadyDy=s.smoothReadyDy==null?dy:s.smoothReadyDy+(dy-s.smoothReadyDy)*.18;
+  shiftGroup(viz,V(0,s.smoothReadyDy,0));lower=0;
   for(const side of ['Left','Right']){const h=W(b[side+'UpperLeg']),p=footGoals[side],l=viz.lengths[side+'LowerLeg']+viz.lengths[side+'Foot']-.004,xz=Math.hypot(p.x-h.x,p.z-h.z);if(xz<l)lower=Math.min(lower,p.y+Math.sqrt(l*l-xz*xz)-h.y);}
+ }else if(s.smoothReadyDy!=null){
+  s.smoothReadyDy*=.82;if(Math.abs(s.smoothReadyDy)<.001)s.smoothReadyDy=null;
+  else shiftGroup(viz,V(0,s.smoothReadyDy,0));
  }
  let entranceGuides=null;
  if(walkout&&info.walkoutSample&&isUprightEntrance(info.walkoutSample)){

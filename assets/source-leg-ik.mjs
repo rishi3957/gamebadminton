@@ -86,11 +86,13 @@ export function sourceSoleHeight(pro,side){let y=Infinity;
 export function alignSourceSole(pro,side,target,pole,right,shoeQ,floor,fastDatum=null){
  const ankle=fitSourceLeg(pro,side,target,pole,right,shoeQ);
  if(!Number.isFinite(floor))return;
- // Fast O(1) bone-datum path for live gameplay — avoids expensive per-frame
- // mesh.skeleton.update() + getVertexPosition() software skinning loops.
+ // Fast damped O(1) bone-datum path — prevents per-frame ankle pops & vibration.
  if(Number.isFinite(fastDatum)){
-  const actual=ankle.y-fastDatum,dy=floor-actual;
-  if(Number.isFinite(dy)&&Math.abs(dy)>=.0015){target.y+=clamp(dy,-.045,.045);fitSourceLeg(pro,side,target,pole,right,shoeQ);}
+  const rawDy=clamp(floor-(ankle.y-fastDatum),-.022,.022);
+  if(!pro._soleCorr)pro._soleCorr={Left:0,Right:0};
+  const smoothDy=pro._soleCorr[side]+(rawDy-pro._soleCorr[side])*.22;
+  pro._soleCorr[side]=smoothDy;
+  if(Math.abs(smoothDy)>=.0015){target.y+=smoothDy;fitSourceLeg(pro,side,target,pole,right,shoeQ);}
   return;
  }
  // Correct shoe height, not actor root or foot X/Z. With actual pitched
